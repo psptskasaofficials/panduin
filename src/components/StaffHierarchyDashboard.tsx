@@ -17,7 +17,6 @@ import {
   MessageSquareHeart,
   Upload,
   Send,
-  Download
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
