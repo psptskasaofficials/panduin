@@ -24,6 +24,7 @@ import { supabase } from './lib/supabase';
 import { PanduLogo } from './components/PanduLogo';
 import { StudentExamPortal } from './components/StudentExamPortal';
 import { StaffHierarchyDashboard } from './components/StaffHierarchyDashboard';
+import { ParentDashboard } from './components/ParentDashboard';
 
 type ActiveTab = 'beranda' | 'misi' | 'progres' | 'notifikasi' | 'profil';
 type UserMode = 'guest' | 'student' | 'parent' | 'staff';
@@ -32,6 +33,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('beranda');
   const [userMode, setUserMode] = useState<UserMode>(() => {
     if (localStorage.getItem('pandu_staff_session')) return 'staff';
+    if (localStorage.getItem('pandu_parent_session')) return 'parent';
     if (localStorage.getItem('pandu_exam_payload')) return 'student';
     return 'guest';
   });
@@ -41,15 +43,22 @@ export default function App() {
 
   // State Login
   const [loginType, setLoginType] = useState<'student' | 'parent' | 'staff'>('staff');
-  const [loginId, setLoginId] = useState(''); // NISN untuk Murid/Ortu, atau NIP/NPSN/NUPTK untuk Staff
-  const [secretCode, setSecretCode] = useState(''); // Token Sesi, Kode Wali, atau PIN
+  const [loginId, setLoginId] = useState('');
+  const [secretCode, setSecretCode] = useState('');
   const [mapel, setMapel] = useState<'Bahasa Indonesia' | 'Matematika'>('Bahasa Indonesia');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
+  const [parentCreds, setParentCreds] = useState<{ nisn: string; accessCode: string }>(() => {
+    const saved = localStorage.getItem('pandu_parent_creds');
+    return saved ? JSON.parse(saved) : { nisn: '', accessCode: '' };
+  });
+
   const [sessionData, setSessionData] = useState<any>(() => {
     const staffSaved = localStorage.getItem('pandu_staff_session');
     if (staffSaved) return JSON.parse(staffSaved);
+    const parentSaved = localStorage.getItem('pandu_parent_session');
+    if (parentSaved) return JSON.parse(parentSaved);
     const examSaved = localStorage.getItem('pandu_exam_payload');
     if (examSaved) return JSON.parse(examSaved);
     return null;
@@ -86,12 +95,15 @@ export default function App() {
         if (!data.success) {
           setErrorMsg(data.message);
         } else {
+          const creds = { nisn: loginId.trim(), accessCode: secretCode.trim() };
+          localStorage.setItem('pandu_parent_creds', JSON.stringify(creds));
+          localStorage.setItem('pandu_parent_session', JSON.stringify(data));
+          setParentCreds(creds);
           setSessionData(data);
           setUserMode('parent');
           setActiveTab('progres');
         }
       } else {
-        // Login Berjenjang: Pengawas (NIP) / Kepala Sekolah (NPSN) / Guru (NUPTK)
         const { data, error } = await supabase.rpc('staff_login', {
           p_login_id: loginId,
           p_pin: secretCode,
@@ -117,13 +129,14 @@ export default function App() {
     localStorage.removeItem('pandu_exam_payload');
     localStorage.removeItem('pandu_active_mapel');
     localStorage.removeItem('pandu_staff_session');
+    localStorage.removeItem('pandu_parent_session');
+    localStorage.removeItem('pandu_parent_creds');
     setSessionData(null);
     setUserMode('guest');
     setProfileMenuOpen(false);
     setActiveTab('beranda');
   };
 
-  // Identitas tampilan user aktif untuk Avatar & Header
   const displayName =
     userMode === 'staff'
       ? sessionData?.staff?.nama_lengkap
@@ -160,7 +173,6 @@ export default function App() {
         }`}
       >
         <div className="max-w-7xl mx-auto px-4 lg:px-6 h-16 flex items-center justify-between gap-4">
-          {/* Kiri: Logo Huruf P Toska + Judul + Badge Siklus */}
           <div className="flex items-center gap-3">
             <button
               onClick={() => setActiveTab('beranda')}
@@ -199,7 +211,6 @@ export default function App() {
             </div>
           </div>
 
-          {/* Kanan: Menu Atas & Avatar Dropdown */}
           <div className="flex items-center gap-4 lg:gap-6">
             <button
               onClick={() => setActiveTab('beranda')}
@@ -222,7 +233,6 @@ export default function App() {
               Pemberitahuan
             </button>
 
-            {/* Dropdown Profil Avatar Ungu ala Ruang GTK */}
             <div className="relative">
               <button
                 onClick={() => setProfileMenuOpen(!profileMenuOpen)}
@@ -288,7 +298,6 @@ export default function App() {
           </div>
         </div>
 
-        {/* Bilah Pencarian Lebar di Bawah Header Biru (Khusus Beranda Non-Staff) */}
         {userMode !== 'staff' && activeTab === 'beranda' && (
           <div className="bg-[#1D63DC] px-4 lg:px-6 pb-6 pt-1">
             <div className="max-w-5xl mx-auto">
@@ -312,9 +321,9 @@ export default function App() {
         )}
       </header>
 
-      {/* BODY UTAMA: SIDEBAR BERTINGKAT (PC) + KONTEN */}
+      {/* BODY UTAMA */}
       <div className="flex-1 flex max-w-7xl w-full mx-auto">
-        {/* SIDEBAR DESKTOP ALA PENGELOLAAN KINERJA KEMENDIKDASMEN */}
+        {/* SIDEBAR DESKTOP */}
         <aside className="hidden lg:block w-64 shrink-0 bg-white border-r border-slate-200 py-5 px-3 space-y-1">
           <button
             onClick={() => setActiveTab('beranda')}
@@ -328,7 +337,6 @@ export default function App() {
             <span>Beranda</span>
           </button>
 
-          {/* Menu Peran Bertingkat (Collapsible) */}
           <div className="pt-1">
             <button
               onClick={() => setRoleSubmenuOpen(!roleSubmenuOpen)}
@@ -339,6 +347,8 @@ export default function App() {
                 <span>
                   {userMode === 'staff'
                     ? roleLabelMap[sessionData?.staff?.role] || 'Pendidik'
+                    : userMode === 'parent'
+                    ? 'Wali Murid'
                     : 'Ruang Belajar'}
                 </span>
               </span>
@@ -369,7 +379,7 @@ export default function App() {
                       : 'text-slate-600 hover:bg-slate-50'
                   }`}
                 >
-                  {userMode === 'staff' ? 'Matriks & Rapor' : 'Peta Capaian Level'}
+                  {userMode === 'parent' ? 'Pendampingan Rumah' : 'Peta Capaian Level'}
                 </button>
               </div>
             )}
@@ -414,7 +424,6 @@ export default function App() {
           {/* TAB BERANDA */}
           {activeTab === 'beranda' && (
             <div className="space-y-6">
-              {/* Dua Kartu Banner Berdampingan ala Ruang GTK */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="bg-[#DCEBFE] border border-blue-200 rounded-2xl p-5 flex flex-col justify-between gap-4">
                   <div className="space-y-1.5">
@@ -464,7 +473,6 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Kartu Info Penting ala Pengelolaan Kinerja */}
               <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-start gap-3.5">
                   <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0 mt-0.5">
@@ -475,9 +483,9 @@ export default function App() {
                       Alur Pendataan Berjenjang PANDU TKA Pacitan
                     </h3>
                     <ul className="text-xs text-slate-600 list-disc pl-4 space-y-0.5">
+                      <li>Admin Dinas mengelola akun Pengawas Sekolah (NIP).</li>
                       <li>Pengawas mendaftarkan satuan pendidikan (NPSN) & Kepala Sekolah.</li>
-                      <li>Kepala Sekolah mendaftarkan Guru menggunakan NUPTK.</li>
-                      <li>Guru mendaftarkan Peserta TKA (NISN) & otomatis menerbitkan Kode Akses Orang Tua.</li>
+                      <li>Kepala Sekolah mendaftarkan Guru (NUPTK), lalu Guru mendaftarkan Peserta TKA & Orang Tua.</li>
                     </ul>
                   </div>
                 </div>
@@ -485,17 +493,18 @@ export default function App() {
                   onClick={() => {
                     if (userMode === 'staff') {
                       setActiveTab('misi');
+                    } else if (userMode === 'parent') {
+                      setActiveTab('progres');
                     } else {
                       setActiveTab('profil');
                     }
                   }}
                   className="shrink-0 bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-xl transition self-start sm:self-center"
                 >
-                  {userMode === 'staff' ? 'Buka Dasbor Kerja' : 'Kelola Akun'}
+                  {userMode !== 'guest' ? 'Buka Ruang Kerja' : 'Kelola Akun'}
                 </button>
               </div>
 
-              {/* Daftar Layanan yang Tersedia */}
               <div className="space-y-3">
                 <h3 className="font-bold text-slate-900 text-base">Layanan yang Tersedia</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -525,8 +534,12 @@ export default function App() {
 
                     <button
                       onClick={() => {
-                        setLoginType('parent');
-                        setActiveTab('profil');
+                        if (userMode === 'parent') {
+                          setActiveTab('progres');
+                        } else {
+                          setLoginType('parent');
+                          setActiveTab('profil');
+                        }
                       }}
                       className="w-full py-3 flex items-center gap-3.5 text-left hover:bg-slate-50 rounded-xl px-2 transition"
                     >
@@ -625,19 +638,54 @@ export default function App() {
             </div>
           )}
 
-          {/* TAB PROGRES & NOTIFIKASI */}
-          {(activeTab === 'progres' || activeTab === 'notifikasi') && (
+          {/* TAB PROGRES & PORTAL ORANG TUA */}
+          {activeTab === 'progres' && (
+            <div>
+              {userMode === 'parent' && sessionData ? (
+                <ParentDashboard
+                  parentSession={sessionData}
+                  accessCredentials={parentCreds}
+                  onRefreshSession={(updated) => {
+                    localStorage.setItem('pandu_parent_session', JSON.stringify(updated));
+                    setSessionData(updated);
+                  }}
+                />
+              ) : (
+                <div className="bg-white rounded-2xl p-6 border border-slate-200 text-center space-y-3 max-w-lg mx-auto">
+                  <BarChart3 className="w-10 h-10 text-blue-600 mx-auto" />
+                  <h3 className="font-bold text-slate-800 text-base">
+                    Peta Progres & Pendampingan Keluarga
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    {sessionData
+                      ? `Akun aktif: ${displayName}. Silakan gunakan menu di samping untuk melihat rekapitulasi kelas.`
+                      : 'Orang Tua dapat masuk menggunakan NISN dan Kode Wali untuk melihat perkembangan anak serta panduan belajar di rumah.'}
+                  </p>
+                  {!sessionData && (
+                    <button
+                      onClick={() => {
+                        setLoginType('parent');
+                        setActiveTab('profil');
+                      }}
+                      className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition"
+                    >
+                      Masuk sebagai Orang Tua
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB NOTIFIKASI */}
+          {activeTab === 'notifikasi' && (
             <div className="bg-white rounded-2xl p-6 border border-slate-200 text-center space-y-2 max-w-lg mx-auto">
-              <BarChart3 className="w-10 h-10 text-blue-600 mx-auto" />
+              <Bell className="w-10 h-10 text-blue-600 mx-auto" />
               <h3 className="font-bold text-slate-800 text-base">
-                {activeTab === 'notifikasi'
-                  ? 'Pemberitahuan & Aktivitas Pendampingan'
-                  : 'Peta Progres & Matriks Kesiapan'}
+                Pemberitahuan & Aktivitas Pendampingan
               </h3>
               <p className="text-xs text-slate-500">
-                {sessionData
-                  ? `Akun aktif: ${displayName}. Siap menampilkan grafik capaian dan log pendampingan.`
-                  : 'Silakan masuk terlebih dahulu melalui menu Akun di pojok kanan atas.'}
+                Belum ada pemberitahuan baru pada siklus pemetaan saat ini.
               </p>
             </div>
           )}
