@@ -62,12 +62,15 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     null | 'supervisor' | 'school' | 'teacher' | 'student' | 'csv_import' | 'cycle' | 'schedule' | 'token'
   >(null);
 
+  // Form Modal Super Admin -> Pengawas
   const [editingSupervisorId, setEditingSupervisorId] = useState<string | null>(null);
   const [supNip, setSupNip] = useState('');
   const [supNama, setSupNama] = useState('');
   const [supJabatan, setSupJabatan] = useState('Pengawas Sekolah');
   const [supPin, setSupPin] = useState('123456');
 
+  // Form Modal Pengawas -> Sekolah & KS (Tambah & Edit)
+  const [editingSchoolId, setEditingSchoolId] = useState<string | null>(null);
   const [npsn, setNpsn] = useState('');
   const [namaSekolah, setNamaSekolah] = useState('');
   const [jenjang, setJenjang] = useState('SD');
@@ -76,12 +79,14 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [nipKs, setNipKs] = useState('');
   const [pinKs, setPinKs] = useState('123456');
 
+  // Form Modal KS -> Guru
   const [editingTeacherId, setEditingTeacherId] = useState<string | null>(null);
   const [nuptk, setNuptk] = useState('');
   const [namaGuru, setNamaGuru] = useState('');
   const [kelasBinaan, setKelasBinaan] = useState('');
   const [pinGuru, setPinGuru] = useState('123456');
 
+  // Form Modal Guru -> Murid & CSV
   const [editingStudentId, setEditingStudentId] = useState<string | null>(null);
   const [nisn, setNisn] = useState('');
   const [namaSiswa, setNamaSiswa] = useState('');
@@ -91,6 +96,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [kodeWali, setKodeWali] = useState('');
   const [csvText, setCsvText] = useState('');
 
+  // Form Modal Siklus, Jadwal, & Token
   const [cycleName, setCycleName] = useState('Siklus Pemetaan Minggu 1');
   const [cycleStart, setCycleStart] = useState('');
   const [cycleEnd, setCycleEnd] = useState('');
@@ -154,6 +160,9 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     setTimeout(() => setCopiedCode(null), 2000);
   };
 
+  // =========================================================================
+  // HANDLER SUPER ADMIN -> PENGAWAS
+  // =========================================================================
   const openSupervisorModal = (sp?: any) => {
     setFeedback(null);
     if (sp) {
@@ -218,13 +227,41 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     }
   };
 
-  const handleAddSchoolKs = async (e: React.FormEvent) => {
+  // =========================================================================
+  // HANDLER PENGAWAS -> SEKOLAH BINAAN & KEPALA SEKOLAH (TAMBAH, EDIT, HAPUS)
+  // =========================================================================
+  const openSchoolModal = (sc?: any) => {
+    setFeedback(null);
+    if (sc) {
+      setEditingSchoolId(sc.id);
+      setNpsn(sc.npsn || '');
+      setNamaSekolah(sc.nama_sekolah || '');
+      setJenjang(sc.jenjang || 'SD');
+      setKecamatan(sc.kecamatan || 'Pacitan');
+      setNamaKs(sc.nama_kepsek || '');
+      setNipKs(sc.nip_kepsek || '');
+      setPinKs(sc.pin_kepsek || '123456');
+    } else {
+      setEditingSchoolId(null);
+      setNpsn('');
+      setNamaSekolah('');
+      setJenjang('SD');
+      setKecamatan('Pacitan');
+      setNamaKs('');
+      setNipKs('');
+      setPinKs('123456');
+    }
+    setModalType('school');
+  };
+
+  const handleSaveSchoolKs = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
     setFeedback(null);
     try {
-      const { data, error } = await supabase.rpc('supervisor_add_school_ks', {
+      const { data, error } = await supabase.rpc('supervisor_upsert_school_ks', {
         p_supervisor_id: staff.id,
+        p_school_id: editingSchoolId,
         p_npsn: npsn,
         p_nama_sekolah: namaSekolah,
         p_jenjang: jenjang,
@@ -238,20 +275,43 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         setFeedback({ type: 'err', text: data.message });
       } else {
         setFeedback({ type: 'ok', text: data.message });
-        setNpsn('');
-        setNamaSekolah('');
-        setNamaKs('');
-        setNipKs('');
+        setEditingSchoolId(null);
         setModalType(null);
         fetchAllData();
       }
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message || 'Gagal menyimpan data sekolah.' });
+      setFeedback({ type: 'err', text: err.message || 'Gagal menyimpan data sekolah & KS.' });
     } finally {
       setSubmitting(false);
     }
   };
 
+  const handleDeleteSchoolKs = async (sc: any) => {
+    if (
+      !window.confirm(
+        `Hapus sekolah "${sc.nama_sekolah}" (NPSN: ${sc.npsn}) beserta akun Kepala Sekolahnya?`
+      )
+    )
+      return;
+    setSubmitting(true);
+    try {
+      const { data, error } = await supabase.rpc('supervisor_delete_school_ks', {
+        p_supervisor_id: staff.id,
+        p_school_id: sc.id,
+      });
+      if (error) throw error;
+      setFeedback({ type: data.success ? 'ok' : 'err', text: data.message });
+      if (data.success) fetchAllData();
+    } catch (err: any) {
+      setFeedback({ type: 'err', text: err.message || 'Gagal menghapus data sekolah.' });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // =========================================================================
+  // HANDLER KEPALA SEKOLAH -> GURU
+  // =========================================================================
   const openTeacherModal = (tc?: any) => {
     setFeedback(null);
     if (tc) {
@@ -316,6 +376,9 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     }
   };
 
+  // =========================================================================
+  // HANDLER GURU -> MURID & CSV
+  // =========================================================================
   const openStudentModal = (st?: any) => {
     setFeedback(null);
     if (st) {
@@ -463,6 +526,9 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     }
   };
 
+  // =========================================================================
+  // HANDLER SIKLUS, JADWAL, & TOKEN RESMI
+  // =========================================================================
   const handleCreateCycle = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
@@ -786,7 +852,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
               {role === 'supervisor' && (
                 <button
                   type="button"
-                  onClick={() => setModalType('school')}
+                  onClick={() => openSchoolModal()}
                   className="inline-flex items-center gap-1.5 bg-[#1D63DC] hover:bg-blue-700 text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow-2xs transition"
                 >
                   <Plus className="w-4 h-4" />
@@ -839,6 +905,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             </div>
           </div>
 
+          {/* TABEL SUPER ADMIN -> PENGAWAS */}
           {role === 'super_admin' && (
             <div className="overflow-x-auto border border-slate-200 rounded-xl">
               <table className="w-full text-left border-collapse text-xs">
@@ -901,6 +968,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             </div>
           )}
 
+          {/* TABEL PENGAWAS -> SEKOLAH BINAAN & KEPALA SEKOLAH (DENGAN EDIT & HAPUS) */}
           {role === 'supervisor' && (
             <div className="overflow-x-auto border border-slate-200 rounded-xl">
               <table className="w-full text-left border-collapse text-xs">
@@ -909,12 +977,13 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                     <th className="p-3 font-bold">NPSN (Login KS)</th>
                     <th className="p-3 font-bold">Satuan Pendidikan</th>
                     <th className="p-3 font-bold">Kepala Sekolah</th>
+                    <th className="p-3 font-bold text-right">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {schoolsList.length === 0 ? (
                     <tr>
-                      <td colSpan={3} className="p-6 text-center text-slate-400">
+                      <td colSpan={4} className="p-6 text-center text-slate-400">
                         Belum ada sekolah binaan. Klik "Daftarkan Sekolah & KS".
                       </td>
                     </tr>
@@ -928,7 +997,32 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                             {sc.jenjang} • Kec. {sc.kecamatan || '-'}
                           </p>
                         </td>
-                        <td className="p-3 text-slate-700">{sc.nama_kepsek || '-'}</td>
+                        <td className="p-3">
+                          <p className="font-semibold text-slate-800">{sc.nama_kepsek || '-'}</p>
+                          {sc.nip_kepsek && (
+                            <p className="text-[11px] font-mono text-slate-500">NIP: {sc.nip_kepsek}</p>
+                          )}
+                        </td>
+                        <td className="p-3 text-right">
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => openSchoolModal(sc)}
+                              className="p-1.5 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100"
+                              title="Edit Sekolah & Kepala Sekolah"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteSchoolKs(sc)}
+                              className="p-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100"
+                              title="Hapus Sekolah & Kepala Sekolah"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
                       </tr>
                     ))
                   )}
@@ -937,6 +1031,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             </div>
           )}
 
+          {/* TABEL KEPALA SEKOLAH -> GURU */}
           {role === 'headmaster' && (
             <div className="overflow-x-auto border border-slate-200 rounded-xl">
               <table className="w-full text-left border-collapse text-xs">
@@ -992,6 +1087,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             </div>
           )}
 
+          {/* TABEL GURU -> PESERTA TKA & KODE WALI */}
           {role === 'teacher' && (
             <div className="overflow-x-auto border border-slate-200 rounded-xl">
               <table className="w-full text-left border-collapse text-xs">
@@ -1497,7 +1593,10 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
               <h3 className="font-extrabold text-sm text-slate-900">
                 {modalType === 'supervisor' &&
                   (editingSupervisorId ? 'Ubah Data Pengawas' : 'Tambah Pengawas Sekolah')}
-                {modalType === 'school' && 'Daftarkan Sekolah & Kepala Sekolah'}
+                {modalType === 'school' &&
+                  (editingSchoolId
+                    ? 'Ubah Data Sekolah & Kepala Sekolah'
+                    : 'Daftarkan Sekolah & Kepala Sekolah')}
                 {modalType === 'teacher' &&
                   (editingTeacherId ? 'Ubah Data Guru' : 'Tambah Guru (NUPTK)')}
                 {modalType === 'student' &&
@@ -1580,10 +1679,10 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             )}
 
             {modalType === 'school' && (
-              <form onSubmit={handleAddSchoolKs} className="p-5 space-y-3 text-xs">
+              <form onSubmit={handleSaveSchoolKs} className="p-5 space-y-3 text-xs">
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block font-bold text-slate-700 mb-1">NPSN *</label>
+                    <label className="block font-bold text-slate-700 mb-1">NPSN (ID Login KS) *</label>
                     <input
                       type="text"
                       required
@@ -1650,6 +1749,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                       required
                       value={pinKs}
                       onChange={(e) => setPinKs(e.target.value)}
+                      placeholder="Kosongkan jika tetap"
                       className="w-full border border-slate-300 rounded-xl px-3 py-2 font-mono"
                     />
                   </div>
