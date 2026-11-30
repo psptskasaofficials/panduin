@@ -75,6 +75,15 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [supJabatan, setSupJabatan] = useState('Pengawas Sekolah');
   const [supPin, setSupPin] = useState('123456');
 
+  // Form Pengumuman Hero Banner Admin
+  const [editingAnnId, setEditingAnnId] = useState<string | null>(null);
+  const [annTitle, setAnnTitle] = useState('');
+  const [annSubtitle, setAnnSubtitle] = useState('');
+  const [annCta, setAnnCta] = useState('Mulai Sekarang');
+  const [annTargetRole, setAnnTargetRole] = useState('student');
+  const [annTheme, setAnnTheme] = useState('light_blue');
+  const [annOrder, setAnnOrder] = useState(1);
+
   // Form Modal Pengawas -> Sekolah & KS (Tambah & Edit)
   const [editingSchoolId, setEditingSchoolId] = useState<string | null>(null);
   const [npsn, setNpsn] = useState('');
@@ -84,15 +93,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [namaKs, setNamaKs] = useState('');
   const [nipKs, setNipKs] = useState('');
   const [pinKs, setPinKs] = useState('123456');
-
-  // Form Pengumuman Hero Banner Pengawas
-  const [editingAnnId, setEditingAnnId] = useState<string | null>(null);
-  const [annTitle, setAnnTitle] = useState('');
-  const [annSubtitle, setAnnSubtitle] = useState('');
-  const [annCta, setAnnCta] = useState('Mulai Sekarang');
-  const [annTargetRole, setAnnTargetRole] = useState('student');
-  const [annTheme, setAnnTheme] = useState('light_blue');
-  const [annOrder, setAnnOrder] = useState(1);
 
   // Form Modal KS -> Guru
   const [editingTeacherId, setEditingTeacherId] = useState<string | null>(null);
@@ -181,7 +181,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   };
 
   // =========================================================================
-  // HANDLER SUPER ADMIN -> PENGAWAS
+  // HANDLER SUPER ADMIN -> PENGAWAS & PENGUMUMAN BANNER
   // =========================================================================
   const openSupervisorModal = (sp?: any) => {
     setFeedback(null);
@@ -240,6 +240,62 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       if (error) throw error;
       setFeedback({ type: data.success ? 'ok' : 'err', text: data.message });
       if (data.success) fetchAllData();
+    } catch (err: any) {
+      setFeedback({ type: 'err', text: err.message });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSaveAnnouncement = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitting(true);
+    setFeedback(null);
+    try {
+      const { data, error } = await supabase.rpc('admin_upsert_announcement', {
+        p_admin_id: staff.id,
+        p_announcement_id: editingAnnId,
+        p_title: annTitle,
+        p_subtitle: annSubtitle,
+        p_cta_label: annCta,
+        p_target_role: annTargetRole,
+        p_theme_style: annTheme,
+        p_sort_order: annOrder,
+      });
+      if (error) throw error;
+      if (!data.success) {
+        setFeedback({ type: 'err', text: data.message });
+      } else {
+        setFeedback({ type: 'ok', text: data.message });
+        setEditingAnnId(null);
+        setAnnTitle('');
+        setAnnSubtitle('');
+        setAnnCta('Mulai Sekarang');
+        setAnnTargetRole('student');
+        setAnnTheme('light_blue');
+        setAnnOrder(announcementsList.length + 1);
+        fetchAllData();
+      }
+    } catch (err: any) {
+      setFeedback({ type: 'err', text: err.message || 'Gagal menyimpan pengumuman banner.' });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDeleteAnnouncement = async (annId: string) => {
+    if (!window.confirm('Hapus pengumuman banner ini dari halaman beranda?')) return;
+    setSubmitting(true);
+    try {
+      const { data, error } = await supabase.rpc('admin_delete_announcement', {
+        p_admin_id: staff.id,
+        p_announcement_id: annId,
+      });
+      if (error) throw error;
+      if (data?.success) {
+        setFeedback({ type: 'ok', text: data.message });
+        fetchAllData();
+      }
     } catch (err: any) {
       setFeedback({ type: 'err', text: err.message });
     } finally {
@@ -324,65 +380,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       if (data.success) fetchAllData();
     } catch (err: any) {
       setFeedback({ type: 'err', text: err.message || 'Gagal menghapus data sekolah.' });
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  // =========================================================================
-  // HANDLER PENGAWAS -> PENGUMUMAN HERO BANNER
-  // =========================================================================
-  const handleSaveAnnouncement = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSubmitting(true);
-    setFeedback(null);
-    try {
-      const { data, error } = await supabase.rpc('supervisor_upsert_announcement', {
-        p_supervisor_id: staff.id,
-        p_announcement_id: editingAnnId,
-        p_title: annTitle,
-        p_subtitle: annSubtitle,
-        p_cta_label: annCta,
-        p_target_role: annTargetRole,
-        p_theme_style: annTheme,
-        p_sort_order: annOrder,
-      });
-      if (error) throw error;
-      if (!data.success) {
-        setFeedback({ type: 'err', text: data.message });
-      } else {
-        setFeedback({ type: 'ok', text: data.message });
-        setEditingAnnId(null);
-        setAnnTitle('');
-        setAnnSubtitle('');
-        setAnnCta('Mulai Sekarang');
-        setAnnTargetRole('student');
-        setAnnTheme('light_blue');
-        setAnnOrder(announcementsList.length + 1);
-        fetchAllData();
-      }
-    } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message || 'Gagal menyimpan pengumuman banner.' });
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleDeleteAnnouncement = async (annId: string) => {
-    if (!window.confirm('Hapus pengumuman banner ini dari halaman beranda?')) return;
-    setSubmitting(true);
-    try {
-      const { data, error } = await supabase.rpc('supervisor_delete_announcement', {
-        p_supervisor_id: staff.id,
-        p_announcement_id: annId,
-      });
-      if (error) throw error;
-      if (data?.success) {
-        setFeedback({ type: 'ok', text: data.message });
-        fetchAllData();
-      }
-    } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message });
     } finally {
       setSubmitting(false);
     }
@@ -809,7 +806,38 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         </div>
       )}
 
-      {/* NAVIGASI SUB-TAB DESKTOP */}
+      {/* NAVIGASI SUB-TAB ADMIN DINAS (DATA PENGAWAS & PENGUMUMAN BANNER) */}
+      {role === 'super_admin' && (
+        <div className="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => setActiveTab('master')}
+            className={`flex-1 min-w-[150px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
+              activeTab === 'master'
+                ? 'bg-[#1868DB] text-white shadow-2xs'
+                : 'text-slate-600 hover:bg-slate-50'
+            }`}
+          >
+            <Users className="w-4 h-4" />
+            <span>Data Pengawas ({supervisorsList.length})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('pengumuman')}
+            className={`flex-1 min-w-[150px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
+              activeTab === 'pengumuman'
+                ? 'bg-[#1868DB] text-white shadow-2xs'
+                : 'text-slate-600 hover:bg-slate-50'
+            }`}
+          >
+            <Megaphone className="w-4 h-4" />
+            <span>Pengumuman Banner ({announcementsList.length})</span>
+          </button>
+        </div>
+      )}
+
+      {/* NAVIGASI SUB-TAB DESKTOP PENGAWAS / KS / GURU */}
       {role !== 'super_admin' && (
         <div className="hidden md:flex bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs flex-wrap gap-1.5">
           <button
@@ -863,21 +891,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             </span>
           </button>
 
-          {role === 'supervisor' && (
-            <button
-              type="button"
-              onClick={() => setActiveTab('pengumuman')}
-              className={`flex-1 min-w-[140px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
-                activeTab === 'pengumuman'
-                  ? 'bg-[#1868DB] text-white shadow-2xs'
-                  : 'text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              <Megaphone className="w-4 h-4" />
-              <span>Banner Info</span>
-            </button>
-          )}
-
           <button
             type="button"
             onClick={() => setActiveTab('bank_soal')}
@@ -929,7 +942,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       )}
 
       {/* TAB 1: MASTER DATA */}
-      {(role === 'super_admin' || activeTab === 'master') && (
+      {activeTab === 'master' && (
         <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
             <div>
@@ -1012,7 +1025,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             </div>
           </div>
 
-          {/* TABEL SUPER ADMIN -> PENGAWAS */}
           {role === 'super_admin' && (
             <div className="overflow-x-auto border border-slate-200 rounded-xl">
               <table className="w-full text-left border-collapse text-xs">
@@ -1075,7 +1087,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             </div>
           )}
 
-          {/* TABEL PENGAWAS -> SEKOLAH BINAAN & KEPALA SEKOLAH */}
           {role === 'supervisor' && (
             <div className="overflow-x-auto border border-slate-200 rounded-xl">
               <table className="w-full text-left border-collapse text-xs">
@@ -1138,7 +1149,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             </div>
           )}
 
-          {/* TABEL KEPALA SEKOLAH -> GURU */}
           {role === 'headmaster' && (
             <div className="overflow-x-auto border border-slate-200 rounded-xl">
               <table className="w-full text-left border-collapse text-xs">
@@ -1194,7 +1204,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             </div>
           )}
 
-          {/* TABEL GURU -> PESERTA TKA & KODE WALI */}
           {role === 'teacher' && (
             <div className="overflow-x-auto border border-slate-200 rounded-xl">
               <table className="w-full text-left border-collapse text-xs">
@@ -1279,6 +1288,172 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
               </table>
             </div>
           )}
+        </div>
+      )}
+
+      {/* TAB KHUSUS ADMIN DINAS: PENGUMUMAN HERO BANNER BERANDA */}
+      {activeTab === 'pengumuman' && role === 'super_admin' && (
+        <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
+          <div className="pb-3 border-b border-slate-100">
+            <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
+              <Megaphone className="w-4 h-4 text-[#1868DB]" />
+              <span>Kelola Pengumuman Hero Banner Halaman Depan</span>
+            </h3>
+            <p className="text-xs text-slate-500">
+              Informasi yang Anda terbitkan langsung tampil pada carousel biru di beranda PANDU TKA
+            </p>
+          </div>
+
+          <form
+            onSubmit={handleSaveAnnouncement}
+            className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs"
+          >
+            <div className="sm:col-span-2">
+              <label className="block font-bold text-slate-700 mb-1">Judul Utama Pengumuman *</label>
+              <input
+                type="text"
+                required
+                value={annTitle}
+                onChange={(e) => setAnnTitle(e.target.value)}
+                placeholder="Contoh: Pemetaan Kesiapan TKA Semester Genap 2026 Dimulai!"
+                className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 bg-white font-semibold"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="block font-bold text-slate-700 mb-1">Keterangan / Subjudul</label>
+              <input
+                type="text"
+                value={annSubtitle}
+                onChange={(e) => setAnnSubtitle(e.target.value)}
+                placeholder="Contoh: Pastikan seluruh sekolah menjadwalkan sesi pemetaan minggu ini."
+                className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 bg-white"
+              />
+            </div>
+
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Teks Tombol Aksi</label>
+              <input
+                type="text"
+                required
+                value={annCta}
+                onChange={(e) => setAnnCta(e.target.value)}
+                placeholder="Mulai Sekarang"
+                className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 bg-white"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Warna Kartu</label>
+                <select
+                  value={annTheme}
+                  onChange={(e) => setAnnTheme(e.target.value)}
+                  className="w-full border border-slate-300 rounded-xl px-3 py-2.5 bg-white"
+                >
+                  <option value="light_blue">Biru Muda</option>
+                  <option value="deep_blue">Biru Tua</option>
+                </select>
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Arahkan Tombol Ke</label>
+                <select
+                  value={annTargetRole}
+                  onChange={(e) => setAnnTargetRole(e.target.value)}
+                  className="w-full border border-slate-300 rounded-xl px-3 py-2.5 bg-white"
+                >
+                  <option value="student">Portal Murid</option>
+                  <option value="parent">Portal Wali</option>
+                  <option value="staff">Ruang Pendidik</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="sm:col-span-2 flex justify-end gap-2 pt-1">
+              {editingAnnId && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingAnnId(null);
+                    setAnnTitle('');
+                    setAnnSubtitle('');
+                  }}
+                  className="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-600 bg-white"
+                >
+                  Batal Edit
+                </button>
+              )}
+              <button
+                type="submit"
+                disabled={submitting}
+                className="px-5 py-2.5 rounded-xl bg-[#1868DB] hover:bg-blue-700 text-white font-bold shadow-2xs"
+              >
+                {submitting
+                  ? 'Menyimpan...'
+                  : editingAnnId
+                  ? 'Simpan Perubahan Banner'
+                  : 'Terbitkan ke Hero Banner'}
+              </button>
+            </div>
+          </form>
+
+          <div className="space-y-2.5">
+            {announcementsList.length === 0 ? (
+              <p className="text-xs text-slate-400 py-6 text-center">
+                Belum ada pengumuman banner aktif.
+              </p>
+            ) : (
+              announcementsList.map((a) => (
+                <div
+                  key={a.id}
+                  className="p-4 rounded-xl border border-slate-200 flex items-center justify-between gap-3 text-xs hover:bg-slate-50"
+                >
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                          a.theme_style === 'deep_blue'
+                            ? 'bg-[#1565C0] text-white'
+                            : 'bg-[#CCE4FF] text-[#0A2540]'
+                        }`}
+                      >
+                        {a.theme_style === 'deep_blue' ? 'Biru Tua' : 'Biru Muda'}
+                      </span>
+                      <p className="font-extrabold text-slate-900">{a.title}</p>
+                    </div>
+                    <p className="text-[11px] text-slate-500">{a.subtitle || '-'}</p>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingAnnId(a.id);
+                        setAnnTitle(a.title);
+                        setAnnSubtitle(a.subtitle || '');
+                        setAnnCta(a.cta_label || 'Mulai Sekarang');
+                        setAnnTargetRole(a.target_role || 'student');
+                        setAnnTheme(a.theme_style || 'light_blue');
+                        setAnnOrder(a.sort_order || 1);
+                      }}
+                      className="p-1.5 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100"
+                      title="Edit Pengumuman"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteAnnouncement(a.id)}
+                      className="p-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100"
+                      title="Hapus Pengumuman"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
         </div>
       )}
 
@@ -1506,172 +1681,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         </div>
       )}
 
-      {/* TAB KHUSUS PENGAWAS: PENGUMUMAN HERO BANNER BERANDA */}
-      {activeTab === 'pengumuman' && role === 'supervisor' && (
-        <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
-          <div className="pb-3 border-b border-slate-100">
-            <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
-              <Megaphone className="w-4 h-4 text-[#1868DB]" />
-              <span>Kelola Pengumuman Hero Banner Halaman Depan</span>
-            </h3>
-            <p className="text-xs text-slate-500">
-              Informasi yang Anda terbitkan langsung tampil pada carousel biru di beranda PANDU TKA
-            </p>
-          </div>
-
-          <form
-            onSubmit={handleSaveAnnouncement}
-            className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs"
-          >
-            <div className="sm:col-span-2">
-              <label className="block font-bold text-slate-700 mb-1">Judul Utama Pengumuman *</label>
-              <input
-                type="text"
-                required
-                value={annTitle}
-                onChange={(e) => setAnnTitle(e.target.value)}
-                placeholder="Contoh: Pemetaan Kesiapan TKA Semester Genap 2026 Dimulai!"
-                className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 bg-white font-semibold"
-              />
-            </div>
-
-            <div className="sm:col-span-2">
-              <label className="block font-bold text-slate-700 mb-1">Keterangan / Subjudul</label>
-              <input
-                type="text"
-                value={annSubtitle}
-                onChange={(e) => setAnnSubtitle(e.target.value)}
-                placeholder="Contoh: Pastikan seluruh sekolah binaan menjadwalkan sesi pemetaan minggu ini."
-                className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 bg-white"
-              />
-            </div>
-
-            <div>
-              <label className="block font-bold text-slate-700 mb-1">Teks Tombol Aksi</label>
-              <input
-                type="text"
-                required
-                value={annCta}
-                onChange={(e) => setAnnCta(e.target.value)}
-                placeholder="Mulai Sekarang"
-                className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 bg-white"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5">
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Warna Kartu</label>
-                <select
-                  value={annTheme}
-                  onChange={(e) => setAnnTheme(e.target.value)}
-                  className="w-full border border-slate-300 rounded-xl px-3 py-2.5 bg-white"
-                >
-                  <option value="light_blue">Biru Muda</option>
-                  <option value="deep_blue">Biru Tua</option>
-                </select>
-              </div>
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Arahkan Tombol Ke</label>
-                <select
-                  value={annTargetRole}
-                  onChange={(e) => setAnnTargetRole(e.target.value)}
-                  className="w-full border border-slate-300 rounded-xl px-3 py-2.5 bg-white"
-                >
-                  <option value="student">Portal Murid</option>
-                  <option value="parent">Portal Wali</option>
-                  <option value="staff">Ruang Pendidik</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="sm:col-span-2 flex justify-end gap-2 pt-1">
-              {editingAnnId && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditingAnnId(null);
-                    setAnnTitle('');
-                    setAnnSubtitle('');
-                  }}
-                  className="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-600 bg-white"
-                >
-                  Batal Edit
-                </button>
-              )}
-              <button
-                type="submit"
-                disabled={submitting}
-                className="px-5 py-2.5 rounded-xl bg-[#1868DB] hover:bg-blue-700 text-white font-bold shadow-2xs"
-              >
-                {submitting
-                  ? 'Menyimpan...'
-                  : editingAnnId
-                  ? 'Simpan Perubahan Banner'
-                  : 'Terbitkan ke Hero Banner'}
-              </button>
-            </div>
-          </form>
-
-          <div className="space-y-2.5">
-            {announcementsList.length === 0 ? (
-              <p className="text-xs text-slate-400 py-6 text-center">
-                Belum ada pengumuman banner aktif.
-              </p>
-            ) : (
-              announcementsList.map((a) => (
-                <div
-                  key={a.id}
-                  className="p-4 rounded-xl border border-slate-200 flex items-center justify-between gap-3 text-xs hover:bg-slate-50"
-                >
-                  <div className="space-y-0.5">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
-                          a.theme_style === 'deep_blue'
-                            ? 'bg-[#1565C0] text-white'
-                            : 'bg-[#CCE4FF] text-[#0A2540]'
-                        }`}
-                      >
-                        {a.theme_style === 'deep_blue' ? 'Biru Tua' : 'Biru Muda'}
-                      </span>
-                      <p className="font-extrabold text-slate-900">{a.title}</p>
-                    </div>
-                    <p className="text-[11px] text-slate-500">{a.subtitle || '-'}</p>
-                  </div>
-
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingAnnId(a.id);
-                        setAnnTitle(a.title);
-                        setAnnSubtitle(a.subtitle || '');
-                        setAnnCta(a.cta_label || 'Mulai Sekarang');
-                        setAnnTargetRole(a.target_role || 'student');
-                        setAnnTheme(a.theme_style || 'light_blue');
-                        setAnnOrder(a.sort_order || 1);
-                      }}
-                      className="p-1.5 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100"
-                      title="Edit Pengumuman"
-                    >
-                      <Pencil className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteAnnouncement(a.id)}
-                      className="p-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100"
-                      title="Hapus Pengumuman"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-      )}
-
       {/* TAB 4: BANK SOAL & GENERATOR ILUSTRASI/DATA */}
       {activeTab === 'bank_soal' && role !== 'super_admin' && (
         <QuestionBankManager staffSession={staffSession} />
@@ -1863,8 +1872,33 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         </div>
       )}
 
-      {/* MOBILE BOTTOM NAVIGATION BAR UNTUK DASBOR PENDIDIK */}
-      {role !== 'super_admin' && (
+      {/* MOBILE BOTTOM NAVIGATION BAR */}
+      {role === 'super_admin' ? (
+        <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 shadow-[0_-2px_10px_rgba(0,0,0,0.05)]">
+          <div className="grid grid-cols-2 h-16 text-[11px] font-bold">
+            <button
+              type="button"
+              onClick={() => setActiveTab('master')}
+              className={`flex flex-col items-center justify-center gap-1 ${
+                activeTab === 'master' ? 'text-[#1868DB]' : 'text-slate-500'
+              }`}
+            >
+              <Users className="w-4 h-4" />
+              <span>Data Pengawas</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('pengumuman')}
+              className={`flex flex-col items-center justify-center gap-1 ${
+                activeTab === 'pengumuman' ? 'text-[#1868DB]' : 'text-slate-500'
+              }`}
+            >
+              <Megaphone className="w-4 h-4" />
+              <span>Pengumuman</span>
+            </button>
+          </div>
+        </nav>
+      ) : (
         <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 shadow-[0_-2px_10px_rgba(0,0,0,0.05)]">
           <div className="flex items-center justify-around h-16 px-1 text-[10px] font-bold">
             <button
@@ -1899,19 +1933,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
               <CalendarClock className="w-4 h-4" />
               <span>{role === 'teacher' ? 'Token' : 'Jadwal'}</span>
             </button>
-
-            {role === 'supervisor' && (
-              <button
-                type="button"
-                onClick={() => setActiveTab('pengumuman')}
-                className={`flex-1 flex flex-col items-center justify-center gap-1 ${
-                  activeTab === 'pengumuman' ? 'text-[#1868DB]' : 'text-slate-500'
-                }`}
-              >
-                <Megaphone className="w-4 h-4" />
-                <span>Banner</span>
-              </button>
-            )}
 
             <button
               type="button"
