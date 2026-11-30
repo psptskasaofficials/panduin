@@ -42,6 +42,31 @@ const LEVEL_BADGE: Record<string, { label: string; cls: string }> = {
   mahir: { label: 'Mahir', cls: 'bg-blue-100 text-blue-700' },
 };
 
+function getJakartaNowParts(): { dateStr: string; timeStr: string } {
+  const now = new Date();
+  const dateStr = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now);
+  const timeStr = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Jakarta',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  }).format(now);
+  return { dateStr, timeStr };
+}
+
+function clampDateToRange(target: string, minDate?: string, maxDate?: string): string {
+  if (!minDate || !maxDate) return target;
+  if (target < minDate) return minDate;
+  if (target > maxDate) return maxDate;
+  return target;
+}
+
 export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = ({
   staffSession,
 }) => {
@@ -94,6 +119,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [cyclesList, setCyclesList] = useState<any[]>([]);
   const [schedulesList, setSchedulesList] = useState<any[]>([]);
   const [tokensList, setTokensList] = useState<any[]>([]);
+  const [cleanedTokensCount, setCleanedTokensCount] = useState(0);
   const [announcementsList, setAnnouncementsList] = useState<any[]>([]);
 
   const [modalType, setModalType] = useState<
@@ -152,7 +178,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [cycleEnd, setCycleEnd] = useState('');
   const [cycleNotes, setCycleNotes] = useState('');
 
-  const [selectedCycleId, setSelectedCycleId] = useState('');
   const [sessionLabel, setSessionLabel] = useState('Sesi Utama Pemetaan TKA');
   const [examDate, setExamDate] = useState('');
   const [startTime, setStartTime] = useState('07:30');
@@ -189,10 +214,18 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         setCyclesList(cyc);
         setSchedulesList(sch);
         setTokensList(govRes.data.tokens || []);
+        setCleanedTokensCount(Number(govRes.data.cleaned_tokens_count || 0));
 
-        const activeCyc = cyc.find((c: any) => c.status === 'active');
-        if (activeCyc) setSelectedCycleId(activeCyc.id);
-        if (sch.length > 0) setSelectedScheduleId(sch[0].id);
+        const { dateStr: jktToday, timeStr: jktTime } = getJakartaNowParts();
+        const releasable = sch.find(
+          (s: any) =>
+            s.is_active !== false &&
+            s.exam_date === jktToday &&
+            jktTime >= (s.start_time || '00:00:00') &&
+            jktTime <= (s.end_time || '23:59:59')
+        );
+        if (releasable) setSelectedScheduleId(releasable.id);
+        else if (sch.length > 0) setSelectedScheduleId(sch[0].id);
       }
 
       if (annRes.data?.success) {
@@ -208,6 +241,23 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   useEffect(() => {
     fetchAllData();
   }, [staff?.id, role]);
+
+  // Sinkronisasi berkala pada tab Jadwal & Token agar token di luar jadwal otomatis hilang di layar
+  useEffect(() => {
+    if (!staff?.id || activeTab !== 'jadwal_token' || (role !== 'teacher' && role !== 'headmaster')) {
+      return;
+    }
+    const timer = window.setInterval(async () => {
+      const { data } = await supabase.rpc('staff_get_governance_data', { p_staff_id: staff.id });
+      if (data?.success) {
+        setCyclesList(data.cycles || []);
+        setSchedulesList(data.schedules || []);
+        setTokensList(data.tokens || []);
+        setCleanedTokensCount(Number(data.cleaned_tokens_count || 0));
+      }
+    }, 60000);
+    return () => window.clearInterval(timer);
+  }, [staff?.id, role, activeTab]);
 
   const handleCopy = (text: string) => {
     navigator.clipboard.writeText(text);
@@ -707,14 +757,52 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     }
   };
 
+  const openScheduleModal = () => {
+    setFeedback(null);
+    if (!activeCycle) {
+      setFeedback({
+        type: 'err',
+        text: 'Menunggu Pengawas membuka periode siklus aktif terlebih dahulu.',
+      });
+      return;
+    }
+    const { dateStr } = getJakartaNowParts();
+    setExamDate(clampDateToRange(dateStr, activeCycle.start_date, activeCycle.end_date));
+    setSessionLabel('Sesi Utama Pemetaan TKA');
+    setStartTime('07:30');
+    setEndTime('12:00');
+    setModalType('schedule');
+  };
+
   const handleCreateSchedule = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSubmitting(true);
     setFeedback(null);
+    if (!activeCycle) {
+      setFeedback({
+        type: 'err',
+        text: 'Siklus aktif dari Pengawas belum tersedia.',
+      });
+      return;
+    }
+    if (!examDate || examDate < activeCycle.start_date || examDate > activeCycle.end_date) {
+      setFeedback({
+        type: 'err',
+        text: `Tanggal uji sekolah hanya dapat ditentukan dalam rentang tanggal Pengawas (${activeCycle.start_date} s.d. ${activeCycle.end_date}).`,
+      });
+      return;
+    }
+    if (endTime <= startTime) {
+      setFeedback({
+        type: 'err',
+        text: 'Jam selesai ujian harus lebih akhir dari jam mulai.',
+      });
+      return;
+    }
+    setSubmitting(true);
     try {
       const { data, error } = await supabase.rpc('ks_create_exam_schedule', {
         p_ks_id: staff.id,
-        p_cycle_id: selectedCycleId,
+        p_cycle_id: activeCycle.id,
         p_session_label: sessionLabel,
         p_exam_date: examDate,
         p_start_time: startTime,
@@ -733,14 +821,61 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     }
   };
 
-  const handleGenerateToken = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleDeleteSchedule = async (sc: any) => {
+    if (
+      !window.confirm(
+        `Hapus jadwal "${sc.session_label}" (${sc.exam_date})? Seluruh token di bawah jadwal ini juga akan otomatis terhapus.`
+      )
+    ) {
+      return;
+    }
     setSubmitting(true);
     setFeedback(null);
     try {
+      const { data, error } = await supabase.rpc('ks_manage_exam_schedule', {
+        p_ks_id: staff.id,
+        p_schedule_id: sc.id,
+        p_action: 'delete',
+      });
+      if (error) throw error;
+      setFeedback({ type: data?.success ? 'ok' : 'err', text: data?.message || 'Jadwal diperbarui.' });
+      if (data?.success) fetchAllData();
+    } catch (err: any) {
+      setFeedback({ type: 'err', text: err.message || 'Gagal menghapus jadwal.' });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const openTokenModal = () => {
+    setFeedback(null);
+    if (releasableSchedules.length === 0) {
+      setFeedback({
+        type: 'err',
+        text: `Token hanya bisa dirilis tepat pada tanggal & jam jadwal Kepala Sekolah (${todayJakarta} WIB).`,
+      });
+      return;
+    }
+    setSelectedScheduleId(releasableSchedules[0].id);
+    setModalType('token');
+  };
+
+  const handleGenerateToken = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFeedback(null);
+    const chosenSchedule = releasableSchedules.find((s) => s.id === selectedScheduleId);
+    if (!chosenSchedule) {
+      setFeedback({
+        type: 'err',
+        text: `Token hanya bisa dirilis sesuai tanggal dan jam jadwal Kepala Sekolah (${todayJakarta} WIB).`,
+      });
+      return;
+    }
+    setSubmitting(true);
+    try {
       const { data, error } = await supabase.rpc('teacher_generate_exam_token', {
         p_teacher_id: staff.id,
-        p_schedule_id: selectedScheduleId,
+        p_schedule_id: chosenSchedule.id,
         p_token_label: tokenLabel,
         p_mapel_scope: tokenMapelScope,
         p_duration_minutes: tokenDuration,
@@ -808,6 +943,19 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   );
   const unansweredCheckinsCount = checkinsList.filter((c) => !c.teacher_reply).length;
   const activeCycle = cyclesList.find((c) => c.status === 'active');
+  const { dateStr: todayJakarta, timeStr: timeJakarta } = getJakartaNowParts();
+  const isTodayWithinCycle = Boolean(
+    activeCycle && todayJakarta >= activeCycle.start_date && todayJakarta <= activeCycle.end_date
+  );
+  const todaySchedules = schedulesList.filter(
+    (s) => s.is_active !== false && s.exam_date === todayJakarta
+  );
+  const releasableSchedules = todaySchedules.filter((s) => {
+    if (!isTodayWithinCycle) return false;
+    const startT = s.start_time || '00:00:00';
+    const endT = s.end_time || '23:59:59';
+    return timeJakarta >= startT && timeJakarta <= endT;
+  });
 
   return (
     <div className="space-y-5 pb-16 md:pb-0">
@@ -1679,14 +1827,14 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                   </h3>
                   <p className="text-xs text-slate-500">
                     {activeCycle
-                      ? `Siklus Aktif Pengawas: ${activeCycle.cycle_name} (${activeCycle.start_date} s.d. ${activeCycle.end_date})`
+                      ? `Rentang Tanggal Pengawas (${activeCycle.cycle_name}): ${activeCycle.start_date} s.d. ${activeCycle.end_date}`
                       : 'Menunggu Pengawas membuka periode siklus aktif'}
                   </p>
                 </div>
                 <button
                   type="button"
                   disabled={!activeCycle}
-                  onClick={() => setModalType('schedule')}
+                  onClick={openScheduleModal}
                   className="inline-flex items-center gap-1.5 bg-[#1868DB] hover:bg-blue-700 disabled:bg-slate-300 text-white font-bold text-xs px-4 py-2.5 rounded-xl"
                 >
                   <Plus className="w-4 h-4" />
@@ -1700,22 +1848,50 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                     Belum ada jadwal uji sekolah yang ditetapkan pada siklus ini.
                   </p>
                 ) : (
-                  schedulesList.map((sc) => (
-                    <div
-                      key={sc.id}
-                      className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2 text-xs"
-                    >
-                      <div>
-                        <p className="font-bold text-slate-900">{sc.session_label}</p>
-                        <p className="text-slate-600">
-                          Tanggal: <strong>{sc.exam_date}</strong> • Pukul {sc.start_time} – {sc.end_time} WIB
-                        </p>
+                  schedulesList.map((sc) => {
+                    const isOutOfCycle =
+                      activeCycle &&
+                      (sc.exam_date < activeCycle.start_date || sc.exam_date > activeCycle.end_date);
+                    const isTodaySched = sc.exam_date === todayJakarta;
+                    return (
+                      <div
+                        key={sc.id}
+                        className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2 text-xs"
+                      >
+                        <div>
+                          <p className="font-bold text-slate-900">{sc.session_label}</p>
+                          <p className="text-slate-600">
+                            Tanggal: <strong>{sc.exam_date}</strong> • Pukul {sc.start_time} – {sc.end_time} WIB
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`px-2.5 py-1 rounded-full font-bold text-[10px] ${
+                              isOutOfCycle
+                                ? 'bg-amber-100 text-amber-800'
+                                : isTodaySched
+                                ? 'bg-emerald-100 text-emerald-700'
+                                : 'bg-blue-100 text-blue-800'
+                            }`}
+                          >
+                            {isOutOfCycle
+                              ? 'Di Luar Rentang Siklus'
+                              : isTodaySched
+                              ? 'Aktif Hari Ini'
+                              : 'Terjadwal'}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteSchedule(sc)}
+                            className="p-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100"
+                            title="Hapus Jadwal Sekolah"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </div>
-                      <span className="px-2.5 py-1 rounded-full bg-blue-100 text-blue-800 font-bold text-[10px]">
-                        Terjadwal
-                      </span>
-                    </div>
-                  ))
+                    );
+                  })
                 )}
               </div>
             </>
@@ -1729,13 +1905,13 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                     Token Ujian Resmi Kelas (Kuota {tokensList.length} / 3 per Siklus)
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Token berbatas masa aktif sesuai jadwal Kepala Sekolah / Guru, hanya dapat digunakan 1 kali per murid per mata uji dalam periode jadwal aktif, dan menghasilkan 30 soal berbeda yang setara per murid
+                    Token hanya dapat dirilis tepat pada tanggal &amp; jam jadwal Kepala Sekolah ({todayJakarta} WIB), otomatis terhapus saat berada di luar jadwal Kepala Sekolah, hanya berlaku 1 kali per murid per mata uji, dan menghasilkan 30 soal berbeda yang setara.
                   </p>
                 </div>
                 <button
                   type="button"
-                  disabled={schedulesList.length === 0 || tokensList.length >= 3}
-                  onClick={() => setModalType('token')}
+                  disabled={releasableSchedules.length === 0 || tokensList.length >= 3}
+                  onClick={openTokenModal}
                   className="inline-flex items-center gap-1.5 bg-[#1868DB] hover:bg-blue-700 disabled:bg-slate-300 text-white font-bold text-xs px-4 py-2.5 rounded-xl"
                 >
                   <KeyRound className="w-4 h-4" />
@@ -1743,11 +1919,33 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                 </button>
               </div>
 
-              {schedulesList.length === 0 && (
+              {cleanedTokensCount > 0 && (
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700">
+                  <strong>{cleanedTokensCount} token</strong> di luar jadwal Kepala Sekolah telah dihapus otomatis dari sistem.
+                </div>
+              )}
+
+              {schedulesList.length === 0 ? (
                 <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
                   Kepala Sekolah belum menetapkan jadwal uji aktif pada siklus berjalan.
                 </div>
-              )}
+              ) : releasableSchedules.length === 0 ? (
+                <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 space-y-1">
+                  <p className="font-bold">
+                    Rilis token belum dapat dilakukan pada tanggal/jam saat ini ({todayJakarta} • {timeJakarta.slice(0, 5)} WIB).
+                  </p>
+                  <p>
+                    {todaySchedules.length > 0
+                      ? `Jadwal sekolah hari ini (${todaySchedules
+                          .map((s) => `${s.start_time?.slice(0, 5)}–${s.end_time?.slice(0, 5)} WIB`)
+                          .join(', ')}) belum dimulai atau sudah berakhir.`
+                      : `Jadwal sekolah yang ditetapkan Kepala Sekolah: ${schedulesList
+                          .slice(0, 3)
+                          .map((s) => `${s.exam_date} (${s.start_time?.slice(0, 5)}–${s.end_time?.slice(0, 5)} WIB)`)
+                          .join(', ')}. Tombol rilis token otomatis aktif tepat pada tanggal & jam jadwal tersebut.`}
+                  </p>
+                </div>
+              ) : null}
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 {tokensList.map((tk) => (
@@ -2464,6 +2662,14 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
 
             {modalType === 'schedule' && (
               <form onSubmit={handleCreateSchedule} className="p-5 space-y-3 text-xs">
+                <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-[11px]">
+                  <p className="font-bold">Batas Rentang Tanggal dari Pengawas:</p>
+                  <p>
+                    {activeCycle
+                      ? `${activeCycle.cycle_name}: ${activeCycle.start_date} s.d. ${activeCycle.end_date}`
+                      : 'Belum ada siklus aktif'}
+                  </p>
+                </div>
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Nama Sesi Jadwal *</label>
                   <input
@@ -2476,7 +2682,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                 </div>
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">
-                    Tanggal Uji (Dalam Siklus Pengawas) *
+                    Tanggal Uji (Hanya dalam rentang Pengawas) *
                   </label>
                   <input
                     type="date"
@@ -2520,8 +2726,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                   </button>
                   <button
                     type="submit"
-                    disabled={submitting}
-                    className="px-4 py-2 rounded-xl bg-[#1868DB] text-white font-bold"
+                    disabled={submitting || !activeCycle}
+                    className="px-4 py-2 rounded-xl bg-[#1868DB] disabled:bg-slate-300 text-white font-bold"
                   >
                     {submitting ? 'Menyimpan...' : 'Simpan Jadwal'}
                   </button>
@@ -2531,16 +2737,24 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
 
             {modalType === 'token' && (
               <form onSubmit={handleGenerateToken} className="p-5 space-y-3 text-xs">
+                <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-[11px]">
+                  <p className="font-bold">Aturan Rilis &amp; Penghapusan Token Otomatis:</p>
+                  <p>
+                    Token hanya dapat diterbitkan sesuai jadwal Kepala Sekolah hari ini ({todayJakarta} WIB) dan akan otomatis terhapus ketika waktu/tanggal melewati jadwal tersebut.
+                  </p>
+                </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Jadwal Uji Sekolah *</label>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Jadwal Uji Sekolah Aktif Hari Ini *
+                  </label>
                   <select
                     value={selectedScheduleId}
                     onChange={(e) => setSelectedScheduleId(e.target.value)}
                     className="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white"
                   >
-                    {schedulesList.map((s) => (
+                    {releasableSchedules.map((s) => (
                       <option key={s.id} value={s.id}>
-                        {s.session_label} ({s.exam_date})
+                        {s.session_label} ({s.exam_date} • {s.start_time?.slice(0, 5)}–{s.end_time?.slice(0, 5)} WIB)
                       </option>
                     ))}
                   </select>
