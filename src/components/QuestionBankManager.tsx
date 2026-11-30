@@ -616,11 +616,17 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
                     {/* PRATINJAU LANGSUNG DATA/GRAFIK */}
                     <div className="pt-1">
                       <span className="text-[10px] font-bold uppercase text-slate-400">Pratinjau Tampilan Murid:</span>
-                      <StimulusRenderer type={stimulusType} data={buildStimulusPayload()} />
+                      <StimulusRenderer
+                        type={
+                          stimulusType === 'chart'
+                            ? 'chart_json'
+                            : stimulusType === 'table'
+                            ? 'tabel_json'
+                            : 'teks'
+                        }
+                        data={buildStimulusPayload()}
+                      />
                     </div>
-                  </>
-                )}
-              </div>
 
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Pertanyaan Soal *</label>
