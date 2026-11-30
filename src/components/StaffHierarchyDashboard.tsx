@@ -18,7 +18,8 @@ import {
   Lock,
   Unlock,
   Plus,
-  BookOpen
+  BookOpen,
+  BarChart3
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { QuestionBankManager } from './QuestionBankManager';
@@ -47,7 +48,9 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
-  const [activeTab, setActiveTab] = useState<'master' | 'monitoring' | 'jadwal_token' | 'bank_soal' | 'kelompok' | 'checkin'>('master');
+  const [activeTab, setActiveTab] = useState<
+    'master' | 'monitoring' | 'jadwal_token' | 'bank_soal' | 'kelompok' | 'checkin'
+  >('master');
   const [groupMapel, setGroupMapel] = useState<'bindo' | 'mtk'>('bindo');
 
   const [supervisorsList, setSupervisorsList] = useState<any[]>([]);
@@ -755,6 +758,19 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
 
           <button
             type="button"
+            onClick={() => setActiveTab('monitoring')}
+            className={`flex-1 min-w-[150px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
+              activeTab === 'monitoring'
+                ? 'bg-[#1D63DC] text-white shadow-2xs'
+                : 'text-slate-600 hover:bg-slate-50'
+            }`}
+          >
+            <BarChart3 className="w-4 h-4" />
+            <span>Monitoring &amp; Laporan</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setActiveTab('jadwal_token')}
             className={`flex-1 min-w-[150px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
               activeTab === 'jadwal_token'
@@ -809,17 +825,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                     : 'text-slate-600 hover:bg-slate-50'
                 }`}
               >
-                <button
-  type="button"
-  onClick={() => setActiveTab('monitoring')}
-  className={`flex-1 min-w-[150px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
-    activeTab === 'monitoring'
-      ? 'bg-[#1D63DC] text-white shadow-2xs'
-      : 'text-slate-600 hover:bg-slate-50'
-  }`}
->
-  <span>Monitoring &amp; Laporan</span>
-</button>
                 <MessageSquareHeart className="w-4 h-4" />
                 <span>Check-In Wali</span>
                 {unansweredCheckinsCount > 0 && (
@@ -1187,7 +1192,12 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         </div>
       )}
 
-      {/* TAB 2: TATA KELOLA SIKLUS, JADWAL, & TOKEN RESMI */}
+      {/* TAB 2: MONITORING CHART & LAPORAN DIAGNOSTIK PER MURID */}
+      {activeTab === 'monitoring' && role !== 'super_admin' && (
+        <MonitoringAnalyticsView staffSession={staffSession} />
+      )}
+
+      {/* TAB 3: TATA KELOLA SIKLUS, JADWAL, & TOKEN RESMI */}
       {activeTab === 'jadwal_token' && (
         <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
           {role === 'supervisor' && (
@@ -1406,12 +1416,12 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         </div>
       )}
 
-      {/* TAB 3: BANK SOAL & GENERATOR ILUSTRASI/DATA */}
+      {/* TAB 4: BANK SOAL & GENERATOR ILUSTRASI/DATA */}
       {activeTab === 'bank_soal' && role !== 'super_admin' && (
         <QuestionBankManager staffSession={staffSession} />
       )}
 
-      {/* TAB 4: 3 KELOMPOK BELAJAR ADAPTIF */}
+      {/* TAB 5: 3 KELOMPOK BELAJAR ADAPTIF */}
       {activeTab === 'kelompok' && (role === 'teacher' || role === 'headmaster') && (
         <div className="space-y-4">
           <div className="bg-white rounded-2xl p-4 border border-slate-200 flex flex-wrap items-center justify-between gap-3">
@@ -1516,7 +1526,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         </div>
       )}
 
-      {/* TAB 5: BUKU PENGHUBUNG / CHECK-IN ORANG TUA */}
+      {/* TAB 6: BUKU PENGHUBUNG / CHECK-IN ORANG TUA */}
       {activeTab === 'checkin' && (role === 'teacher' || role === 'headmaster') && (
         <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
           <div>
