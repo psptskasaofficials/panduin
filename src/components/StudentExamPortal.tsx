@@ -2,12 +2,10 @@ import React, { useState, useEffect } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
-  CheckCircle2,
   ShieldAlert,
   BookOpen,
   Award,
-  Send,
-  X
+  Send
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
@@ -128,7 +126,6 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
 
-  // Simpan jawaban semua nomor berdasarkan question.id
   const [answersMap, setAnswersMap] = useState<Record<string, any>>({});
   const [resultSummary, setResultSummary] = useState<{
     finalLevel: string;
@@ -185,7 +182,6 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
     return false;
   };
 
-  // Perhitungan 5 Level Kesiapan dengan Mastery Gate Berjenjang
   const computeMasteryLevel = (auditList: any[]): string => {
     const byLevel: Record<string, { total: number; correct: number }> = {
       intervensi: { total: 0, correct: 0 },
@@ -314,7 +310,6 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
     );
   }
 
-  // TAMPILAN RINGKASAN SETELAH SELESAI & TOKEN TERKUNCI
   if (resultSummary) {
     return (
       <div className="bg-white rounded-2xl p-6 border border-emerald-200 shadow-2xs max-w-xl mx-auto text-center space-y-4">
@@ -365,7 +360,6 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
 
   return (
     <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-5">
-      {/* Navigasi Nomor Soal (Semua Butir Terload) */}
       <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
         <div className="flex items-center gap-2 text-xs">
           <BookOpen className="w-4 h-4 text-[#1D63DC]" />
@@ -401,7 +395,6 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
         </div>
       </div>
 
-      {/* Stimulus Teks Bacaan / Tabel / Grafik */}
       {currentQ.stimulus_type && currentQ.stimulus_type !== 'none' && (
         <ExamStimulusViewer
           type={currentQ.stimulus_type}
@@ -409,7 +402,6 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
         />
       )}
 
-      {/* Pertanyaan Soal */}
       <div className="space-y-3">
         <p className="text-sm sm:text-base font-bold text-slate-900 leading-relaxed">
           {currentQ.question_text}
@@ -493,7 +485,6 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
         </div>
       </div>
 
-      {/* Tombol Navigasi Bawah & Kumpulkan */}
       <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
