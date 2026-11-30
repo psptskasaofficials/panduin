@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { QuestionBankManager } from './QuestionBankManager';
+import { MonitoringAnalyticsView } from './MonitoringAnalyticsView';
 
 interface StaffHierarchyDashboardProps {
   staffSession: any;
@@ -46,7 +47,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
-  const [activeTab, setActiveTab] = useState<'master' | 'jadwal_token' | 'bank_soal' | 'kelompok' | 'checkin'>('master');
+  const [activeTab, setActiveTab] = useState<'master' | 'monitoring' | 'jadwal_token' | 'bank_soal' | 'kelompok' | 'checkin'>('master');
   const [groupMapel, setGroupMapel] = useState<'bindo' | 'mtk'>('bindo');
 
   const [supervisorsList, setSupervisorsList] = useState<any[]>([]);
@@ -808,6 +809,17 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                     : 'text-slate-600 hover:bg-slate-50'
                 }`}
               >
+                <button
+  type="button"
+  onClick={() => setActiveTab('monitoring')}
+  className={`flex-1 min-w-[150px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
+    activeTab === 'monitoring'
+      ? 'bg-[#1D63DC] text-white shadow-2xs'
+      : 'text-slate-600 hover:bg-slate-50'
+  }`}
+>
+  <span>Monitoring &amp; Laporan</span>
+</button>
                 <MessageSquareHeart className="w-4 h-4" />
                 <span>Check-In Wali</span>
                 {unansweredCheckinsCount > 0 && (
