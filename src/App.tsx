@@ -124,7 +124,7 @@ export function App() {
         setAnnouncements([
           {
             id: 'default-1',
-            title: 'Pemetaan Kesiapan TKA 2026 Telah Dimuka!',
+            title: 'Pemetaan Kesiapan TKA 2026 Telah Dimulai!',
             subtitle: 'Ikuti asesmen diagnostik bertoken atau latihan drill mandiri sesuai levelmu.',
             cta_label: 'Mulai Sekarang',
             target_role: 'student',
@@ -141,7 +141,24 @@ export function App() {
         ]);
       }
     } catch {
-      // fallback diam jika tabel belum dibuat
+      setAnnouncements([
+        {
+          id: 'default-1',
+          title: 'Pemetaan Kesiapan TKA 2026 Telah Dimulai!',
+          subtitle: 'Ikuti asesmen diagnostik bertoken atau latihan drill mandiri sesuai levelmu.',
+          cta_label: 'Mulai Sekarang',
+          target_role: 'student',
+          theme_style: 'light_blue',
+        },
+        {
+          id: 'default-2',
+          title: 'Sinergi Pendampingan Belajar Terpadu Kab. Pacitan',
+          subtitle: 'Dasbor Pengawas, Kepala Sekolah, Guru, dan Buku Penghubung Orang Tua.',
+          cta_label: 'Cek selengkapnya',
+          target_role: 'staff',
+          theme_style: 'deep_blue',
+        },
+      ]);
     }
   };
 
@@ -286,7 +303,7 @@ export function App() {
   };
 
   // =========================================================================
-  // HANDLER LOGIN ORANG TUA / WALI
+  // HANDLER LOGIN ORANG TUA / WALI (VIA RPC AMAN RLS)
   // =========================================================================
   const handleParentLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -294,19 +311,20 @@ export function App() {
     setErrorMsg(null);
     try {
       const cleanCode = parentCodeInput.trim().toUpperCase();
-      const { data, error } = await supabase
-        .from('students')
-        .select('*, schools(nama_sekolah, npsn, jenjang)')
-        .eq('parent_access_code', cleanCode)
-        .maybeSingle();
+      const { data, error } = await supabase.rpc('parent_login_with_code', {
+        p_access_code: cleanCode,
+      });
 
       if (error) throw error;
-      if (!data) {
-        setErrorMsg('Kode Akses Wali tidak ditemukan. Periksa kembali kartu akses dari Guru.');
+      if (!data?.success) {
+        setErrorMsg(data?.message || 'Kode Akses Wali tidak ditemukan. Periksa kembali kartu akses dari Guru.');
         return;
       }
 
-      setParentSession(data);
+      setParentSession({
+        ...data.student,
+        schools: data.schools,
+      });
       setLoginModalOpen(false);
     } catch (err: any) {
       setErrorMsg(err.message || 'Gagal masuk ke portal orang tua.');
@@ -316,30 +334,27 @@ export function App() {
   };
 
   // =========================================================================
-  // HANDLER LOGIN STAF (ADMIN, PENGAWAS, KEPALA SEKOLAH, GURU)
+  // HANDLER LOGIN STAF / PENDIDIK (VIA RPC AMAN RLS)
   // =========================================================================
   const handleStaffLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setErrorMsg(null);
     try {
-      const { data, error } = await supabase
-        .from('staff_accounts')
-        .select('*, schools(*)')
-        .eq('login_id', staffLoginId.trim())
-        .eq('pin_code', staffPin.trim())
-        .eq('is_active', true)
-        .maybeSingle();
+      const { data, error } = await supabase.rpc('staff_login_with_pin', {
+        p_login_id: staffLoginId.trim(),
+        p_pin: staffPin.trim(),
+      });
 
       if (error) throw error;
-      if (!data) {
-        setErrorMsg('ID Login (NIP / NPSN / NUPTK) atau PIN salah.');
+      if (!data?.success) {
+        setErrorMsg(data?.message || 'ID Login (NIP / NPSN / NUPTK) atau PIN salah.');
         return;
       }
 
       setStaffSession({
-        staff: data,
-        school: data.schools || null,
+        staff: data.staff,
+        school: data.school || null,
       });
       setLoginModalOpen(false);
     } catch (err: any) {
@@ -378,7 +393,6 @@ export function App() {
     ? `ID: ${staffSession.staff.login_id}`
     : 'Masuk untuk mengakses layanan';
 
-  // Daftar Layanan Bergaya Ruang GTK
   const servicesList = [
     {
       id: 'tes-tka',
@@ -419,7 +433,6 @@ export function App() {
       s.desc.toLowerCase().includes(serviceSearch.toLowerCase())
   );
 
-  // Slide Hero Banner (2 kartu berdampingan pada desktop, 1 kartu geser pada mobile)
   const visibleSlides =
     announcements.length <= 2
       ? announcements
@@ -457,7 +470,6 @@ export function App() {
             </div>
           </div>
 
-          {/* Navigasi Desktop Pojok Kanan Atas + Dropdown Profil */}
           <div className="flex items-center gap-4 text-xs font-bold">
             <button
               type="button"
@@ -480,7 +492,6 @@ export function App() {
               <span>Pemberitahuan</span>
             </button>
 
-            {/* Menu Profil / Masuk Dropdown (Mirip Tangkapan Layar Ruang GTK) */}
             <div className="relative">
               <button
                 type="button"
@@ -584,7 +595,6 @@ export function App() {
                 </button>
               </div>
 
-              {/* Tombol Masuk Cepat Desktop (Pada Mobile Pindah ke Bottom Bar) */}
               <div className="hidden md:flex items-center gap-2">
                 <button
                   type="button"
@@ -611,7 +621,6 @@ export function App() {
       {/* =================================================================== */}
       {!isAuthenticated && (
         <section className="relative">
-          {/* Latar belakang biru atas separuh tinggi kartu seperti Ruang GTK */}
           <div className="bg-[#1868DB] h-36 sm:h-44 w-full absolute top-0 left-0 z-0" />
 
           <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-2 pb-4 relative z-10">
@@ -704,7 +713,6 @@ export function App() {
               )}
             </div>
 
-            {/* Indikator Titik Carousel */}
             {announcements.length > 1 && (
               <div className="flex items-center justify-center gap-1.5 mt-3">
                 {announcements.map((_, i) => (
@@ -730,7 +738,6 @@ export function App() {
       {/* KONTEN UTAMA                                                        */}
       {/* =================================================================== */}
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-4 sm:py-6">
-        {/* DAFTAR LAYANAN YANG TERSEDIA (BERANDA) */}
         {!isAuthenticated && (
           <div className="space-y-4">
             <h2 className="font-extrabold text-base sm:text-lg text-slate-900">
@@ -783,7 +790,6 @@ export function App() {
         {/* ================================================================= */}
         {studentData && (
           <div className="space-y-5">
-            {/* 1. KARTU PROFIL MURID */}
             <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-start gap-3.5">
                 <div className="w-12 h-12 rounded-2xl bg-blue-50 text-[#1868DB] flex items-center justify-center shrink-0">
@@ -824,7 +830,6 @@ export function App() {
               </button>
             </div>
 
-            {/* 2. REKAM PENCAPAIAN MURID */}
             <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
               <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
                 <h3 className="font-extrabold text-sm text-slate-900 flex items-center gap-2">
@@ -921,7 +926,6 @@ export function App() {
               )}
             </div>
 
-            {/* 3. MENU UTAMA MURID: MENU TES vs MENU DRILL (DESKTOP) */}
             {!activeOfficialExam && (
               <div className="hidden md:grid bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs grid-cols-2 gap-1.5">
                 <button
@@ -958,7 +962,6 @@ export function App() {
               </div>
             )}
 
-            {/* KONTEN MENU TES */}
             {studentMenu === 'tes' && (
               <>
                 {!activeOfficialExam ? (
@@ -1062,7 +1065,6 @@ export function App() {
               </>
             )}
 
-            {/* KONTEN MENU DRILL */}
             {studentMenu === 'drill' && (
               <div className="space-y-3">
                 <MicroDrillPortal student={studentData.student} />
@@ -1203,7 +1205,6 @@ export function App() {
             </div>
 
             <div className="p-5 sm:p-6 space-y-4">
-              {/* Pemilih Peran */}
               <div className="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-2xl text-xs font-bold">
                 <button
                   type="button"
