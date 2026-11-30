@@ -15,7 +15,11 @@ import {
   Award,
   Star,
   History,
-  UserCheck
+  UserCheck,
+  Compass,
+  Layers,
+  BarChart3,
+  ChevronRight
 } from 'lucide-react';
 import { supabase } from './lib/supabase';
 import { PanduLogo } from './components/PanduLogo';
@@ -300,19 +304,22 @@ export function App() {
   const isAuthenticated = Boolean(studentData || parentSession || staffSession);
 
   return (
-    <div className="min-h-screen bg-[#F4F6FA] text-slate-900 flex flex-col">
-      {/* HEADER UTAMA ALA RUANG GTK */}
-      <header className="bg-white border-b border-slate-200 sticky top-0 z-40">
-        <div className="max-w-6xl mx-auto px-4 py-3.5 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
+    <div className="min-h-screen bg-[#F4F7FB] text-slate-900 flex flex-col font-sans">
+      {/* =================================================================== */}
+      {/* TOP NAVIGATION BAR ALA RUANG GTK KEMENDIKDASMEN                     */}
+      {/* =================================================================== */}
+      <header className="bg-white border-b border-slate-200/90 sticky top-0 z-40 shadow-2xs">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
             <PanduLogo />
+            <div className="h-7 w-px bg-slate-200 hidden sm:block" />
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="font-extrabold text-base sm:text-lg tracking-tight text-slate-900">
+                <span className="font-extrabold text-base sm:text-lg tracking-tight text-[#0F2A56]">
                   PANDU TKA
-                </h1>
-                <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-blue-50 text-[#1D63DC]">
-                  Kab. Pacitan
+                </span>
+                <span className="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-blue-50 text-[#1D63DC] border border-blue-100">
+                  Ruang Layanan Pacitan
                 </span>
               </div>
               <p className="text-[11px] text-slate-500 hidden sm:block">
@@ -321,198 +328,359 @@ export function App() {
             </div>
           </div>
 
-          {isAuthenticated && (
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 text-xs font-bold text-slate-700 transition"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              <span>Keluar</span>
-            </button>
-          )}
+          <div className="flex items-center gap-3">
+            {!isAuthenticated ? (
+              <span className="hidden md:inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 bg-slate-100 px-3 py-1.5 rounded-full">
+                <Compass className="w-3.5 h-3.5 text-[#1D63DC]" />
+                <span>Ekosistem Asesmen Diagnostik</span>
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-slate-200 bg-white hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 text-xs font-bold text-slate-700 shadow-2xs transition"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Keluar Sesi</span>
+              </button>
+            )}
+          </div>
         </div>
       </header>
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-6">
+      {/* =================================================================== */}
+      {/* HERO BANNER RUANG GTK (TAMPIL DI HALAMAN LANDING / LOGIN)           */}
+      {/* =================================================================== */}
+      {!isAuthenticated && (
+        <section className="bg-gradient-to-br from-[#1D63DC] via-[#1552B8] to-[#0D3B8E] text-white relative overflow-hidden">
+          {/* Aksen Dekoratif Geometris Halus khas Ruang GTK */}
+          <div className="absolute -right-16 -top-16 w-72 h-72 rounded-full bg-white/5 pointer-events-none" />
+          <div className="absolute right-24 -bottom-20 w-56 h-56 rounded-full bg-sky-400/10 pointer-events-none" />
+
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-9 sm:py-11 relative z-10">
+            <div className="max-w-2xl space-y-2.5">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur-2xs text-[11px] font-bold tracking-wide text-blue-50">
+                <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                <span>Terintegrasi Pembelajaran Terdiferensiasi &amp; Buku Penghubung Wali</span>
+              </div>
+              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight leading-snug">
+                Selamat Datang di Portal PANDU TKA
+              </h1>
+              <p className="text-xs sm:text-sm text-blue-100 leading-relaxed">
+                Platform pemetaan kesiapan belajar Literasi &amp; Numerasi berjenjang yang menghubungkan
+                Murid, Orang Tua, Guru, Kepala Sekolah, dan Pengawas dalam satu ekosistem pendampingan terpadu.
+              </p>
+            </div>
+          </div>
+        </section>
+      )}
+
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
         {/* ================================================================= */}
-        {/* HALAMAN LOGIN BERJENJANG                                          */}
+        {/* HALAMAN LANDING & LOGIN BERGAYA RUANG GTK                         */}
         {/* ================================================================= */}
         {!isAuthenticated && (
-          <div className="max-w-md mx-auto mt-4 space-y-5">
-            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-xs space-y-5">
-              <div className="text-center space-y-1">
-                <h2 className="font-extrabold text-lg text-slate-900">
-                  Masuk ke Layanan PANDU TKA
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Pilih peran Anda untuk melanjutkan pemetaan atau pendampingan belajar
-                </p>
-              </div>
-
-              <div className="grid grid-cols-3 gap-1.5 bg-slate-100 p-1.5 rounded-2xl text-xs font-bold">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setLoginTab('student');
-                    setErrorMsg(null);
-                  }}
-                  className={`py-2.5 px-2 rounded-xl flex items-center justify-center gap-1.5 transition ${
+          <div className="-mt-10 sm:-mt-12 relative z-20 space-y-8">
+            {/* 3 KARTU PEMILIH PORTAL LAYANAN (GRID KARTU RUANG GTK) */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <button
+                type="button"
+                onClick={() => {
+                  setLoginTab('student');
+                  setErrorMsg(null);
+                }}
+                className={`text-left p-5 rounded-2xl border transition-all flex items-start gap-4 ${
+                  loginTab === 'student'
+                    ? 'bg-white border-[#1D63DC] ring-4 ring-blue-500/15 shadow-md'
+                    : 'bg-white/95 border-slate-200 hover:border-blue-300 shadow-xs'
+                }`}
+              >
+                <div
+                  className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 transition ${
                     loginTab === 'student'
-                      ? 'bg-white text-[#1D63DC] shadow-2xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-[#1D63DC] text-white'
+                      : 'bg-blue-50 text-[#1D63DC]'
                   }`}
                 >
-                  <GraduationCap className="w-4 h-4" />
-                  <span>Murid</span>
-                </button>
+                  <GraduationCap className="w-6 h-6" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-extrabold text-sm text-slate-900">Portal Murid</span>
+                    <ChevronRight
+                      className={`w-4 h-4 shrink-0 ${
+                        loginTab === 'student' ? 'text-[#1D63DC]' : 'text-slate-400'
+                      }`}
+                    />
+                  </div>
+                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                    Masuk dengan NISN untuk melihat profil capaian, Tes Resmi bertoken, &amp; Latihan Drill.
+                  </p>
+                </div>
+              </button>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setLoginTab('parent');
-                    setErrorMsg(null);
-                  }}
-                  className={`py-2.5 px-2 rounded-xl flex items-center justify-center gap-1.5 transition ${
+              <button
+                type="button"
+                onClick={() => {
+                  setLoginTab('parent');
+                  setErrorMsg(null);
+                }}
+                className={`text-left p-5 rounded-2xl border transition-all flex items-start gap-4 ${
+                  loginTab === 'parent'
+                    ? 'bg-white border-[#1D63DC] ring-4 ring-blue-500/15 shadow-md'
+                    : 'bg-white/95 border-slate-200 hover:border-blue-300 shadow-xs'
+                }`}
+              >
+                <div
+                  className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 transition ${
                     loginTab === 'parent'
-                      ? 'bg-white text-[#1D63DC] shadow-2xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-[#1D63DC] text-white'
+                      : 'bg-emerald-50 text-emerald-700'
                   }`}
                 >
-                  <Users className="w-4 h-4" />
-                  <span>Orang Tua</span>
-                </button>
+                  <Users className="w-6 h-6" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-extrabold text-sm text-slate-900">Portal Orang Tua</span>
+                    <ChevronRight
+                      className={`w-4 h-4 shrink-0 ${
+                        loginTab === 'parent' ? 'text-[#1D63DC]' : 'text-slate-400'
+                      }`}
+                    />
+                  </div>
+                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                    Pantau perkembangan anak &amp; kirim laporan pendampingan belajar 10 menit di rumah.
+                  </p>
+                </div>
+              </button>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setLoginTab('staff');
-                    setErrorMsg(null);
-                  }}
-                  className={`py-2.5 px-2 rounded-xl flex items-center justify-center gap-1.5 transition ${
+              <button
+                type="button"
+                onClick={() => {
+                  setLoginTab('staff');
+                  setErrorMsg(null);
+                }}
+                className={`text-left p-5 rounded-2xl border transition-all flex items-start gap-4 ${
+                  loginTab === 'staff'
+                    ? 'bg-white border-[#1D63DC] ring-4 ring-blue-500/15 shadow-md'
+                    : 'bg-white/95 border-slate-200 hover:border-blue-300 shadow-xs'
+                }`}
+              >
+                <div
+                  className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 transition ${
                     loginTab === 'staff'
-                      ? 'bg-white text-[#1D63DC] shadow-2xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-[#1D63DC] text-white'
+                      : 'bg-indigo-50 text-indigo-700'
                   }`}
                 >
-                  <ShieldCheck className="w-4 h-4" />
-                  <span>Pendidik</span>
-                </button>
+                  <ShieldCheck className="w-6 h-6" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-extrabold text-sm text-slate-900">Ruang Pendidik</span>
+                    <ChevronRight
+                      className={`w-4 h-4 shrink-0 ${
+                        loginTab === 'staff' ? 'text-[#1D63DC]' : 'text-slate-400'
+                      }`}
+                    />
+                  </div>
+                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                    Dasbor terpadu Pengawas, Kepala Sekolah, &amp; Guru (Bank Soal, Token, &amp; Monitoring).
+                  </p>
+                </div>
+              </button>
+            </div>
+
+            {/* KOTAK FORMULIR MASUK & RINGKASAN EKOSISTEM */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              {/* Form Login Aktif */}
+              <div className="lg:col-span-5 bg-white rounded-3xl p-6 sm:p-7 border border-slate-200/90 shadow-xs space-y-5">
+                <div className="space-y-1 border-b border-slate-100 pb-4">
+                  <span className="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-blue-50 text-[#1D63DC]">
+                    {loginTab === 'student'
+                      ? 'Autentikasi Peserta Didik'
+                      : loginTab === 'parent'
+                      ? 'Akses Wali Murid'
+                      : 'Autentikasi GTK & Pengawas'}
+                  </span>
+                  <h2 className="font-extrabold text-lg text-slate-900">
+                    {loginTab === 'student' && 'Masuk ke Portal Murid'}
+                    {loginTab === 'parent' && 'Masuk ke Portal Orang Tua'}
+                    {loginTab === 'staff' && 'Masuk ke Ruang Pendidik'}
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    {loginTab === 'student' &&
+                      'Gunakan 10 digit NISN Anda. Password bawaan sama dengan NISN.'}
+                    {loginTab === 'parent' &&
+                      'Masukkan Kode Akses Wali yang tercantum pada kartu penghubung dari Guru.'}
+                    {loginTab === 'staff' &&
+                      'Gunakan NIP (Pengawas), NPSN (Kepala Sekolah), atau NUPTK (Guru).'}
+                  </p>
+                </div>
+
+                {errorMsg && (
+                  <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-start gap-2">
+                    <ShieldAlert className="w-4 h-4 shrink-0 text-rose-600 mt-0.5" />
+                    <span>{errorMsg}</span>
+                  </div>
+                )}
+
+                {/* FORM LOGIN MURID: NISN + PASSWORD DEFAULT NISN */}
+                {loginTab === 'student' && (
+                  <form onSubmit={handleStudentLogin} className="space-y-4 text-xs">
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1.5">
+                        Nomor Induk Siswa Nasional (NISN) *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={nisnInput}
+                        onChange={(e) => setNisnInput(e.target.value)}
+                        placeholder="Contoh: 0141234561"
+                        className="w-full border border-slate-300 rounded-xl px-3.5 py-3 font-mono text-sm bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#1D63DC]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1.5">
+                        Password Murid *
+                      </label>
+                      <input
+                        type="password"
+                        required
+                        value={studentPassInput}
+                        onChange={(e) => setStudentPassInput(e.target.value)}
+                        placeholder="Password default adalah NISN Anda"
+                        className="w-full border border-slate-300 rounded-xl px-3.5 py-3 font-mono text-sm bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#1D63DC]"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={loading}
+                      className="w-full py-3.5 rounded-xl bg-[#1D63DC] hover:bg-blue-700 text-white font-bold text-sm shadow-xs flex items-center justify-center gap-2 transition"
+                    >
+                      <span>{loading ? 'Memeriksa Akun Murid...' : 'Masuk Portal Murid'}</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                  </form>
+                )}
+
+                {/* FORM LOGIN ORANG TUA */}
+                {loginTab === 'parent' && (
+                  <form onSubmit={handleParentLogin} className="space-y-4 text-xs">
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1.5">
+                        Kode Akses Orang Tua / Wali *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={parentCodeInput}
+                        onChange={(e) => setParentCodeInput(e.target.value)}
+                        placeholder="Contoh: WALI4561"
+                        className="w-full border border-slate-300 rounded-xl px-3.5 py-3 font-mono uppercase text-sm bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#1D63DC]"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={loading}
+                      className="w-full py-3.5 rounded-xl bg-[#1D63DC] hover:bg-blue-700 text-white font-bold text-sm shadow-xs flex items-center justify-center gap-2 transition"
+                    >
+                      <span>{loading ? 'Memeriksa Kode Wali...' : 'Masuk Portal Orang Tua'}</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                  </form>
+                )}
+
+                {/* FORM LOGIN PENDIDIK */}
+                {loginTab === 'staff' && (
+                  <form onSubmit={handleStaffLogin} className="space-y-4 text-xs">
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1.5">
+                        ID Login (NIP / NPSN / NUPTK) *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={staffLoginId}
+                        onChange={(e) => setStaffLoginId(e.target.value)}
+                        placeholder="Masukkan NIP, NPSN, atau NUPTK"
+                        className="w-full border border-slate-300 rounded-xl px-3.5 py-3 font-mono text-sm bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#1D63DC]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1.5">PIN Keamanan *</label>
+                      <input
+                        type="password"
+                        required
+                        value={staffPin}
+                        onChange={(e) => setStaffPin(e.target.value)}
+                        placeholder="••••••"
+                        className="w-full border border-slate-300 rounded-xl px-3.5 py-3 font-mono text-sm bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#1D63DC]"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={loading}
+                      className="w-full py-3.5 rounded-xl bg-[#1D63DC] hover:bg-blue-700 text-white font-bold text-sm shadow-xs flex items-center justify-center gap-2 transition"
+                    >
+                      <span>{loading ? 'Memverifikasi Akun...' : 'Masuk Ruang Pendidik'}</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                  </form>
+                )}
               </div>
 
-              {errorMsg && (
-                <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-start gap-2">
-                  <ShieldAlert className="w-4 h-4 shrink-0 text-rose-600 mt-0.5" />
-                  <span>{errorMsg}</span>
+              {/* Panel Informasi Fitur Khas Ruang GTK */}
+              <div className="lg:col-span-7 space-y-4">
+                <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-2xs space-y-4">
+                  <h3 className="font-extrabold text-sm text-slate-900">
+                    Alur Layanan Terpadu PANDU TKA
+                  </h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
+                    <div className="p-4 rounded-2xl bg-blue-50/60 border border-blue-100 space-y-1.5">
+                      <div className="w-8 h-8 rounded-xl bg-[#1D63DC] text-white flex items-center justify-center">
+                        <KeyRound className="w-4 h-4" />
+                      </div>
+                      <h4 className="font-extrabold text-slate-900">1. Tes Diagnosis Bertoken</h4>
+                      <p className="text-slate-600 leading-relaxed">
+                        Pemetaan terstandar 5 tingkat kesiapan (Intervensi hingga Mahir) dengan token sesi 1 kali pakai dari Guru.
+                      </p>
+                    </div>
+
+                    <div className="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-100 space-y-1.5">
+                      <div className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center">
+                        <Sparkles className="w-4 h-4" />
+                      </div>
+                      <h4 className="font-extrabold text-slate-900">2. Latihan Drill Adaptif</h4>
+                      <p className="text-slate-600 leading-relaxed">
+                        Latihan mandiri dengan bantuan petunjuk bertahap dan pengumpulan bintang sesuai level kesiapan murid.
+                      </p>
+                    </div>
+
+                    <div className="p-4 rounded-2xl bg-amber-50/60 border border-amber-100 space-y-1.5">
+                      <div className="w-8 h-8 rounded-xl bg-amber-500 text-white flex items-center justify-center">
+                        <Layers className="w-4 h-4" />
+                      </div>
+                      <h4 className="font-extrabold text-slate-900">3. 3 Kelompok Belajar Kelas</h4>
+                      <p className="text-slate-600 leading-relaxed">
+                        Pengelompokan otomatis ke Kelompok Fokus, Terbimbing, dan Mandiri untuk pembelajaran terdiferensiasi.
+                      </p>
+                    </div>
+
+                    <div className="p-4 rounded-2xl bg-indigo-50/60 border border-indigo-100 space-y-1.5">
+                      <div className="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center">
+                        <BarChart3 className="w-4 h-4" />
+                      </div>
+                      <h4 className="font-extrabold text-slate-900">4. Monitoring &amp; Laporan</h4>
+                      <p className="text-slate-600 leading-relaxed">
+                        Grafik sebaran sekolah binaan untuk Pengawas/KS serta rapor diagnostik individu per butir kompetensi.
+                      </p>
+                    </div>
+                  </div>
                 </div>
-              )}
-
-              {/* FORM LOGIN MURID: NISN + PASSWORD DEFAULT NISN */}
-              {loginTab === 'student' && (
-                <form onSubmit={handleStudentLogin} className="space-y-4 text-xs">
-                  <div>
-                    <label className="block font-bold text-slate-700 mb-1.5">
-                      Nomor Induk Siswa Nasional (NISN) *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={nisnInput}
-                      onChange={(e) => {
-                        setNisnInput(e.target.value);
-                      }}
-                      placeholder="Masukkan 10 digit NISN"
-                      className="w-full border border-slate-300 rounded-xl px-3.5 py-3 font-mono text-sm focus:outline-none focus:border-[#1D63DC]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-bold text-slate-700 mb-1.5">
-                      Password Murid *
-                    </label>
-                    <input
-                      type="password"
-                      required
-                      value={studentPassInput}
-                      onChange={(e) => setStudentPassInput(e.target.value)}
-                      placeholder="Password default adalah NISN Anda"
-                      className="w-full border border-slate-300 rounded-xl px-3.5 py-3 font-mono text-sm focus:outline-none focus:border-[#1D63DC]"
-                    />
-                    <p className="text-[11px] text-slate-500 mt-1">
-                      Petunjuk: Jika belum pernah diganti, ketikkan <strong>NISN</strong> Anda pada kolom password.
-                    </p>
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={loading}
-                    className="w-full py-3 rounded-xl bg-[#1D63DC] hover:bg-blue-700 text-white font-bold text-sm shadow-2xs transition"
-                  >
-                    {loading ? 'Memeriksa Akun Murid...' : 'Masuk Portal Murid'}
-                  </button>
-                </form>
-              )}
-
-              {/* FORM LOGIN ORANG TUA */}
-              {loginTab === 'parent' && (
-                <form onSubmit={handleParentLogin} className="space-y-4 text-xs">
-                  <div>
-                    <label className="block font-bold text-slate-700 mb-1.5">
-                      Kode Akses Orang Tua / Wali
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={parentCodeInput}
-                      onChange={(e) => setParentCodeInput(e.target.value)}
-                      placeholder="Contoh: WALI4561"
-                      className="w-full border border-slate-300 rounded-xl px-3.5 py-3 font-mono uppercase text-sm focus:outline-none focus:border-[#1D63DC]"
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={loading}
-                    className="w-full py-3 rounded-xl bg-[#1D63DC] hover:bg-blue-700 text-white font-bold text-sm shadow-2xs transition"
-                  >
-                    {loading ? 'Memeriksa Kode Wali...' : 'Masuk Portal Orang Tua'}
-                  </button>
-                </form>
-              )}
-
-              {/* FORM LOGIN PENDIDIK */}
-              {loginTab === 'staff' && (
-                <form onSubmit={handleStaffLogin} className="space-y-4 text-xs">
-                  <div>
-                    <label className="block font-bold text-slate-700 mb-1.5">
-                      ID Login (NIP / NPSN / NUPTK)
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={staffLoginId}
-                      onChange={(e) => setStaffLoginId(e.target.value)}
-                      placeholder="Masukkan NIP, NPSN, atau NUPTK"
-                      className="w-full border border-slate-300 rounded-xl px-3.5 py-3 font-mono text-sm focus:outline-none focus:border-[#1D63DC]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-bold text-slate-700 mb-1.5">PIN Keamanan</label>
-                    <input
-                      type="password"
-                      required
-                      value={staffPin}
-                      onChange={(e) => setStaffPin(e.target.value)}
-                      placeholder="••••••"
-                      className="w-full border border-slate-300 rounded-xl px-3.5 py-3 font-mono text-sm focus:outline-none focus:border-[#1D63DC]"
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={loading}
-                    className="w-full py-3 rounded-xl bg-[#1D63DC] hover:bg-blue-700 text-white font-bold text-sm shadow-2xs transition"
-                  >
-                    {loading ? 'Memverifikasi Akun...' : 'Masuk Dasbor Pendidik'}
-                  </button>
-                </form>
-              )}
+              </div>
             </div>
           </div>
         )}
@@ -563,7 +731,7 @@ export function App() {
               </button>
             </div>
 
-            {/* 2. REKAM PENCAPAIAN MURID (LEVEL TKA, SKOR TES RESMI, & BINTANG DRILL) */}
+            {/* 2. REKAM PENCAPAIAN MURID */}
             <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
               <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
                 <h3 className="font-extrabold text-sm text-slate-900 flex items-center gap-2">
@@ -575,9 +743,7 @@ export function App() {
                 </span>
               </div>
 
-              {/* 3 Kartu Ringkasan Capaian */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 text-xs">
-                {/* Capaian Bahasa Indonesia */}
                 <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-slate-600 flex items-center gap-1.5">
@@ -596,7 +762,6 @@ export function App() {
                   </p>
                 </div>
 
-                {/* Capaian Matematika */}
                 <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-slate-600 flex items-center gap-1.5">
@@ -615,7 +780,6 @@ export function App() {
                   </p>
                 </div>
 
-                {/* Capaian Latihan Drill Mandiri */}
                 <div className="p-4 rounded-2xl bg-amber-50/60 border border-amber-200 space-y-1.5">
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-amber-900 flex items-center gap-1.5">
@@ -632,7 +796,6 @@ export function App() {
                 </div>
               </div>
 
-              {/* Riwayat Sesi Tes Resmi */}
               {studentData.sessions.length > 0 && (
                 <div className="pt-1 space-y-2">
                   <p className="text-[11px] font-bold text-slate-600 flex items-center gap-1.5">
@@ -821,22 +984,34 @@ export function App() {
         {/* ================================================================= */}
         {/* PORTAL ORANG TUA / WALI                                           */}
         {/* ================================================================= */}
-       {parentSession && (
-  <ParentDashboard
-    parentSession={parentSession}
-    accessCredentials={{
-      nisn: parentSession.nisn || '',
-      accessCode: parentSession.parent_access_code || parentCodeInput.trim().toUpperCase(),
-    }}
-    onRefreshSession={(updatedData) => setParentSession(updatedData)}
-  />
-)}
+        {parentSession && (
+          <ParentDashboard
+            parentSession={parentSession}
+            accessCredentials={{
+              nisn: parentSession.nisn || '',
+              accessCode: parentSession.parent_access_code || parentCodeInput.trim().toUpperCase(),
+            }}
+            onRefreshSession={(updatedData) => setParentSession(updatedData)}
+          />
+        )}
 
         {/* ================================================================= */}
         {/* DASBOR PENDIDIK BERJENJANG                                        */}
         {/* ================================================================= */}
         {staffSession && <StaffHierarchyDashboard staffSession={staffSession} />}
       </main>
+
+      {/* =================================================================== */}
+      {/* FOOTER RESMI ALA RUANG GTK                                          */}
+      {/* =================================================================== */}
+      <footer className="bg-white border-t border-slate-200 mt-12">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
+          <p className="font-semibold text-slate-700">
+            PANDU TKA • Pemetaan Analisis &amp; Pendampingan Terpadu Tes Kemampuan Akademik
+          </p>
+          <p>Kabupaten Pacitan • Jawa Timur</p>
+        </div>
+      </footer>
 
       {/* MODAL POP-UP UBAH PASSWORD MURID */}
       {showPassModal && studentData && (
