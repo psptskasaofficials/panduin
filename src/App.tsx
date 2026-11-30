@@ -822,8 +822,15 @@ export function App() {
         {/* PORTAL ORANG TUA / WALI                                           */}
         {/* ================================================================= */}
        {parentSession && (
-        <ParentDashboard parentSession={{ student: parentSession }} />
-        )}
+  <ParentDashboard
+    parentSession={parentSession}
+    accessCredentials={{
+      nisn: parentSession.nisn || '',
+      accessCode: parentSession.parent_access_code || parentCodeInput.trim().toUpperCase(),
+    }}
+    onRefreshSession={(updatedData) => setParentSession(updatedData)}
+  />
+)}
 
         {/* ================================================================= */}
         {/* DASBOR PENDIDIK BERJENJANG                                        */}
