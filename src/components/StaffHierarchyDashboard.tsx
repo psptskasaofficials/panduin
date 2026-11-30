@@ -17,9 +17,11 @@ import {
   CalendarClock,
   Lock,
   Unlock,
-  Plus
+  Plus,
+  BookOpen
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { QuestionBankManager } from './QuestionBankManager';
 
 interface StaffHierarchyDashboardProps {
   staffSession: any;
@@ -44,11 +46,9 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
-  // Navigasi Tab Utama Berjenjang
-  const [activeTab, setActiveTab] = useState<'master' | 'jadwal_token' | 'kelompok' | 'checkin'>('master');
+  const [activeTab, setActiveTab] = useState<'master' | 'jadwal_token' | 'bank_soal' | 'kelompok' | 'checkin'>('master');
   const [groupMapel, setGroupMapel] = useState<'bindo' | 'mtk'>('bindo');
 
-  // Data Master & Tata Kelola
   const [supervisorsList, setSupervisorsList] = useState<any[]>([]);
   const [schoolsList, setSchoolsList] = useState<any[]>([]);
   const [teachersList, setTeachersList] = useState<any[]>([]);
@@ -58,21 +58,16 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [schedulesList, setSchedulesList] = useState<any[]>([]);
   const [tokensList, setTokensList] = useState<any[]>([]);
 
-  // =========================================================================
-  // STATE MODAL POP-UP (TIDAK TAMPIL LANGSUNG DI HALAMAN)
-  // =========================================================================
   const [modalType, setModalType] = useState<
     null | 'supervisor' | 'school' | 'teacher' | 'student' | 'csv_import' | 'cycle' | 'schedule' | 'token'
   >(null);
 
-  // Form Modal Super Admin -> Pengawas
   const [editingSupervisorId, setEditingSupervisorId] = useState<string | null>(null);
   const [supNip, setSupNip] = useState('');
   const [supNama, setSupNama] = useState('');
   const [supJabatan, setSupJabatan] = useState('Pengawas Sekolah');
   const [supPin, setSupPin] = useState('123456');
 
-  // Form Modal Pengawas -> Sekolah & KS
   const [npsn, setNpsn] = useState('');
   const [namaSekolah, setNamaSekolah] = useState('');
   const [jenjang, setJenjang] = useState('SD');
@@ -81,14 +76,12 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [nipKs, setNipKs] = useState('');
   const [pinKs, setPinKs] = useState('123456');
 
-  // Form Modal KS -> Guru
   const [editingTeacherId, setEditingTeacherId] = useState<string | null>(null);
   const [nuptk, setNuptk] = useState('');
   const [namaGuru, setNamaGuru] = useState('');
   const [kelasBinaan, setKelasBinaan] = useState('');
   const [pinGuru, setPinGuru] = useState('123456');
 
-  // Form Modal Guru -> Murid & Wali + CSV
   const [editingStudentId, setEditingStudentId] = useState<string | null>(null);
   const [nisn, setNisn] = useState('');
   const [namaSiswa, setNamaSiswa] = useState('');
@@ -98,7 +91,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [kodeWali, setKodeWali] = useState('');
   const [csvText, setCsvText] = useState('');
 
-  // Form Modal Siklus (Pengawas), Jadwal (KS), & Token Resmi (Guru)
   const [cycleName, setCycleName] = useState('Siklus Pemetaan Minggu 1');
   const [cycleStart, setCycleStart] = useState('');
   const [cycleEnd, setCycleEnd] = useState('');
@@ -115,7 +107,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [tokenMapelScope, setTokenMapelScope] = useState('Semua');
   const [tokenDuration, setTokenDuration] = useState(90);
 
-  // Balasan Check-In Orang Tua
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
 
   const fetchAllData = async () => {
@@ -163,9 +154,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     setTimeout(() => setCopiedCode(null), 2000);
   };
 
-  // =========================================================================
-  // HANDLER MODAL SUPER ADMIN -> PENGAWAS
-  // =========================================================================
   const openSupervisorModal = (sp?: any) => {
     setFeedback(null);
     if (sp) {
@@ -230,9 +218,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     }
   };
 
-  // =========================================================================
-  // HANDLER MODAL PENGAWAS -> SEKOLAH & KS
-  // =========================================================================
   const handleAddSchoolKs = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
@@ -267,9 +252,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     }
   };
 
-  // =========================================================================
-  // HANDLER MODAL KEPALA SEKOLAH -> GURU
-  // =========================================================================
   const openTeacherModal = (tc?: any) => {
     setFeedback(null);
     if (tc) {
@@ -334,9 +316,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     }
   };
 
-  // =========================================================================
-  // HANDLER MODAL GURU -> MURID SATUAN & CSV TEMPLATE / UPLOAD
-  // =========================================================================
   const openStudentModal = (st?: any) => {
     setFeedback(null);
     if (st) {
@@ -484,9 +463,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     }
   };
 
-  // =========================================================================
-  // HANDLER SIKLUS (PENGAWAS), JADWAL (KS), & TOKEN RESMI (GURU)
-  // =========================================================================
   const handleCreateCycle = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
@@ -599,7 +575,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     }
   };
 
-  // Balasan Check-In Orang Tua
   const handleSendReply = async (checkinId: string) => {
     const text = (replyDrafts[checkinId] || '').trim();
     if (!text) return;
@@ -623,7 +598,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     }
   };
 
-  // Pengelompokan 3 Kelompok Belajar Otomatis
   const levelKey = groupMapel === 'bindo' ? 'active_level_bindo' : 'active_level_mtk';
   const kelompokFokus = studentsList.filter((s) =>
     ['intervensi', 'level_0'].includes(s[levelKey] || 'level_0')
@@ -696,7 +670,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
           <button
             type="button"
             onClick={() => setActiveTab('master')}
-            className={`flex-1 min-w-[140px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
+            className={`flex-1 min-w-[130px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
               activeTab === 'master'
                 ? 'bg-[#1D63DC] text-white shadow-2xs'
                 : 'text-slate-600 hover:bg-slate-50'
@@ -715,7 +689,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
           <button
             type="button"
             onClick={() => setActiveTab('jadwal_token')}
-            className={`flex-1 min-w-[160px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
+            className={`flex-1 min-w-[150px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
               activeTab === 'jadwal_token'
                 ? 'bg-[#1D63DC] text-white shadow-2xs'
                 : 'text-slate-600 hover:bg-slate-50'
@@ -731,12 +705,25 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             </span>
           </button>
 
+          <button
+            type="button"
+            onClick={() => setActiveTab('bank_soal')}
+            className={`flex-1 min-w-[140px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
+              activeTab === 'bank_soal'
+                ? 'bg-[#1D63DC] text-white shadow-2xs'
+                : 'text-slate-600 hover:bg-slate-50'
+            }`}
+          >
+            <BookOpen className="w-4 h-4" />
+            <span>Bank Soal & Data</span>
+          </button>
+
           {(role === 'teacher' || role === 'headmaster') && (
             <>
               <button
                 type="button"
                 onClick={() => setActiveTab('kelompok')}
-                className={`flex-1 min-w-[150px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
+                className={`flex-1 min-w-[140px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
                   activeTab === 'kelompok'
                     ? 'bg-[#1D63DC] text-white shadow-2xs'
                     : 'text-slate-600 hover:bg-slate-50'
@@ -749,7 +736,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
               <button
                 type="button"
                 onClick={() => setActiveTab('checkin')}
-                className={`flex-1 min-w-[150px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
+                className={`flex-1 min-w-[140px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
                   activeTab === 'checkin'
                     ? 'bg-[#1D63DC] text-white shadow-2xs'
                     : 'text-slate-600 hover:bg-slate-50'
@@ -768,12 +755,9 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         </div>
       )}
 
-      {/* ===================================================================== */}
-      {/* TAB 1: MASTER DATA (BERSIH TANPA FORM LANGSUNG, GUNAKAN MODAL POP-UP) */}
-      {/* ===================================================================== */}
+      {/* TAB 1: MASTER DATA */}
       {(role === 'super_admin' || activeTab === 'master') && (
         <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
-          {/* Header & Tombol Aksi Modal Pop-Up */}
           <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
             <div>
               <h3 className="font-bold text-sm text-slate-900">
@@ -855,7 +839,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             </div>
           </div>
 
-          {/* TABEL DATA SUPER ADMIN -> PENGAWAS */}
           {role === 'super_admin' && (
             <div className="overflow-x-auto border border-slate-200 rounded-xl">
               <table className="w-full text-left border-collapse text-xs">
@@ -918,7 +901,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             </div>
           )}
 
-          {/* TABEL DATA PENGAWAS -> SEKOLAH BINAAN */}
           {role === 'supervisor' && (
             <div className="overflow-x-auto border border-slate-200 rounded-xl">
               <table className="w-full text-left border-collapse text-xs">
@@ -955,7 +937,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             </div>
           )}
 
-          {/* TABEL DATA KEPALA SEKOLAH -> GURU */}
           {role === 'headmaster' && (
             <div className="overflow-x-auto border border-slate-200 rounded-xl">
               <table className="w-full text-left border-collapse text-xs">
@@ -1011,7 +992,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             </div>
           )}
 
-          {/* TABEL DATA GURU -> PESERTA TKA & KODE WALI */}
           {role === 'teacher' && (
             <div className="overflow-x-auto border border-slate-200 rounded-xl">
               <table className="w-full text-left border-collapse text-xs">
@@ -1099,12 +1079,9 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         </div>
       )}
 
-      {/* ===================================================================== */}
-      {/* TAB 2: TATA KELOLA SIKLUS (PENGAWAS), JADWAL (KS), & TOKEN (GURU)     */}
-      {/* ===================================================================== */}
+      {/* TAB 2: TATA KELOLA SIKLUS, JADWAL, & TOKEN RESMI */}
       {activeTab === 'jadwal_token' && (
         <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
-          {/* KONTEN PENGAWAS: PERIODE SIKLUS MINGGUAN */}
           {role === 'supervisor' && (
             <>
               <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
@@ -1172,7 +1149,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             </>
           )}
 
-          {/* KONTEN KEPALA SEKOLAH: JADWAL PELAKSANAAN UJI SEKOLAH */}
           {role === 'headmaster' && (
             <>
               <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
@@ -1224,7 +1200,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             </>
           )}
 
-          {/* KONTEN GURU: TOKEN RESMI (MAKS. 3 TOKEN PER SIKLUS, MASA AKTIF & 1X PAKAI) */}
           {role === 'teacher' && (
             <>
               <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
@@ -1323,9 +1298,12 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         </div>
       )}
 
-      {/* ===================================================================== */}
-      {/* TAB 3: 3 KELOMPOK BELAJAR ADAPTIF                                     */}
-      {/* ===================================================================== */}
+      {/* TAB 3: BANK SOAL & GENERATOR ILUSTRASI/DATA */}
+      {activeTab === 'bank_soal' && role !== 'super_admin' && (
+        <QuestionBankManager staffSession={staffSession} />
+      )}
+
+      {/* TAB 4: 3 KELOMPOK BELAJAR ADAPTIF */}
       {activeTab === 'kelompok' && (role === 'teacher' || role === 'headmaster') && (
         <div className="space-y-4">
           <div className="bg-white rounded-2xl p-4 border border-slate-200 flex flex-wrap items-center justify-between gap-3">
@@ -1430,9 +1408,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         </div>
       )}
 
-      {/* ===================================================================== */}
-      {/* TAB 4: BUKU PENGHUBUNG / CHECK-IN ORANG TUA                           */}
-      {/* ===================================================================== */}
+      {/* TAB 5: BUKU PENGHUBUNG / CHECK-IN ORANG TUA */}
       {activeTab === 'checkin' && (role === 'teacher' || role === 'headmaster') && (
         <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
           <div>
@@ -1513,9 +1489,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         </div>
       )}
 
-      {/* ===================================================================== */}
-      {/* MODAL POP-UP TERPUSAT UNTUK SEMUA FORM TAMBAH & EDIT                  */}
-      {/* ===================================================================== */}
+      {/* MODAL POP-UP TERPUSAT */}
       {modalType && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-2xs flex items-center justify-center p-4">
           <div className="bg-white w-full max-w-md rounded-2xl border border-slate-200 shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
@@ -1542,7 +1516,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
               </button>
             </div>
 
-            {/* MODAL 1: SUPER ADMIN -> PENGAWAS */}
             {modalType === 'supervisor' && (
               <form onSubmit={handleSaveSupervisor} className="p-5 space-y-3 text-xs">
                 <div>
@@ -1606,7 +1579,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
               </form>
             )}
 
-            {/* MODAL 2: PENGAWAS -> SEKOLAH & KS */}
             {modalType === 'school' && (
               <form onSubmit={handleAddSchoolKs} className="p-5 space-y-3 text-xs">
                 <div className="grid grid-cols-2 gap-3">
@@ -1701,7 +1673,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
               </form>
             )}
 
-            {/* MODAL 3: KEPALA SEKOLAH -> GURU */}
             {modalType === 'teacher' && (
               <form onSubmit={handleSaveTeacher} className="p-5 space-y-3 text-xs">
                 <div>
@@ -1766,7 +1737,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
               </form>
             )}
 
-            {/* MODAL 4: GURU -> MURID SATUAN */}
             {modalType === 'student' && (
               <form onSubmit={handleSaveStudent} className="p-5 space-y-3 text-xs">
                 <div className="grid grid-cols-2 gap-3">
@@ -1851,7 +1821,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
               </form>
             )}
 
-            {/* MODAL 5: GURU -> UPLOAD CSV */}
             {modalType === 'csv_import' && (
               <form onSubmit={handleBulkCsvSubmit} className="p-5 space-y-3 text-xs">
                 <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
@@ -1904,7 +1873,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
               </form>
             )}
 
-            {/* MODAL 6: PENGAWAS -> SIKLUS */}
             {modalType === 'cycle' && (
               <form onSubmit={handleCreateCycle} className="p-5 space-y-3 text-xs">
                 <div>
@@ -1968,7 +1936,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
               </form>
             )}
 
-            {/* MODAL 7: KEPALA SEKOLAH -> JADWAL UJI */}
             {modalType === 'schedule' && (
               <form onSubmit={handleCreateSchedule} className="p-5 space-y-3 text-xs">
                 <div>
@@ -2036,7 +2003,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
               </form>
             )}
 
-            {/* MODAL 8: GURU -> TERBITKAN TOKEN RESMI */}
             {modalType === 'token' && (
               <form onSubmit={handleGenerateToken} className="p-5 space-y-3 text-xs">
                 <div>
