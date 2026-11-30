@@ -59,6 +59,15 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({ student }) =
 
   const currentQ = questions[currentIndex];
 
+  const mapStimulusTypeToRenderer = (
+    st: string
+  ): 'chart_json' | 'tabel_json' | 'gambar_url' | 'teks' => {
+    if (st === 'chart' || st === 'chart_json') return 'chart_json';
+    if (st === 'table' || st === 'tabel_json') return 'tabel_json';
+    if (st === 'gambar_url') return 'gambar_url';
+    return 'teks';
+  };
+
   const handleCheckAnswer = async () => {
     if (!currentQ) return;
     let correct = false;
@@ -165,8 +174,11 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({ student }) =
             </div>
           )}
 
-          {currentQ.stimulus_type !== 'none' && (
-            <StimulusRenderer type={currentQ.stimulus_type} data={currentQ.stimulus_data} />
+          {currentQ.stimulus_type && currentQ.stimulus_type !== 'none' && (
+            <StimulusRenderer
+              type={mapStimulusTypeToRenderer(currentQ.stimulus_type)}
+              data={currentQ.stimulus_data}
+            />
           )}
 
           <p className="text-sm font-bold text-slate-900">{currentQ.question_text}</p>
