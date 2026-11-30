@@ -1,6 +1,21 @@
 import React, { useState, useEffect } from 'react';
-import { Sparkles, HelpCircle, Star, ArrowRight, CheckCircle2, XCircle, RotateCcw } from 'lucide-react';
+import {
+  Sparkles,
+  HelpCircle,
+  Star,
+  ArrowRight,
+  CheckCircle2,
+  XCircle,
+  RotateCcw,
+  Award,
+} from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import {
+  type AuditAnswerItem,
+  buildCognitiveAnalysis,
+  evaluateQuestionAnswer,
+} from '../lib/cognitiveAnalysis';
+import { buildDrillPackage, type NormalizedQuestion } from '../lib/questionPackage';
 
 interface MicroDrillPortalProps {
   student: any;
@@ -10,10 +25,24 @@ const DrillStimulusBox: React.FC<{ type: string; data: any }> = ({ type, data })
   if (!data || type === 'none') return null;
 
   if (type === 'text' || type === 'teks') {
+    const body = typeof data === 'string' ? data : data.body || data.text || '';
     return (
       <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
         {data.title && <p className="font-extrabold text-slate-900">{data.title}</p>}
-        <p className="text-slate-700 leading-relaxed">{data.body}</p>
+        <p className="text-slate-700 leading-relaxed whitespace-pre-line">{body}</p>
+      </div>
+    );
+  }
+
+  if (type === 'gambar_url' && (data.url || data.gambar_url)) {
+    return (
+      <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-2 text-center">
+        {data.title && <p className="font-extrabold text-slate-900">{data.title}</p>}
+        <img
+          src={data.url || data.gambar_url}
+          alt={data.title || 'Ilustrasi Latihan'}
+          className="max-h-60 rounded-xl mx-auto border border-slate-200 bg-white p-1"
+        />
       </div>
     );
   }
@@ -83,8 +112,9 @@ const DrillStimulusBox: React.FC<{ type: string; data: any }> = ({ type, data })
 
 export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({ student }) => {
   const [mapel, setMapel] = useState<'Bahasa Indonesia' | 'Matematika'>('Bahasa Indonesia');
-  const [questions, setQuestions] = useState<any[]>([]);
+  const [questions, setQuestions] = useState<NormalizedQuestion[]>([]);
   const [targetLevel, setTargetLevel] = useState<string>('level_0');
+  const [sessionNonce, setSessionNonce] = useState<number>(1);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedSingle, setSelectedSingle] = useState<number | null>(null);
   const [selectedMcma, setSelectedMcma] = useState<number[]>([]);
@@ -93,6 +123,8 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({ student }) =
   const [checked, setChecked] = useState(false);
   const [isCorrect, setIsCorrect] = useState(false);
   const [totalStars, setTotalStars] = useState(0);
+  const [drillAudit, setDrillAudit] = useState<AuditAnswerItem[]>([]);
+  const [drillCompleted, setDrillCompleted] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const resetQuestionState = () => {
@@ -104,24 +136,49 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({ student }) =
     setIsCorrect(false);
   };
 
-  const loadDrill = async () => {
+  const loadDrill = async (nonceOverride?: number) => {
     if (!student?.nisn) return;
+    const activeNonce = nonceOverride ?? sessionNonce;
     setLoading(true);
     setCurrentIndex(0);
     setTotalStars(0);
+    setDrillAudit([]);
+    setDrillCompleted(false);
     resetQuestionState();
+
+    const studentDefaultLevel =
+      mapel === 'Bahasa Indonesia'
+        ? student.active_level_bindo || 'level_0'
+        : student.active_level_mtk || 'level_0';
+
     try {
       const { data, error } = await supabase.rpc('student_get_drill_questions', {
         p_nisn: student.nisn,
         p_mapel: mapel,
       });
       if (error) throw error;
-      if (data?.success) {
-        setTargetLevel(data.target_level || 'level_0');
-        setQuestions(data.questions || []);
-      }
+      const resolvedLevel = data?.target_level || studentDefaultLevel;
+      const rawList = data?.success && Array.isArray(data.questions) ? data.questions : [];
+      const packaged = buildDrillPackage(rawList, {
+        nisn: student.nisn,
+        mapel,
+        targetLevel: resolvedLevel,
+        sessionNonce: activeNonce,
+        targetCount: 10,
+      });
+      setTargetLevel(resolvedLevel);
+      setQuestions(packaged);
     } catch (err) {
       console.error(err);
+      const packaged = buildDrillPackage([], {
+        nisn: student.nisn,
+        mapel,
+        targetLevel: studentDefaultLevel,
+        sessionNonce: activeNonce,
+        targetCount: 10,
+      });
+      setTargetLevel(studentDefaultLevel);
+      setQuestions(packaged);
     } finally {
       setLoading(false);
     }
@@ -134,31 +191,45 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({ student }) =
   const currentQ = questions[currentIndex];
 
   const handleCheckAnswer = async () => {
-    if (!currentQ) return;
-    let correct = false;
+    if (!currentQ || checked) return;
 
-    if (currentQ.question_type === 'pg_tunggal') {
-      correct = selectedSingle === Number(currentQ.correct_answer);
-    } else if (currentQ.question_type === 'pgk_mcma') {
-      const ans = [...(currentQ.correct_answer || [])].sort().join(',');
-      const usr = [...selectedMcma].sort().join(',');
-      correct = ans === usr;
-    } else if (currentQ.question_type === 'pgk_kategori') {
-      const expected: boolean[] = currentQ.correct_answer || [];
-      correct = expected.every((val, i) => selectedCat[i] === val);
-    }
+    const userAns =
+      currentQ.question_type === 'pg_tunggal'
+        ? selectedSingle
+        : currentQ.question_type === 'pgk_mcma'
+        ? selectedMcma
+        : selectedCat;
+
+    const correct = evaluateQuestionAnswer(currentQ, userAns);
 
     setIsCorrect(correct);
     setChecked(true);
     if (correct) setTotalStars((s) => s + 2);
 
-    await supabase.rpc('student_submit_drill_attempt', {
-      p_nisn: student.nisn,
-      p_question_id: currentQ.id,
-      p_mapel: mapel,
-      p_level_code: currentQ.level_code,
-      p_is_correct: correct,
-    });
+    setDrillAudit((prev) => [
+      ...prev,
+      {
+        no: currentIndex + 1,
+        question_id: currentQ.db_question_id || currentQ.id,
+        elemen: currentQ.elemen,
+        sub_elemen: currentQ.sub_elemen,
+        level_code: currentQ.level_code,
+        question_type: currentQ.question_type,
+        competency: currentQ.competency_indicator,
+        user_answer: userAns,
+        is_correct: correct,
+      },
+    ]);
+
+    if (currentQ.db_question_id) {
+      await supabase.rpc('student_submit_drill_attempt', {
+        p_nisn: student.nisn,
+        p_question_id: currentQ.db_question_id,
+        p_mapel: mapel,
+        p_level_code: currentQ.level_code,
+        p_is_correct: correct,
+      });
+    }
   };
 
   return (
@@ -203,13 +274,74 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({ student }) =
       </div>
 
       {loading ? (
-        <p className="text-xs text-slate-400 py-8 text-center">Menyiapkan soal latihan adaptif...</p>
+        <p className="text-xs text-slate-400 py-8 text-center">Menyiapkan 10 soal latihan adaptif setara...</p>
+      ) : drillCompleted ? (
+        (() => {
+          const drillAnalysis = buildCognitiveAnalysis({
+            mapel,
+            auditList: drillAudit,
+          });
+          return (
+            <div className="p-5 rounded-2xl bg-slate-50 border border-emerald-200 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                    <Award className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h4 className="font-extrabold text-sm text-slate-900">
+                      Sesi Drill 10 Soal Selesai!
+                    </h4>
+                    <p className="text-[11px] text-slate-600">
+                      Ketepatan: <strong>{drillAnalysis.correctCount} / {drillAnalysis.totalCount}</strong> ({drillAnalysis.scorePct}%) • +{totalStars} Bintang
+                    </p>
+                  </div>
+                </div>
+                <span className="px-3 py-1 rounded-full bg-blue-100 text-[#1D63DC] font-extrabold text-[11px]">
+                  {drillAnalysis.levelLabel}
+                </span>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-white border border-blue-200 space-y-2 text-xs">
+                <p className="font-extrabold text-[#1D63DC] flex items-center gap-1.5 text-[11px]">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Analisis Belajar Sederhana:</span>
+                </p>
+                <p className="text-slate-800 leading-relaxed">{drillAnalysis.studentSimple.message}</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                  <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-950">
+                    <span className="font-extrabold block mb-0.5">Yang Sudah Bagus:</span>
+                    <span>{drillAnalysis.studentSimple.strengthText}</span>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950">
+                    <span className="font-extrabold block mb-0.5">Fokus Latihan Berikutnya:</span>
+                    <span>{drillAnalysis.studentSimple.nextFocusText}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextNonce = sessionNonce + 1;
+                    setSessionNonce(nextNonce);
+                    loadDrill(nextNonce);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#1D63DC] hover:bg-blue-700 text-white font-bold text-xs"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" /> Latihan Paket Baru (10 Soal)
+                </button>
+              </div>
+            </div>
+          );
+        })()
       ) : questions.length === 0 ? (
         <div className="p-6 text-center text-xs text-slate-500 space-y-2">
           <p>Belum ada soal latihan drill yang tersedia untuk mata uji ini.</p>
           <button
             type="button"
-            onClick={loadDrill}
+            onClick={() => loadDrill()}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 font-bold text-slate-700"
           >
             <RotateCcw className="w-3.5 h-3.5" /> Muat Ulang
@@ -339,10 +471,10 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({ student }) =
             ) : (
               <button
                 type="button"
-                onClick={loadDrill}
-                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-slate-800 text-white font-bold text-xs"
+                onClick={() => setDrillCompleted(true)}
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs"
               >
-                <RotateCcw className="w-3.5 h-3.5" /> Latihan Paket Baru
+                <Award className="w-3.5 h-3.5" /> Lihat Hasil &amp; Analisis (10 Soal)
               </button>
             )}
           </div>

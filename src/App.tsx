@@ -27,6 +27,7 @@ import {
   Megaphone
 } from 'lucide-react';
 import { supabase } from './lib/supabase';
+import { buildCognitiveAnalysis } from './lib/cognitiveAnalysis';
 import { PanduLogo } from './components/PanduLogo';
 import { StaffHierarchyDashboard } from './components/StaffHierarchyDashboard';
 import { StudentExamPortal } from './components/StudentExamPortal';
@@ -106,6 +107,8 @@ export function App() {
     mapel: 'Bahasa Indonesia' | 'Matematika';
     tokenCode: string;
   } | null>(null);
+  const [completedPeriodKeys, setCompletedPeriodKeys] = useState<string[]>([]);
+  const [selectedHistorySessionId, setSelectedHistorySessionId] = useState<string | null>(null);
 
   // Modal Ubah Password Murid
   const [showPassModal, setShowPassModal] = useState(false);
@@ -209,6 +212,10 @@ export function App() {
 
   const refreshStudentDashboard = async () => {
     if (!studentData) return;
+    if (activeOfficialExam) {
+      const doneKey = `${studentData.student.nisn}|${activeOfficialExam.mapel}|${activeOfficialExam.tokenCode}`;
+      setCompletedPeriodKeys((prev) => (prev.includes(doneKey) ? prev : [...prev, doneKey]));
+    }
     const { data } = await supabase.rpc('student_login_and_profile', {
       p_nisn: studentData.student.nisn,
       p_password: studentData.activePassword,
@@ -271,6 +278,24 @@ export function App() {
         return;
       }
 
+      const periodKey = `${studentData.student.nisn}|${selectedMapel}|${cleanToken}`;
+      const alreadyUsedTokenLocal =
+        completedPeriodKeys.includes(periodKey) ||
+        studentData.sessions.some(
+          (s: any) =>
+            s.mapel === selectedMapel &&
+            s.token_code &&
+            String(s.token_code).toUpperCase() === cleanToken
+        );
+
+      if (alreadyUsedTokenLocal) {
+        setErrorMsg(
+          `Token ${cleanToken} untuk mata uji ${selectedMapel} sudah Anda gunakan. Penggunaan token dibatasi 1 kali dalam periode jadwal aktif.`
+        );
+        setVerifyingToken(false);
+        return;
+      }
+
       const { data, error } = await supabase.rpc('student_verify_exam_token', {
         p_nisn: studentData.student.nisn,
         p_token_code: cleanToken,
@@ -279,7 +304,23 @@ export function App() {
 
       if (error) throw error;
       if (!data?.success) {
-        setErrorMsg(data?.message || 'Token tidak valid, sudah kedaluwarsa, atau sudah dipakai.');
+        setErrorMsg(
+          data?.message ||
+            'Token tidak valid, berada di luar jadwal KS/Guru, atau sudah dipakai pada periode ini.'
+        );
+        return;
+      }
+
+      // Batasi 1 kali per periode jadwal (schedule_id / cycle_id) jika server mengembalikan schedule_id
+      if (
+        data?.schedule_id &&
+        studentData.sessions.some(
+          (s: any) => s.mapel === selectedMapel && s.schedule_id === data.schedule_id
+        )
+      ) {
+        setErrorMsg(
+          `Anda sudah mengikuti Tes Resmi ${selectedMapel} pada periode jadwal ini (maksimal 1 kali per jadwal dari KS / Guru).`
+        );
         return;
       }
 
@@ -310,10 +351,7 @@ export function App() {
         return;
       }
 
-      setParentSession({
-        ...data.student,
-        schools: data.schools,
-      });
+      setParentSession(data);
       setLoginModalOpen(false);
     } catch (err: any) {
       setErrorMsg(err.message || 'Gagal masuk ke portal orang tua.');
@@ -362,11 +400,12 @@ export function App() {
   };
 
   const isAuthenticated = Boolean(studentData || parentSession || staffSession);
+  const parentStudent = parentSession?.student || parentSession;
 
   const activeUserName = studentData
     ? studentData.student.nama_siswa
     : parentSession
-    ? `Wali: ${parentSession.nama_siswa}`
+    ? `Wali: ${parentStudent?.nama_siswa || '-'}`
     : staffSession
     ? staffSession.staff.nama_lengkap
     : 'Belum Masuk';
@@ -374,7 +413,7 @@ export function App() {
   const activeUserSub = studentData
     ? `NISN: ${studentData.student.nisn} • Kelas ${studentData.student.kelas}`
     : parentSession
-    ? `Kode Wali: ${parentSession.parent_access_code}`
+    ? `Kode Wali: ${parentStudent?.parent_access_code || parentCodeInput.trim().toUpperCase()}`
     : staffSession
     ? `ID: ${staffSession.staff.login_id}`
     : 'Masuk untuk mengakses layanan';
@@ -428,7 +467,7 @@ export function App() {
         ];
 
   return (
-    <div className="min-h-screen bg-[#F5F7FA] text-slate-900 flex flex-col pb-20 md:pb-0 font-sans">
+    <div className="min-h-screen bg-[#F5F7FA] text-slate-900 flex flex-col pb-24 md:pb-0 font-sans">
       {/* TOP BAR BIRU SOLID KHAS RUANG GTK (#1868DB) */}
       <header className="bg-[#1868DB] text-white sticky top-0 z-40 shadow-xs">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-4">
@@ -854,18 +893,27 @@ export function App() {
               </div>
 
               {studentData.sessions.length > 0 && (
-                <div className="pt-1 space-y-2">
+                <div className="pt-1 space-y-2.5">
                   <p className="text-[11px] font-bold text-slate-600 flex items-center gap-1.5">
                     <History className="w-3.5 h-3.5 text-slate-400" />
-                    <span>Riwayat Tes Diagnosis Resmi Terakhir:</span>
+                    <span>Riwayat Tes Diagnosis Resmi Terakhir (Klik untuk ringkasan belajar):</span>
                   </p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
                     {studentData.sessions.slice(0, 6).map((ses) => {
                       const info = LEVEL_INFO[ses.determined_level] || LEVEL_INFO.level_0;
+                      const isSelected = selectedHistorySessionId === ses.id;
                       return (
-                        <div
+                        <button
                           key={ses.id}
-                          className="p-3 rounded-xl border border-slate-200 bg-white flex items-center justify-between"
+                          type="button"
+                          onClick={() =>
+                            setSelectedHistorySessionId(isSelected ? null : ses.id)
+                          }
+                          className={`p-3 rounded-xl border text-left flex items-center justify-between transition ${
+                            isSelected
+                              ? 'border-[#1868DB] bg-blue-50/60'
+                              : 'border-slate-200 bg-white hover:bg-slate-50'
+                          }`}
                         >
                           <div>
                             <p className="font-bold text-slate-800">{ses.mapel}</p>
@@ -877,10 +925,35 @@ export function App() {
                           <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${info.badge}`}>
                             {info.label}
                           </span>
-                        </div>
+                        </button>
                       );
                     })}
                   </div>
+
+                  {(() => {
+                    const chosen =
+                      studentData.sessions.find((s) => s.id === selectedHistorySessionId) ||
+                      studentData.sessions[0];
+                    if (!chosen) return null;
+                    const simple = buildCognitiveAnalysis({
+                      mapel: chosen.mapel,
+                      auditList: Array.isArray(chosen.answers_detail) ? chosen.answers_detail : [],
+                      finalLevel: chosen.determined_level,
+                      scorePct: chosen.score_percentage,
+                      serverAnalysis: chosen.cognitive_analysis,
+                    });
+                    return (
+                      <div className="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200 text-xs space-y-1">
+                        <p className="font-extrabold text-[#1868DB] text-[11px]">
+                          Ringkasan Belajar Sederhana ({chosen.mapel} • {simple.levelLabel}):
+                        </p>
+                        <p className="text-slate-800">{simple.studentSimple.message}</p>
+                        <p className="text-[11px] text-slate-600">
+                          {simple.studentSimple.strengthText} {simple.studentSimple.nextFocusText}
+                        </p>
+                      </div>
+                    );
+                  })()}
                 </div>
               )}
             </div>
@@ -927,13 +1000,13 @@ export function App() {
                   <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-2xs max-w-xl mx-auto space-y-5">
                     <div className="space-y-1">
                       <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase bg-amber-50 text-amber-800 px-2.5 py-0.5 rounded-full">
-                        <Lock className="w-3 h-3" /> Sesi Resmi Terjadwal • 1 Kali Pakai
+                        <Lock className="w-3 h-3" /> Sesi Resmi Terjadwal • 1 Kali Pakai per Jadwal
                       </span>
                       <h3 className="font-extrabold text-base text-slate-900">
-                        Tes Diagnosis Kemampuan Akademik
+                        Tes Diagnosis Kemampuan Akademik (30 Soal)
                       </h3>
                       <p className="text-xs text-slate-500">
-                        Pilih mata uji dan masukkan kode Token Ujian Resmi yang diberikan oleh Guru kelas Anda.
+                        Setiap murid mendapat 30 soal berbeda yang setara tingkatnya. Token hanya berlaku 1 kali dalam periode jadwal aktif dari Kepala Sekolah / Guru.
                       </p>
                     </div>
 
@@ -1037,8 +1110,9 @@ export function App() {
           <ParentDashboard
             parentSession={parentSession}
             accessCredentials={{
-              nisn: parentSession.nisn || '',
-              accessCode: parentSession.parent_access_code || parentCodeInput.trim().toUpperCase(),
+              nisn: parentStudent?.nisn || '',
+              accessCode:
+                parentStudent?.parent_access_code || parentCodeInput.trim().toUpperCase(),
             }}
             onRefreshSession={(updatedData) => setParentSession(updatedData)}
           />

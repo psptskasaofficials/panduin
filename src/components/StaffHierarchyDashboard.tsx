@@ -837,9 +837,9 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         </div>
       )}
 
-      {/* NAVIGASI SUB-TAB DESKTOP PENGAWAS / KS / GURU */}
+      {/* NAVIGASI SUB-TAB PENGAWAS / KS / GURU */}
       {role !== 'super_admin' && (
-        <div className="hidden md:flex bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs flex-wrap gap-1.5">
+        <div className="flex bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs flex-wrap gap-1.5">
           <button
             type="button"
             onClick={() => setActiveTab('master')}
@@ -1591,7 +1591,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                     Token Ujian Resmi Kelas (Kuota {tokensList.length} / 3 per Siklus)
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Token berbatas masa aktif, 1 kali pakai per murid/mapel, dan khusus peserta pendataan resmi
+                    Token berbatas masa aktif sesuai jadwal Kepala Sekolah / Guru, hanya dapat digunakan 1 kali per murid per mata uji dalam periode jadwal aktif, dan menghasilkan 30 soal berbeda yang setara per murid
                   </p>
                 </div>
                 <button
@@ -1872,94 +1872,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         </div>
       )}
 
-      {/* MOBILE BOTTOM NAVIGATION BAR */}
-      {role === 'super_admin' ? (
-        <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 shadow-[0_-2px_10px_rgba(0,0,0,0.05)]">
-          <div className="grid grid-cols-2 h-16 text-[11px] font-bold">
-            <button
-              type="button"
-              onClick={() => setActiveTab('master')}
-              className={`flex flex-col items-center justify-center gap-1 ${
-                activeTab === 'master' ? 'text-[#1868DB]' : 'text-slate-500'
-              }`}
-            >
-              <Users className="w-4 h-4" />
-              <span>Data Pengawas</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('pengumuman')}
-              className={`flex flex-col items-center justify-center gap-1 ${
-                activeTab === 'pengumuman' ? 'text-[#1868DB]' : 'text-slate-500'
-              }`}
-            >
-              <Megaphone className="w-4 h-4" />
-              <span>Pengumuman</span>
-            </button>
-          </div>
-        </nav>
-      ) : (
-        <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 shadow-[0_-2px_10px_rgba(0,0,0,0.05)]">
-          <div className="flex items-center justify-around h-16 px-1 text-[10px] font-bold">
-            <button
-              type="button"
-              onClick={() => setActiveTab('master')}
-              className={`flex-1 flex flex-col items-center justify-center gap-1 ${
-                activeTab === 'master' ? 'text-[#1868DB]' : 'text-slate-500'
-              }`}
-            >
-              <Users className="w-4 h-4" />
-              <span>Data</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('monitoring')}
-              className={`flex-1 flex flex-col items-center justify-center gap-1 ${
-                activeTab === 'monitoring' ? 'text-[#1868DB]' : 'text-slate-500'
-              }`}
-            >
-              <BarChart3 className="w-4 h-4" />
-              <span>Laporan</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('jadwal_token')}
-              className={`flex-1 flex flex-col items-center justify-center gap-1 ${
-                activeTab === 'jadwal_token' ? 'text-[#1868DB]' : 'text-slate-500'
-              }`}
-            >
-              <CalendarClock className="w-4 h-4" />
-              <span>{role === 'teacher' ? 'Token' : 'Jadwal'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('bank_soal')}
-              className={`flex-1 flex flex-col items-center justify-center gap-1 ${
-                activeTab === 'bank_soal' ? 'text-[#1868DB]' : 'text-slate-500'
-              }`}
-            >
-              <BookOpen className="w-4 h-4" />
-              <span>Soal</span>
-            </button>
-
-            {(role === 'teacher' || role === 'headmaster') && (
-              <button
-                type="button"
-                onClick={() => setActiveTab('kelompok')}
-                className={`flex-1 flex flex-col items-center justify-center gap-1 ${
-                  activeTab === 'kelompok' ? 'text-[#1868DB]' : 'text-slate-500'
-                }`}
-              >
-                <Layers className="w-4 h-4" />
-                <span>Kelompok</span>
-              </button>
-            )}
-          </div>
-        </nav>
-      )}
+      {/* Navigasi sub-tab ditampilkan konsisten di atas pada semua ukuran layar agar tidak bertumpuk dengan bottom bar utama */}
 
       {/* MODAL POP-UP TERPUSAT */}
       {modalType && (

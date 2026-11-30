@@ -14,6 +14,7 @@ import {
   Calculator
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { buildCognitiveAnalysis, COGNITIVE_LEVELS } from '../lib/cognitiveAnalysis';
 
 interface MonitoringAnalyticsViewProps {
   staffSession: any;
@@ -26,29 +27,6 @@ const LEVELS_META = [
   { key: 'cakap', label: 'Cakap', barCls: 'bg-emerald-500', badgeCls: 'bg-emerald-100 text-emerald-700' },
   { key: 'mahir', label: 'Mahir', barCls: 'bg-blue-600', badgeCls: 'bg-blue-100 text-blue-700' },
 ];
-
-const ACTION_RECOMMENDATIONS: Record<string, { teacher: string; parent: string }> = {
-  intervensi: {
-    teacher: 'Masukkan ke Kelompok Fokus; berikan pendampingan konkret 1-on-1 untuk prasyarat membaca/berhitung dasar sebelum masuk soal teks panjang.',
-    parent: 'Dampingi anak membaca nyaring 10 menit setiap sore dan ajak berdiskusi isi bacaan dengan pertanyaan sederhana (siapa, di mana, apa).',
-  },
-  level_0: {
-    teacher: 'Masukkan ke Kelompok Fokus; latih mengidentifikasi informasi tersurat dan operasi hitung dasar bertahap dengan alat bantu visual.',
-    parent: 'Biasakan anak menceritakan kembali 3 hal penting dari bacaan atau menghitung kembalian belanja harian bersama orang tua.',
-  },
-  level_1_2: {
-    teacher: 'Masukkan ke Kelompok Terbimbing; berikan latihan membaca tabel/grafik sederhana dan menarik simpulan hubungan sebab-akibat.',
-    parent: 'Ajak anak membaca jadwal, resep, atau label kemasan di rumah lalu tanyakan perbandingan informasi di dalamnya.',
-  },
-  cakap: {
-    teacher: 'Masukkan ke Kelompok Mandiri; berikan variasi soal literasi informasi dan pemecahan masalah matematika multi-langkah.',
-    parent: 'Berikan bacaan non-fiksi anak atau teka-teki logika singkat untuk melatih ketelitian dan kemandirian belajar.',
-  },
-  mahir: {
-    teacher: 'Masukkan ke Kelompok Mandiri (Pengayaan); tugaskan sebagai tutor sebaya dan berikan tantangan soal HOTS evaluasi multi-variabel.',
-    parent: 'Fasilitasi buku bacaan pengayaan atau proyek mini di rumah untuk mengasah penalaran kritis anak.',
-  },
-};
 
 export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = ({ staffSession }) => {
   const { staff, school } = staffSession;
@@ -145,23 +123,37 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
     ['cakap', 'mahir'].includes(s[levelField])
   ).length;
 
-  // Data sesi terbaru untuk modal laporan murid
-  const selectedSession = reportData?.sessions?.find((s: any) => s.mapel === reportMapelTab) || null;
+  // Data sesi terbaru & analisis kognitif mendetail untuk modal laporan murid
+  const selectedSession =
+    reportData?.sessions?.find(
+      (s: any) =>
+        s.mapel === reportMapelTab &&
+        Array.isArray(s.answers_detail) &&
+        s.answers_detail.length > 0
+    ) ||
+    reportData?.sessions?.find((s: any) => s.mapel === reportMapelTab) ||
+    null;
   const activeStudentLevel =
     reportMapelTab === 'Bahasa Indonesia'
       ? reportData?.student?.active_level_bindo || 'level_0'
       : reportData?.student?.active_level_mtk || 'level_0';
-  const rec = ACTION_RECOMMENDATIONS[activeStudentLevel] || ACTION_RECOMMENDATIONS.level_0;
 
-  // Hitung bukti capaian per level pada audit jawaban murid
   const auditItems: any[] = Array.isArray(selectedSession?.answers_detail)
     ? selectedSession.answers_detail
     : [];
-  const masteryBreakdown = LEVELS_META.map((lv) => {
-    const items = auditItems.filter((a) => a.level_code === lv.key);
-    const correct = items.filter((a) => a.is_correct).length;
-    return { ...lv, total: items.length, correct };
+  const cognitiveReport = buildCognitiveAnalysis({
+    mapel: reportMapelTab,
+    auditList: auditItems,
+    finalLevel:
+      auditItems.length > 0
+        ? selectedSession?.determined_level || activeStudentLevel
+        : activeStudentLevel,
+    scorePct: auditItems.length > 0 ? selectedSession?.score_percentage : undefined,
+    serverAnalysis: auditItems.length > 0 ? selectedSession?.cognitive_analysis : undefined,
   });
+  const masteryBreakdown = cognitiveReport.levelBreakdown;
+  const activeLevelMeta =
+    COGNITIVE_LEVELS.find((l) => l.key === cognitiveReport.finalLevel) || COGNITIVE_LEVELS[1];
 
   return (
     <div className="space-y-5">
@@ -490,15 +482,20 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                   </button>
                 </div>
 
-                {/* Bukti Capaian Mastery Gate per Level */}
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
+                {/* Bukti Capaian Mastery Gate per Level & Profil Kognitif */}
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <h4 className="font-extrabold text-slate-900">
-                      1. Bukti Capaian Berjenjang (Mastery Gate)
+                      1. Analisis Kognitif &amp; Mastery Gate (5 Level PANDU TKA)
                     </h4>
-                    <span className="px-2.5 py-0.5 rounded-full bg-blue-100 text-[#1D63DC] font-extrabold text-[11px]">
-                      Level Aktif: {activeStudentLevel.toUpperCase()}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 font-bold text-[11px]">
+                        {cognitiveReport.learningGroup}
+                      </span>
+                      <span className="px-2.5 py-0.5 rounded-full bg-blue-100 text-[#1D63DC] font-extrabold text-[11px]">
+                        Level Aktif: {activeLevelMeta.label}
+                      </span>
+                    </div>
                   </div>
 
                   {auditItems.length === 0 ? (
@@ -506,30 +503,112 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                       Murid belum menyelesaikan sesi tes diagnosis resmi pada mata uji {reportMapelTab}.
                     </p>
                   ) : (
-                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                      {masteryBreakdown.map((mb) => (
-                        <div
-                          key={mb.key}
-                          className="p-2.5 rounded-xl border border-slate-200 bg-slate-50 text-center space-y-1"
-                        >
-                          <span className="text-[10px] font-bold text-slate-500 block">{mb.label}</span>
-                          <strong className="text-sm text-slate-900 block">
-                            {mb.correct}/{mb.total}
-                          </strong>
-                          <span
-                            className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                              mb.total > 0 && mb.correct >= Math.ceil(mb.total * 0.5)
-                                ? 'bg-emerald-100 text-emerald-700'
-                                : 'bg-slate-200 text-slate-600'
-                            }`}
+                    <>
+                      <div className="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200 text-slate-800 space-y-1.5">
+                        <p className="font-extrabold text-[#1D63DC] text-[11px]">
+                          Ringkasan Profil Kognitif Murid ({cognitiveReport.correctCount}/{cognitiveReport.totalCount} Butir • {cognitiveReport.scorePct}%)
+                        </p>
+                        <p className="leading-relaxed">{cognitiveReport.teacherDetail.summaryNarrative}</p>
+                      </div>
+
+                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                        {masteryBreakdown.map((mb) => (
+                          <div
+                            key={mb.key}
+                            className="p-2.5 rounded-xl border border-slate-200 bg-slate-50 text-center space-y-1"
                           >
-                            {mb.total > 0 && mb.correct >= Math.ceil(mb.total * 0.5)
-                              ? 'Terpenuhi'
-                              : 'Penguatan'}
+                            <span className="text-[10px] font-bold text-slate-700 block">{mb.label}</span>
+                            <span className="text-[10px] text-slate-500 block leading-tight min-h-[26px]">
+                              {mb.cognitiveDomain}
+                            </span>
+                            <strong className="text-sm text-slate-900 block">
+                              {mb.correct}/{mb.total} ({mb.pct}%)
+                            </strong>
+                            <span
+                              className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                mb.passed
+                                  ? 'bg-emerald-100 text-emerald-700'
+                                  : 'bg-slate-200 text-slate-600'
+                              }`}
+                            >
+                              {mb.passed ? 'Terpenuhi' : 'Penguatan'}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* Rincian Domain Elemen & Bentuk Soal */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/60 space-y-2">
+                          <span className="font-extrabold text-slate-800 block text-[11px]">
+                            Capaian per Elemen / Domain Materi
                           </span>
+                          <div className="space-y-1.5">
+                            {cognitiveReport.elementBreakdown.map((el) => (
+                              <div key={el.elemen} className="flex items-center justify-between text-[11px]">
+                                <span className="text-slate-700 font-medium">{el.elemen}</span>
+                                <span className="font-mono font-bold text-slate-900">
+                                  {el.correct}/{el.total} ({el.pct}%)
+                                </span>
+                              </div>
+                            ))}
+                          </div>
                         </div>
-                      ))}
-                    </div>
+
+                        <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/60 space-y-2">
+                          <span className="font-extrabold text-slate-800 block text-[11px]">
+                            Capaian per Bentuk Soal TKA
+                          </span>
+                          <div className="space-y-1.5">
+                            {cognitiveReport.questionTypeBreakdown.map((qt) => (
+                              <div key={qt.type} className="flex items-center justify-between text-[11px]">
+                                <span className="text-slate-700 font-medium">{qt.label}</span>
+                                <span className="font-mono font-bold text-slate-900">
+                                  {qt.correct}/{qt.total} ({qt.pct}%)
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Kekuatan & Indikator Prioritas Penguatan */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="p-3 rounded-xl bg-emerald-50/80 border border-emerald-200 space-y-1.5">
+                          <span className="font-extrabold text-emerald-900 block text-[11px]">
+                            Kekuatan Kognitif Teramati
+                          </span>
+                          {cognitiveReport.strengths.length > 0 ? (
+                            <ul className="list-disc pl-4 space-y-1 text-[11px] text-emerald-950">
+                              {cognitiveReport.strengths.map((s, idx) => (
+                                <li key={idx}>{s}</li>
+                              ))}
+                            </ul>
+                          ) : (
+                            <p className="text-[11px] text-emerald-900">
+                              Mulai membangun penguasaan konsep dasar dari butir yang dikerjakan.
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="p-3 rounded-xl bg-rose-50/80 border border-rose-200 space-y-1.5">
+                          <span className="font-extrabold text-rose-900 block text-[11px]">
+                            Indikator Prioritas Penguatan / Miskonsepsi
+                          </span>
+                          {cognitiveReport.teacherDetail.priorityIndicators.length > 0 ? (
+                            <ul className="list-disc pl-4 space-y-1 text-[11px] text-rose-950">
+                              {cognitiveReport.teacherDetail.priorityIndicators.map((w, idx) => (
+                                <li key={idx}>{w}</li>
+                              ))}
+                            </ul>
+                          ) : (
+                            <p className="text-[11px] text-rose-900">
+                              Tidak ditemukan indikator bermasalah pada sesi ini.
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </>
                   )}
                 </div>
 
@@ -578,15 +657,19 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="p-3.5 rounded-xl bg-blue-50 border border-blue-200 space-y-1">
                     <span className="font-extrabold text-blue-900 block">
-                      3A. Tindak Lanjut Pendidik di Kelas:
+                      3A. Tindak Lanjut Pendidik di Kelas ({cognitiveReport.learningGroup}):
                     </span>
-                    <p className="text-blue-950 leading-relaxed">{rec.teacher}</p>
+                    <p className="text-blue-950 leading-relaxed">
+                      {cognitiveReport.teacherDetail.recommendation}
+                    </p>
                   </div>
                   <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 space-y-1">
                     <span className="font-extrabold text-emerald-900 block">
                       3B. Panduan Pendampingan Orang Tua (10 Menit):
                     </span>
-                    <p className="text-emerald-950 leading-relaxed">{rec.parent}</p>
+                    <p className="text-emerald-950 leading-relaxed">
+                      {cognitiveReport.parentDetail.homeActionText}
+                    </p>
                   </div>
                 </div>
               </div>

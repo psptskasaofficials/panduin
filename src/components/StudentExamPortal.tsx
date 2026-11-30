@@ -13,6 +13,13 @@ import {
   Sparkles
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import {
+  buildCognitiveAnalysis,
+  type CognitiveAnalysisResult,
+  computeMasteryLevel,
+  evaluateQuestionAnswer,
+} from '../lib/cognitiveAnalysis';
+import { buildOfficialExamPackage, type NormalizedQuestion } from '../lib/questionPackage';
 
 interface StudentExamPortalProps {
   student: any;
@@ -171,7 +178,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
   onComplete,
   onCancel,
 }) => {
-  const [questions, setQuestions] = useState<any[]>([]);
+  const [questions, setQuestions] = useState<NormalizedQuestion[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -185,11 +192,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
   const [secondsLeft, setSecondsLeft] = useState(60 * 60);
 
   const [resultSummary, setResultSummary] = useState<{
-    finalLevel: string;
-    scorePct: number;
-    correctCount: number;
-    totalCount: number;
-    studentSimpleMessage: string;
+    analysis: CognitiveAnalysisResult;
   } | null>(null);
 
   useEffect(() => {
@@ -209,7 +212,14 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
           return;
         }
 
-        setQuestions(data.questions || []);
+        const rawList = Array.isArray(data.questions) ? data.questions : [];
+        const packaged = buildOfficialExamPackage(rawList, {
+          nisn: student.nisn,
+          mapel,
+          tokenCode,
+          targetCount: 30,
+        });
+        setQuestions(packaged);
         setCurrentIndex(0);
       } catch (err: any) {
         setErrorMsg(err.message || 'Terjadi kesalahan saat mengambil soal.');
@@ -235,55 +245,8 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
     return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   };
 
-  const evaluateQuestion = (q: any, userAns: any): boolean => {
-    if (userAns === undefined || userAns === null) return false;
-    if (q.question_type === 'pg_tunggal') {
-      return Number(userAns) === Number(q.correct_answer);
-    }
-    if (q.question_type === 'pgk_mcma') {
-      const expected = [...(q.correct_answer || [])].map(Number).sort().join(',');
-      const actual = [...(userAns || [])].map(Number).sort().join(',');
-      return expected.length > 0 && expected === actual;
-    }
-    if (q.question_type === 'pgk_kategori') {
-      const expected: boolean[] = q.correct_answer || [];
-      return (
-        expected.length > 0 &&
-        expected.every(
-          (val, idx) => Boolean(userAns?.[idx]) === Boolean(val) && userAns?.[idx] !== undefined
-        )
-      );
-    }
-    return false;
-  };
-
-  const computeMasteryLevel = (auditList: any[]): string => {
-    const byLevel: Record<string, { total: number; correct: number }> = {
-      intervensi: { total: 0, correct: 0 },
-      level_0: { total: 0, correct: 0 },
-      level_1_2: { total: 0, correct: 0 },
-      cakap: { total: 0, correct: 0 },
-      mahir: { total: 0, correct: 0 },
-    };
-
-    for (const item of auditList) {
-      const lv = byLevel[item.level_code] ? item.level_code : 'level_0';
-      byLevel[lv].total += 1;
-      if (item.is_correct) byLevel[lv].correct += 1;
-    }
-
-    const pass = (lv: string) =>
-      byLevel[lv].total === 0 || byLevel[lv].correct >= Math.ceil(byLevel[lv].total * 0.5);
-
-    if (!pass('intervensi')) return 'intervensi';
-    if (!pass('level_0')) return 'level_0';
-    if (!pass('level_1_2')) return 'level_1_2';
-    if (!pass('cakap')) return 'cakap';
-    return pass('mahir') && byLevel.mahir.correct > 0 ? 'mahir' : 'cakap';
-  };
-
   const handleSubmitExam = async () => {
-    if (questions.length === 0) return;
+    if (questions.length === 0 || submitting || resultSummary) return;
 
     const raguCount = questions.filter((q) => raguMap[q.id]).length;
     if (raguCount > 0) {
@@ -308,13 +271,14 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
     try {
       const auditList = questions.map((q, i) => {
         const userAns = answersMap[q.id];
-        const isCorrect = evaluateQuestion(q, userAns);
+        const isCorrect = evaluateQuestionAnswer(q, userAns);
         return {
           no: i + 1,
-          question_id: q.id,
+          question_id: q.db_question_id || q.id,
           elemen: q.elemen || 'Umum',
           sub_elemen: q.sub_elemen || '',
           level_code: q.level_code,
+          question_type: q.question_type,
           competency: q.competency_indicator,
           user_answer: userAns ?? null,
           is_correct: isCorrect,
@@ -340,15 +304,15 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
         return;
       }
 
-      setResultSummary({
+      const analysis = buildCognitiveAnalysis({
+        mapel,
+        auditList,
         finalLevel,
         scorePct,
-        correctCount,
-        totalCount: questions.length,
-        studentSimpleMessage:
-          data?.cognitive_analysis?.student_simple ||
-          'Hasil belajarmu sudah tersimpan. Yuk lanjut berlatih di Menu Drill untuk mengumpulkan bintang!',
+        serverAnalysis: data?.cognitive_analysis,
       });
+
+      setResultSummary({ analysis });
     } catch (err: any) {
       setErrorMsg(err.message || 'Gagal menyelesaikan ujian resmi.');
     } finally {
@@ -400,6 +364,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
   }
 
   if (resultSummary) {
+    const { analysis } = resultSummary;
     return (
       <div className="bg-white rounded-2xl p-6 border border-emerald-200 shadow-2xs max-w-xl mx-auto text-center space-y-4">
         <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
@@ -407,7 +372,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
         </div>
         <div className="space-y-1">
           <span className="inline-block px-3 py-0.5 rounded-full bg-emerald-50 text-emerald-800 font-extrabold text-[11px]">
-            Tes Resmi Selesai • Token Terkunci (1x Pakai)
+            Tes Resmi Selesai • Token Terkunci (1x Pakai Periode Ini)
           </span>
           <h3 className="font-extrabold text-lg text-slate-900">
             Pemetaan {mapel} Berhasil Disimpan
@@ -418,27 +383,37 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
           <div>
             <span className="text-slate-500 block">Tingkat Kesiapanmu</span>
             <strong className="text-sm text-[#1868DB]">
-              {LEVEL_LABELS[resultSummary.finalLevel] || resultSummary.finalLevel}
+              {LEVEL_LABELS[analysis.finalLevel] || analysis.levelLabel}
             </strong>
           </div>
           <div>
             <span className="text-slate-500 block">Ketepatan Jawaban</span>
             <strong className="text-sm text-slate-900">
-              {resultSummary.correctCount} / {resultSummary.totalCount} Butir ({resultSummary.scorePct}%)
+              {analysis.correctCount} / {analysis.totalCount} Butir ({analysis.scorePct}%)
             </strong>
           </div>
         </div>
 
         {/* Analisis Kognitif Sederhana untuk Murid */}
-        <div className="p-4 rounded-2xl bg-blue-50/70 border border-blue-200 text-left space-y-1.5">
+        <div className="p-4 rounded-2xl bg-blue-50/70 border border-blue-200 text-left space-y-2.5">
           <p className="text-[11px] font-extrabold text-[#1868DB] flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>Pesan Belajar Untukmu:</span>
+            <span>Analisis Belajar Sederhana Untukmu:</span>
           </p>
-          <p className="text-xs text-slate-800 leading-relaxed">
-            {resultSummary.studentSimpleMessage}
+          <p className="text-xs text-slate-800 leading-relaxed font-medium">
+            {analysis.studentSimple.message}
           </p>
-          <p className="text-[11px] text-slate-500 pt-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+            <div className="p-2.5 rounded-xl bg-emerald-50/90 border border-emerald-200 text-emerald-950">
+              <span className="font-extrabold block mb-0.5">Yang Sudah Bagus:</span>
+              <span>{analysis.studentSimple.strengthText}</span>
+            </div>
+            <div className="p-2.5 rounded-xl bg-amber-50/90 border border-amber-200 text-amber-950">
+              <span className="font-extrabold block mb-0.5">Yuk Dilatih Lagi:</span>
+              <span>{analysis.studentSimple.nextFocusText}</span>
+            </div>
+          </div>
+          <p className="text-[11px] text-slate-500 pt-0.5">
             Analisis kognitif lengkap telah dikirimkan kepada Guru kelas dan Orang Tua / Walimu.
           </p>
         </div>

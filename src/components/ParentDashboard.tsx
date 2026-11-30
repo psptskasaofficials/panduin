@@ -8,9 +8,11 @@ import {
   MessageSquareHeart,
   Send,
   Flame,
-  Clock
+  Clock,
+  Brain
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { buildCognitiveAnalysis } from '../lib/cognitiveAnalysis';
 
 interface ParentDashboardProps {
   parentSession: any;
@@ -57,8 +59,12 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
   accessCredentials,
   onRefreshSession,
 }) => {
-  const { student, milestones = [], checkins = [] } = parentSession;
+  const student = parentSession?.student || parentSession || {};
+  const milestones: any[] = parentSession?.milestones || [];
+  const checkins: any[] = parentSession?.checkins || [];
+  const sessions: any[] = parentSession?.sessions || [];
 
+  const [detailMapel, setDetailMapel] = useState<'Bahasa Indonesia' | 'Matematika'>('Bahasa Indonesia');
   const [selectedActivity, setSelectedActivity] = useState<string>('');
   const [parentNote, setParentNote] = useState<string>('');
   const [submitting, setSubmitting] = useState(false);
@@ -73,6 +79,49 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
     latestMilestone?.home_action_guide_json?.length > 0
       ? latestMilestone.home_action_guide_json
       : DEFAULT_HOME_ACTIONS;
+
+  // Bangun analisis kognitif detail untuk orang tua berdasarkan sesi terbaru yang memiliki rincian butir
+  const latestSessionForMapel =
+    sessions.find(
+      (s: any) =>
+        s.mapel === detailMapel &&
+        Array.isArray(s.answers_detail) &&
+        s.answers_detail.length > 0
+    ) ||
+    sessions.find((s: any) => s.mapel === detailMapel) ||
+    null;
+  const latestMilestoneForMapel =
+    milestones.find((m: any) => m.mapel === detailMapel) || latestMilestone || null;
+  const activeLevelForMapel =
+    detailMapel === 'Bahasa Indonesia'
+      ? student?.active_level_bindo || 'level_0'
+      : student?.active_level_mtk || 'level_0';
+  const parentAuditList: any[] = Array.isArray(latestSessionForMapel?.answers_detail)
+    ? latestSessionForMapel.answers_detail
+    : Array.isArray(latestMilestoneForMapel?.answers_detail)
+    ? latestMilestoneForMapel.answers_detail
+    : [];
+
+  const parentCognitive = buildCognitiveAnalysis({
+    mapel: detailMapel,
+    auditList: parentAuditList,
+    finalLevel:
+      parentAuditList.length > 0
+        ? latestSessionForMapel?.determined_level ||
+          latestMilestoneForMapel?.determined_level ||
+          activeLevelForMapel
+        : activeLevelForMapel,
+    scorePct:
+      parentAuditList.length > 0
+        ? latestSessionForMapel?.score_percentage ??
+          latestMilestoneForMapel?.score_percentage
+        : undefined,
+    serverAnalysis:
+      parentAuditList.length > 0
+        ? latestSessionForMapel?.cognitive_analysis ||
+          latestMilestoneForMapel?.cognitive_analysis
+        : undefined,
+  });
 
   const handleCheckInSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -132,7 +181,8 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
           </span>
           <h2 className="font-extrabold text-lg lg:text-xl">{student?.nama_siswa}</h2>
           <p className="text-xs text-emerald-100">
-            NISN: {student?.nisn} • Kelas {student?.kelas} • {student?.nama_sekolah}
+            NISN: {student?.nisn} • Kelas {student?.kelas || '-'}
+            {student?.nama_sekolah ? ` • ${student.nama_sekolah}` : ''}
           </p>
         </div>
 
@@ -163,6 +213,144 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
           </div>
           <h3 className="font-extrabold text-base">{mtkMeta.label}</h3>
           <p className="text-xs leading-relaxed opacity-90">{mtkMeta.summary}</p>
+        </div>
+      </div>
+
+      {/* ANALISIS KOGNITIF DETAIL PERKEMBANGAN ANANDA UNTUK ORANG TUA */}
+      <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-blue-50 text-[#1868DB] flex items-center justify-center shrink-0">
+              <Brain className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="font-extrabold text-sm text-slate-900">
+                Laporan Analisis Kognitif Detail Ananda
+              </h3>
+              <p className="text-[11px] text-slate-500">
+                Penjabaran kemampuan berpikir Ananda berdasarkan pedoman pemetaan PANDU TKA
+              </p>
+            </div>
+          </div>
+
+          <div className="flex bg-slate-100 p-1 rounded-xl text-xs font-bold">
+            <button
+              type="button"
+              onClick={() => setDetailMapel('Bahasa Indonesia')}
+              className={`px-3 py-1.5 rounded-lg transition ${
+                detailMapel === 'Bahasa Indonesia'
+                  ? 'bg-white text-[#1868DB] shadow-2xs'
+                  : 'text-slate-600'
+              }`}
+            >
+              Bahasa Indonesia
+            </button>
+            <button
+              type="button"
+              onClick={() => setDetailMapel('Matematika')}
+              className={`px-3 py-1.5 rounded-lg transition ${
+                detailMapel === 'Matematika'
+                  ? 'bg-white text-[#1868DB] shadow-2xs'
+                  : 'text-slate-600'
+              }`}
+            >
+              Matematika
+            </button>
+          </div>
+        </div>
+
+        <div className="p-4 rounded-2xl bg-blue-50/70 border border-blue-200 space-y-1.5 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-extrabold text-[#1868DB]">{parentCognitive.parentDetail.stageLabel}</span>
+            {parentAuditList.length > 0 && (
+              <span className="px-2.5 py-0.5 rounded-full bg-white border border-blue-200 font-bold text-[11px] text-slate-800">
+                Ketepatan Tes: {parentCognitive.correctCount}/{parentCognitive.totalCount} ({parentCognitive.scorePct}%)
+              </span>
+            )}
+          </div>
+          <p className="text-slate-800 leading-relaxed">{parentCognitive.parentDetail.summaryNarrative}</p>
+        </div>
+
+        {parentAuditList.length > 0 ? (
+          <>
+            <div className="space-y-2">
+              <p className="text-xs font-extrabold text-slate-900">
+                Rincian 5 Tahapan Kemampuan Kognitif Ananda:
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-5 gap-2">
+                {parentCognitive.levelBreakdown.map((lv) => (
+                  <div
+                    key={lv.key}
+                    className="p-2.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1 text-center"
+                  >
+                    <span className="text-[10px] font-extrabold text-slate-700 block">{lv.label}</span>
+                    <span className="text-[10px] text-slate-500 block leading-tight min-h-[28px]">
+                      {lv.cognitiveDomain}
+                    </span>
+                    <strong className="text-xs text-slate-900 block">
+                      {lv.correct}/{lv.total} ({lv.pct}%)
+                    </strong>
+                    <span
+                      className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        lv.passed
+                          ? 'bg-emerald-100 text-emerald-700'
+                          : 'bg-amber-100 text-amber-800'
+                      }`}
+                    >
+                      {lv.passed ? 'Sudah Kuat' : 'Perlu Latihan'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+              <div className="p-3.5 rounded-xl bg-emerald-50/80 border border-emerald-200 space-y-1.5">
+                <span className="font-extrabold text-emerald-900 block">
+                  Hal yang Sudah Dikuasai Ananda:
+                </span>
+                {parentCognitive.parentDetail.strengthsList.length > 0 ? (
+                  <ul className="list-disc pl-4 space-y-1 text-[11px] text-emerald-950">
+                    {parentCognitive.parentDetail.strengthsList.map((s, idx) => (
+                      <li key={idx}>{s}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-[11px] text-emerald-900">
+                    Ananda terus menunjukkan semangat belajar dari soal dasar yang dikerjakan.
+                  </p>
+                )}
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-amber-50/80 border border-amber-200 space-y-1.5">
+                <span className="font-extrabold text-amber-900 block">
+                  Bagian yang Perlu Didampingi di Rumah:
+                </span>
+                {parentCognitive.parentDetail.supportAreasList.length > 0 ? (
+                  <ul className="list-disc pl-4 space-y-1 text-[11px] text-amber-950">
+                    {parentCognitive.parentDetail.supportAreasList.map((w, idx) => (
+                      <li key={idx}>{w}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-[11px] text-amber-900">
+                    Tidak ada kendala menonjol; lanjutkan pendampingan rutin agar Ananda semakin percaya diri.
+                  </p>
+                )}
+              </div>
+            </div>
+          </>
+        ) : (
+          <p className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-xl p-3">
+            Rincian butir per tahap kognitif akan tampil otomatis setelah Ananda menyelesaikan sesi Tes Resmi {detailMapel}.
+          </p>
+        )}
+
+        <div className="p-3.5 rounded-xl bg-teal-50 border border-teal-200 text-xs space-y-1">
+          <span className="font-extrabold text-teal-900 block">
+            Saran Pendampingan Keluarga untuk Tahap Ini:
+          </span>
+          <p className="text-teal-950 leading-relaxed">{parentCognitive.parentDetail.homeActionText}</p>
         </div>
       </div>
 
