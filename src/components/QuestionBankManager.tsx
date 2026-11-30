@@ -13,7 +13,6 @@ import {
   FileText
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
-import { StimulusRenderer } from './StimulusRenderer';
 
 interface QuestionBankManagerProps {
   staffSession: any;
@@ -122,6 +121,81 @@ const GENERATOR_TEMPLATES = [
   },
 ];
 
+const StimulusPreviewBox: React.FC<{ type: string; data: any }> = ({ type, data }) => {
+  if (!data || type === 'none') return null;
+
+  if (type === 'text' || type === 'teks') {
+    return (
+      <div className="p-3 rounded-xl bg-white border border-slate-200 text-xs space-y-1">
+        {data.title && <p className="font-extrabold text-slate-900">{data.title}</p>}
+        <p className="text-slate-700 leading-relaxed">{data.body}</p>
+      </div>
+    );
+  }
+
+  if (type === 'table' || type === 'tabel_json') {
+    const headers: string[] = data.headers || [];
+    const rows: string[][] = data.rows || [];
+    return (
+      <div className="p-3 rounded-xl bg-white border border-slate-200 text-xs space-y-2 overflow-x-auto">
+        {data.title && <p className="font-extrabold text-slate-900">{data.title}</p>}
+        <table className="w-full border-collapse border border-slate-200 text-left">
+          <thead>
+            <tr className="bg-slate-100">
+              {headers.map((h, i) => (
+                <th key={i} className="p-2 border border-slate-200 font-bold text-slate-800">
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r, ri) => (
+              <tr key={ri}>
+                {r.map((cell, ci) => (
+                  <td key={ci} className="p-2 border border-slate-200 text-slate-700">
+                    {cell}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  }
+
+  if (type === 'chart' || type === 'chart_json') {
+    const bars: { label: string; value: number }[] = data.bars || [];
+    const maxVal = Math.max(...bars.map((b) => Number(b.value) || 0), 1);
+    return (
+      <div className="p-3 rounded-xl bg-white border border-slate-200 text-xs space-y-2.5">
+        {data.title && <p className="font-extrabold text-slate-900">{data.title}</p>}
+        <div className="space-y-2">
+          {bars.map((b, i) => {
+            const pct = Math.round(((Number(b.value) || 0) / maxVal) * 100);
+            return (
+              <div key={i} className="space-y-0.5">
+                <div className="flex justify-between text-[11px] font-semibold text-slate-700">
+                  <span>{b.label}</span>
+                  <span>
+                    {b.value} {data.unit || ''}
+                  </span>
+                </div>
+                <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                  <div className="h-full bg-[#1D63DC] rounded-full" style={{ width: `${pct}%` }} />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  return null;
+};
+
 export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffSession }) => {
   const { staff } = staffSession;
   const [questions, setQuestions] = useState<any[]>([]);
@@ -176,14 +250,6 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
   useEffect(() => {
     loadQuestions();
   }, [staff?.id, filterMapel]);
-
-  const mapStimulusTypeToRenderer = (
-    st: 'text' | 'table' | 'chart'
-  ): 'chart_json' | 'tabel_json' | 'teks' => {
-    if (st === 'chart') return 'chart_json';
-    if (st === 'table') return 'tabel_json';
-    return 'teks';
-  };
 
   const buildStimulusPayload = () => {
     if (stimulusType === 'none') return null;
@@ -547,7 +613,6 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
                 />
               </div>
 
-              {/* STIMULUS ILUSTRASI / DATA */}
               <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
                 <div className="flex items-center justify-between">
                   <label className="font-bold text-slate-800">Stimulus Ilustrasi / Data Pendukung</label>
@@ -618,13 +683,11 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
                       </div>
                     )}
 
-                    {/* PRATINJAU LANGSUNG DATA/GRAFIK */}
-                    <div className="pt-1">
-                      <span className="text-[10px] font-bold uppercase text-slate-400">Pratinjau Tampilan Murid:</span>
-                      <StimulusRenderer
-                        type={mapStimulusTypeToRenderer(stimulusType)}
-                        data={buildStimulusPayload()}
-                      />
+                    <div className="pt-1 space-y-1">
+                      <span className="text-[10px] font-bold uppercase text-slate-400 block">
+                        Pratinjau Tampilan Murid:
+                      </span>
+                      <StimulusPreviewBox type={stimulusType} data={buildStimulusPayload()} />
                     </div>
                   </>
                 )}
@@ -641,7 +704,6 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
                 />
               </div>
 
-              {/* OPSI & KUNCI JAWABAN */}
               <div className="space-y-2">
                 <label className="block font-bold text-slate-700">Pilihan Jawaban / Pernyataan & Kunci *</label>
                 {options.map((opt, idx) => (
