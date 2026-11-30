@@ -130,7 +130,6 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
-  // Modal Pop-Up Editor & Generator Soal
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [mapel, setMapel] = useState('Bahasa Indonesia');
@@ -139,7 +138,6 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
   const [competency, setCompetency] = useState('');
   const [stimulusType, setStimulusType] = useState<'none' | 'text' | 'table' | 'chart'>('none');
 
-  // Stimulus Form State
   const [stimTitle, setStimTitle] = useState('');
   const [stimBody, setStimBody] = useState('');
   const [tableHeadersText, setTableHeadersText] = useState('Kolom 1, Kolom 2, Kolom 3');
@@ -147,7 +145,6 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
   const [chartUnit, setChartUnit] = useState('buah');
   const [chartBarsText, setChartBarsText] = useState('Senin:40\nSelasa:65\nRabu:50');
 
-  // Soal & Opsi
   const [questionText, setQuestionText] = useState('');
   const [options, setOptions] = useState<string[]>(['Pilihan A', 'Pilihan B', 'Pilihan C', 'Pilihan D']);
   const [singleCorrect, setSingleCorrect] = useState<number>(0);
@@ -179,6 +176,14 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
   useEffect(() => {
     loadQuestions();
   }, [staff?.id, filterMapel]);
+
+  const mapStimulusTypeToRenderer = (
+    st: 'text' | 'table' | 'chart'
+  ): 'chart_json' | 'tabel_json' | 'teks' => {
+    if (st === 'chart') return 'chart_json';
+    if (st === 'table') return 'tabel_json';
+    return 'teks';
+  };
 
   const buildStimulusPayload = () => {
     if (stimulusType === 'none') return null;
@@ -617,16 +622,13 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
                     <div className="pt-1">
                       <span className="text-[10px] font-bold uppercase text-slate-400">Pratinjau Tampilan Murid:</span>
                       <StimulusRenderer
-                        type={
-                          stimulusType === 'chart'
-                            ? 'chart_json'
-                            : stimulusType === 'table'
-                            ? 'tabel_json'
-                            : 'teks'
-                        }
+                        type={mapStimulusTypeToRenderer(stimulusType)}
                         data={buildStimulusPayload()}
                       />
                     </div>
+                  </>
+                )}
+              </div>
 
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Pertanyaan Soal *</label>
