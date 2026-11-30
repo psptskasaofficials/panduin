@@ -9,7 +9,8 @@ import {
   Clock,
   LayoutGrid,
   HelpCircle,
-  X
+  X,
+  Sparkles
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
@@ -176,20 +177,19 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
 
-  // Jawaban & Status Ragu-ragu per ID soal
   const [answersMap, setAnswersMap] = useState<Record<string, any>>({});
   const [raguMap, setRaguMap] = useState<Record<string, boolean>>({});
 
-  // Pengaturan Tampilan ala Simulasi TKA Pusmendik
   const [fontScale, setFontScale] = useState<FontScale>('md');
   const [showNavDrawer, setShowNavDrawer] = useState(false);
-  const [secondsLeft, setSecondsLeft] = useState(60 * 60); // 60 menit
+  const [secondsLeft, setSecondsLeft] = useState(60 * 60);
 
   const [resultSummary, setResultSummary] = useState<{
     finalLevel: string;
     scorePct: number;
     correctCount: number;
     totalCount: number;
+    studentSimpleMessage: string;
   } | null>(null);
 
   useEffect(() => {
@@ -200,11 +200,12 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
         const { data, error } = await supabase.rpc('student_get_official_exam_questions', {
           p_nisn: student.nisn,
           p_mapel: mapel,
+          p_token_code: tokenCode,
         });
 
         if (error) throw error;
         if (!data?.success) {
-          setErrorMsg(data?.message || 'Gagal memuat paket soal resmi.');
+          setErrorMsg(data?.message || 'Gagal memuat 30 paket soal resmi.');
           return;
         }
 
@@ -218,9 +219,8 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
     };
 
     loadExamQuestions();
-  }, [student?.nisn, mapel]);
+  }, [student?.nisn, mapel, tokenCode]);
 
-  // Timer Mundur Ujian
   useEffect(() => {
     if (loading || resultSummary || questions.length === 0) return;
     const timer = window.setInterval(() => {
@@ -312,6 +312,8 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
         return {
           no: i + 1,
           question_id: q.id,
+          elemen: q.elemen || 'Umum',
+          sub_elemen: q.sub_elemen || '',
           level_code: q.level_code,
           competency: q.competency_indicator,
           user_answer: userAns ?? null,
@@ -343,6 +345,9 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
         scorePct,
         correctCount,
         totalCount: questions.length,
+        studentSimpleMessage:
+          data?.cognitive_analysis?.student_simple ||
+          'Hasil belajarmu sudah tersimpan. Yuk lanjut berlatih di Menu Drill untuk mengumpulkan bintang!',
       });
     } catch (err: any) {
       setErrorMsg(err.message || 'Gagal menyelesaikan ujian resmi.');
@@ -354,7 +359,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
   if (loading) {
     return (
       <div className="bg-white rounded-2xl p-8 border border-slate-200 text-center text-xs text-slate-500">
-        Memuat seluruh paket soal diagnosis resmi {mapel}...
+        Menyiapkan 30 butir soal diagnosis resmi {mapel} yang setara untuk Anda...
       </div>
     );
   }
@@ -407,14 +412,11 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
           <h3 className="font-extrabold text-lg text-slate-900">
             Pemetaan {mapel} Berhasil Disimpan
           </h3>
-          <p className="text-xs text-slate-500">
-            Capaian kesiapan belajar Anda telah diteruskan ke Guru dan Orang Tua.
-          </p>
         </div>
 
         <div className="grid grid-cols-2 gap-3 text-left bg-slate-50 p-4 rounded-2xl border border-slate-200 text-xs">
           <div>
-            <span className="text-slate-500 block">Tingkat Kesiapan</span>
+            <span className="text-slate-500 block">Tingkat Kesiapanmu</span>
             <strong className="text-sm text-[#1868DB]">
               {LEVEL_LABELS[resultSummary.finalLevel] || resultSummary.finalLevel}
             </strong>
@@ -425,6 +427,20 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
               {resultSummary.correctCount} / {resultSummary.totalCount} Butir ({resultSummary.scorePct}%)
             </strong>
           </div>
+        </div>
+
+        {/* Analisis Kognitif Sederhana untuk Murid */}
+        <div className="p-4 rounded-2xl bg-blue-50/70 border border-blue-200 text-left space-y-1.5">
+          <p className="text-[11px] font-extrabold text-[#1868DB] flex items-center gap-1.5">
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>Pesan Belajar Untukmu:</span>
+          </p>
+          <p className="text-xs text-slate-800 leading-relaxed">
+            {resultSummary.studentSimpleMessage}
+          </p>
+          <p className="text-[11px] text-slate-500 pt-1">
+            Analisis kognitif lengkap telah dikirimkan kepada Guru kelas dan Orang Tua / Walimu.
+          </p>
         </div>
 
         <button
@@ -455,11 +471,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden flex flex-col">
-      {/* =================================================================== */}
-      {/* BILAH HEADER UJIAN ALA SIMULASI TKA PUSMENDIK                       */}
-      {/* =================================================================== */}
       <div className="bg-slate-50 border-b border-slate-200 px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3">
-        {/* Nomor Soal & Jenis Soal */}
         <div className="flex items-center gap-2.5">
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#1868DB] text-white font-extrabold text-xs">
             <span>Soal Nomor</span>
@@ -478,9 +490,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
           </span>
         </div>
 
-        {/* Pengatur Ukuran Font (A- | A | A+), Sisa Waktu, & Tombol Daftar Soal */}
         <div className="flex items-center gap-2 sm:gap-3">
-          {/* Pengatur Ukuran Font */}
           <div
             className="inline-flex items-center bg-white border border-slate-200 rounded-xl p-0.5 text-xs"
             title="Ukuran Huruf Soal"
@@ -514,13 +524,11 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
             </button>
           </div>
 
-          {/* Penghitung Sisa Waktu */}
           <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-[#1868DB] font-mono font-extrabold text-xs">
             <Clock className="w-3.5 h-3.5" />
             <span>{formatTimer(secondsLeft)}</span>
           </div>
 
-          {/* Tombol Daftar Nomor Soal */}
           <button
             type="button"
             onClick={() => setShowNavDrawer((v) => !v)}
@@ -535,7 +543,6 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
         </div>
       </div>
 
-      {/* LACI NAVIGASI NOMOR SOAL (TERBUKA SAAT KLIK DAFTAR SOAL) */}
       {showNavDrawer && (
         <div className="bg-slate-100/90 border-b border-slate-200 px-4 sm:px-5 py-3.5 space-y-2.5">
           <div className="flex items-center justify-between text-xs">
@@ -595,11 +602,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
         </div>
       )}
 
-      {/* =================================================================== */}
-      {/* AREA UTAMA SPLIT-SCREEN: STIMULUS DI KIRI & BUTIR SOAL DI KANAN      */}
-      {/* =================================================================== */}
       <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-200">
-        {/* PANEL KIRI: KONTEKS / STIMULUS SOAL */}
         {hasStimulus && (
           <div className="lg:col-span-6 p-5 sm:p-6 bg-slate-50/70 lg:max-h-[68vh] lg:overflow-y-auto space-y-3">
             <div className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#1868DB] bg-blue-50 border border-blue-100 px-2.5 py-1 rounded-lg">
@@ -615,7 +618,6 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
           </div>
         )}
 
-        {/* PANEL KANAN: PERTANYAAN & PILIHAN JAWABAN */}
         <div
           className={`${
             hasStimulus ? 'lg:col-span-6' : 'lg:col-span-12 max-w-4xl mx-auto w-full'
@@ -716,11 +718,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
         </div>
       </div>
 
-      {/* =================================================================== */}
-      {/* BILAH FOOTER NAVIGASI: SEBELUMNYA | RAGU-RAGU | BERIKUTNYA/SELESAI  */}
-      {/* =================================================================== */}
       <div className="bg-slate-50 border-t border-slate-200 px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
-        {/* Tombol Sebelumnya */}
         <button
           type="button"
           disabled={currentIndex === 0}
@@ -731,7 +729,6 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
           <span>Soal Sebelumnya</span>
         </button>
 
-        {/* Tombol Ragu-ragu Kuning Khas Pusmendik */}
         <button
           type="button"
           onClick={toggleRaguCurrent}
@@ -751,7 +748,6 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
           <span>Ragu-ragu</span>
         </button>
 
-        {/* Tombol Soal Berikutnya / Selesai Tes */}
         {currentIndex + 1 < questions.length ? (
           <button
             type="button"
