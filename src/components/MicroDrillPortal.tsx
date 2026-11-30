@@ -1,11 +1,85 @@
 import React, { useState, useEffect } from 'react';
 import { Sparkles, HelpCircle, Star, ArrowRight, CheckCircle2, XCircle, RotateCcw } from 'lucide-react';
 import { supabase } from '../lib/supabase';
-import { StimulusRenderer } from './StimulusRenderer';
 
 interface MicroDrillPortalProps {
   student: any;
 }
+
+const DrillStimulusBox: React.FC<{ type: string; data: any }> = ({ type, data }) => {
+  if (!data || type === 'none') return null;
+
+  if (type === 'text' || type === 'teks') {
+    return (
+      <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+        {data.title && <p className="font-extrabold text-slate-900">{data.title}</p>}
+        <p className="text-slate-700 leading-relaxed">{data.body}</p>
+      </div>
+    );
+  }
+
+  if (type === 'table' || type === 'tabel_json') {
+    const headers: string[] = data.headers || [];
+    const rows: string[][] = data.rows || [];
+    return (
+      <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-2 overflow-x-auto">
+        {data.title && <p className="font-extrabold text-slate-900">{data.title}</p>}
+        <table className="w-full border-collapse border border-slate-200 bg-white text-left">
+          <thead>
+            <tr className="bg-slate-100">
+              {headers.map((h, i) => (
+                <th key={i} className="p-2 border border-slate-200 font-bold text-slate-800">
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r, ri) => (
+              <tr key={ri}>
+                {r.map((cell, ci) => (
+                  <td key={ci} className="p-2 border border-slate-200 text-slate-700">
+                    {cell}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  }
+
+  if (type === 'chart' || type === 'chart_json') {
+    const bars: { label: string; value: number }[] = data.bars || [];
+    const maxVal = Math.max(...bars.map((b) => Number(b.value) || 0), 1);
+    return (
+      <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-2.5">
+        {data.title && <p className="font-extrabold text-slate-900">{data.title}</p>}
+        <div className="space-y-2 bg-white p-3 rounded-lg border border-slate-200">
+          {bars.map((b, i) => {
+            const pct = Math.round(((Number(b.value) || 0) / maxVal) * 100);
+            return (
+              <div key={i} className="space-y-0.5">
+                <div className="flex justify-between text-[11px] font-semibold text-slate-700">
+                  <span>{b.label}</span>
+                  <span>
+                    {b.value} {data.unit || ''}
+                  </span>
+                </div>
+                <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                  <div className="h-full bg-[#1D63DC] rounded-full" style={{ width: `${pct}%` }} />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  return null;
+};
 
 export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({ student }) => {
   const [mapel, setMapel] = useState<'Bahasa Indonesia' | 'Matematika'>('Bahasa Indonesia');
@@ -20,6 +94,15 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({ student }) =
   const [isCorrect, setIsCorrect] = useState(false);
   const [totalStars, setTotalStars] = useState(0);
   const [loading, setLoading] = useState(false);
+
+  const resetQuestionState = () => {
+    setSelectedSingle(null);
+    setSelectedMcma([]);
+    setSelectedCat({});
+    setShowHint(false);
+    setChecked(false);
+    setIsCorrect(false);
+  };
 
   const loadDrill = async () => {
     if (!student?.nisn) return;
@@ -44,29 +127,11 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({ student }) =
     }
   };
 
-  const resetQuestionState = () => {
-    setSelectedSingle(null);
-    setSelectedMcma([]);
-    setSelectedCat({});
-    setShowHint(false);
-    setChecked(false);
-    setIsCorrect(false);
-  };
-
   useEffect(() => {
     loadDrill();
   }, [student?.nisn, mapel]);
 
   const currentQ = questions[currentIndex];
-
-  const mapStimulusTypeToRenderer = (
-    st: string
-  ): 'chart_json' | 'tabel_json' | 'gambar_url' | 'teks' => {
-    if (st === 'chart' || st === 'chart_json') return 'chart_json';
-    if (st === 'table' || st === 'tabel_json') return 'tabel_json';
-    if (st === 'gambar_url') return 'gambar_url';
-    return 'teks';
-  };
 
   const handleCheckAnswer = async () => {
     if (!currentQ) return;
@@ -175,10 +240,7 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({ student }) =
           )}
 
           {currentQ.stimulus_type && currentQ.stimulus_type !== 'none' && (
-            <StimulusRenderer
-              type={mapStimulusTypeToRenderer(currentQ.stimulus_type)}
-              data={currentQ.stimulus_data}
-            />
+            <DrillStimulusBox type={currentQ.stimulus_type} data={currentQ.stimulus_data} />
           )}
 
           <p className="text-sm font-bold text-slate-900">{currentQ.question_text}</p>
