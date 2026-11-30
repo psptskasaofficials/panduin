@@ -18,6 +18,8 @@ export interface NormalizedQuestion {
   hint_text?: string;
   explanation_text?: string;
   is_variant?: boolean;
+  context_key?: string;
+  original_order?: number;
 }
 
 const UUID_REGEX =
@@ -121,7 +123,81 @@ export function normalizeQuestion(raw: any, fallbackIndex: number): NormalizedQu
     hint_text: raw.hint_text || '',
     explanation_text: raw.explanation_text || '',
     is_variant: Boolean(raw.is_variant),
+    context_key: raw.context_key || undefined,
+    original_order: typeof raw.original_order === 'number' ? raw.original_order : fallbackIndex,
   };
+}
+
+/**
+ * Derive a stable context grouping key from a question's stimulus so questions
+ * sharing the same reading passage, table, chart, or image stay grouped together.
+ */
+export function getQuestionContextKey(q: NormalizedQuestion): string {
+  if (q.context_key) return q.context_key;
+  if (!q.stimulus_type || q.stimulus_type === 'none' || !q.stimulus_content) {
+    return `solo:${q.id}`;
+  }
+  const c = q.stimulus_content;
+  if (typeof c === 'string') {
+    return `ctx:${hashStringToSeed(c.slice(0, 180))}`;
+  }
+  const title = String(c.title || c.judul || '').trim();
+  const body = String(c.body || c.teks || c.text || '').trim().slice(0, 160);
+  const url = String(c.url || c.gambar_url || c.image_url || '').trim().slice(0, 120);
+  const extra = Array.isArray(c.headers)
+    ? c.headers.join('|')
+    : Array.isArray(c.bars)
+    ? c.bars.map((b: any) => b.label).join('|')
+    : '';
+  const sig = `${title}|${body}|${url}|${extra}`.replace(/\s+/g, ' ').trim();
+  return sig ? `ctx:${hashStringToSeed(sig)}` : `solo:${q.id}`;
+}
+
+/**
+ * Build a per-student cluster ranking map and sort questions so items belonging to
+ * the same context cluster remain together and preserve their original sequential order.
+ */
+function orderPreservingContextGroups(
+  items: NormalizedQuestion[],
+  rng: () => number
+): NormalizedQuestion[] {
+  const clusterMap = new Map<string, NormalizedQuestion[]>();
+  for (const q of items) {
+    const key = getQuestionContextKey(q);
+    const bucket = clusterMap.get(key) || [];
+    bucket.push(q);
+    clusterMap.set(key, bucket);
+  }
+
+  const orderedClusters = seededShuffle(Array.from(clusterMap.values()), rng).map((group) =>
+    [...group].sort((a, b) => (a.original_order ?? 0) - (b.original_order ?? 0))
+  );
+  return orderedClusters.flat();
+}
+
+/**
+ * Sort a candidate pool using shuffled context clusters while preserving each
+ * cluster's internal question sequence so multi-question stimuli are selected coherently.
+ */
+function sortPoolByShuffledClusters(
+  pool: NormalizedQuestion[],
+  clusterOrderMap: Map<string, number>
+): NormalizedQuestion[] {
+  return [...pool].sort((a, b) => {
+    const rankA = clusterOrderMap.get(getQuestionContextKey(a)) ?? 0;
+    const rankB = clusterOrderMap.get(getQuestionContextKey(b)) ?? 0;
+    if (rankA !== rankB) return rankA - rankB;
+    return (a.original_order ?? 0) - (b.original_order ?? 0);
+  });
+}
+
+function buildClusterOrderMap(
+  pool: NormalizedQuestion[],
+  rng: () => number
+): Map<string, number> {
+  const keys = Array.from(new Set(pool.map((q) => getQuestionContextKey(q))));
+  const shuffledKeys = seededShuffle(keys, rng);
+  return new Map(shuffledKeys.map((k, idx) => [k, idx]));
 }
 
 /**
@@ -1014,15 +1090,17 @@ export function buildOfficialExamPackage(
   const curatedPool = CURATED_BASE_BANK.filter((q) => q.mapel === params.mapel).map((q, idx) =>
     normalizeQuestion({ ...q, id: `curated-${params.mapel}-${idx}` }, idx)
   );
+  const dbClusterOrder = buildClusterOrderMap(normalizedDb, rng);
+  const curatedClusterOrder = buildClusterOrderMap(curatedPool, rng);
 
   // Target exact 6 items per level (5 * 6 = 30)
   const perLevelQuota = Math.max(1, Math.floor(targetCount / COGNITIVE_LEVELS.length));
   const selected: NormalizedQuestion[] = [];
 
   COGNITIVE_LEVELS.forEach((lv, lvIdx) => {
-    const dbForLevel = seededShuffle(
+    const dbForLevel = sortPoolByShuffledClusters(
       normalizedDb.filter((q) => q.level_code === lv.key),
-      rng
+      dbClusterOrder
     );
     const levelBucket: NormalizedQuestion[] = [];
 
@@ -1037,9 +1115,9 @@ export function buildOfficialExamPackage(
         params.mapel === 'Matematika'
           ? createMathParametricTemplates(lv.key, rng, `${hashStringToSeed(seedKey)}-${lvIdx}`)
           : [];
-      const curatedForLevel = seededShuffle(
+      const curatedForLevel = sortPoolByShuffledClusters(
         curatedPool.filter((q) => q.level_code === lv.key),
-        rng
+        curatedClusterOrder
       );
       const supplementPool = [...mathGen, ...curatedForLevel];
 
@@ -1080,7 +1158,7 @@ export function buildOfficialExamPackage(
     guard++;
   }
 
-  return seededShuffle(selected.slice(0, targetCount), rng);
+  return orderPreservingContextGroups(selected.slice(0, targetCount), rng);
 }
 
 /**
@@ -1107,6 +1185,8 @@ export function buildDrillPackage(
   const curatedPool = CURATED_BASE_BANK.filter((q) => q.mapel === params.mapel).map((q, idx) =>
     normalizeQuestion({ ...q, id: `curated-drill-${params.mapel}-${idx}` }, idx)
   );
+  const dbClusterOrder = buildClusterOrderMap(normalizedDb, rng);
+  const curatedClusterOrder = buildClusterOrderMap(curatedPool, rng);
 
   const levelOrder: CognitiveLevelKey[] = [
     'intervensi',
@@ -1129,9 +1209,9 @@ export function buildDrillPackage(
   const selected: NormalizedQuestion[] = [];
 
   quotas.forEach((slot, slotIdx) => {
-    const dbCandidates = seededShuffle(
+    const dbCandidates = sortPoolByShuffledClusters(
       normalizedDb.filter((q) => q.level_code === slot.level && !usedIds.has(q.id)),
-      rng
+      dbClusterOrder
     );
     let added = 0;
 
@@ -1151,9 +1231,9 @@ export function buildDrillPackage(
               `${hashStringToSeed(seedKey)}-${slotIdx}`
             )
           : [];
-      const curatedCandidates = seededShuffle(
+      const curatedCandidates = sortPoolByShuffledClusters(
         curatedPool.filter((q) => q.level_code === slot.level && !usedIds.has(q.id)),
-        rng
+        curatedClusterOrder
       );
       const supplement = [...mathGen, ...curatedCandidates];
       let supIdx = 0;
@@ -1181,5 +1261,5 @@ export function buildDrillPackage(
     guard++;
   }
 
-  return seededShuffle(selected.slice(0, targetCount), rng);
+  return orderPreservingContextGroups(selected.slice(0, targetCount), rng);
 }

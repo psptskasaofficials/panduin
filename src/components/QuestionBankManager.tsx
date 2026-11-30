@@ -10,9 +10,14 @@ import {
   ShieldAlert,
   BarChart3,
   Table as TableIcon,
-  FileText
+  FileText,
+  Image as ImageIcon,
+  Upload,
+  Brain
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { compressImageFileToDataUrl, isValidImageSrc } from '../lib/imageUpload';
+import { analyzeQuestionBank, generateAnalystDraftQuestion } from '../lib/questionAnalyzer';
 
 interface QuestionBankManagerProps {
   staffSession: any;
@@ -26,109 +31,51 @@ const LEVEL_OPTIONS = [
   { value: 'mahir', label: 'Mahir (Evaluasi & HOTS Multi-Langkah)' },
 ];
 
-const GENERATOR_TEMPLATES = [
-  {
-    mapel: 'Matematika',
-    level_code: 'cakap',
-    question_type: 'pg_tunggal',
-    competency_indicator: 'Menghitung selisih dan rata-rata data pada diagram batang',
-    stimulus_type: 'chart',
-    stimulus_data: {
-      title: 'Hasil Tangkapan Ikan Nelayan Pantai Tamperan (kg)',
-      unit: 'kg',
-      bars: [
-        { label: 'Senin', value: 45 },
-        { label: 'Selasa', value: 60 },
-        { label: 'Rabu', value: 35 },
-        { label: 'Kamis', value: 80 },
-      ],
-    },
-    question_text:
-      'Berdasarkan diagram batang hasil tangkapan ikan di atas, berapakah rata-rata hasil tangkapan ikan setiap harinya?',
-    options_json: ['45 kg', '50 kg', '55 kg', '60 kg'],
-    correct_answer: 2,
-    hint_text: 'Jumlahkan seluruh tangkapan dari Senin sampai Kamis (45 + 60 + 35 + 80), lalu bagi dengan 4 hari.',
-    explanation_text: 'Total tangkapan = 45 + 60 + 35 + 80 = 220 kg. Rata-rata = 220 : 4 = 55 kg.',
-  },
-  {
-    mapel: 'Bahasa Indonesia',
-    level_code: 'level_1_2',
-    question_type: 'pgk_mcma',
-    competency_indicator: 'Menarik simpulan informasi dari tabel jadwal kegiatan sekolah',
-    stimulus_type: 'table',
-    stimulus_data: {
-      title: 'Jadwal Kegiatan Literasi Pagi SD Negeri Pacitan',
-      headers: ['Hari', 'Kegiatan Utama', 'Tempat', 'Durasi'],
-      rows: [
-        ['Senin', 'Membaca Buku Cerita Rakyat', 'Perpustakaan', '20 menit'],
-        ['Rabu', 'Meringkas Berita Anak', 'Ruang Kelas', '25 menit'],
-        ['Jumat', 'Bercerita di Depan Teman', 'Halaman Sekolah', '30 menit'],
-      ],
-    },
-    question_text:
-      'Pilihlah DUA pernyataan yang paling tepat berdasarkan tabel jadwal literasi pagi di atas!',
-    options_json: [
-      'Kegiatan dengan durasi paling lama dilaksanakan di halaman sekolah.',
-      'Semua kegiatan literasi dilaksanakan di dalam perpustakaan.',
-      'Pada hari Rabu, murid berlatih meringkas berita anak selama 25 menit.',
-      'Durasi membaca buku cerita rakyat lebih lama dibandingkan bercerita.',
-    ],
-    correct_answer: [0, 2],
-    hint_text: 'Bandingkan kolom Tempat dan Durasi pada baris hari Rabu dan hari Jumat.',
-    explanation_text: 'Pada hari Jumat di halaman sekolah durasinya 30 menit (paling lama), dan pada hari Rabu murid meringkas berita selama 25 menit.',
-  },
-  {
-    mapel: 'Matematika',
-    level_code: 'mahir',
-    question_type: 'pg_tunggal',
-    competency_indicator: 'Memecahkan masalah perbandingan harga dan diskon pada tabel',
-    stimulus_type: 'table',
-    stimulus_data: {
-      title: 'Daftar Harga Paket Alat Tulis Koperasi Sekolah',
-      headers: ['Nama Paket', 'Isi Paket', 'Harga Normal', 'Potongan'],
-      rows: [
-        ['Paket Hemat', '5 Buku Tulis + 2 Pensil', 'Rp20.000', 'Rp2.000'],
-        ['Paket Cerdas', '10 Buku Tulis + 4 Pensil', 'Rp38.000', 'Rp5.000'],
-      ],
-    },
-    question_text:
-      'Rani membutuhkan 10 buku tulis dan 4 pensil. Berapa rupiah yang dapat dihemat Rani jika membeli 1 Paket Cerdas dibandingkan membeli 2 Paket Hemat?',
-    options_json: ['Rp2.000', 'Rp3.000', 'Rp4.000', 'Rp5.000'],
-    correct_answer: 1,
-    hint_text: 'Hitung harga bayar setelah potongan untuk 2 Paket Hemat, lalu bandingkan dengan 1 Paket Cerdas.',
-    explanation_text: '1 Paket Hemat = Rp20.000 - Rp2.000 = Rp18.000 (2 paket = Rp36.000). 1 Paket Cerdas = Rp38.000 - Rp5.000 = Rp33.000. Selisih hemat = Rp36.000 - Rp33.000 = Rp3.000.',
-  },
-  {
-    mapel: 'Bahasa Indonesia',
-    level_code: 'cakap',
-    question_type: 'pgk_kategori',
-    competency_indicator: 'Menilai kesesuaian pernyataan (Benar/Salah) berdasarkan teks informasi',
-    stimulus_type: 'text',
-    stimulus_data: {
-      title: 'Pelestarian Penyu di Pantai Taman Pacitan',
-      body: 'Konservasi penyu di Pantai Taman membantu menjaga populasi penyu yang terancam punah. Telur penyu yang ditemukan di pesisir dipindahkan ke tempat penetasan semi-alami agar aman dari predator. Setelah menetas, tukik dirawat sementara sebelum dilepasliarkan kembali ke laut lepas.',
-    },
-    question_text:
-      'Tentukan apakah setiap pernyataan berikut BENAR atau SALAH berdasarkan teks di atas!',
-    options_json: [
-      'Telur penyu dibiarkan di pasir pantai terbuka hingga menetas sendiri.',
-      'Tukik dilepasliarkan kembali ke laut setelah dirawat sementara.',
-      'Konservasi di Pantai Taman bertujuan menjaga populasi penyu.',
-    ],
-    correct_answer: [false, true, true],
-    hint_text: 'Perhatikan kalimat kedua mengenai tempat penetasan semi-alami.',
-    explanation_text: 'Pernyataan 1 Salah karena telur dipindahkan ke tempat penetasan semi-alami; Pernyataan 2 dan 3 Benar sesuai teks.',
-  },
-];
+const ELEMEN_OPTIONS: Record<string, string[]> = {
+  'Bahasa Indonesia': ['Teks Informasi', 'Teks Fiksi', 'Teks Sastra'],
+  Matematika: ['Bilangan', 'Geometri dan Pengukuran', 'Data dan Ketidakpastian', 'Aljabar & Perbandingan'],
+};
+
+const normalizeStimTypeForForm = (
+  rawType?: string
+): 'none' | 'text' | 'table' | 'chart' | 'gambar_url' => {
+  if (rawType === 'teks' || rawType === 'text') return 'text';
+  if (rawType === 'tabel_json' || rawType === 'table') return 'table';
+  if (rawType === 'chart_json' || rawType === 'chart') return 'chart';
+  if (rawType === 'gambar_url') return 'gambar_url';
+  return 'none';
+};
 
 const StimulusPreviewBox: React.FC<{ type: string; data: any }> = ({ type, data }) => {
   if (!data || type === 'none') return null;
 
+  const attachedImg = data.url || data.gambar_url || data.image_url;
+
+  if (type === 'gambar_url' && isValidImageSrc(attachedImg)) {
+    return (
+      <div className="p-3 rounded-xl bg-white border border-slate-200 text-xs space-y-2 text-center">
+        {data.title && <p className="font-extrabold text-slate-900">{data.title}</p>}
+        <img
+          src={attachedImg}
+          alt={data.title || 'Ilustrasi Soal'}
+          className="max-h-56 rounded-xl mx-auto border border-slate-200 object-contain"
+        />
+      </div>
+    );
+  }
+
   if (type === 'text' || type === 'teks') {
     return (
-      <div className="p-3 rounded-xl bg-white border border-slate-200 text-xs space-y-1">
+      <div className="p-3 rounded-xl bg-white border border-slate-200 text-xs space-y-2">
         {data.title && <p className="font-extrabold text-slate-900">{data.title}</p>}
-        <p className="text-slate-700 leading-relaxed">{data.body}</p>
+        {isValidImageSrc(attachedImg) && (
+          <img
+            src={attachedImg}
+            alt={data.title || 'Gambar Pendukung'}
+            className="max-h-44 rounded-lg mx-auto border border-slate-200 object-contain"
+          />
+        )}
+        <p className="text-slate-700 leading-relaxed whitespace-pre-line">{data.body || data.text}</p>
       </div>
     );
   }
@@ -207,13 +154,17 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [mapel, setMapel] = useState('Bahasa Indonesia');
+  const [elemen, setElemen] = useState('Teks Informasi');
+  const [subElemen, setSubElemen] = useState('');
   const [levelCode, setLevelCode] = useState('level_0');
   const [questionType, setQuestionType] = useState<'pg_tunggal' | 'pgk_mcma' | 'pgk_kategori'>('pg_tunggal');
   const [competency, setCompetency] = useState('');
-  const [stimulusType, setStimulusType] = useState<'none' | 'text' | 'table' | 'chart'>('none');
+  const [stimulusType, setStimulusType] = useState<'none' | 'text' | 'table' | 'chart' | 'gambar_url'>('none');
 
   const [stimTitle, setStimTitle] = useState('');
   const [stimBody, setStimBody] = useState('');
+  const [stimImageUrl, setStimImageUrl] = useState('');
+  const [imageUploadError, setImageUploadError] = useState<string | null>(null);
   const [tableHeadersText, setTableHeadersText] = useState('Kolom 1, Kolom 2, Kolom 3');
   const [tableRowsText, setTableRowsText] = useState('Data A1, Data A2, Data A3\nData B1, Data B2, Data B3');
   const [chartUnit, setChartUnit] = useState('buah');
@@ -229,6 +180,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
   const [isOfficialExam, setIsOfficialExam] = useState(true);
   const [isDrillAvailable, setIsDrillAvailable] = useState(true);
   const [genIndex, setGenIndex] = useState(0);
+  const [analystBanner, setAnalystBanner] = useState<string | null>(null);
 
   const loadQuestions = async () => {
     if (!staff?.id) return;
@@ -252,9 +204,15 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
   }, [staff?.id, filterMapel]);
 
   const buildStimulusPayload = () => {
+    const cleanImg = stimImageUrl.trim();
     if (stimulusType === 'none') return null;
+    if (stimulusType === 'gambar_url') {
+      return { title: stimTitle, url: cleanImg };
+    }
     if (stimulusType === 'text') {
-      return { title: stimTitle, body: stimBody };
+      return cleanImg
+        ? { title: stimTitle, body: stimBody, image_url: cleanImg }
+        : { title: stimTitle, body: stimBody };
     }
     if (stimulusType === 'table') {
       const headers = tableHeadersText.split(',').map((h) => h.trim()).filter(Boolean);
@@ -262,7 +220,9 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
         .split('\n')
         .map((line) => line.split(',').map((c) => c.trim()))
         .filter((r) => r.length > 0 && r[0] !== '');
-      return { title: stimTitle, headers, rows };
+      return cleanImg
+        ? { title: stimTitle, headers, rows, image_url: cleanImg }
+        : { title: stimTitle, headers, rows };
     }
     if (stimulusType === 'chart') {
       const bars = chartBarsText
@@ -272,55 +232,92 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
           return { label: (label || '').trim(), value: Number(val) || 0 };
         })
         .filter((b) => b.label);
-      return { title: stimTitle, unit: chartUnit, bars };
+      return cleanImg
+        ? { title: stimTitle, unit: chartUnit, bars, image_url: cleanImg }
+        : { title: stimTitle, unit: chartUnit, bars };
     }
     return null;
   };
 
-  const applyGeneratedTemplate = () => {
-    const tpl = GENERATOR_TEMPLATES[genIndex % GENERATOR_TEMPLATES.length];
-    setGenIndex((prev) => prev + 1);
-
-    setMapel(tpl.mapel);
-    setLevelCode(tpl.level_code);
-    setQuestionType(tpl.question_type as any);
-    setCompetency(tpl.competency_indicator);
-    setStimulusType(tpl.stimulus_type as any);
-    setStimTitle((tpl.stimulus_data as any)?.title || '');
-
-    if (tpl.stimulus_type === 'text') {
-      setStimBody((tpl.stimulus_data as any)?.body || '');
-    } else if (tpl.stimulus_type === 'table') {
-      setTableHeadersText(((tpl.stimulus_data as any)?.headers || []).join(', '));
-      setTableRowsText(
-        ((tpl.stimulus_data as any)?.rows || []).map((r: string[]) => r.join(', ')).join('\n')
-      );
-    } else if (tpl.stimulus_type === 'chart') {
-      setChartUnit((tpl.stimulus_data as any)?.unit || '');
-      setChartBarsText(
-        ((tpl.stimulus_data as any)?.bars || []).map((b: any) => `${b.label}:${b.value}`).join('\n')
-      );
+  const handleStimulusFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImageUploadError(null);
+    try {
+      const dataUrl = await compressImageFileToDataUrl(file);
+      setStimImageUrl(dataUrl);
+    } catch (err: any) {
+      setImageUploadError(err.message || 'Gagal memproses gambar.');
+    } finally {
+      e.target.value = '';
     }
-
-    setQuestionText(tpl.question_text);
-    setOptions(tpl.options_json);
-    if (tpl.question_type === 'pg_tunggal') {
-      setSingleCorrect(Number(tpl.correct_answer) || 0);
-    } else if (tpl.question_type === 'pgk_mcma') {
-      setMcmaCorrect((tpl.correct_answer as number[]) || [0]);
-    } else {
-      setCatCorrect((tpl.correct_answer as boolean[]) || [true, false, true]);
-    }
-    setHintText(tpl.hint_text);
-    setExplanationText(tpl.explanation_text);
   };
 
-  const openNewQuestionModal = () => {
+  const applyGeneratedTemplate = (preferredScope?: 'Semua' | 'Bahasa Indonesia' | 'Matematika') => {
+    const scope =
+      preferredScope ||
+      (filterMapel === 'Bahasa Indonesia' || filterMapel === 'Matematika' ? filterMapel : 'Semua');
+    const draft = generateAnalystDraftQuestion(questions, scope, genIndex);
+    setGenIndex((prev) => prev + 1);
+    setAnalystBanner(draft.analystNote);
+
+    setMapel(draft.mapel);
+    setElemen(draft.elemen);
+    setSubElemen(draft.sub_elemen);
+    setLevelCode(draft.level_code);
+    setQuestionType(draft.question_type);
+    setCompetency(draft.competency_indicator);
+    setStimulusType(draft.stimulus_type);
+    setStimTitle(draft.stimulus_data?.title || '');
+    setStimImageUrl('');
+    setImageUploadError(null);
+
+    if (draft.stimulus_type === 'text') {
+      setStimBody(draft.stimulus_data?.body || '');
+    } else if (draft.stimulus_type === 'table') {
+      setTableHeadersText((draft.stimulus_data?.headers || []).join(', '));
+      setTableRowsText(
+        (draft.stimulus_data?.rows || []).map((r: string[]) => r.join(', ')).join('\n')
+      );
+    } else if (draft.stimulus_type === 'chart') {
+      setChartUnit(draft.stimulus_data?.unit || '');
+      setChartBarsText(
+        (draft.stimulus_data?.bars || []).map((b: any) => `${b.label}:${b.value}`).join('\n')
+      );
+    }
+
+    setQuestionText(draft.question_text);
+    setOptions(draft.options_json);
+    if (draft.question_type === 'pg_tunggal') {
+      setSingleCorrect(Number(draft.correct_answer) || 0);
+    } else if (draft.question_type === 'pgk_mcma') {
+      setMcmaCorrect((draft.correct_answer as number[]) || [0]);
+    } else {
+      setCatCorrect((draft.correct_answer as boolean[]) || [true, false, true]);
+    }
+    setHintText(draft.hint_text);
+    setExplanationText(draft.explanation_text);
+  };
+
+  const openNewQuestionModal = (autoGenerate = false) => {
     setEditingId(null);
+    setAnalystBanner(null);
+    setImageUploadError(null);
+    setIsModalOpen(true);
+    if (autoGenerate) {
+      applyGeneratedTemplate();
+      return;
+    }
+    const defaultMapel =
+      filterMapel === 'Matematika' ? 'Matematika' : 'Bahasa Indonesia';
+    setMapel(defaultMapel);
+    setElemen(defaultMapel === 'Matematika' ? 'Bilangan' : 'Teks Informasi');
+    setSubElemen('');
     setCompetency('');
     setStimulusType('none');
     setStimTitle('');
     setStimBody('');
+    setStimImageUrl('');
     setQuestionText('');
     setOptions(['', '', '', '']);
     setSingleCorrect(0);
@@ -328,24 +325,30 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
     setExplanationText('');
     setIsOfficialExam(true);
     setIsDrillAvailable(true);
-    setIsModalOpen(true);
   };
 
   const openEditQuestionModal = (q: any) => {
+    const stimObj = q.stimulus_data || q.stimulus_content || {};
+    const formStimType = normalizeStimTypeForForm(q.stimulus_type);
     setEditingId(q.id);
+    setAnalystBanner(null);
+    setImageUploadError(null);
     setMapel(q.mapel);
+    setElemen(q.elemen || (q.mapel === 'Matematika' ? 'Bilangan' : 'Teks Informasi'));
+    setSubElemen(q.sub_elemen || '');
     setLevelCode(q.level_code);
     setQuestionType(q.question_type);
     setCompetency(q.competency_indicator || '');
-    setStimulusType(q.stimulus_type || 'none');
-    setStimTitle(q.stimulus_data?.title || '');
-    setStimBody(q.stimulus_data?.body || '');
-    if (q.stimulus_type === 'table') {
-      setTableHeadersText((q.stimulus_data?.headers || []).join(', '));
-      setTableRowsText((q.stimulus_data?.rows || []).map((r: string[]) => r.join(', ')).join('\n'));
-    } else if (q.stimulus_type === 'chart') {
-      setChartUnit(q.stimulus_data?.unit || '');
-      setChartBarsText((q.stimulus_data?.bars || []).map((b: any) => `${b.label}:${b.value}`).join('\n'));
+    setStimulusType(formStimType);
+    setStimTitle(stimObj.title || '');
+    setStimBody(stimObj.body || stimObj.text || '');
+    setStimImageUrl(stimObj.url || stimObj.gambar_url || stimObj.image_url || '');
+    if (formStimType === 'table') {
+      setTableHeadersText((stimObj.headers || []).join(', '));
+      setTableRowsText((stimObj.rows || []).map((r: string[]) => r.join(', ')).join('\n'));
+    } else if (formStimType === 'chart') {
+      setChartUnit(stimObj.unit || '');
+      setChartBarsText((stimObj.bars || []).map((b: any) => `${b.label}:${b.value}`).join('\n'));
     }
     setQuestionText(q.question_text || '');
     setOptions(q.options_json || ['', '', '', '']);
@@ -372,7 +375,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
           ? mcmaCorrect
           : catCorrect.slice(0, cleanOptions.length);
 
-      const { data, error } = await supabase.rpc('staff_upsert_question', {
+      const { data, error } = await supabase.rpc('staff_upsert_question_v2', {
         p_staff_id: staff.id,
         p_question_id: editingId,
         p_mapel: mapel,
@@ -388,6 +391,8 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
         p_explanation_text: explanationText,
         p_is_official_exam: isOfficialExam,
         p_is_drill_available: isDrillAvailable,
+        p_elemen: elemen,
+        p_sub_elemen: subElemen,
       });
       if (error) throw error;
       if (!data.success) {
@@ -416,16 +421,21 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
     }
   };
 
+  const bankAnalysis = analyzeQuestionBank(
+    questions,
+    filterMapel === 'Bahasa Indonesia' || filterMapel === 'Matematika' ? filterMapel : 'Semua'
+  );
+
   return (
     <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
         <div>
           <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
             <BookOpen className="w-4 h-4 text-[#1D63DC]" />
-            <span>Bank Soal Terkurasi & Generator Ilustrasi/Data ({questions.length} Butir)</span>
+            <span>Bank Soal Terkurasi &amp; Analis Generator Soal ({questions.length} Butir)</span>
           </h3>
           <p className="text-xs text-slate-500">
-            Digunakan untuk tes diagnosis bertoken maupun latihan drill adaptif murid
+            Mendukung lampiran gambar, pemetaan kekosongan kisi-kisi, dan generator otomatis layaknya analis soal
           </p>
         </div>
 
@@ -442,14 +452,91 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
 
           <button
             type="button"
-            onClick={openNewQuestionModal}
+            onClick={() => openNewQuestionModal(true)}
+            className="inline-flex items-center gap-1.5 bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs px-3.5 py-2 rounded-xl"
+          >
+            <Brain className="w-4 h-4" />
+            Generate Sesuai Analis
+          </button>
+
+          <button
+            type="button"
+            onClick={() => openNewQuestionModal(false)}
             className="inline-flex items-center gap-1.5 bg-[#1D63DC] hover:bg-blue-700 text-white font-bold text-xs px-4 py-2 rounded-xl"
           >
             <Plus className="w-4 h-4" />
-            Buat / Generate Soal
+            Buat Soal Manual
           </button>
         </div>
       </div>
+
+      {/* PANEL PEMETAAN & ANALIS SOAL */}
+      {!loading && questions.length > 0 && (
+        <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Brain className="w-4 h-4 text-purple-600" />
+              <span className="font-extrabold text-slate-900">
+                Pemetaan Analis Bank Soal (Kesiapan Paket 30 Soal: {bankAnalysis.readinessPct}%)
+              </span>
+            </div>
+            <span className="text-[11px] font-bold text-purple-800 bg-purple-100 px-2.5 py-0.5 rounded-full">
+              {bankAnalysis.topGap.reason}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+            {bankAnalysis.levelCoverage.map((lv) => (
+              <div key={lv.key} className="p-2.5 rounded-xl bg-white border border-slate-200 text-center">
+                <span className="text-[10px] font-bold text-slate-500 block">{lv.label}</span>
+                <strong className="text-sm text-slate-900">
+                  {lv.count} / {lv.target}
+                </strong>
+                <span
+                  className={`block text-[10px] font-bold mt-0.5 ${
+                    lv.deficit === 0 ? 'text-emerald-700' : 'text-amber-700'
+                  }`}
+                >
+                  {lv.deficit === 0 ? 'Terpenuhi' : `Kurang ${lv.deficit}`}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-[11px]">
+            <div className="p-2.5 rounded-xl bg-white border border-slate-200">
+              <span className="font-extrabold text-slate-700 block mb-1">Sebaran Elemen:</span>
+              <div className="flex flex-wrap gap-1">
+                {bankAnalysis.elemenCoverage.slice(0, 5).map((e) => (
+                  <span key={e.name} className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold">
+                    {e.name}: {e.count}
+                  </span>
+                ))}
+              </div>
+            </div>
+            <div className="p-2.5 rounded-xl bg-white border border-slate-200">
+              <span className="font-extrabold text-slate-700 block mb-1">Sebaran Bentuk Soal:</span>
+              <div className="flex flex-wrap gap-1">
+                {bankAnalysis.typeCoverage.map((t) => (
+                  <span key={t.name} className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-800 font-semibold">
+                    {t.name}: {t.count}
+                  </span>
+                ))}
+              </div>
+            </div>
+            <div className="p-2.5 rounded-xl bg-white border border-slate-200">
+              <span className="font-extrabold text-slate-700 block mb-1">Sebaran Stimulus:</span>
+              <div className="flex flex-wrap gap-1">
+                {bankAnalysis.stimulusCoverage.map((s) => (
+                  <span key={s.name} className="px-2 py-0.5 rounded-md bg-purple-50 text-purple-800 font-semibold">
+                    {s.name}: {s.count}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {feedback && (
         <div
@@ -479,19 +566,29 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
                 <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
                   <span className="px-2 py-0.5 rounded-md bg-slate-800 text-white">#{idx + 1}</span>
                   <span className="px-2 py-0.5 rounded-md bg-blue-100 text-blue-800">{q.mapel}</span>
+                  {q.elemen && (
+                    <span className="px-2 py-0.5 rounded-md bg-slate-200 text-slate-700">{q.elemen}</span>
+                  )}
                   <span className="px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 uppercase">
                     {q.level_code}
                   </span>
                   {q.stimulus_type !== 'none' && (
                     <span className="px-2 py-0.5 rounded-md bg-purple-100 text-purple-800 inline-flex items-center gap-1">
-                      {q.stimulus_type === 'chart' ? (
+                      {q.stimulus_type === 'chart' || q.stimulus_type === 'chart_json' ? (
                         <BarChart3 className="w-3 h-3" />
-                      ) : q.stimulus_type === 'table' ? (
+                      ) : q.stimulus_type === 'table' || q.stimulus_type === 'tabel_json' ? (
                         <TableIcon className="w-3 h-3" />
+                      ) : q.stimulus_type === 'gambar_url' ? (
+                        <ImageIcon className="w-3 h-3" />
                       ) : (
                         <FileText className="w-3 h-3" />
                       )}
-                      Data {q.stimulus_type}
+                      {q.stimulus_type === 'gambar_url' ? 'Gambar' : `Data ${q.stimulus_type}`}
+                    </span>
+                  )}
+                  {(q.stimulus_data?.image_url || q.stimulus_content?.image_url) && (
+                    <span className="px-2 py-0.5 rounded-md bg-pink-100 text-pink-800 inline-flex items-center gap-1">
+                      <ImageIcon className="w-3 h-3" /> +Gambar
                     </span>
                   )}
                   {q.is_official_exam && (
@@ -544,11 +641,11 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={applyGeneratedTemplate}
+                  onClick={() => applyGeneratedTemplate(mapel === 'Matematika' ? 'Matematika' : 'Bahasa Indonesia')}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
-                  Generate Contoh Data/Grafik
+                  Generate Analis Soal
                 </button>
                 <button
                   type="button"
@@ -561,16 +658,44 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
             </div>
 
             <form onSubmit={handleSaveQuestion} className="p-5 space-y-3.5 text-xs max-h-[80vh] overflow-y-auto">
+              {analystBanner && (
+                <div className="p-3 rounded-xl bg-purple-50 border border-purple-200 text-purple-900 text-[11px] flex items-start gap-2">
+                  <Brain className="w-4 h-4 shrink-0 text-purple-600 mt-0.5" />
+                  <div>
+                    <span className="font-extrabold block">Pemetaan Analis Soal:</span>
+                    <span>{analystBanner}</span>
+                  </div>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Mata Uji *</label>
                   <select
                     value={mapel}
-                    onChange={(e) => setMapel(e.target.value)}
+                    onChange={(e) => {
+                      const nextMapel = e.target.value;
+                      setMapel(nextMapel);
+                      setElemen(ELEMEN_OPTIONS[nextMapel]?.[0] || 'Teks Informasi');
+                    }}
                     className="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white"
                   >
                     <option value="Bahasa Indonesia">Bahasa Indonesia</option>
                     <option value="Matematika">Matematika</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Elemen / Domain *</label>
+                  <select
+                    value={elemen}
+                    onChange={(e) => setElemen(e.target.value)}
+                    className="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white"
+                  >
+                    {(ELEMEN_OPTIONS[mapel] || ELEMEN_OPTIONS['Bahasa Indonesia']).map((el) => (
+                      <option key={el} value={el}>
+                        {el}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div>
@@ -587,6 +712,9 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
                     ))}
                   </select>
                 </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Bentuk Soal *</label>
                   <select
@@ -598,6 +726,16 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
                     <option value="pgk_mcma">PGK MCMA (&gt;1 Benar)</option>
                     <option value="pgk_kategori">PGK Kategori (Benar/Salah)</option>
                   </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Sub-Elemen (Opsional)</label>
+                  <input
+                    type="text"
+                    value={subElemen}
+                    onChange={(e) => setSubElemen(e.target.value)}
+                    placeholder="Contoh: Pemahaman Inferensial"
+                    className="w-full border border-slate-300 rounded-xl px-3 py-2"
+                  />
                 </div>
               </div>
 
@@ -622,7 +760,8 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
                     className="border border-slate-300 rounded-lg px-2.5 py-1 bg-white font-bold"
                   >
                     <option value="none">Tanpa Stimulus</option>
-                    <option value="text">Teks Bacaan</option>
+                    <option value="text">Teks Bacaan (+ Opsional Gambar)</option>
+                    <option value="gambar_url">Gambar / Ilustrasi</option>
                     <option value="table">Tabel Data</option>
                     <option value="chart">Grafik Batang</option>
                   </select>
@@ -634,7 +773,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
                       type="text"
                       value={stimTitle}
                       onChange={(e) => setStimTitle(e.target.value)}
-                      placeholder="Judul Teks / Tabel / Grafik"
+                      placeholder="Judul Teks / Gambar / Tabel / Grafik"
                       className="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white"
                     />
                     {stimulusType === 'text' && (
@@ -645,6 +784,49 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
                         placeholder="Tuliskan paragraf bacaan..."
                         className="w-full border border-slate-300 rounded-xl p-2.5 bg-white"
                       />
+                    )}
+                    {(stimulusType === 'gambar_url' || stimulusType === 'text') && (
+                      <div className="p-3 rounded-xl bg-white border border-dashed border-slate-300 space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-bold text-slate-700 inline-flex items-center gap-1.5">
+                            <ImageIcon className="w-3.5 h-3.5 text-[#1D63DC]" />
+                            {stimulusType === 'gambar_url'
+                              ? 'Lampirkan Gambar Stimulus *'
+                              : 'Lampirkan Gambar Pendukung (Opsional)'}
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <label className="cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#1D63DC] font-bold">
+                              <Upload className="w-3.5 h-3.5" />
+                              <span>Unggah File Gambar</span>
+                              <input
+                                type="file"
+                                accept="image/*"
+                                onChange={handleStimulusFileChange}
+                                className="hidden"
+                              />
+                            </label>
+                            {stimImageUrl && (
+                              <button
+                                type="button"
+                                onClick={() => setStimImageUrl('')}
+                                className="px-2 py-1 rounded-lg bg-rose-50 text-rose-700 font-bold"
+                              >
+                                Hapus
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                        <input
+                          type="text"
+                          value={stimImageUrl}
+                          onChange={(e) => setStimImageUrl(e.target.value)}
+                          placeholder="Atau tempel URL gambar (https://...)"
+                          className="w-full border border-slate-300 rounded-xl px-3 py-1.5 text-[11px]"
+                        />
+                        {imageUploadError && (
+                          <p className="text-[11px] text-rose-600 font-semibold">{imageUploadError}</p>
+                        )}
+                      </div>
                     )}
                     {stimulusType === 'table' && (
                       <div className="space-y-2">

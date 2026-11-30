@@ -20,9 +20,13 @@ import {
   Plus,
   BookOpen,
   BarChart3,
-  Megaphone
+  Megaphone,
+  Image as ImageIcon,
+  Link2
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { BANNER_THEMES, getBannerTheme } from '../lib/bannerThemes';
+import { compressImageFileToDataUrl, isValidImageSrc } from '../lib/imageUpload';
 import { QuestionBankManager } from './QuestionBankManager';
 import { MonitoringAnalyticsView } from './MonitoringAnalyticsView';
 
@@ -49,9 +53,37 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
-  const [activeTab, setActiveTab] = useState<
-    'master' | 'monitoring' | 'jadwal_token' | 'pengumuman' | 'bank_soal' | 'kelompok' | 'checkin'
-  >('master');
+  type StaffTab =
+    | 'master'
+    | 'monitoring'
+    | 'jadwal_token'
+    | 'pengumuman'
+    | 'bank_soal'
+    | 'kelompok'
+    | 'checkin';
+  const staffTabStorageKey = `pandu_tka_staff_tab_${staff?.id || 'default'}`;
+  const [activeTab, setActiveTabState] = useState<StaffTab>(() => {
+    try {
+      const saved = window.localStorage.getItem(staffTabStorageKey);
+      if (
+        saved &&
+        ['master', 'monitoring', 'jadwal_token', 'pengumuman', 'bank_soal', 'kelompok', 'checkin'].includes(saved)
+      ) {
+        return saved as StaffTab;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return 'master';
+  });
+  const setActiveTab = (tab: StaffTab) => {
+    setActiveTabState(tab);
+    try {
+      window.localStorage.setItem(staffTabStorageKey, tab);
+    } catch {
+      // ignore storage errors
+    }
+  };
   const [groupMapel, setGroupMapel] = useState<'bindo' | 'mtk'>('bindo');
 
   const [supervisorsList, setSupervisorsList] = useState<any[]>([]);
@@ -83,6 +115,9 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [annTargetRole, setAnnTargetRole] = useState('student');
   const [annTheme, setAnnTheme] = useState('light_blue');
   const [annOrder, setAnnOrder] = useState(1);
+  const [annImageUrl, setAnnImageUrl] = useState('');
+  const [annCtaUrl, setAnnCtaUrl] = useState('');
+  const [annImgErr, setAnnImgErr] = useState<string | null>(null);
 
   // Form Modal Pengawas -> Sekolah & KS (Tambah & Edit)
   const [editingSchoolId, setEditingSchoolId] = useState<string | null>(null);
@@ -247,12 +282,30 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     }
   };
 
+  const handleAnnImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setAnnImgErr(null);
+    try {
+      const dataUrl = await compressImageFileToDataUrl(file, {
+        maxWidth: 800,
+        maxHeight: 500,
+        quality: 0.82,
+      });
+      setAnnImageUrl(dataUrl);
+    } catch (err: any) {
+      setAnnImgErr(err.message || 'Gagal mengunggah gambar banner.');
+    } finally {
+      e.target.value = '';
+    }
+  };
+
   const handleSaveAnnouncement = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
     setFeedback(null);
     try {
-      const { data, error } = await supabase.rpc('admin_upsert_announcement', {
+      const { data, error } = await supabase.rpc('admin_upsert_announcement_v2', {
         p_admin_id: staff.id,
         p_announcement_id: editingAnnId,
         p_title: annTitle,
@@ -261,6 +314,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         p_target_role: annTargetRole,
         p_theme_style: annTheme,
         p_sort_order: annOrder,
+        p_image_url: annImageUrl.trim() || null,
+        p_cta_url: annCtaUrl.trim() || null,
       });
       if (error) throw error;
       if (!data.success) {
@@ -274,6 +329,9 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         setAnnTargetRole('student');
         setAnnTheme('light_blue');
         setAnnOrder(announcementsList.length + 1);
+        setAnnImageUrl('');
+        setAnnCtaUrl('');
+        setAnnImgErr(null);
         fetchAllData();
       }
     } catch (err: any) {
@@ -1345,14 +1403,17 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
 
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Warna Kartu</label>
+                <label className="block font-bold text-slate-700 mb-1">Warna Kartu (Palet Seragam)</label>
                 <select
                   value={annTheme}
                   onChange={(e) => setAnnTheme(e.target.value)}
                   className="w-full border border-slate-300 rounded-xl px-3 py-2.5 bg-white"
                 >
-                  <option value="light_blue">Biru Muda</option>
-                  <option value="deep_blue">Biru Tua</option>
+                  {BANNER_THEMES.map((th) => (
+                    <option key={th.key} value={th.key}>
+                      {th.label}
+                    </option>
+                  ))}
                 </select>
               </div>
               <div>
@@ -1369,6 +1430,67 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
               </div>
             </div>
 
+            <div className="sm:col-span-2">
+              <label className="block font-bold text-slate-700 mb-1">
+                Link Tautan Khusus (Opsional — mengarahkan tombol ke URL/tautan tertentu)
+              </label>
+              <div className="flex items-center gap-2">
+                <Link2 className="w-4 h-4 text-slate-400 shrink-0" />
+                <input
+                  type="text"
+                  value={annCtaUrl}
+                  onChange={(e) => setAnnCtaUrl(e.target.value)}
+                  placeholder="Contoh: https://pusmendik.kemendikdasmen.go.id/tka/ atau kosongkan untuk buka login peran"
+                  className="w-full border border-slate-300 rounded-xl px-3.5 py-2 bg-white"
+                />
+              </div>
+            </div>
+
+            <div className="sm:col-span-2 p-3.5 rounded-xl bg-white border border-dashed border-slate-300 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-bold text-slate-700 inline-flex items-center gap-1.5">
+                  <ImageIcon className="w-4 h-4 text-[#1868DB]" />
+                  <span>Insert Gambar Banner (Opsional)</span>
+                </span>
+                <div className="flex items-center gap-2">
+                  <label className="cursor-pointer inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#1868DB] font-bold">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>Unggah Gambar</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleAnnImageUpload}
+                      className="hidden"
+                    />
+                  </label>
+                  {annImageUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setAnnImageUrl('')}
+                      className="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-700 font-bold"
+                    >
+                      Hapus
+                    </button>
+                  )}
+                </div>
+              </div>
+              <input
+                type="text"
+                value={annImageUrl}
+                onChange={(e) => setAnnImageUrl(e.target.value)}
+                placeholder="Atau tempel URL gambar banner (https://...)"
+                className="w-full border border-slate-300 rounded-xl px-3 py-1.5 text-[11px]"
+              />
+              {annImgErr && <p className="text-[11px] text-rose-600 font-semibold">{annImgErr}</p>}
+              {isValidImageSrc(annImageUrl) && (
+                <img
+                  src={annImageUrl}
+                  alt="Pratinjau Gambar Banner"
+                  className="max-h-32 rounded-xl border border-slate-200 object-contain bg-slate-50 p-1"
+                />
+              )}
+            </div>
+
             <div className="sm:col-span-2 flex justify-end gap-2 pt-1">
               {editingAnnId && (
                 <button
@@ -1377,6 +1499,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                     setEditingAnnId(null);
                     setAnnTitle('');
                     setAnnSubtitle('');
+                    setAnnImageUrl('');
+                    setAnnCtaUrl('');
                   }}
                   className="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-600 bg-white"
                 >
@@ -1403,55 +1527,69 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                 Belum ada pengumuman banner aktif.
               </p>
             ) : (
-              announcementsList.map((a) => (
-                <div
-                  key={a.id}
-                  className="p-4 rounded-xl border border-slate-200 flex items-center justify-between gap-3 text-xs hover:bg-slate-50"
-                >
-                  <div className="space-y-0.5">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
-                          a.theme_style === 'deep_blue'
-                            ? 'bg-[#1565C0] text-white'
-                            : 'bg-[#CCE4FF] text-[#0A2540]'
-                        }`}
-                      >
-                        {a.theme_style === 'deep_blue' ? 'Biru Tua' : 'Biru Muda'}
-                      </span>
-                      <p className="font-extrabold text-slate-900">{a.title}</p>
+              announcementsList.map((a) => {
+                const th = getBannerTheme(a.theme_style);
+                return (
+                  <div
+                    key={a.id}
+                    className="p-4 rounded-xl border border-slate-200 flex items-center justify-between gap-3 text-xs hover:bg-slate-50"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      {isValidImageSrc(a.image_url) && (
+                        <img
+                          src={a.image_url}
+                          alt={a.title}
+                          className="w-14 h-14 rounded-lg object-cover border border-slate-200 shrink-0"
+                        />
+                      )}
+                      <div className="space-y-0.5 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${th.previewPillCls}`}>
+                            {th.label}
+                          </span>
+                          <p className="font-extrabold text-slate-900 truncate">{a.title}</p>
+                        </div>
+                        <p className="text-[11px] text-slate-500">{a.subtitle || '-'}</p>
+                        {a.cta_url && (
+                          <p className="text-[10px] text-[#1868DB] font-semibold truncate">
+                            Link: {a.cta_url}
+                          </p>
+                        )}
+                      </div>
                     </div>
-                    <p className="text-[11px] text-slate-500">{a.subtitle || '-'}</p>
-                  </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingAnnId(a.id);
-                        setAnnTitle(a.title);
-                        setAnnSubtitle(a.subtitle || '');
-                        setAnnCta(a.cta_label || 'Mulai Sekarang');
-                        setAnnTargetRole(a.target_role || 'student');
-                        setAnnTheme(a.theme_style || 'light_blue');
-                        setAnnOrder(a.sort_order || 1);
-                      }}
-                      className="p-1.5 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100"
-                      title="Edit Pengumuman"
-                    >
-                      <Pencil className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteAnnouncement(a.id)}
-                      className="p-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100"
-                      title="Hapus Pengumuman"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingAnnId(a.id);
+                          setAnnTitle(a.title);
+                          setAnnSubtitle(a.subtitle || '');
+                          setAnnCta(a.cta_label || 'Mulai Sekarang');
+                          setAnnTargetRole(a.target_role || 'student');
+                          setAnnTheme(a.theme_style || 'light_blue');
+                          setAnnOrder(a.sort_order || 1);
+                          setAnnImageUrl(a.image_url || '');
+                          setAnnCtaUrl(a.cta_url || '');
+                          setAnnImgErr(null);
+                        }}
+                        className="p-1.5 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100"
+                        title="Edit Pengumuman"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteAnnouncement(a.id)}
+                        className="p-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100"
+                        title="Hapus Pengumuman"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         </div>

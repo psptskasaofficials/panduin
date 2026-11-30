@@ -83,12 +83,20 @@ const ExamStimulusViewer: React.FC<{
   if (type === 'text' || type === 'teks') {
     const title = typeof content === 'object' ? content.title : null;
     const body = typeof content === 'string' ? content : content.body || content.text || '';
-    if (!title && !body) return null;
+    const imgUrl = typeof content === 'object' ? content.image_url || content.gambar_url || content.url : '';
+    if (!title && !body && !imgUrl) return null;
 
     return (
       <div className="space-y-2.5 text-slate-800">
         {title && <h4 className={`${f.stimulusTitle} text-slate-900`}>{title}</h4>}
-        <p className={`${f.stimulusBody} whitespace-pre-line text-slate-800`}>{body}</p>
+        {imgUrl && (
+          <img
+            src={imgUrl}
+            alt={title || 'Ilustrasi Bacaan'}
+            className="max-h-72 rounded-xl mx-auto border border-slate-200 bg-white p-1 object-contain"
+          />
+        )}
+        {body && <p className={`${f.stimulusBody} whitespace-pre-line text-slate-800`}>{body}</p>}
       </div>
     );
   }
@@ -155,14 +163,15 @@ const ExamStimulusViewer: React.FC<{
     );
   }
 
-  if (type === 'gambar_url' && content.url) {
+  if (type === 'gambar_url' && (content.url || content.gambar_url || content.image_url)) {
+    const src = content.url || content.gambar_url || content.image_url;
     return (
       <div className="space-y-2.5">
         {content.title && <p className={`${f.stimulusTitle} text-slate-800`}>{content.title}</p>}
         <img
-          src={content.url}
+          src={src}
           alt={content.title || 'Ilustrasi Soal'}
-          className="max-h-80 rounded-xl mx-auto border border-slate-200 bg-white p-1"
+          className="max-h-80 rounded-xl mx-auto border border-slate-200 bg-white p-1 object-contain"
         />
       </div>
     );

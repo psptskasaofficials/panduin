@@ -26,22 +26,30 @@ const DrillStimulusBox: React.FC<{ type: string; data: any }> = ({ type, data })
 
   if (type === 'text' || type === 'teks') {
     const body = typeof data === 'string' ? data : data.body || data.text || '';
+    const imgUrl = typeof data === 'object' ? data.image_url || data.gambar_url || data.url : '';
     return (
-      <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+      <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-2">
         {data.title && <p className="font-extrabold text-slate-900">{data.title}</p>}
-        <p className="text-slate-700 leading-relaxed whitespace-pre-line">{body}</p>
+        {imgUrl && (
+          <img
+            src={imgUrl}
+            alt={data.title || 'Ilustrasi Latihan'}
+            className="max-h-56 rounded-xl mx-auto border border-slate-200 bg-white p-1 object-contain"
+          />
+        )}
+        {body && <p className="text-slate-700 leading-relaxed whitespace-pre-line">{body}</p>}
       </div>
     );
   }
 
-  if (type === 'gambar_url' && (data.url || data.gambar_url)) {
+  if (type === 'gambar_url' && (data.url || data.gambar_url || data.image_url)) {
     return (
       <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-2 text-center">
         {data.title && <p className="font-extrabold text-slate-900">{data.title}</p>}
         <img
-          src={data.url || data.gambar_url}
+          src={data.url || data.gambar_url || data.image_url}
           alt={data.title || 'Ilustrasi Latihan'}
-          className="max-h-60 rounded-xl mx-auto border border-slate-200 bg-white p-1"
+          className="max-h-60 rounded-xl mx-auto border border-slate-200 bg-white p-1 object-contain"
         />
       </div>
     );

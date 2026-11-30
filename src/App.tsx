@@ -28,6 +28,8 @@ import {
 } from 'lucide-react';
 import { supabase } from './lib/supabase';
 import { buildCognitiveAnalysis } from './lib/cognitiveAnalysis';
+import { getBannerTheme } from './lib/bannerThemes';
+import { isValidImageSrc } from './lib/imageUpload';
 import { PanduLogo } from './components/PanduLogo';
 import { StaffHierarchyDashboard } from './components/StaffHierarchyDashboard';
 import { StudentExamPortal } from './components/StudentExamPortal';
@@ -36,6 +38,42 @@ import { ParentDashboard } from './components/ParentDashboard';
 
 type ActiveRoleTab = 'student' | 'parent' | 'staff';
 type StudentMenuTab = 'tes' | 'drill';
+
+const AUTH_STORAGE_KEY = 'pandu_tka_auth_v1';
+const STUDENT_MENU_KEY = 'pandu_tka_student_menu_v1';
+
+interface StoredAuthPayload {
+  role: ActiveRoleTab;
+  studentData?: any;
+  parentSession?: any;
+  parentCreds?: { nisn: string; accessCode: string };
+  staffSession?: any;
+  staffCreds?: { loginId: string; pin: string };
+}
+
+function readStoredAuth(): StoredAuthPayload | null {
+  try {
+    const raw = window.localStorage.getItem(AUTH_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !parsed.role) return null;
+    return parsed as StoredAuthPayload;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredAuth(payload: StoredAuthPayload | null) {
+  try {
+    if (!payload) {
+      window.localStorage.removeItem(AUTH_STORAGE_KEY);
+    } else {
+      window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(payload));
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
 
 const LEVEL_INFO: Record<string, { label: string; desc: string; badge: string }> = {
   intervensi: {
@@ -80,26 +118,55 @@ export function App() {
   const [nisnInput, setNisnInput] = useState('');
   const [studentPassInput, setStudentPassInput] = useState('');
 
-  // Form Login Orang Tua / Wali
+  // Form Login Orang Tua / Wali (kombinasi NISN Murid + Kode Akses Wali)
+  const [parentNisnInput, setParentNisnInput] = useState('');
   const [parentCodeInput, setParentCodeInput] = useState('');
+  const [parentCreds, setParentCreds] = useState<{ nisn: string; accessCode: string } | null>(
+    () => readStoredAuth()?.parentCreds || null
+  );
 
   // Form Login Staf
   const [staffLoginId, setStaffLoginId] = useState('');
   const [staffPin, setStaffPin] = useState('');
 
-  // Sesi Terautentikasi
+  // Sesi Terautentikasi (dipulihkan dari localStorage agar tidak keluar saat refresh)
   const [studentData, setStudentData] = useState<{
     student: any;
     school: any;
     sessions: any[];
     drill_summary: { total_attempts?: number; correct_attempts?: number; total_stars?: number };
     activePassword: string;
-  } | null>(null);
-  const [parentSession, setParentSession] = useState<any | null>(null);
-  const [staffSession, setStaffSession] = useState<any | null>(null);
+  } | null>(() => {
+    const stored = readStoredAuth();
+    return stored?.role === 'student' ? stored.studentData || null : null;
+  });
+  const [parentSession, setParentSession] = useState<any | null>(() => {
+    const stored = readStoredAuth();
+    return stored?.role === 'parent' ? stored.parentSession || null : null;
+  });
+  const [staffSession, setStaffSession] = useState<any | null>(() => {
+    const stored = readStoredAuth();
+    return stored?.role === 'staff' ? stored.staffSession || null : null;
+  });
 
   // Navigasi Menu Murid (Tes vs Drill)
-  const [studentMenu, setStudentMenu] = useState<StudentMenuTab>('tes');
+  const [studentMenu, setStudentMenuState] = useState<StudentMenuTab>(() => {
+    try {
+      const saved = window.localStorage.getItem(STUDENT_MENU_KEY);
+      if (saved === 'tes' || saved === 'drill') return saved;
+    } catch {
+      // ignore storage errors
+    }
+    return 'tes';
+  });
+  const setStudentMenu = (tab: StudentMenuTab) => {
+    setStudentMenuState(tab);
+    try {
+      window.localStorage.setItem(STUDENT_MENU_KEY, tab);
+    } catch {
+      // ignore storage errors
+    }
+  };
   const [selectedMapel, setSelectedMapel] = useState<'Bahasa Indonesia' | 'Matematika'>('Bahasa Indonesia');
   const [tokenInput, setTokenInput] = useState('');
   const [verifyingToken, setVerifyingToken] = useState(false);
@@ -165,6 +232,73 @@ export function App() {
 
   useEffect(() => {
     loadAnnouncements();
+
+    // Sinkronisasi ulang sesi tersimpan di latar belakang setelah halaman di-refresh
+    const stored = readStoredAuth();
+    if (!stored) return;
+
+    if (stored.role === 'student' && stored.studentData?.student?.nisn && stored.studentData?.activePassword) {
+      supabase
+        .rpc('student_login_and_profile', {
+          p_nisn: stored.studentData.student.nisn,
+          p_password: stored.studentData.activePassword,
+        })
+        .then(({ data }) => {
+          if (data?.success) {
+            const refreshed = {
+              student: data.student,
+              school: data.school,
+              sessions: data.sessions || [],
+              drill_summary: data.drill_summary || { total_attempts: 0, correct_attempts: 0, total_stars: 0 },
+              activePassword: stored.studentData.activePassword,
+            };
+            setStudentData(refreshed);
+            writeStoredAuth({ role: 'student', studentData: refreshed });
+          } else if (data && data.success === false) {
+            writeStoredAuth(null);
+            setStudentData(null);
+          }
+        }, () => undefined);
+    } else if (stored.role === 'parent' && stored.parentCreds?.nisn && stored.parentCreds?.accessCode) {
+      supabase
+        .rpc('parent_get_dashboard', {
+          p_nisn: stored.parentCreds.nisn,
+          p_access_code: stored.parentCreds.accessCode,
+        })
+        .then(({ data }) => {
+          if (data?.success) {
+            setParentSession(data);
+            writeStoredAuth({
+              role: 'parent',
+              parentSession: data,
+              parentCreds: stored.parentCreds,
+            });
+          } else if (data && data.success === false) {
+            writeStoredAuth(null);
+            setParentSession(null);
+          }
+        }, () => undefined);
+    } else if (stored.role === 'staff' && stored.staffCreds?.loginId && stored.staffCreds?.pin) {
+      supabase
+        .rpc('staff_login_with_pin', {
+          p_login_id: stored.staffCreds.loginId,
+          p_pin: stored.staffCreds.pin,
+        })
+        .then(({ data }) => {
+          if (data?.success) {
+            const refreshed = { staff: data.staff, school: data.school || null };
+            setStaffSession(refreshed);
+            writeStoredAuth({
+              role: 'staff',
+              staffSession: refreshed,
+              staffCreds: stored.staffCreds,
+            });
+          } else if (data && data.success === false) {
+            writeStoredAuth(null);
+            setStaffSession(null);
+          }
+        }, () => undefined);
+    }
   }, []);
 
   const openLoginWithRole = (role: ActiveRoleTab, preferredStudentTab?: StudentMenuTab) => {
@@ -194,13 +328,15 @@ export function App() {
         return;
       }
 
-      setStudentData({
+      const nextStudentData = {
         student: data.student,
         school: data.school,
         sessions: data.sessions || [],
         drill_summary: data.drill_summary || { total_attempts: 0, correct_attempts: 0, total_stars: 0 },
         activePassword: cleanPass,
-      });
+      };
+      setStudentData(nextStudentData);
+      writeStoredAuth({ role: 'student', studentData: nextStudentData });
       setActiveOfficialExam(null);
       setLoginModalOpen(false);
     } catch (err: any) {
@@ -221,17 +357,15 @@ export function App() {
       p_password: studentData.activePassword,
     });
     if (data?.success) {
-      setStudentData((prev) =>
-        prev
-          ? {
-              ...prev,
-              student: data.student,
-              school: data.school,
-              sessions: data.sessions || [],
-              drill_summary: data.drill_summary || prev.drill_summary,
-            }
-          : null
-      );
+      const updated = {
+        ...studentData,
+        student: data.student,
+        school: data.school,
+        sessions: data.sessions || [],
+        drill_summary: data.drill_summary || studentData.drill_summary,
+      };
+      setStudentData(updated);
+      writeStoredAuth({ role: 'student', studentData: updated });
     }
     setActiveOfficialExam(null);
     setTokenInput('');
@@ -254,7 +388,9 @@ export function App() {
       setPassFeedback({ type: 'err', text: data.message });
       return;
     }
-    setStudentData((prev) => (prev ? { ...prev, activePassword: newPass.trim() } : null));
+    const updatedStudent = { ...studentData, activePassword: newPass.trim() };
+    setStudentData(updatedStudent);
+    writeStoredAuth({ role: 'student', studentData: updatedStudent });
     setPassFeedback({ type: 'ok', text: data.message });
     setOldPass('');
     setNewPass('');
@@ -340,18 +476,32 @@ export function App() {
     setLoading(true);
     setErrorMsg(null);
     try {
+      const cleanNisn = parentNisnInput.trim();
       const cleanCode = parentCodeInput.trim().toUpperCase();
-      const { data, error } = await supabase.rpc('parent_login_with_code', {
+      if (!cleanNisn || !cleanCode) {
+        setErrorMsg('Masukkan kombinasi NISN Murid dan Kode Akses Wali.');
+        setLoading(false);
+        return;
+      }
+
+      const { data, error } = await supabase.rpc('parent_get_dashboard', {
+        p_nisn: cleanNisn,
         p_access_code: cleanCode,
       });
 
       if (error) throw error;
       if (!data?.success) {
-        setErrorMsg(data?.message || 'Kode Akses Wali tidak ditemukan. Periksa kembali kartu akses dari Guru.');
+        setErrorMsg(
+          data?.message ||
+            'Kombinasi NISN Murid dan Kode Akses Wali tidak sesuai. Periksa kembali kartu akses dari Guru.'
+        );
         return;
       }
 
+      const creds = { nisn: cleanNisn, accessCode: cleanCode };
+      setParentCreds(creds);
       setParentSession(data);
+      writeStoredAuth({ role: 'parent', parentSession: data, parentCreds: creds });
       setLoginModalOpen(false);
     } catch (err: any) {
       setErrorMsg(err.message || 'Gagal masuk ke portal orang tua.');
@@ -365,9 +515,11 @@ export function App() {
     setLoading(true);
     setErrorMsg(null);
     try {
+      const cleanLoginId = staffLoginId.trim();
+      const cleanPin = staffPin.trim();
       const { data, error } = await supabase.rpc('staff_login_with_pin', {
-        p_login_id: staffLoginId.trim(),
-        p_pin: staffPin.trim(),
+        p_login_id: cleanLoginId,
+        p_pin: cleanPin,
       });
 
       if (error) throw error;
@@ -376,9 +528,15 @@ export function App() {
         return;
       }
 
-      setStaffSession({
+      const nextStaff = {
         staff: data.staff,
         school: data.school || null,
+      };
+      setStaffSession(nextStaff);
+      writeStoredAuth({
+        role: 'staff',
+        staffSession: nextStaff,
+        staffCreds: { loginId: cleanLoginId, pin: cleanPin },
       });
       setLoginModalOpen(false);
     } catch (err: any) {
@@ -389,8 +547,18 @@ export function App() {
   };
 
   const handleLogout = () => {
+    writeStoredAuth(null);
+    try {
+      window.localStorage.removeItem(STUDENT_MENU_KEY);
+      if (staffSession?.staff?.id) {
+        window.localStorage.removeItem(`pandu_tka_staff_tab_${staffSession.staff.id}`);
+      }
+    } catch {
+      // ignore storage errors
+    }
     setStudentData(null);
     setParentSession(null);
+    setParentCreds(null);
     setStaffSession(null);
     setActiveOfficialExam(null);
     setErrorMsg(null);
@@ -459,12 +627,38 @@ export function App() {
   );
 
   const visibleSlides =
-    announcements.length <= 2
-      ? announcements
+    announcements.length === 0
+      ? []
+      : announcements.length === 1
+      ? [announcements[0]]
       : [
           announcements[slideIndex % announcements.length],
           announcements[(slideIndex + 1) % announcements.length],
         ];
+
+  const handleAnnouncementAction = (ann: any) => {
+    const rawUrl = typeof ann?.cta_url === 'string' ? ann.cta_url.trim() : '';
+    if (rawUrl) {
+      if (rawUrl.startsWith('http://') || rawUrl.startsWith('https://')) {
+        window.open(rawUrl, '_blank', 'noopener,noreferrer');
+        return;
+      }
+      if (rawUrl.startsWith('#')) {
+        const el = document.querySelector(rawUrl);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth' });
+          return;
+        }
+      }
+    }
+    const targetRole: ActiveRoleTab =
+      ann.target_role === 'parent'
+        ? 'parent'
+        : ann.target_role === 'staff'
+        ? 'staff'
+        : 'student';
+    openLoginWithRole(targetRole);
+  };
 
   return (
     <div className="min-h-screen bg-[#F5F7FA] text-slate-900 flex flex-col pb-24 md:pb-0 font-sans">
@@ -496,10 +690,7 @@ export function App() {
           <div className="flex items-center gap-4 text-xs font-bold">
             <button
               type="button"
-              onClick={() => {
-                if (isAuthenticated) handleLogout();
-                else window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
               className="hidden md:inline-flex items-center gap-1.5 text-white/95 hover:text-white px-2.5 py-1.5 rounded-lg hover:bg-white/10 transition"
             >
               <span>Beranda</span>
@@ -622,18 +813,18 @@ export function App() {
 
       {/* CAROUSEL HERO BANNER PENGUMUMAN (BERANDA) */}
       {!isAuthenticated && (
-        <section className="relative">
+        <section className="relative min-h-[188px] sm:min-h-[210px]">
           <div className="bg-[#1868DB] h-36 sm:h-44 w-full absolute top-0 left-0 z-0" />
 
           <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-2 pb-4 relative z-10">
-            <div className="relative flex items-center">
+            <div className="relative flex items-center gap-1.5 sm:gap-0">
               {announcements.length > 1 && (
                 <button
                   type="button"
                   onClick={() =>
                     setSlideIndex((prev) => (prev - 1 + announcements.length) % announcements.length)
                   }
-                  className="hidden sm:flex -ml-4 w-9 h-9 rounded-full bg-white text-slate-700 shadow-md border border-slate-200 items-center justify-center hover:bg-slate-50 z-20 shrink-0"
+                  className="flex -ml-1 sm:-ml-4 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white text-slate-700 shadow-md border border-slate-200 items-center justify-center hover:bg-slate-50 z-20 shrink-0"
                   aria-label="Sebelumnya"
                 >
                   <ChevronLeft className="w-4 h-4" />
@@ -641,59 +832,54 @@ export function App() {
               )}
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 w-full">
+                {visibleSlides.length === 0 && (
+                  <>
+                    <div className="rounded-2xl p-5 sm:p-6 min-h-[184px] bg-[#DCEBFF] border border-[#1868DB]/20 shadow-sm animate-pulse" />
+                    <div className="hidden md:block rounded-2xl p-5 sm:p-6 min-h-[184px] bg-[#0B4EA2] border border-[#0B4EA2] shadow-sm animate-pulse" />
+                  </>
+                )}
                 {visibleSlides.map((ann, idx) => {
-                  const isDeepBlue = ann.theme_style === 'deep_blue';
-                  const targetRole: ActiveRoleTab =
-                    ann.target_role === 'parent'
-                      ? 'parent'
-                      : ann.target_role === 'staff'
-                      ? 'staff'
-                      : 'student';
+                  const theme = getBannerTheme(ann.theme_style);
+                  const hasImage = isValidImageSrc(ann.image_url);
 
                   return (
                     <div
-                      key={ann.id || idx}
-                      className={`rounded-2xl p-6 sm:p-7 min-h-[210px] flex flex-col justify-between shadow-sm border transition ${
+                      key={`${ann.id || idx}-${slideIndex}`}
+                      className={`rounded-2xl p-5 sm:p-6 min-h-[210px] flex flex-col justify-between shadow-sm border transition ${
                         idx === 1 ? 'hidden md:flex' : 'flex'
-                      } ${
-                        isDeepBlue
-                          ? 'bg-gradient-to-br from-[#1565C0] to-[#0D47A1] text-white border-blue-700'
-                          : 'bg-[#CCE4FF] text-[#0A2540] border-blue-200/80'
-                      }`}
+                      } ${theme.cardCls}`}
                     >
-                      <div className="space-y-2 max-w-md">
-                        <span
-                          className={`inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full ${
-                            isDeepBlue
-                              ? 'bg-white/15 text-blue-100'
-                              : 'bg-white/80 text-[#1868DB]'
-                          }`}
-                        >
-                          <Megaphone className="w-3 h-3" /> Pengumuman
-                        </span>
-                        <h2 className="text-lg sm:text-xl font-extrabold leading-snug">
-                          {ann.title}
-                        </h2>
-                        {ann.subtitle && (
-                          <p
-                            className={`text-xs leading-relaxed ${
-                              isDeepBlue ? 'text-blue-100' : 'text-slate-700'
-                            }`}
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="space-y-2 flex-1 min-w-0">
+                          <span
+                            className={`inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full ${theme.badgeCls}`}
                           >
-                            {ann.subtitle}
-                          </p>
+                            <Megaphone className="w-3 h-3" /> Pengumuman
+                          </span>
+                          <h2 className="text-lg sm:text-xl font-extrabold leading-snug">
+                            {ann.title}
+                          </h2>
+                          {ann.subtitle && (
+                            <p className={`text-xs leading-relaxed ${theme.subtitleCls}`}>
+                              {ann.subtitle}
+                            </p>
+                          )}
+                        </div>
+
+                        {hasImage && (
+                          <img
+                            src={ann.image_url}
+                            alt={ann.title}
+                            className="w-24 h-24 sm:w-28 sm:h-28 rounded-xl object-cover border border-white/30 shadow-xs shrink-0 bg-white/20"
+                          />
                         )}
                       </div>
 
                       <div className="pt-4">
                         <button
                           type="button"
-                          onClick={() => openLoginWithRole(targetRole)}
-                          className={`px-5 py-2.5 rounded-xl font-extrabold text-xs shadow-2xs transition ${
-                            isDeepBlue
-                              ? 'bg-amber-400 hover:bg-amber-300 text-slate-900'
-                              : 'bg-[#1868DB] hover:bg-blue-700 text-white'
-                          }`}
+                          onClick={() => handleAnnouncementAction(ann)}
+                          className={`px-5 py-2.5 rounded-xl font-extrabold text-xs shadow-2xs transition ${theme.ctaCls}`}
                         >
                           {ann.cta_label || 'Mulai Sekarang'}
                         </button>
@@ -707,7 +893,7 @@ export function App() {
                 <button
                   type="button"
                   onClick={() => setSlideIndex((prev) => (prev + 1) % announcements.length)}
-                  className="hidden sm:flex -mr-4 w-9 h-9 rounded-full bg-white text-slate-700 shadow-md border border-slate-200 items-center justify-center hover:bg-slate-50 z-20 shrink-0"
+                  className="flex -mr-1 sm:-mr-4 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white text-slate-700 shadow-md border border-slate-200 items-center justify-center hover:bg-slate-50 z-20 shrink-0"
                   aria-label="Berikutnya"
                 >
                   <ChevronRight className="w-4 h-4" />
@@ -1110,11 +1296,23 @@ export function App() {
           <ParentDashboard
             parentSession={parentSession}
             accessCredentials={{
-              nisn: parentStudent?.nisn || '',
+              nisn: parentCreds?.nisn || parentStudent?.nisn || '',
               accessCode:
-                parentStudent?.parent_access_code || parentCodeInput.trim().toUpperCase(),
+                parentCreds?.accessCode ||
+                parentStudent?.parent_access_code ||
+                parentCodeInput.trim().toUpperCase(),
             }}
-            onRefreshSession={(updatedData) => setParentSession(updatedData)}
+            onRefreshSession={(updatedData) => {
+              setParentSession(updatedData);
+              const creds = parentCreds || {
+                nisn: updatedData?.student?.nisn || parentStudent?.nisn || '',
+                accessCode:
+                  updatedData?.student?.parent_access_code ||
+                  parentStudent?.parent_access_code ||
+                  parentCodeInput.trim().toUpperCase(),
+              };
+              writeStoredAuth({ role: 'parent', parentSession: updatedData, parentCreds: creds });
+            }}
           />
         )}
 
@@ -1328,13 +1526,24 @@ export function App() {
               {loginTab === 'parent' && (
                 <form onSubmit={handleParentLogin} className="space-y-3.5 text-xs">
                   <div>
+                    <label className="block font-bold text-slate-700 mb-1">NISN Murid *</label>
+                    <input
+                      type="text"
+                      required
+                      value={parentNisnInput}
+                      onChange={(e) => setParentNisnInput(e.target.value)}
+                      placeholder="Masukkan NISN anak (contoh: 0141234567)"
+                      className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 font-mono text-sm"
+                    />
+                  </div>
+                  <div>
                     <label className="block font-bold text-slate-700 mb-1">Kode Akses Wali *</label>
                     <input
                       type="text"
                       required
                       value={parentCodeInput}
                       onChange={(e) => setParentCodeInput(e.target.value)}
-                      placeholder="Contoh: WALI4561"
+                      placeholder="Contoh: WALI26"
                       className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 font-mono uppercase text-sm"
                     />
                   </div>
