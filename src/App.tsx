@@ -821,7 +821,9 @@ export function App() {
         {/* ================================================================= */}
         {/* PORTAL ORANG TUA / WALI                                           */}
         {/* ================================================================= */}
-        {parentSession && <ParentDashboard student={parentSession} />}
+       {parentSession && (
+        <ParentDashboard parentSession={{ student: parentSession }} />
+        )}
 
         {/* ================================================================= */}
         {/* DASBOR PENDIDIK BERJENJANG                                        */}
