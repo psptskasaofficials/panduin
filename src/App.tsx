@@ -11,7 +11,11 @@ import {
   CheckCircle2,
   ShieldAlert,
   ArrowRight,
-  Lock
+  Lock,
+  Award,
+  Star,
+  History,
+  UserCheck
 } from 'lucide-react';
 import { supabase } from './lib/supabase';
 import { PanduLogo } from './components/PanduLogo';
@@ -21,7 +25,7 @@ import { MicroDrillPortal } from './components/MicroDrillPortal';
 import { ParentDashboard } from './components/ParentDashboard';
 
 type ActiveRoleTab = 'student' | 'parent' | 'staff';
-type StudentModeTab = 'official_exam' | 'micro_drill';
+type StudentMenuTab = 'tes' | 'drill';
 
 const LEVEL_INFO: Record<string, { label: string; desc: string; badge: string }> = {
   intervensi: {
@@ -52,40 +56,50 @@ const LEVEL_INFO: Record<string, { label: string; desc: string; badge: string }>
 };
 
 export function App() {
-  // Navigasi Login Awal
   const [loginTab, setLoginTab] = useState<ActiveRoleTab>('student');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Form Login Siswa
+  // Form Login Murid (NISN + Password Default NISN)
   const [nisnInput, setNisnInput] = useState('');
+  const [studentPassInput, setStudentPassInput] = useState('');
 
   // Form Login Orang Tua / Wali
   const [parentCodeInput, setParentCodeInput] = useState('');
 
-  // Form Login Staf (Admin, Pengawas, KS, Guru)
+  // Form Login Staf
   const [staffLoginId, setStaffLoginId] = useState('');
   const [staffPin, setStaffPin] = useState('');
 
   // Sesi Terautentikasi
-  const [studentSession, setStudentSession] = useState<any | null>(null);
+  const [studentData, setStudentData] = useState<{
+    student: any;
+    school: any;
+    sessions: any[];
+    drill_summary: { total_attempts?: number; correct_attempts?: number; total_stars?: number };
+    activePassword: string;
+  } | null>(null);
   const [parentSession, setParentSession] = useState<any | null>(null);
   const [staffSession, setStaffSession] = useState<any | null>(null);
 
-  // State Portal Siswa (Tes Resmi Bertoken vs Latihan Drill Mandiri)
-  const [studentMode, setStudentMode] = useState<StudentModeTab>('official_exam');
+  // Navigasi Menu Murid (Tes vs Drill)
+  const [studentMenu, setStudentMenu] = useState<StudentMenuTab>('tes');
   const [selectedMapel, setSelectedMapel] = useState<'Bahasa Indonesia' | 'Matematika'>('Bahasa Indonesia');
   const [tokenInput, setTokenInput] = useState('');
   const [verifyingToken, setVerifyingToken] = useState(false);
   const [activeOfficialExam, setActiveOfficialExam] = useState<{
     mapel: 'Bahasa Indonesia' | 'Matematika';
     tokenCode: string;
-    tokenId?: string;
-    cycleId?: string;
   } | null>(null);
 
+  // Modal Ubah Password Murid
+  const [showPassModal, setShowPassModal] = useState(false);
+  const [oldPass, setOldPass] = useState('');
+  const [newPass, setNewPass] = useState('');
+  const [passFeedback, setPassFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
   // =========================================================================
-  // HANDLER LOGIN SISWA (NISN)
+  // HANDLER LOGIN MURID (NISN & PASSWORD DEFAULT NISN)
   // =========================================================================
   const handleStudentLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -93,34 +107,91 @@ export function App() {
     setErrorMsg(null);
     try {
       const cleanNisn = nisnInput.trim();
-      const { data, error } = await supabase
-        .from('students')
-        .select('*, schools(nama_sekolah, npsn, jenjang)')
-        .eq('nisn', cleanNisn)
-        .maybeSingle();
+      const cleanPass = studentPassInput.trim();
+
+      const { data, error } = await supabase.rpc('student_login_and_profile', {
+        p_nisn: cleanNisn,
+        p_password: cleanPass,
+      });
 
       if (error) throw error;
-      if (!data) {
-        setErrorMsg('NISN tidak ditemukan. Pastikan Anda sudah terdaftar oleh Guru kelas.');
+      if (!data?.success) {
+        setErrorMsg(data?.message || 'NISN atau Password murid tidak sesuai.');
         return;
       }
 
-      setStudentSession(data);
-      setStudentMode('official_exam');
+      setStudentData({
+        student: data.student,
+        school: data.school,
+        sessions: data.sessions || [],
+        drill_summary: data.drill_summary || { total_attempts: 0, correct_attempts: 0, total_stars: 0 },
+        activePassword: cleanPass,
+      });
+      setStudentMenu('tes');
       setActiveOfficialExam(null);
     } catch (err: any) {
-      setErrorMsg(err.message || 'Gagal masuk ke portal siswa.');
+      setErrorMsg(err.message || 'Gagal masuk ke portal murid.');
     } finally {
       setLoading(false);
     }
   };
 
+  const refreshStudentDashboard = async () => {
+    if (!studentData) return;
+    const { data } = await supabase.rpc('student_login_and_profile', {
+      p_nisn: studentData.student.nisn,
+      p_password: studentData.activePassword,
+    });
+    if (data?.success) {
+      setStudentData((prev) =>
+        prev
+          ? {
+              ...prev,
+              student: data.student,
+              school: data.school,
+              sessions: data.sessions || [],
+              drill_summary: data.drill_summary || prev.drill_summary,
+            }
+          : null
+      );
+    }
+    setActiveOfficialExam(null);
+    setTokenInput('');
+  };
+
+  const handleChangeStudentPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!studentData) return;
+    setPassFeedback(null);
+    const { data, error } = await supabase.rpc('student_change_password', {
+      p_nisn: studentData.student.nisn,
+      p_old_password: oldPass,
+      p_new_password: newPass,
+    });
+    if (error) {
+      setPassFeedback({ type: 'err', text: error.message });
+      return;
+    }
+    if (!data?.success) {
+      setPassFeedback({ type: 'err', text: data.message });
+      return;
+    }
+    setStudentData((prev) => (prev ? { ...prev, activePassword: newPass.trim() } : null));
+    setPassFeedback({ type: 'ok', text: data.message });
+    setOldPass('');
+    setNewPass('');
+    setTimeout(() => {
+      setShowPassModal(false);
+      setPassFeedback(null);
+    }, 1200);
+  };
+
   // =========================================================================
-  // HANDLER VERIFIKASI TOKEN RESMI SEBELUM MEMBUKA UJIAN
+  // HANDLER VERIFIKASI TOKEN RESMI PADA MENU TES
   // =========================================================================
   const handleStartOfficialExam = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!studentSession?.nisn) return;
+    if (!studentData?.student?.nisn) return;
     setVerifyingToken(true);
     setErrorMsg(null);
 
@@ -133,7 +204,7 @@ export function App() {
       }
 
       const { data, error } = await supabase.rpc('student_verify_exam_token', {
-        p_nisn: studentSession.nisn,
+        p_nisn: studentData.student.nisn,
         p_token_code: cleanToken,
         p_mapel: selectedMapel,
       });
@@ -147,27 +218,12 @@ export function App() {
       setActiveOfficialExam({
         mapel: selectedMapel,
         tokenCode: cleanToken,
-        tokenId: data.token_id,
-        cycleId: data.cycle_id,
       });
     } catch (err: any) {
       setErrorMsg(err.message || 'Gagal memverifikasi token ujian.');
     } finally {
       setVerifyingToken(false);
     }
-  };
-
-  // Segarkan profil level siswa setelah menyelesaikan ujian resmi
-  const refreshStudentProfile = async () => {
-    if (!studentSession?.nisn) return;
-    const { data } = await supabase
-      .from('students')
-      .select('*, schools(nama_sekolah, npsn, jenjang)')
-      .eq('nisn', studentSession.nisn)
-      .maybeSingle();
-    if (data) setStudentSession(data);
-    setActiveOfficialExam(null);
-    setTokenInput('');
   };
 
   // =========================================================================
@@ -233,7 +289,7 @@ export function App() {
   };
 
   const handleLogout = () => {
-    setStudentSession(null);
+    setStudentData(null);
     setParentSession(null);
     setStaffSession(null);
     setActiveOfficialExam(null);
@@ -241,7 +297,7 @@ export function App() {
     setTokenInput('');
   };
 
-  const isAuthenticated = Boolean(studentSession || parentSession || staffSession);
+  const isAuthenticated = Boolean(studentData || parentSession || staffSession);
 
   return (
     <div className="min-h-screen bg-[#F4F6FA] text-slate-900 flex flex-col">
@@ -278,10 +334,9 @@ export function App() {
         </div>
       </header>
 
-      {/* KONTEN UTAMA */}
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-6">
         {/* ================================================================= */}
-        {/* HALAMAN LOGIN BERJENJANG (BELUM MASUK)                            */}
+        {/* HALAMAN LOGIN BERJENJANG                                          */}
         {/* ================================================================= */}
         {!isAuthenticated && (
           <div className="max-w-md mx-auto mt-4 space-y-5">
@@ -295,7 +350,6 @@ export function App() {
                 </p>
               </div>
 
-              {/* Tab Pemilih Peran */}
               <div className="grid grid-cols-3 gap-1.5 bg-slate-100 p-1.5 rounded-2xl text-xs font-bold">
                 <button
                   type="button"
@@ -353,33 +407,51 @@ export function App() {
                 </div>
               )}
 
-              {/* Form Siswa */}
+              {/* FORM LOGIN MURID: NISN + PASSWORD DEFAULT NISN */}
               {loginTab === 'student' && (
                 <form onSubmit={handleStudentLogin} className="space-y-4 text-xs">
                   <div>
                     <label className="block font-bold text-slate-700 mb-1.5">
-                      Nomor Induk Siswa Nasional (NISN)
+                      Nomor Induk Siswa Nasional (NISN) *
                     </label>
                     <input
                       type="text"
                       required
                       value={nisnInput}
-                      onChange={(e) => setNisnInput(e.target.value)}
-                      placeholder="Contoh: 0141234561"
+                      onChange={(e) => {
+                        setNisnInput(e.target.value);
+                      }}
+                      placeholder="Masukkan 10 digit NISN"
                       className="w-full border border-slate-300 rounded-xl px-3.5 py-3 font-mono text-sm focus:outline-none focus:border-[#1D63DC]"
                     />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1.5">
+                      Password Murid *
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      value={studentPassInput}
+                      onChange={(e) => setStudentPassInput(e.target.value)}
+                      placeholder="Password default adalah NISN Anda"
+                      className="w-full border border-slate-300 rounded-xl px-3.5 py-3 font-mono text-sm focus:outline-none focus:border-[#1D63DC]"
+                    />
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      Petunjuk: Jika belum pernah diganti, ketikkan <strong>NISN</strong> Anda pada kolom password.
+                    </p>
                   </div>
                   <button
                     type="submit"
                     disabled={loading}
                     className="w-full py-3 rounded-xl bg-[#1D63DC] hover:bg-blue-700 text-white font-bold text-sm shadow-2xs transition"
                   >
-                    {loading ? 'Memeriksa NISN...' : 'Masuk Portal Murid'}
+                    {loading ? 'Memeriksa Akun Murid...' : 'Masuk Portal Murid'}
                   </button>
                 </form>
               )}
 
-              {/* Form Orang Tua */}
+              {/* FORM LOGIN ORANG TUA */}
               {loginTab === 'parent' && (
                 <form onSubmit={handleParentLogin} className="space-y-4 text-xs">
                   <div>
@@ -405,7 +477,7 @@ export function App() {
                 </form>
               )}
 
-              {/* Form Pendidik / Staf */}
+              {/* FORM LOGIN PENDIDIK */}
               {loginTab === 'staff' && (
                 <form onSubmit={handleStaffLogin} className="space-y-4 text-xs">
                   <div>
@@ -446,89 +518,192 @@ export function App() {
         )}
 
         {/* ================================================================= */}
-        {/* PORTAL MURID: TES RESMI BERTOKEN & LATIHAN DRILL MANDIRI          */}
+        {/* HALAMAN MURID: PROFIL, REKAM PENCAPAIAN, MENU TES & MENU DRILL    */}
         {/* ================================================================= */}
-        {studentSession && (
+        {studentData && (
           <div className="space-y-5">
-            {/* Kartu Profil Murid */}
+            {/* 1. KARTU PROFIL MURID */}
             <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <span className="inline-block text-[11px] font-bold uppercase bg-blue-50 text-[#1D63DC] px-2.5 py-0.5 rounded-full mb-1">
-                  Peserta TKA Terdaftar
-                </span>
-                <h2 className="font-extrabold text-lg text-slate-900">{studentSession.nama_siswa}</h2>
-                <p className="text-xs text-slate-500">
-                  NISN: <span className="font-mono font-bold text-slate-700">{studentSession.nisn}</span> • Kelas{' '}
-                  <strong>{studentSession.kelas}</strong>
-                  {studentSession.schools?.nama_sekolah
-                    ? ` • ${studentSession.schools.nama_sekolah}`
-                    : ''}
-                </p>
+              <div className="flex items-start gap-3.5">
+                <div className="w-12 h-12 rounded-2xl bg-blue-50 text-[#1D63DC] flex items-center justify-center shrink-0">
+                  <UserCheck className="w-6 h-6" />
+                </div>
+                <div>
+                  <span className="inline-block text-[10px] font-extrabold uppercase tracking-wider bg-blue-50 text-[#1D63DC] px-2.5 py-0.5 rounded-full mb-1">
+                    Profil Peserta Didik TKA
+                  </span>
+                  <h2 className="font-extrabold text-lg text-slate-900">
+                    {studentData.student.nama_siswa}
+                  </h2>
+                  <p className="text-xs text-slate-600">
+                    NISN: <span className="font-mono font-bold">{studentData.student.nisn}</span> • Kelas{' '}
+                    <strong>{studentData.student.kelas}</strong>
+                    {studentData.school?.nama_sekolah
+                      ? ` • ${studentData.school.nama_sekolah} (NPSN: ${studentData.school.npsn})`
+                      : ''}
+                  </p>
+                  {studentData.student.nama_orang_tua && (
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      Orang Tua / Wali: {studentData.student.nama_orang_tua}
+                    </p>
+                  )}
+                </div>
               </div>
 
-              <div className="flex flex-wrap gap-2 text-xs">
-                <div className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200">
-                  <span className="text-[10px] text-slate-500 block">Bahasa Indonesia</span>
-                  <span
-                    className={`inline-block mt-0.5 px-2 py-0.5 rounded-full font-bold text-[11px] ${
-                      (LEVEL_INFO[studentSession.active_level_bindo] || LEVEL_INFO.level_0).badge
-                    }`}
-                  >
-                    {(LEVEL_INFO[studentSession.active_level_bindo] || LEVEL_INFO.level_0).label}
-                  </span>
-                </div>
-                <div className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200">
-                  <span className="text-[10px] text-slate-500 block">Matematika</span>
-                  <span
-                    className={`inline-block mt-0.5 px-2 py-0.5 rounded-full font-bold text-[11px] ${
-                      (LEVEL_INFO[studentSession.active_level_mtk] || LEVEL_INFO.level_0).badge
-                    }`}
-                  >
-                    {(LEVEL_INFO[studentSession.active_level_mtk] || LEVEL_INFO.level_0).label}
-                  </span>
-                </div>
-              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setPassFeedback(null);
+                  setShowPassModal(true);
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-700"
+              >
+                <KeyRound className="w-3.5 h-3.5 text-slate-500" />
+                <span>Ubah Password</span>
+              </button>
             </div>
 
-            {/* Navigasi Pemisah Jalur Ujian Resmi vs Latihan Drill Mandiri */}
+            {/* 2. REKAM PENCAPAIAN MURID (LEVEL TKA, SKOR TES RESMI, & BINTANG DRILL) */}
+            <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
+              <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
+                <h3 className="font-extrabold text-sm text-slate-900 flex items-center gap-2">
+                  <Award className="w-4 h-4 text-[#1D63DC]" />
+                  <span>Rekam Pencapaian Belajar</span>
+                </h3>
+                <span className="text-[11px] text-slate-500">
+                  Pembaruan otomatis setelah Tes Resmi &amp; Drill
+                </span>
+              </div>
+
+              {/* 3 Kartu Ringkasan Capaian */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 text-xs">
+                {/* Capaian Bahasa Indonesia */}
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-slate-600 flex items-center gap-1.5">
+                      <BookOpen className="w-3.5 h-3.5 text-[#1D63DC]" /> Bahasa Indonesia
+                    </span>
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full font-extrabold text-[11px] ${
+                        (LEVEL_INFO[studentData.student.active_level_bindo] || LEVEL_INFO.level_0).badge
+                      }`}
+                    >
+                      {(LEVEL_INFO[studentData.student.active_level_bindo] || LEVEL_INFO.level_0).label}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500">
+                    {(LEVEL_INFO[studentData.student.active_level_bindo] || LEVEL_INFO.level_0).desc}
+                  </p>
+                </div>
+
+                {/* Capaian Matematika */}
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-slate-600 flex items-center gap-1.5">
+                      <Calculator className="w-3.5 h-3.5 text-[#1D63DC]" /> Matematika
+                    </span>
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full font-extrabold text-[11px] ${
+                        (LEVEL_INFO[studentData.student.active_level_mtk] || LEVEL_INFO.level_0).badge
+                      }`}
+                    >
+                      {(LEVEL_INFO[studentData.student.active_level_mtk] || LEVEL_INFO.level_0).label}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500">
+                    {(LEVEL_INFO[studentData.student.active_level_mtk] || LEVEL_INFO.level_0).desc}
+                  </p>
+                </div>
+
+                {/* Capaian Latihan Drill Mandiri */}
+                <div className="p-4 rounded-2xl bg-amber-50/60 border border-amber-200 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-amber-900 flex items-center gap-1.5">
+                      <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" /> Bintang Latihan Drill
+                    </span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-amber-200/80 text-amber-950 font-extrabold text-xs">
+                      ★ {studentData.drill_summary?.total_stars || 0}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-amber-800">
+                    Menjawab tepat <strong>{studentData.drill_summary?.correct_attempts || 0}</strong> dari{' '}
+                    <strong>{studentData.drill_summary?.total_attempts || 0}</strong> soal latihan mandiri.
+                  </p>
+                </div>
+              </div>
+
+              {/* Riwayat Sesi Tes Resmi */}
+              {studentData.sessions.length > 0 && (
+                <div className="pt-1 space-y-2">
+                  <p className="text-[11px] font-bold text-slate-600 flex items-center gap-1.5">
+                    <History className="w-3.5 h-3.5 text-slate-400" />
+                    <span>Riwayat Tes Diagnosis Resmi Terakhir:</span>
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+                    {studentData.sessions.slice(0, 6).map((ses) => {
+                      const info = LEVEL_INFO[ses.determined_level] || LEVEL_INFO.level_0;
+                      return (
+                        <div
+                          key={ses.id}
+                          className="p-3 rounded-xl border border-slate-200 bg-white flex items-center justify-between"
+                        >
+                          <div>
+                            <p className="font-bold text-slate-800">{ses.mapel}</p>
+                            <p className="text-[10px] text-slate-500">
+                              {new Date(ses.created_at).toLocaleDateString('id-ID')} • Ketepatan{' '}
+                              {ses.score_percentage}%
+                            </p>
+                          </div>
+                          <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${info.badge}`}>
+                            {info.label}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* 3. MENU UTAMA MURID: MENU TES vs MENU DRILL */}
             {!activeOfficialExam && (
               <div className="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs grid grid-cols-2 gap-1.5">
                 <button
                   type="button"
                   onClick={() => {
-                    setStudentMode('official_exam');
+                    setStudentMenu('tes');
                     setErrorMsg(null);
                   }}
-                  className={`py-3 px-4 rounded-xl text-xs font-extrabold flex items-center justify-center gap-2 transition ${
-                    studentMode === 'official_exam'
+                  className={`py-3.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 transition ${
+                    studentMenu === 'tes'
                       ? 'bg-[#1D63DC] text-white shadow-2xs'
                       : 'text-slate-600 hover:bg-slate-50'
                   }`}
                 >
                   <KeyRound className="w-4 h-4" />
-                  <span>Tes Diagnosis Resmi (Pakai Token)</span>
+                  <span>Menu Tes (Resmi Bertoken)</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => {
-                    setStudentMode('micro_drill');
+                    setStudentMenu('drill');
                     setErrorMsg(null);
                   }}
-                  className={`py-3 px-4 rounded-xl text-xs font-extrabold flex items-center justify-center gap-2 transition ${
-                    studentMode === 'micro_drill'
+                  className={`py-3.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 transition ${
+                    studentMenu === 'drill'
                       ? 'bg-emerald-600 text-white shadow-2xs'
                       : 'text-slate-600 hover:bg-slate-50'
                   }`}
                 >
                   <Sparkles className="w-4 h-4" />
-                  <span>Latihan Drill Mandiri (Tanpa Token)</span>
+                  <span>Menu Drill (Latihan Mandiri)</span>
                 </button>
               </div>
             )}
 
-            {/* JALUR 1: TES DIAGNOSIS RESMI MENGGUNAKAN TOKEN GURU */}
-            {studentMode === 'official_exam' && (
+            {/* KONTEN MENU TES */}
+            {studentMenu === 'tes' && (
               <>
                 {!activeOfficialExam ? (
                   <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-2xs max-w-xl mx-auto space-y-5">
@@ -537,10 +712,10 @@ export function App() {
                         <Lock className="w-3 h-3" /> Sesi Resmi Terjadwal • 1 Kali Pakai
                       </span>
                       <h3 className="font-extrabold text-base text-slate-900">
-                        Mulai Tes Diagnosis Resmi
+                        Tes Diagnosis Kemampuan Akademik
                       </h3>
                       <p className="text-xs text-slate-500">
-                        Pilih mata uji dan masukkan kode Token Ujian yang dibagikan oleh Guru kelas Anda.
+                        Pilih mata uji dan masukkan kode Token Ujian Resmi yang diberikan oleh Guru kelas Anda.
                       </p>
                     </div>
 
@@ -594,7 +769,7 @@ export function App() {
                           required
                           value={tokenInput}
                           onChange={(e) => setTokenInput(e.target.value.toUpperCase())}
-                          placeholder="Contoh: TKA-9A2B1"
+                          placeholder="Contoh: TKA-07892"
                           className="w-full border border-slate-300 rounded-xl px-4 py-3 font-mono font-extrabold text-base tracking-widest uppercase focus:outline-none focus:border-[#1D63DC]"
                         />
                         <p className="text-[11px] text-slate-500 mt-1">
@@ -607,7 +782,7 @@ export function App() {
                         disabled={verifyingToken}
                         className="w-full py-3 rounded-xl bg-[#1D63DC] hover:bg-blue-700 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-2xs transition"
                       >
-                        <span>{verifyingToken ? 'Memverifikasi Token...' : 'Verifikasi & Mulai Tes Resmi'}</span>
+                        <span>{verifyingToken ? 'Memverifikasi Token...' : 'Mulai Tes Sekarang'}</span>
                         <ArrowRight className="w-4 h-4" />
                       </button>
                     </form>
@@ -617,16 +792,16 @@ export function App() {
                     <div className="bg-emerald-50 border border-emerald-200 px-4 py-2.5 rounded-xl flex items-center justify-between text-xs text-emerald-900">
                       <span className="inline-flex items-center gap-1.5 font-bold">
                         <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                        Sesi Resmi Terverifikasi • Token: <span className="font-mono">{activeOfficialExam.tokenCode}</span>
+                        Sesi Tes Resmi Aktif • Token: <span className="font-mono">{activeOfficialExam.tokenCode}</span>
                       </span>
                       <span className="font-bold">{activeOfficialExam.mapel}</span>
                     </div>
 
                     <StudentExamPortal
-                      student={studentSession}
+                      student={studentData.student}
                       mapel={activeOfficialExam.mapel}
                       tokenCode={activeOfficialExam.tokenCode}
-                      onComplete={refreshStudentProfile}
+                      onComplete={refreshStudentDashboard}
                       onCancel={() => setActiveOfficialExam(null)}
                     />
                   </div>
@@ -634,9 +809,11 @@ export function App() {
               </>
             )}
 
-            {/* JALUR 2: LATIHAN DRILL MANDIRI TANPA TOKEN */}
-            {studentMode === 'micro_drill' && (
-              <MicroDrillPortal student={studentSession} />
+            {/* KONTEN MENU DRILL */}
+            {studentMenu === 'drill' && (
+              <div className="space-y-3">
+                <MicroDrillPortal student={studentData.student} />
+              </div>
             )}
           </div>
         )}
@@ -644,17 +821,79 @@ export function App() {
         {/* ================================================================= */}
         {/* PORTAL ORANG TUA / WALI                                           */}
         {/* ================================================================= */}
-        {parentSession && (
-          <ParentDashboard student={parentSession} />
-        )}
+        {parentSession && <ParentDashboard student={parentSession} />}
 
         {/* ================================================================= */}
-        {/* DASBOR PENDIDIK BERJENJANG (ADMIN, PENGAWAS, KS, GURU)            */}
+        {/* DASBOR PENDIDIK BERJENJANG                                        */}
         {/* ================================================================= */}
-        {staffSession && (
-          <StaffHierarchyDashboard staffSession={staffSession} />
-        )}
+        {staffSession && <StaffHierarchyDashboard staffSession={staffSession} />}
       </main>
+
+      {/* MODAL POP-UP UBAH PASSWORD MURID */}
+      {showPassModal && studentData && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-2xs flex items-center justify-center p-4">
+          <div className="bg-white w-full max-w-sm rounded-2xl border border-slate-200 shadow-xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-100 bg-slate-50 flex items-center justify-between">
+              <h3 className="font-extrabold text-sm text-slate-900">Ubah Password Murid</h3>
+              <button
+                type="button"
+                onClick={() => setShowPassModal(false)}
+                className="text-slate-400 hover:text-slate-700 text-xs font-bold"
+              >
+                Tutup
+              </button>
+            </div>
+            <form onSubmit={handleChangeStudentPassword} className="p-5 space-y-3 text-xs">
+              {passFeedback && (
+                <div
+                  className={`p-3 rounded-xl font-medium ${
+                    passFeedback.type === 'ok'
+                      ? 'bg-emerald-50 text-emerald-800'
+                      : 'bg-rose-50 text-rose-800'
+                  }`}
+                >
+                  {passFeedback.text}
+                </div>
+              )}
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Password Lama (Default NISN) *</label>
+                <input
+                  type="password"
+                  required
+                  value={oldPass}
+                  onChange={(e) => setOldPass(e.target.value)}
+                  className="w-full border border-slate-300 rounded-xl px-3 py-2 font-mono"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Password Baru (Min. 4 karakter) *</label>
+                <input
+                  type="password"
+                  required
+                  value={newPass}
+                  onChange={(e) => setNewPass(e.target.value)}
+                  className="w-full border border-slate-300 rounded-xl px-3 py-2 font-mono"
+                />
+              </div>
+              <div className="pt-2 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowPassModal(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 font-bold text-slate-600"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-xl bg-[#1D63DC] text-white font-bold"
+                >
+                  Simpan Password
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
