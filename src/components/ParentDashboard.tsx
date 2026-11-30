@@ -66,8 +66,10 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
 
   const [detailMapel, setDetailMapel] = useState<'Bahasa Indonesia' | 'Matematika'>('Bahasa Indonesia');
   const [selectedActivity, setSelectedActivity] = useState<string>('');
+  const [customActivity, setCustomActivity] = useState<string>('');
   const [parentNote, setParentNote] = useState<string>('');
   const [submitting, setSubmitting] = useState(false);
+  const [refreshingJournal, setRefreshingJournal] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const bindoMeta = LEVEL_FRIENDLY[student?.active_level_bindo] || LEVEL_FRIENDLY.level_0;
@@ -123,16 +125,41 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
         : undefined,
   });
 
+  const handleRefreshJournal = async () => {
+    const effNisn = (accessCredentials.nisn || student?.nisn || '').trim();
+    const effCode = (accessCredentials.accessCode || student?.parent_access_code || '').trim();
+    if (!effNisn || !effCode) return;
+    setRefreshingJournal(true);
+    try {
+      const { data: refreshed } = await supabase.rpc('parent_get_dashboard', {
+        p_nisn: effNisn,
+        p_access_code: effCode,
+      });
+      if (refreshed?.success) {
+        onRefreshSession(refreshed);
+      }
+    } finally {
+      setRefreshingJournal(false);
+    }
+  };
+
   const handleCheckInSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedActivity) {
-      setFeedback({ type: 'err', text: 'Silakan pilih salah satu kegiatan pendampingan di atas.' });
-      return;
-    }
-    if (!latestMilestone?.id) {
+    const activityText =
+      selectedActivity === '__custom__' ? customActivity.trim() : selectedActivity.trim();
+    if (!activityText) {
       setFeedback({
         type: 'err',
-        text: 'Ananda belum memiliki sesi tes diagnosis aktif. Ajak Ananda mengerjakan Tes Diagnosis terlebih dahulu.',
+        text: 'Silakan pilih salah satu kegiatan pendampingan di atas atau tulis kegiatan sendiri.',
+      });
+      return;
+    }
+    const effNisn = (accessCredentials.nisn || student?.nisn || '').trim();
+    const effCode = (accessCredentials.accessCode || student?.parent_access_code || '').trim();
+    if (!effNisn || !effCode) {
+      setFeedback({
+        type: 'err',
+        text: 'Kredensial wali belum lengkap. Silakan keluar dan masuk ulang dengan NISN + Kode Akses.',
       });
       return;
     }
@@ -141,24 +168,25 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
     setFeedback(null);
     try {
       const { data, error } = await supabase.rpc('parent_submit_checkin', {
-        p_nisn: accessCredentials.nisn,
-        p_access_code: accessCredentials.accessCode,
-        p_milestone_id: latestMilestone.id,
-        p_completed_activity: selectedActivity,
+        p_nisn: effNisn,
+        p_access_code: effCode,
+        p_milestone_id: latestMilestone?.id || null,
+        p_completed_activity: activityText,
         p_parent_note: parentNote,
       });
       if (error) throw error;
-      if (!data.success) {
-        setFeedback({ type: 'err', text: data.message });
+      if (!data?.success) {
+        setFeedback({ type: 'err', text: data?.message || 'Gagal menyimpan catatan pendampingan.' });
       } else {
         setFeedback({ type: 'ok', text: data.message });
         setParentNote('');
         setSelectedActivity('');
+        setCustomActivity('');
 
-        // Muat ulang data dasbor orang tua agar riwayat check-in langsung bertambah
+        // Muat ulang data dasbor orang tua agar riwayat check-in langsung tersimpan & tampil
         const { data: refreshed } = await supabase.rpc('parent_get_dashboard', {
-          p_nisn: accessCredentials.nisn,
-          p_access_code: accessCredentials.accessCode,
+          p_nisn: effNisn,
+          p_access_code: effCode,
         });
         if (refreshed?.success) {
           onRefreshSession(refreshed);
@@ -411,6 +439,39 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
                 </button>
               );
             })}
+
+            <button
+              type="button"
+              onClick={() => setSelectedActivity('__custom__')}
+              className={`w-full text-left p-3.5 rounded-xl border-2 flex items-start gap-3 transition ${
+                selectedActivity === '__custom__'
+                  ? 'border-emerald-600 bg-emerald-50/70 text-emerald-950 font-medium'
+                  : 'border-slate-200 hover:border-emerald-300 text-slate-700'
+              }`}
+            >
+              <span
+                className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 mt-0.5 ${
+                  selectedActivity === '__custom__'
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-slate-100 text-slate-500'
+                }`}
+              >
+                {selectedActivity === '__custom__' ? '✓' : '+'}
+              </span>
+              <span className="text-xs leading-relaxed">
+                Kegiatan pendampingan 10 menit lainnya di rumah (tulis sendiri)
+              </span>
+            </button>
+
+            {selectedActivity === '__custom__' && (
+              <input
+                type="text"
+                value={customActivity}
+                onChange={(e) => setCustomActivity(e.target.value)}
+                placeholder="Contoh: Menemani Ananda berlatih perkalian 10 menit sebelum tidur"
+                className="w-full border border-emerald-300 rounded-xl px-3.5 py-2 text-xs bg-emerald-50/30 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+              />
+            )}
           </div>
 
           <div>
@@ -436,13 +497,23 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
           </button>
         </form>
 
-        {/* BUKU PENGHUBUNG DIGITAL (RIWAYAT CHECK-IN & BALASAN GURU) */}
+        {/* JURNAL PENDAMPINGAN (RIWAYAT AKSI 10 MENIT & BALASAN GURU) */}
         <div className="lg:col-span-5 bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-3 self-start">
-          <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
-            <MessageSquareHeart className="w-5 h-5 text-blue-600" />
-            <h3 className="font-bold text-sm text-slate-900">
-              Buku Penghubung Digital ({checkins.length})
-            </h3>
+          <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
+            <div className="flex items-center gap-2">
+              <MessageSquareHeart className="w-5 h-5 text-blue-600" />
+              <h3 className="font-bold text-sm text-slate-900">
+                Jurnal Pendampingan ({checkins.length})
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={handleRefreshJournal}
+              disabled={refreshingJournal}
+              className="text-[11px] font-bold text-[#1868DB] hover:underline disabled:opacity-50"
+            >
+              {refreshingJournal ? 'Memuat...' : 'Segarkan'}
+            </button>
           </div>
 
           {checkins.length === 0 ? (
@@ -451,33 +522,47 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
             </p>
           ) : (
             <div className="space-y-3 max-h-96 overflow-y-auto pr-1">
-              {checkins.map((item: any) => (
-                <div
-                  key={item.id}
-                  className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2"
-                >
-                  <div className="flex items-center justify-between text-[11px] text-slate-500">
-                    <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
-                      <CheckCircle2 className="w-3.5 h-3.5" /> Terlaksana
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <Clock className="w-3 h-3" /> {item.checkin_date}
-                    </span>
-                  </div>
-                  <p className="text-xs font-medium text-slate-800">{item.completed_activity}</p>
-                  {item.parent_note && (
-                    <p className="text-[11px] text-slate-600 italic bg-white p-2 rounded-lg border border-slate-100">
-                      "Wali: {item.parent_note}"
-                    </p>
-                  )}
-                  {item.teacher_reply && (
-                    <div className="text-[11px] text-blue-900 bg-blue-50 p-2.5 rounded-lg border border-blue-200">
-                      <span className="font-bold block mb-0.5">Balasan Guru:</span>
-                      {item.teacher_reply}
+              {checkins.map((item: any) => {
+                const isFromTeacher = item.sender_role === 'teacher';
+                return (
+                  <div
+                    key={item.id}
+                    className={`p-3.5 rounded-xl border space-y-2 ${
+                      isFromTeacher
+                        ? 'bg-blue-50/50 border-blue-200'
+                        : 'bg-slate-50 border-slate-200'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between text-[11px] text-slate-500">
+                      <span
+                        className={`inline-flex items-center gap-1 font-semibold ${
+                          isFromTeacher ? 'text-blue-700' : 'text-emerald-700'
+                        }`}
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        {isFromTeacher ? 'Catatan Guru' : 'Terlaksana di Rumah'}
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <Clock className="w-3 h-3" /> {item.checkin_date}
+                      </span>
                     </div>
-                  )}
-                </div>
-              ))}
+                    <p className="text-xs font-medium text-slate-800">{item.completed_activity}</p>
+                    {item.parent_note && (
+                      <p className="text-[11px] text-slate-600 italic bg-white p-2 rounded-lg border border-slate-100">
+                        "Wali: {item.parent_note}"
+                      </p>
+                    )}
+                    {item.teacher_reply && (
+                      <div className="text-[11px] text-blue-900 bg-blue-50 p-2.5 rounded-lg border border-blue-200">
+                        <span className="font-bold block mb-0.5">
+                          {isFromTeacher ? 'Pesan / Saran Guru:' : 'Respon Guru:'}
+                        </span>
+                        {item.teacher_reply}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>

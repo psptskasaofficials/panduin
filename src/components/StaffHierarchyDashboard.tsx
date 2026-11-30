@@ -22,7 +22,10 @@ import {
   BarChart3,
   Megaphone,
   Image as ImageIcon,
-  Link2
+  Link2,
+  FileText,
+  Eye,
+  School
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { BANNER_THEMES, getBannerTheme } from '../lib/bannerThemes';
@@ -80,6 +83,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
 
   type StaffTab =
     | 'master'
+    | 'laporan'
     | 'monitoring'
     | 'jadwal_token'
     | 'pengumuman'
@@ -92,7 +96,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       const saved = window.localStorage.getItem(staffTabStorageKey);
       if (
         saved &&
-        ['master', 'monitoring', 'jadwal_token', 'pengumuman', 'bank_soal', 'kelompok', 'checkin'].includes(saved)
+        ['master', 'laporan', 'monitoring', 'jadwal_token', 'pengumuman', 'bank_soal', 'kelompok', 'checkin'].includes(saved)
       ) {
         return saved as StaffTab;
       }
@@ -189,22 +193,49 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [tokenDuration, setTokenDuration] = useState(90);
 
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  const [editingReplyId, setEditingReplyId] = useState<string | null>(null);
+  const [journalFilterStatus, setJournalFilterStatus] = useState<'all' | 'pending' | 'replied'>('all');
+  const [journalSearch, setJournalSearch] = useState('');
+  const [showNewJournalForm, setShowNewJournalForm] = useState(false);
+  const [newJournalStudentId, setNewJournalStudentId] = useState('');
+  const [newJournalActivity, setNewJournalActivity] = useState('Pendampingan Belajar Terarah (10 Menit di Rumah)');
+  const [newJournalNote, setNewJournalNote] = useState('');
+
+  // State Detail Sekolah Binaan Pengawas (Admin) & Laporan Pengawas
+  const [selectedSupervisorDetailId, setSelectedSupervisorDetailId] = useState<string>('ALL');
+  const [reportsList, setReportsList] = useState<any[]>([]);
+  const [reportFilterSupervisor, setReportFilterSupervisor] = useState<string>('ALL');
+  const [reportTitle, setReportTitle] = useState('');
+  const [reportPeriod, setReportPeriod] = useState('Minggu 1 • Pemetaan TKA');
+  const [reportSchoolId, setReportSchoolId] = useState('');
+  const [reportCycleId, setReportCycleId] = useState('');
+  const [reportFindings, setReportFindings] = useState('');
+  const [reportFollowUp, setReportFollowUp] = useState('');
+  const [adminReplyDrafts, setAdminReplyDrafts] = useState<Record<string, string>>({});
+  const [adminStatusDrafts, setAdminStatusDrafts] = useState<Record<string, string>>({});
 
   const fetchAllData = async () => {
     if (!staff?.id) return;
     setLoadingList(true);
     try {
-      const [hierRes, govRes, annRes] = await Promise.all([
+      const [hierRes, govRes, annRes, repRes] = await Promise.all([
         supabase.rpc('staff_get_hierarchy_data', { p_staff_id: staff.id }),
         supabase.rpc('staff_get_governance_data', { p_staff_id: staff.id }),
         supabase.rpc('public_get_hero_announcements'),
+        role === 'super_admin' || role === 'supervisor'
+          ? supabase.rpc('staff_get_supervisor_reports', { p_staff_id: staff.id })
+          : Promise.resolve({ data: null }),
       ]);
 
       if (hierRes.data?.success) {
         setSupervisorsList(hierRes.data.supervisors || []);
         setSchoolsList(hierRes.data.schools || []);
         setTeachersList(hierRes.data.teachers || []);
-        setStudentsList(hierRes.data.students || []);
+        const sts = hierRes.data.students || [];
+        setStudentsList(sts);
+        if (sts.length > 0 && !newJournalStudentId) {
+          setNewJournalStudentId(sts[0].id);
+        }
         setCheckinsList(hierRes.data.checkins || []);
       }
 
@@ -215,6 +246,9 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         setSchedulesList(sch);
         setTokensList(govRes.data.tokens || []);
         setCleanedTokensCount(Number(govRes.data.cleaned_tokens_count || 0));
+
+        const activeCyc = cyc.find((c: any) => c.status === 'active');
+        if (activeCyc && !reportCycleId) setReportCycleId(activeCyc.id);
 
         const { dateStr: jktToday, timeStr: jktTime } = getJakartaNowParts();
         const releasable = sch.find(
@@ -230,6 +264,10 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
 
       if (annRes.data?.success) {
         setAnnouncementsList(annRes.data.announcements || []);
+      }
+
+      if (repRes?.data?.success) {
+        setReportsList(repRes.data.reports || []);
       }
     } catch (err) {
       console.error('Gagal memuat data:', err);
@@ -914,6 +952,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     const text = (replyDrafts[checkinId] || '').trim();
     if (!text) return;
     setSubmitting(true);
+    setFeedback(null);
     try {
       const { data, error } = await supabase.rpc('teacher_reply_checkin', {
         p_teacher_id: staff.id,
@@ -924,7 +963,10 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       if (data?.success) {
         setFeedback({ type: 'ok', text: data.message });
         setReplyDrafts((prev) => ({ ...prev, [checkinId]: '' }));
+        setEditingReplyId(null);
         fetchAllData();
+      } else {
+        setFeedback({ type: 'err', text: data?.message || 'Gagal menyimpan balasan.' });
       }
     } catch (err: any) {
       setFeedback({ type: 'err', text: err.message });
@@ -932,6 +974,121 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       setSubmitting(false);
     }
   };
+
+  const handleCreateJournalEntry = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newJournalStudentId || !newJournalNote.trim()) {
+      setFeedback({ type: 'err', text: 'Pilih murid dan tulis pesan pendampingan guru terlebih dahulu.' });
+      return;
+    }
+    setSubmitting(true);
+    setFeedback(null);
+    try {
+      const { data, error } = await supabase.rpc('teacher_create_journal_entry', {
+        p_teacher_id: staff.id,
+        p_student_id: newJournalStudentId,
+        p_activity: newJournalActivity,
+        p_teacher_note: newJournalNote,
+      });
+      if (error) throw error;
+      if (!data?.success) {
+        setFeedback({ type: 'err', text: data?.message || 'Gagal mengirim catatan jurnal.' });
+      } else {
+        setFeedback({ type: 'ok', text: data.message });
+        setNewJournalNote('');
+        setShowNewJournalForm(false);
+        fetchAllData();
+      }
+    } catch (err: any) {
+      setFeedback({ type: 'err', text: err.message || 'Gagal menyimpan catatan jurnal.' });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSubmitSupervisorReport = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitting(true);
+    setFeedback(null);
+    try {
+      const { data, error } = await supabase.rpc('supervisor_submit_report', {
+        p_supervisor_id: staff.id,
+        p_school_id: reportSchoolId || null,
+        p_cycle_id: reportCycleId || null,
+        p_report_title: reportTitle,
+        p_report_period: reportPeriod,
+        p_summary_findings: reportFindings,
+        p_follow_up_plan: reportFollowUp,
+      });
+      if (error) throw error;
+      if (!data?.success) {
+        setFeedback({ type: 'err', text: data?.message || 'Gagal mengirim laporan pengawas.' });
+      } else {
+        setFeedback({ type: 'ok', text: data.message });
+        setReportTitle('');
+        setReportFindings('');
+        setReportFollowUp('');
+        fetchAllData();
+      }
+    } catch (err: any) {
+      setFeedback({ type: 'err', text: err.message || 'Gagal mengirim laporan.' });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleAdminReviewReport = async (reportId: string) => {
+    const feedbackText = (adminReplyDrafts[reportId] || '').trim();
+    const nextStatus = adminStatusDrafts[reportId] || 'ditinjau';
+    setSubmitting(true);
+    setFeedback(null);
+    try {
+      const { data, error } = await supabase.rpc('admin_review_supervisor_report', {
+        p_admin_id: staff.id,
+        p_report_id: reportId,
+        p_status: nextStatus,
+        p_admin_feedback: feedbackText,
+      });
+      if (error) throw error;
+      if (!data?.success) {
+        setFeedback({ type: 'err', text: data?.message || 'Gagal menanggapi laporan.' });
+      } else {
+        setFeedback({ type: 'ok', text: data.message });
+        fetchAllData();
+      }
+    } catch (err: any) {
+      setFeedback({ type: 'err', text: err.message || 'Gagal menyimpan tanggapan.' });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const unreviewedReportsCount = reportsList.filter((r) => r.status === 'terkirim').length;
+  const adminSupervisedSchools =
+    selectedSupervisorDetailId === 'ALL'
+      ? schoolsList
+      : schoolsList.filter((sc) => sc.supervisor_id === selectedSupervisorDetailId);
+  const selectedSupervisorObj = supervisorsList.find((sp) => sp.id === selectedSupervisorDetailId) || null;
+  const filteredReports =
+    reportFilterSupervisor === 'ALL'
+      ? reportsList
+      : reportsList.filter((r) => r.supervisor_id === reportFilterSupervisor);
+  const filteredCheckins = checkinsList.filter((ci) => {
+    const matchStatus =
+      journalFilterStatus === 'all'
+        ? true
+        : journalFilterStatus === 'pending'
+        ? !ci.teacher_reply
+        : Boolean(ci.teacher_reply);
+    const q = journalSearch.trim().toLowerCase();
+    const matchQuery =
+      !q ||
+      String(ci.nama_siswa || '').toLowerCase().includes(q) ||
+      String(ci.nisn || '').toLowerCase().includes(q) ||
+      String(ci.nama_orang_tua || '').toLowerCase().includes(q) ||
+      String(ci.completed_activity || '').toLowerCase().includes(q);
+    return matchStatus && matchQuery;
+  });
 
   const levelKey = groupMapel === 'bindo' ? 'active_level_bindo' : 'active_level_mtk';
   const kelompokFokus = studentsList.filter((s) =>
@@ -1012,7 +1169,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         </div>
       )}
 
-      {/* NAVIGASI SUB-TAB ADMIN DINAS (DATA PENGAWAS & PENGUMUMAN BANNER) */}
+      {/* NAVIGASI SUB-TAB ADMIN DINAS (DATA PENGAWAS, LAPORAN PENGAWAS, & PENGUMUMAN BANNER) */}
       {role === 'super_admin' && (
         <div className="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs flex flex-wrap gap-1.5">
           <button
@@ -1026,6 +1183,24 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
           >
             <Users className="w-4 h-4" />
             <span>Data Pengawas ({supervisorsList.length})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('laporan')}
+            className={`flex-1 min-w-[170px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
+              activeTab === 'laporan'
+                ? 'bg-[#1868DB] text-white shadow-2xs'
+                : 'text-slate-600 hover:bg-slate-50'
+            }`}
+          >
+            <FileText className="w-4 h-4" />
+            <span>Laporan dari Pengawas ({reportsList.length})</span>
+            {unreviewedReportsCount > 0 && (
+              <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-amber-400 text-slate-900 font-extrabold">
+                {unreviewedReportsCount}
+              </span>
+            )}
           </button>
 
           <button
@@ -1110,6 +1285,21 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             <span>Bank Soal</span>
           </button>
 
+          {role === 'supervisor' && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('laporan')}
+              className={`flex-1 min-w-[140px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
+                activeTab === 'laporan'
+                  ? 'bg-[#1868DB] text-white shadow-2xs'
+                  : 'text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              <FileText className="w-4 h-4" />
+              <span>Laporan ke Dinas ({reportsList.length})</span>
+            </button>
+          )}
+
           {(role === 'teacher' || role === 'headmaster') && (
             <>
               <button
@@ -1128,14 +1318,14 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
               <button
                 type="button"
                 onClick={() => setActiveTab('checkin')}
-                className={`flex-1 min-w-[130px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
+                className={`flex-1 min-w-[165px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
                   activeTab === 'checkin'
                     ? 'bg-[#1868DB] text-white shadow-2xs'
                     : 'text-slate-600 hover:bg-slate-50'
                 }`}
               >
                 <MessageSquareHeart className="w-4 h-4" />
-                <span>Wali</span>
+                <span>Jurnal Pendampingan</span>
                 {unansweredCheckinsCount > 0 && (
                   <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-amber-400 text-slate-900 font-extrabold">
                     {unansweredCheckinsCount}
@@ -1232,64 +1422,210 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
           </div>
 
           {role === 'super_admin' && (
-            <div className="overflow-x-auto border border-slate-200 rounded-xl">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
-                    <th className="p-3 font-bold">NIP & PIN</th>
-                    <th className="p-3 font-bold">Nama Pengawas</th>
-                    <th className="p-3 font-bold text-center">Sekolah Binaan</th>
-                    <th className="p-3 font-bold text-right">Aksi</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {supervisorsList.length === 0 ? (
-                    <tr>
-                      <td colSpan={4} className="p-6 text-center text-slate-400">
-                        Belum ada data Pengawas. Klik "Tambah Pengawas".
-                      </td>
+            <div className="space-y-5">
+              <div className="overflow-x-auto border border-slate-200 rounded-xl">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
+                      <th className="p-3 font-bold">NIP &amp; PIN</th>
+                      <th className="p-3 font-bold">Nama Pengawas</th>
+                      <th className="p-3 font-bold text-center">Sekolah Binaan</th>
+                      <th className="p-3 font-bold text-center">Laporan</th>
+                      <th className="p-3 font-bold text-right">Aksi</th>
                     </tr>
-                  ) : (
-                    supervisorsList.map((sp) => (
-                      <tr key={sp.id} className="hover:bg-slate-50">
-                        <td className="p-3">
-                          <p className="font-mono font-bold text-blue-700">{sp.login_id}</p>
-                          <p className="text-[11px] font-mono text-slate-500">PIN: {sp.pin_code}</p>
-                        </td>
-                        <td className="p-3">
-                          <p className="font-bold text-slate-800">{sp.nama_lengkap}</p>
-                          <p className="text-[11px] text-slate-500">{sp.jabatan}</p>
-                        </td>
-                        <td className="p-3 text-center">
-                          <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 font-bold">
-                            {sp.school_count || 0} Sekolah
-                          </span>
-                        </td>
-                        <td className="p-3 text-right">
-                          <div className="inline-flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => openSupervisorModal(sp)}
-                              className="p-1.5 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100"
-                              title="Edit Pengawas"
-                            >
-                              <Pencil className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteSupervisor(sp)}
-                              className="p-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100"
-                              title="Hapus Pengawas"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {supervisorsList.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="p-6 text-center text-slate-400">
+                          Belum ada data Pengawas. Klik "Tambah Pengawas".
                         </td>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+                    ) : (
+                      supervisorsList.map((sp) => {
+                        const isSelected = selectedSupervisorDetailId === sp.id;
+                        return (
+                          <tr
+                            key={sp.id}
+                            className={isSelected ? 'bg-blue-50/70' : 'hover:bg-slate-50'}
+                          >
+                            <td className="p-3">
+                              <p className="font-mono font-bold text-blue-700">{sp.login_id}</p>
+                              <p className="text-[11px] font-mono text-slate-500">PIN: {sp.pin_code}</p>
+                            </td>
+                            <td className="p-3">
+                              <p className="font-bold text-slate-800">{sp.nama_lengkap}</p>
+                              <p className="text-[11px] text-slate-500">{sp.jabatan}</p>
+                            </td>
+                            <td className="p-3 text-center">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setSelectedSupervisorDetailId(isSelected ? 'ALL' : sp.id)
+                                }
+                                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-bold transition ${
+                                  isSelected
+                                    ? 'bg-[#1868DB] text-white'
+                                    : 'bg-blue-50 text-[#1868DB] hover:bg-blue-100'
+                                }`}
+                                title="Lihat detail sekolah binaan pengawas ini"
+                              >
+                                <School className="w-3.5 h-3.5" />
+                                <span>{sp.school_count || 0} Sekolah</span>
+                              </button>
+                            </td>
+                            <td className="p-3 text-center">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setReportFilterSupervisor(sp.id);
+                                  setActiveTab('laporan');
+                                }}
+                                className="px-2.5 py-0.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold"
+                              >
+                                {sp.report_count || 0} Laporan
+                              </button>
+                            </td>
+                            <td className="p-3 text-right">
+                              <div className="inline-flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setSelectedSupervisorDetailId(isSelected ? 'ALL' : sp.id)
+                                  }
+                                  className="p-1.5 rounded-lg bg-blue-50 text-[#1868DB] hover:bg-blue-100"
+                                  title="Lihat Detail Sekolah Binaan"
+                                >
+                                  <Eye className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => openSupervisorModal(sp)}
+                                  className="p-1.5 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100"
+                                  title="Edit Pengawas"
+                                >
+                                  <Pencil className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteSupervisor(sp)}
+                                  className="p-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100"
+                                  title="Hapus Pengawas"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* DETAIL SEKOLAH BINAAN PENGAWAS (ADMIN DINAS) */}
+              <div className="rounded-2xl border border-blue-200 bg-blue-50/40 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h4 className="font-extrabold text-sm text-slate-900 flex items-center gap-2">
+                      <School className="w-4 h-4 text-[#1868DB]" />
+                      <span>
+                        Detail Sekolah Binaan{' '}
+                        {selectedSupervisorObj
+                          ? `• ${selectedSupervisorObj.nama_lengkap}`
+                          : '(Seluruh Pengawas)'}
+                      </span>
+                    </h4>
+                    <p className="text-[11px] text-slate-600">
+                      Menampilkan {adminSupervisedSchools.length} satuan pendidikan binaan beserta kepala sekolah, guru, murid, dan progres pemetaan TKA.
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2 text-xs">
+                    <select
+                      value={selectedSupervisorDetailId}
+                      onChange={(e) => setSelectedSupervisorDetailId(e.target.value)}
+                      className="border border-slate-300 rounded-xl px-3 py-1.5 bg-white font-semibold text-slate-700"
+                    >
+                      <option value="ALL">Semua Pengawas ({schoolsList.length} Sekolah)</option>
+                      {supervisorsList.map((sp) => (
+                        <option key={sp.id} value={sp.id}>
+                          {sp.nama_lengkap} ({sp.school_count || 0} Sekolah)
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto bg-white border border-slate-200 rounded-xl">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
+                        <th className="p-3 font-bold">NPSN &amp; Sekolah</th>
+                        <th className="p-3 font-bold">Kepala Sekolah</th>
+                        <th className="p-3 font-bold">Pengawas Pembina</th>
+                        <th className="p-3 font-bold text-center">Guru</th>
+                        <th className="p-3 font-bold text-center">Murid</th>
+                        <th className="p-3 font-bold text-center">Sudah Tes TKA</th>
+                        <th className="p-3 font-bold text-center">Jadwal Aktif</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {adminSupervisedSchools.length === 0 ? (
+                        <tr>
+                          <td colSpan={7} className="p-6 text-center text-slate-400">
+                            Pengawas ini belum mendaftarkan sekolah binaan.
+                          </td>
+                        </tr>
+                      ) : (
+                        adminSupervisedSchools.map((sc) => (
+                          <tr key={sc.id} className="hover:bg-slate-50">
+                            <td className="p-3">
+                              <p className="font-bold text-slate-900">{sc.nama_sekolah}</p>
+                              <p className="text-[11px] text-slate-500 font-mono">
+                                NPSN: {sc.npsn} • {sc.jenjang} • Kec. {sc.kecamatan || '-'}
+                              </p>
+                            </td>
+                            <td className="p-3">
+                              <p className="font-semibold text-slate-800">{sc.nama_kepsek || '-'}</p>
+                              {sc.nip_kepsek && (
+                                <p className="text-[11px] font-mono text-slate-500">
+                                  NIP: {sc.nip_kepsek}
+                                </p>
+                              )}
+                            </td>
+                            <td className="p-3">
+                              <p className="font-semibold text-blue-800">{sc.supervisor_nama || '-'}</p>
+                              {sc.supervisor_nip && (
+                                <p className="text-[11px] font-mono text-slate-500">
+                                  {sc.supervisor_nip}
+                                </p>
+                              )}
+                            </td>
+                            <td className="p-3 text-center font-bold text-slate-700">
+                              {sc.teacher_count ?? 0}
+                            </td>
+                            <td className="p-3 text-center font-bold text-slate-700">
+                              {sc.student_count ?? 0}
+                            </td>
+                            <td className="p-3 text-center">
+                              <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold">
+                                {sc.assessed_count ?? 0} / {sc.student_count ?? 0}
+                              </span>
+                            </td>
+                            <td className="p-3 text-center">
+                              <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 font-bold">
+                                {sc.schedule_count ?? 0} Jadwal
+                              </span>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </div>
           )}
 
@@ -2127,82 +2463,436 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         </div>
       )}
 
-      {/* TAB 6: BUKU PENGHUBUNG / CHECK-IN ORANG TUA */}
+      {/* TAB BARU: LAPORAN PENGAWAS (ADMIN DINAS & PENGAWAS) */}
+      {activeTab === 'laporan' && (role === 'super_admin' || role === 'supervisor') && (
+        <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-5">
+          {role === 'supervisor' && (
+            <>
+              <div>
+                <h3 className="font-bold text-sm text-slate-900">
+                  Kirim Laporan Pengawasan ke Admin Dinas
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Laporkan hasil pendampingan sekolah binaan, kendala asesmen, serta rencana tindak lanjut agar terbaca oleh Admin Dinas Pendidikan.
+                </p>
+              </div>
+
+              <form
+                onSubmit={handleSubmitSupervisorReport}
+                className="p-4 rounded-2xl bg-slate-50 border border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs"
+              >
+                <div className="sm:col-span-2">
+                  <label className="block font-bold text-slate-700 mb-1">Judul Laporan *</label>
+                  <input
+                    type="text"
+                    required
+                    value={reportTitle}
+                    onChange={(e) => setReportTitle(e.target.value)}
+                    placeholder="Contoh: Laporan Supervisi Kesiapan TKA SD Binaan Minggu 1"
+                    className="w-full border border-slate-300 rounded-xl px-3.5 py-2 bg-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Sekolah Binaan Terkait</label>
+                  <select
+                    value={reportSchoolId}
+                    onChange={(e) => setReportSchoolId(e.target.value)}
+                    className="w-full border border-slate-300 rounded-xl px-3.5 py-2 bg-white"
+                  >
+                    <option value="">Seluruh Sekolah Binaan ({schoolsList.length})</option>
+                    {schoolsList.map((sc) => (
+                      <option key={sc.id} value={sc.id}>
+                        {sc.nama_sekolah} ({sc.npsn})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Periode / Siklus</label>
+                  <input
+                    type="text"
+                    value={reportPeriod}
+                    onChange={(e) => setReportPeriod(e.target.value)}
+                    placeholder="Contoh: Minggu 1 • Nov–Des 2026"
+                    className="w-full border border-slate-300 rounded-xl px-3.5 py-2 bg-white"
+                  />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Ringkasan Temuan &amp; Kondisi Binaan *
+                  </label>
+                  <textarea
+                    rows={3}
+                    required
+                    value={reportFindings}
+                    onChange={(e) => setReportFindings(e.target.value)}
+                    placeholder="Tuliskan hasil pemantauan literasi/numerasi, keterlaksanaan jadwal kepala sekolah, dan kendala di lapangan..."
+                    className="w-full border border-slate-300 rounded-xl px-3.5 py-2 bg-white"
+                  />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Rencana Tindak Lanjut / Rekomendasi
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={reportFollowUp}
+                    onChange={(e) => setReportFollowUp(e.target.value)}
+                    placeholder="Contoh: Pendampingan kelompok fokus di SD Binaan & verifikasi penguatan soal level Mahir..."
+                    className="w-full border border-slate-300 rounded-xl px-3.5 py-2 bg-white"
+                  />
+                </div>
+
+                <div className="sm:col-span-2 flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#1868DB] hover:bg-blue-700 text-white font-bold"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>{submitting ? 'Mengirim...' : 'Kirim Laporan ke Dinas'}</span>
+                  </button>
+                </div>
+              </form>
+            </>
+          )}
+
+          {role === 'super_admin' && (
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+              <div>
+                <h3 className="font-bold text-sm text-slate-900">
+                  Laporan dari Pengawas Sekolah ({filteredReports.length})
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Tinjau laporan supervisi dari setiap pengawas sekolah dan berikan arahan/tanggapan resmi Dinas Pendidikan.
+                </p>
+              </div>
+              <select
+                value={reportFilterSupervisor}
+                onChange={(e) => setReportFilterSupervisor(e.target.value)}
+                className="border border-slate-300 rounded-xl px-3.5 py-2 text-xs bg-white font-semibold text-slate-700"
+              >
+                <option value="ALL">Semua Pengawas ({reportsList.length} Laporan)</option>
+                {supervisorsList.map((sp) => (
+                  <option key={sp.id} value={sp.id}>
+                    {sp.nama_lengkap} ({sp.report_count || 0})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <div className="space-y-3">
+            {filteredReports.length === 0 ? (
+              <p className="text-xs text-slate-400 py-8 text-center">
+                {role === 'supervisor'
+                  ? 'Anda belum mengirim laporan ke Admin Dinas.'
+                  : 'Belum ada laporan yang masuk dari Pengawas.'}
+              </p>
+            ) : (
+              filteredReports.map((rp) => {
+                const statusBadge =
+                  rp.status === 'selesai'
+                    ? 'bg-emerald-100 text-emerald-700'
+                    : rp.status === 'ditinjau'
+                    ? 'bg-blue-100 text-blue-800'
+                    : 'bg-amber-100 text-amber-800';
+                return (
+                  <div
+                    key={rp.id}
+                    className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-2.5 text-xs"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <p className="font-extrabold text-sm text-slate-900">{rp.report_title}</p>
+                        <p className="text-[11px] text-slate-600">
+                          {rp.supervisor_nama ? `Pengawas: ${rp.supervisor_nama} • ` : ''}
+                          Sekolah: <strong>{rp.nama_sekolah}</strong>
+                          {rp.report_period ? ` • ${rp.report_period}` : ''} •{' '}
+                          {new Date(rp.created_at).toLocaleDateString('id-ID')}
+                        </p>
+                      </div>
+                      <span className={`px-2.5 py-0.5 rounded-full font-bold text-[10px] uppercase ${statusBadge}`}>
+                        {rp.status}
+                      </span>
+                    </div>
+
+                    <div className="bg-white p-3 rounded-xl border border-slate-200 space-y-1.5">
+                      <p className="text-slate-800 leading-relaxed whitespace-pre-line">
+                        <strong className="text-slate-900 block">Temuan Utama:</strong>
+                        {rp.summary_findings}
+                      </p>
+                      {rp.follow_up_plan && (
+                        <p className="text-slate-700 leading-relaxed pt-1 border-t border-slate-100">
+                          <strong className="text-slate-900 block">Rencana Tindak Lanjut:</strong>
+                          {rp.follow_up_plan}
+                        </p>
+                      )}
+                    </div>
+
+                    {rp.admin_feedback && (
+                      <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-950">
+                        <span className="font-bold block text-[11px] text-blue-800">
+                          Tanggapan Admin Dinas:
+                        </span>
+                        {rp.admin_feedback}
+                      </div>
+                    )}
+
+                    {role === 'super_admin' && (
+                      <div className="pt-1 flex flex-wrap items-center gap-2">
+                        <select
+                          value={adminStatusDrafts[rp.id] || (rp.status === 'terkirim' ? 'ditinjau' : rp.status)}
+                          onChange={(e) =>
+                            setAdminStatusDrafts((prev) => ({ ...prev, [rp.id]: e.target.value }))
+                          }
+                          className="border border-slate-300 rounded-xl px-2.5 py-1.5 bg-white font-semibold"
+                        >
+                          <option value="ditinjau">Ditinjau</option>
+                          <option value="selesai">Selesai / Disetujui</option>
+                          <option value="perlu_revisi">Perlu Tindak Lanjut</option>
+                        </select>
+                        <input
+                          type="text"
+                          value={adminReplyDrafts[rp.id] ?? rp.admin_feedback ?? ''}
+                          onChange={(e) =>
+                            setAdminReplyDrafts((prev) => ({ ...prev, [rp.id]: e.target.value }))
+                          }
+                          placeholder="Tulis arahan / tanggapan resmi Dinas untuk pengawas..."
+                          className="flex-1 min-w-[200px] border border-slate-300 rounded-xl px-3 py-1.5 bg-white"
+                        />
+                        <button
+                          type="button"
+                          disabled={submitting}
+                          onClick={() => handleAdminReviewReport(rp.id)}
+                          className="px-4 py-1.5 rounded-xl bg-[#1868DB] hover:bg-blue-700 text-white font-bold inline-flex items-center gap-1"
+                        >
+                          <Send className="w-3.5 h-3.5" /> Simpan Tanggapan
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 6: JURNAL PENDAMPINGAN MURID & ORANG TUA */}
       {activeTab === 'checkin' && (role === 'teacher' || role === 'headmaster') && (
         <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
-          <div>
-            <h3 className="font-bold text-sm text-slate-900">
-              Laporan Pendampingan Orang Tua (Buku Penghubung Digital)
-            </h3>
-            <p className="text-xs text-slate-500">
-              Umpan balik pendampingan belajar 10 menit di rumah
-            </p>
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+            <div>
+              <h3 className="font-bold text-sm text-slate-900">
+                Jurnal Pendampingan Murid, Orang Tua &amp; Guru ({filteredCheckins.length})
+              </h3>
+              <p className="text-xs text-slate-500">
+                Pantau laporan aksi 10 menit orang tua di rumah, tulis catatan baru ke wali murid, dan berikan respon balasan guru.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowNewJournalForm((v) => !v)}
+              className="inline-flex items-center gap-1.5 bg-[#1868DB] hover:bg-blue-700 text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow-2xs"
+            >
+              <Plus className="w-4 h-4" />
+              <span>{showNewJournalForm ? 'Tutup Form Jurnal' : 'Tulis Jurnal ke Orang Tua'}</span>
+            </button>
           </div>
 
-          {checkinsList.length === 0 ? (
+          {showNewJournalForm && (
+            <form
+              onSubmit={handleCreateJournalEntry}
+              className="p-4 rounded-2xl bg-blue-50/50 border border-blue-200 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs"
+            >
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Pilih Murid &amp; Orang Tua *</label>
+                <select
+                  required
+                  value={newJournalStudentId}
+                  onChange={(e) => setNewJournalStudentId(e.target.value)}
+                  className="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white"
+                >
+                  {studentsList.map((st) => (
+                    <option key={st.id} value={st.id}>
+                      {st.nama_siswa} (Kls {st.kelas} • Wali: {st.nama_orang_tua || '-'})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Topik Pendampingan</label>
+                <input
+                  type="text"
+                  value={newJournalActivity}
+                  onChange={(e) => setNewJournalActivity(e.target.value)}
+                  className="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block font-bold text-slate-700 mb-1">
+                  Catatan / Saran Pendampingan Guru untuk Orang Tua *
+                </label>
+                <textarea
+                  rows={2}
+                  required
+                  value={newJournalNote}
+                  onChange={(e) => setNewJournalNote(e.target.value)}
+                  placeholder="Contoh: Mohon Bapak/Ibu mendampingi Ananda membaca teks informasi 10 menit di rumah pekan ini..."
+                  className="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white"
+                />
+              </div>
+              <div className="sm:col-span-2 flex justify-end gap-2">
+                <button
+                  type="submit"
+                  disabled={submitting || studentsList.length === 0}
+                  className="px-4 py-2 rounded-xl bg-[#1868DB] text-white font-bold inline-flex items-center gap-1.5"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>{submitting ? 'Mengirim...' : 'Kirim Catatan Jurnal'}</span>
+                </button>
+              </div>
+            </form>
+          )}
+
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <input
+              type="text"
+              value={journalSearch}
+              onChange={(e) => setJournalSearch(e.target.value)}
+              placeholder="Cari nama murid, NISN, wali, atau aktivitas..."
+              className="flex-1 min-w-[200px] border border-slate-300 rounded-xl px-3.5 py-2 bg-slate-50"
+            />
+            <div className="flex bg-slate-100 p-1 rounded-xl font-bold">
+              {(
+                [
+                  { id: 'all', label: `Semua (${checkinsList.length})` },
+                  { id: 'pending', label: `Perlu Respon (${unansweredCheckinsCount})` },
+                  {
+                    id: 'replied',
+                    label: `Sudah Direspon (${checkinsList.length - unansweredCheckinsCount})`,
+                  },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setJournalFilterStatus(tab.id)}
+                  className={`px-3 py-1 rounded-lg transition ${
+                    journalFilterStatus === tab.id
+                      ? 'bg-white text-[#1868DB] shadow-2xs'
+                      : 'text-slate-600'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {filteredCheckins.length === 0 ? (
             <p className="text-xs text-slate-400 py-8 text-center">
-              Belum ada laporan Check-In dari orang tua.
+              Belum ada catatan Jurnal Pendampingan yang sesuai filter.
             </p>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {checkinsList.map((ci) => (
-                <div
-                  key={ci.id}
-                  className="p-4 rounded-2xl border border-slate-200 bg-slate-50/60 space-y-2.5"
-                >
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <p className="font-bold text-xs text-slate-900">
-                        {ci.nama_siswa} (Kls {ci.kelas})
-                      </p>
-                      <p className="text-[11px] text-slate-500">
-                        Wali: {ci.nama_orang_tua || '-'} • {ci.checkin_date}
-                      </p>
-                    </div>
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                        ci.teacher_reply
-                          ? 'bg-emerald-100 text-emerald-700'
-                          : 'bg-amber-100 text-amber-800'
-                      }`}
-                    >
-                      {ci.teacher_reply ? 'Sudah Dibalas' : 'Perlu Balasan'}
-                    </span>
-                  </div>
-
-                  <div className="bg-white p-3 rounded-xl border border-slate-200 text-xs space-y-1">
-                    <p className="font-semibold text-emerald-800">✓ {ci.completed_activity}</p>
-                    {ci.parent_note && <p className="text-slate-600 italic">"{ci.parent_note}"</p>}
-                  </div>
-
-                  {ci.teacher_reply ? (
-                    <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-950">
-                      <span className="font-bold block text-[11px] text-blue-700">Balasan Guru:</span>
-                      {ci.teacher_reply}
-                    </div>
-                  ) : (
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        value={replyDrafts[ci.id] || ''}
-                        onChange={(e) =>
-                          setReplyDrafts((prev) => ({ ...prev, [ci.id]: e.target.value }))
-                        }
-                        placeholder="Tulis balasan singkat untuk wali..."
-                        className="flex-1 bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs"
-                      />
-                      <button
-                        type="button"
-                        disabled={submitting || !(replyDrafts[ci.id] || '').trim()}
-                        onClick={() => handleSendReply(ci.id)}
-                        className="px-3.5 py-2 rounded-xl bg-[#1868DB] text-white text-xs font-bold flex items-center gap-1"
+              {filteredCheckins.map((ci) => {
+                const isEditingThis = editingReplyId === ci.id;
+                const isFromTeacher = ci.sender_role === 'teacher';
+                return (
+                  <div
+                    key={ci.id}
+                    className="p-4 rounded-2xl border border-slate-200 bg-slate-50/60 space-y-2.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="font-bold text-xs text-slate-900">
+                          {ci.nama_siswa} (Kls {ci.kelas || '-'})
+                        </p>
+                        <p className="text-[11px] text-slate-500">
+                          NISN: {ci.nisn} • Wali: {ci.nama_orang_tua || '-'} • {ci.checkin_date}
+                        </p>
+                      </div>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                          ci.teacher_reply
+                            ? 'bg-emerald-100 text-emerald-700'
+                            : 'bg-amber-100 text-amber-800'
+                        }`}
                       >
-                        <Send className="w-3.5 h-3.5" /> Kirim
-                      </button>
+                        {isFromTeacher
+                          ? 'Catatan Guru'
+                          : ci.teacher_reply
+                          ? 'Sudah Direspon'
+                          : 'Perlu Respon'}
+                      </span>
                     </div>
-                  )}
-                </div>
-              ))}
+
+                    <div className="bg-white p-3 rounded-xl border border-slate-200 text-xs space-y-1">
+                      <p className="font-semibold text-emerald-800">✓ {ci.completed_activity}</p>
+                      {ci.parent_note && (
+                        <p className="text-slate-600 italic">"Orang Tua: {ci.parent_note}"</p>
+                      )}
+                    </div>
+
+                    {ci.teacher_reply && !isEditingThis ? (
+                      <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-950 flex items-start justify-between gap-2">
+                        <div>
+                          <span className="font-bold block text-[11px] text-blue-700">
+                            Respon Guru{ci.teacher_nama ? ` (${ci.teacher_nama})` : ''}:
+                          </span>
+                          {ci.teacher_reply}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingReplyId(ci.id);
+                            setReplyDrafts((prev) => ({ ...prev, [ci.id]: ci.teacher_reply || '' }));
+                          }}
+                          className="p-1 rounded-lg text-blue-700 hover:bg-blue-100 shrink-0"
+                          title="Ubah Respon Guru"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          value={replyDrafts[ci.id] || ''}
+                          onChange={(e) =>
+                            setReplyDrafts((prev) => ({ ...prev, [ci.id]: e.target.value }))
+                          }
+                          placeholder="Tulis respon/saran pendampingan guru untuk orang tua..."
+                          className="flex-1 bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs"
+                        />
+                        {isEditingThis && (
+                          <button
+                            type="button"
+                            onClick={() => setEditingReplyId(null)}
+                            className="px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-slate-600 text-xs font-bold"
+                          >
+                            Batal
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={submitting || !(replyDrafts[ci.id] || '').trim()}
+                          onClick={() => handleSendReply(ci.id)}
+                          className="px-3.5 py-2 rounded-xl bg-[#1868DB] text-white text-xs font-bold inline-flex items-center gap-1"
+                        >
+                          <Send className="w-3.5 h-3.5" /> Kirim
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>
