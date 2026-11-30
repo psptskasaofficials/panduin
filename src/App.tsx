@@ -1,1431 +1,2557 @@
 import React, { useState, useEffect } from 'react';
 import {
-  GraduationCap,
   Users,
-  ShieldCheck,
-  KeyRound,
-  BookOpen,
-  Calculator,
-  Sparkles,
-  LogOut,
   CheckCircle2,
+  Copy,
+  RefreshCw,
   ShieldAlert,
-  ArrowRight,
-  Lock,
-  Award,
-  Star,
-  History,
-  UserCheck,
-  Search,
-  Bell,
-  Home,
-  ChevronRight,
-  ChevronLeft,
-  ChevronDown,
-  User,
+  KeyRound,
+  Pencil,
+  Trash2,
   X,
+  Layers,
+  MessageSquareHeart,
+  Upload,
+  Send,
+  Download,
+  CalendarClock,
+  Lock,
+  Unlock,
+  Plus,
+  BookOpen,
+  BarChart3,
   Megaphone
 } from 'lucide-react';
-import { supabase } from './lib/supabase';
-import { PanduLogo } from './components/PanduLogo';
-import { StaffHierarchyDashboard } from './components/StaffHierarchyDashboard';
-import { StudentExamPortal } from './components/StudentExamPortal';
-import { MicroDrillPortal } from './components/MicroDrillPortal';
-import { ParentDashboard } from './components/ParentDashboard';
+import { supabase } from '../lib/supabase';
+import { QuestionBankManager } from './QuestionBankManager';
+import { MonitoringAnalyticsView } from './MonitoringAnalyticsView';
 
-type ActiveRoleTab = 'student' | 'parent' | 'staff';
-type StudentMenuTab = 'tes' | 'drill';
+interface StaffHierarchyDashboardProps {
+  staffSession: any;
+}
 
-const LEVEL_INFO: Record<string, { label: string; desc: string; badge: string }> = {
-  intervensi: {
-    label: 'Intervensi',
-    desc: 'Penguatan prasyarat dasar & pendampingan intensif',
-    badge: 'bg-rose-100 text-rose-700',
-  },
-  level_0: {
-    label: 'Level 0',
-    desc: 'Penguasaan konsep inti bertahap',
-    badge: 'bg-orange-100 text-orange-700',
-  },
-  level_1_2: {
-    label: 'Level 1–2',
-    desc: 'Pemahaman inferensial & pembacaan data sederhana',
-    badge: 'bg-amber-100 text-amber-800',
-  },
-  cakap: {
-    label: 'Cakap',
-    desc: 'Penalaran terstandar kompetensi TKA',
-    badge: 'bg-emerald-100 text-emerald-700',
-  },
-  mahir: {
-    label: 'Mahir',
-    desc: 'Evaluasi mendalam & pemecahan masalah kompleks',
-    badge: 'bg-blue-100 text-blue-700',
-  },
+const LEVEL_BADGE: Record<string, { label: string; cls: string }> = {
+  intervensi: { label: 'Intervensi', cls: 'bg-rose-100 text-rose-700' },
+  level_0: { label: 'Level 0', cls: 'bg-orange-100 text-orange-700' },
+  level_1_2: { label: 'Level 1–2', cls: 'bg-amber-100 text-amber-800' },
+  cakap: { label: 'Cakap', cls: 'bg-emerald-100 text-emerald-700' },
+  mahir: { label: 'Mahir', cls: 'bg-blue-100 text-blue-700' },
 };
 
-export function App() {
-  // Pengumuman Hero Banner dinamis dari Pengawas
-  const [announcements, setAnnouncements] = useState<any[]>([]);
-  const [slideIndex, setSlideIndex] = useState(0);
-  const [serviceSearch, setServiceSearch] = useState('');
+export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = ({
+  staffSession,
+}) => {
+  const { staff, school } = staffSession;
+  const role: string = staff?.role || 'teacher';
 
-  // Dropdown Profil Pojok Kanan Atas & Modal Login
-  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
-  const [loginModalOpen, setLoginModalOpen] = useState(false);
-  const [loginTab, setLoginTab] = useState<ActiveRoleTab>('student');
-  const [loading, setLoading] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [loadingList, setLoadingList] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
-  // Form Login Murid (NISN + Password Default NISN)
-  const [nisnInput, setNisnInput] = useState('');
-  const [studentPassInput, setStudentPassInput] = useState('');
+  const [activeTab, setActiveTab] = useState<
+    'master' | 'monitoring' | 'jadwal_token' | 'pengumuman' | 'bank_soal' | 'kelompok' | 'checkin'
+  >('master');
+  const [groupMapel, setGroupMapel] = useState<'bindo' | 'mtk'>('bindo');
 
-  // Form Login Orang Tua / Wali
-  const [parentCodeInput, setParentCodeInput] = useState('');
+  const [supervisorsList, setSupervisorsList] = useState<any[]>([]);
+  const [schoolsList, setSchoolsList] = useState<any[]>([]);
+  const [teachersList, setTeachersList] = useState<any[]>([]);
+  const [studentsList, setStudentsList] = useState<any[]>([]);
+  const [checkinsList, setCheckinsList] = useState<any[]>([]);
+  const [cyclesList, setCyclesList] = useState<any[]>([]);
+  const [schedulesList, setSchedulesList] = useState<any[]>([]);
+  const [tokensList, setTokensList] = useState<any[]>([]);
+  const [announcementsList, setAnnouncementsList] = useState<any[]>([]);
 
-  // Form Login Staf
-  const [staffLoginId, setStaffLoginId] = useState('');
-  const [staffPin, setStaffPin] = useState('');
+  const [modalType, setModalType] = useState<
+    null | 'supervisor' | 'school' | 'teacher' | 'student' | 'csv_import' | 'cycle' | 'schedule' | 'token'
+  >(null);
 
-  // Sesi Terautentikasi
-  const [studentData, setStudentData] = useState<{
-    student: any;
-    school: any;
-    sessions: any[];
-    drill_summary: { total_attempts?: number; correct_attempts?: number; total_stars?: number };
-    activePassword: string;
-  } | null>(null);
-  const [parentSession, setParentSession] = useState<any | null>(null);
-  const [staffSession, setStaffSession] = useState<any | null>(null);
+  // Form Modal Super Admin -> Pengawas
+  const [editingSupervisorId, setEditingSupervisorId] = useState<string | null>(null);
+  const [supNip, setSupNip] = useState('');
+  const [supNama, setSupNama] = useState('');
+  const [supJabatan, setSupJabatan] = useState('Pengawas Sekolah');
+  const [supPin, setSupPin] = useState('123456');
 
-  // Navigasi Menu Murid (Tes vs Drill)
-  const [studentMenu, setStudentMenu] = useState<StudentMenuTab>('tes');
-  const [selectedMapel, setSelectedMapel] = useState<'Bahasa Indonesia' | 'Matematika'>('Bahasa Indonesia');
-  const [tokenInput, setTokenInput] = useState('');
-  const [verifyingToken, setVerifyingToken] = useState(false);
-  const [activeOfficialExam, setActiveOfficialExam] = useState<{
-    mapel: 'Bahasa Indonesia' | 'Matematika';
-    tokenCode: string;
-  } | null>(null);
+  // Form Pengumuman Hero Banner Admin
+  const [editingAnnId, setEditingAnnId] = useState<string | null>(null);
+  const [annTitle, setAnnTitle] = useState('');
+  const [annSubtitle, setAnnSubtitle] = useState('');
+  const [annCta, setAnnCta] = useState('Mulai Sekarang');
+  const [annTargetRole, setAnnTargetRole] = useState('student');
+  const [annTheme, setAnnTheme] = useState('light_blue');
+  const [annOrder, setAnnOrder] = useState(1);
 
-  // Modal Ubah Password Murid
-  const [showPassModal, setShowPassModal] = useState(false);
-  const [oldPass, setOldPass] = useState('');
-  const [newPass, setNewPass] = useState('');
-  const [passFeedback, setPassFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  // Form Modal Pengawas -> Sekolah & KS (Tambah & Edit)
+  const [editingSchoolId, setEditingSchoolId] = useState<string | null>(null);
+  const [npsn, setNpsn] = useState('');
+  const [namaSekolah, setNamaSekolah] = useState('');
+  const [jenjang, setJenjang] = useState('SD');
+  const [kecamatan, setKecamatan] = useState('Pacitan');
+  const [namaKs, setNamaKs] = useState('');
+  const [nipKs, setNipKs] = useState('');
+  const [pinKs, setPinKs] = useState('123456');
 
-  const loadAnnouncements = async () => {
+  // Form Modal KS -> Guru
+  const [editingTeacherId, setEditingTeacherId] = useState<string | null>(null);
+  const [nuptk, setNuptk] = useState('');
+  const [namaGuru, setNamaGuru] = useState('');
+  const [kelasBinaan, setKelasBinaan] = useState('');
+  const [pinGuru, setPinGuru] = useState('123456');
+
+  // Form Modal Guru -> Murid & CSV
+  const [editingStudentId, setEditingStudentId] = useState<string | null>(null);
+  const [nisn, setNisn] = useState('');
+  const [namaSiswa, setNamaSiswa] = useState('');
+  const [kelasSiswa, setKelasSiswa] = useState(staff?.kelas_binaan || '6A');
+  const [namaOrtu, setNamaOrtu] = useState('');
+  const [noHpOrtu, setNoHpOrtu] = useState('');
+  const [kodeWali, setKodeWali] = useState('');
+  const [csvText, setCsvText] = useState('');
+
+  // Form Modal Siklus, Jadwal, & Token
+  const [cycleName, setCycleName] = useState('Siklus Pemetaan Minggu 1');
+  const [cycleStart, setCycleStart] = useState('');
+  const [cycleEnd, setCycleEnd] = useState('');
+  const [cycleNotes, setCycleNotes] = useState('');
+
+  const [selectedCycleId, setSelectedCycleId] = useState('');
+  const [sessionLabel, setSessionLabel] = useState('Sesi Utama Pemetaan TKA');
+  const [examDate, setExamDate] = useState('');
+  const [startTime, setStartTime] = useState('07:30');
+  const [endTime, setEndTime] = useState('12:00');
+
+  const [selectedScheduleId, setSelectedScheduleId] = useState('');
+  const [tokenLabel, setTokenLabel] = useState('Token Sesi Utama');
+  const [tokenMapelScope, setTokenMapelScope] = useState('Semua');
+  const [tokenDuration, setTokenDuration] = useState(90);
+
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+
+  const fetchAllData = async () => {
+    if (!staff?.id) return;
+    setLoadingList(true);
     try {
-      const { data } = await supabase.rpc('public_get_hero_announcements');
-      if (data?.success && Array.isArray(data.announcements) && data.announcements.length > 0) {
-        setAnnouncements(data.announcements);
-      } else {
-        setAnnouncements([
-          {
-            id: 'default-1',
-            title: 'Pemetaan Kesiapan TKA 2026 Telah Dimulai!',
-            subtitle: 'Ikuti asesmen diagnostik bertoken atau latihan drill mandiri sesuai levelmu.',
-            cta_label: 'Mulai Sekarang',
-            target_role: 'student',
-            theme_style: 'light_blue',
-          },
-          {
-            id: 'default-2',
-            title: 'Sinergi Pendampingan Belajar Terpadu Kab. Pacitan',
-            subtitle: 'Dasbor Pengawas, Kepala Sekolah, Guru, dan Buku Penghubung Orang Tua.',
-            cta_label: 'Cek selengkapnya',
-            target_role: 'staff',
-            theme_style: 'deep_blue',
-          },
-        ]);
-      }
-    } catch {
-      setAnnouncements([
-        {
-          id: 'default-1',
-          title: 'Pemetaan Kesiapan TKA 2026 Telah Dimulai!',
-          subtitle: 'Ikuti asesmen diagnostik bertoken atau latihan drill mandiri sesuai levelmu.',
-          cta_label: 'Mulai Sekarang',
-          target_role: 'student',
-          theme_style: 'light_blue',
-        },
-        {
-          id: 'default-2',
-          title: 'Sinergi Pendampingan Belajar Terpadu Kab. Pacitan',
-          subtitle: 'Dasbor Pengawas, Kepala Sekolah, Guru, dan Buku Penghubung Orang Tua.',
-          cta_label: 'Cek selengkapnya',
-          target_role: 'staff',
-          theme_style: 'deep_blue',
-        },
+      const [hierRes, govRes, annRes] = await Promise.all([
+        supabase.rpc('staff_get_hierarchy_data', { p_staff_id: staff.id }),
+        supabase.rpc('staff_get_governance_data', { p_staff_id: staff.id }),
+        supabase.rpc('public_get_hero_announcements'),
       ]);
+
+      if (hierRes.data?.success) {
+        setSupervisorsList(hierRes.data.supervisors || []);
+        setSchoolsList(hierRes.data.schools || []);
+        setTeachersList(hierRes.data.teachers || []);
+        setStudentsList(hierRes.data.students || []);
+        setCheckinsList(hierRes.data.checkins || []);
+      }
+
+      if (govRes.data?.success) {
+        const cyc = govRes.data.cycles || [];
+        const sch = govRes.data.schedules || [];
+        setCyclesList(cyc);
+        setSchedulesList(sch);
+        setTokensList(govRes.data.tokens || []);
+
+        const activeCyc = cyc.find((c: any) => c.status === 'active');
+        if (activeCyc) setSelectedCycleId(activeCyc.id);
+        if (sch.length > 0) setSelectedScheduleId(sch[0].id);
+      }
+
+      if (annRes.data?.success) {
+        setAnnouncementsList(annRes.data.announcements || []);
+      }
+    } catch (err) {
+      console.error('Gagal memuat data:', err);
+    } finally {
+      setLoadingList(false);
     }
   };
 
   useEffect(() => {
-    loadAnnouncements();
-  }, []);
+    fetchAllData();
+  }, [staff?.id, role]);
 
-  const openLoginWithRole = (role: ActiveRoleTab, preferredStudentTab?: StudentMenuTab) => {
-    setErrorMsg(null);
-    setLoginTab(role);
-    if (preferredStudentTab) setStudentMenu(preferredStudentTab);
-    setLoginModalOpen(true);
-    setProfileMenuOpen(false);
+  const handleCopy = (text: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedCode(text);
+    setTimeout(() => setCopiedCode(null), 2000);
   };
 
   // =========================================================================
-  // HANDLER LOGIN MURID (NISN & PASSWORD DEFAULT NISN)
+  // HANDLER SUPER ADMIN -> PENGAWAS & PENGUMUMAN BANNER
   // =========================================================================
-  const handleStudentLogin = async (e: React.FormEvent) => {
+  const openSupervisorModal = (sp?: any) => {
+    setFeedback(null);
+    if (sp) {
+      setEditingSupervisorId(sp.id);
+      setSupNip(sp.login_id);
+      setSupNama(sp.nama_lengkap);
+      setSupJabatan(sp.jabatan || 'Pengawas Sekolah');
+      setSupPin(sp.pin_code || '123456');
+    } else {
+      setEditingSupervisorId(null);
+      setSupNip('');
+      setSupNama('');
+      setSupJabatan('Pengawas Sekolah');
+      setSupPin('123456');
+    }
+    setModalType('supervisor');
+  };
+
+  const handleSaveSupervisor = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
-    setErrorMsg(null);
+    setSubmitting(true);
+    setFeedback(null);
     try {
-      const cleanNisn = nisnInput.trim();
-      const cleanPass = studentPassInput.trim();
-
-      const { data, error } = await supabase.rpc('student_login_and_profile', {
-        p_nisn: cleanNisn,
-        p_password: cleanPass,
+      const { data, error } = await supabase.rpc('admin_upsert_supervisor', {
+        p_admin_id: staff.id,
+        p_supervisor_id: editingSupervisorId,
+        p_nip: supNip,
+        p_nama_lengkap: supNama,
+        p_jabatan: supJabatan,
+        p_pin: supPin || '123456',
       });
-
       if (error) throw error;
-      if (!data?.success) {
-        setErrorMsg(data?.message || 'NISN atau Password murid tidak sesuai.');
-        return;
+      if (!data.success) {
+        setFeedback({ type: 'err', text: data.message });
+      } else {
+        setFeedback({ type: 'ok', text: data.message });
+        setModalType(null);
+        fetchAllData();
       }
-
-      setStudentData({
-        student: data.student,
-        school: data.school,
-        sessions: data.sessions || [],
-        drill_summary: data.drill_summary || { total_attempts: 0, correct_attempts: 0, total_stars: 0 },
-        activePassword: cleanPass,
-      });
-      setActiveOfficialExam(null);
-      setLoginModalOpen(false);
     } catch (err: any) {
-      setErrorMsg(err.message || 'Gagal masuk ke portal murid.');
+      setFeedback({ type: 'err', text: err.message || 'Gagal menyimpan data Pengawas.' });
     } finally {
-      setLoading(false);
+      setSubmitting(false);
     }
   };
 
-  const refreshStudentDashboard = async () => {
-    if (!studentData) return;
-    const { data } = await supabase.rpc('student_login_and_profile', {
-      p_nisn: studentData.student.nisn,
-      p_password: studentData.activePassword,
-    });
-    if (data?.success) {
-      setStudentData((prev) =>
-        prev
-          ? {
-              ...prev,
-              student: data.student,
-              school: data.school,
-              sessions: data.sessions || [],
-              drill_summary: data.drill_summary || prev.drill_summary,
-            }
-          : null
-      );
+  const handleDeleteSupervisor = async (sp: any) => {
+    if (!window.confirm(`Hapus akun Pengawas "${sp.nama_lengkap}" (NIP: ${sp.login_id})?`)) return;
+    setSubmitting(true);
+    try {
+      const { data, error } = await supabase.rpc('admin_delete_supervisor', {
+        p_admin_id: staff.id,
+        p_supervisor_id: sp.id,
+      });
+      if (error) throw error;
+      setFeedback({ type: data.success ? 'ok' : 'err', text: data.message });
+      if (data.success) fetchAllData();
+    } catch (err: any) {
+      setFeedback({ type: 'err', text: err.message });
+    } finally {
+      setSubmitting(false);
     }
-    setActiveOfficialExam(null);
-    setTokenInput('');
   };
 
-  const handleChangeStudentPassword = async (e: React.FormEvent) => {
+  const handleSaveAnnouncement = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!studentData) return;
-    setPassFeedback(null);
-    const { data, error } = await supabase.rpc('student_change_password', {
-      p_nisn: studentData.student.nisn,
-      p_old_password: oldPass,
-      p_new_password: newPass,
-    });
-    if (error) {
-      setPassFeedback({ type: 'err', text: error.message });
+    setSubmitting(true);
+    setFeedback(null);
+    try {
+      const { data, error } = await supabase.rpc('admin_upsert_announcement', {
+        p_admin_id: staff.id,
+        p_announcement_id: editingAnnId,
+        p_title: annTitle,
+        p_subtitle: annSubtitle,
+        p_cta_label: annCta,
+        p_target_role: annTargetRole,
+        p_theme_style: annTheme,
+        p_sort_order: annOrder,
+      });
+      if (error) throw error;
+      if (!data.success) {
+        setFeedback({ type: 'err', text: data.message });
+      } else {
+        setFeedback({ type: 'ok', text: data.message });
+        setEditingAnnId(null);
+        setAnnTitle('');
+        setAnnSubtitle('');
+        setAnnCta('Mulai Sekarang');
+        setAnnTargetRole('student');
+        setAnnTheme('light_blue');
+        setAnnOrder(announcementsList.length + 1);
+        fetchAllData();
+      }
+    } catch (err: any) {
+      setFeedback({ type: 'err', text: err.message || 'Gagal menyimpan pengumuman banner.' });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDeleteAnnouncement = async (annId: string) => {
+    if (!window.confirm('Hapus pengumuman banner ini dari halaman beranda?')) return;
+    setSubmitting(true);
+    try {
+      const { data, error } = await supabase.rpc('admin_delete_announcement', {
+        p_admin_id: staff.id,
+        p_announcement_id: annId,
+      });
+      if (error) throw error;
+      if (data?.success) {
+        setFeedback({ type: 'ok', text: data.message });
+        fetchAllData();
+      }
+    } catch (err: any) {
+      setFeedback({ type: 'err', text: err.message });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // =========================================================================
+  // HANDLER PENGAWAS -> SEKOLAH BINAAN & KEPALA SEKOLAH
+  // =========================================================================
+  const openSchoolModal = (sc?: any) => {
+    setFeedback(null);
+    if (sc) {
+      setEditingSchoolId(sc.id);
+      setNpsn(sc.npsn || '');
+      setNamaSekolah(sc.nama_sekolah || '');
+      setJenjang(sc.jenjang || 'SD');
+      setKecamatan(sc.kecamatan || 'Pacitan');
+      setNamaKs(sc.nama_kepsek || '');
+      setNipKs(sc.nip_kepsek || '');
+      setPinKs(sc.pin_kepsek || '123456');
+    } else {
+      setEditingSchoolId(null);
+      setNpsn('');
+      setNamaSekolah('');
+      setJenjang('SD');
+      setKecamatan('Pacitan');
+      setNamaKs('');
+      setNipKs('');
+      setPinKs('123456');
+    }
+    setModalType('school');
+  };
+
+  const handleSaveSchoolKs = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitting(true);
+    setFeedback(null);
+    try {
+      const { data, error } = await supabase.rpc('supervisor_upsert_school_ks', {
+        p_supervisor_id: staff.id,
+        p_school_id: editingSchoolId,
+        p_npsn: npsn,
+        p_nama_sekolah: namaSekolah,
+        p_jenjang: jenjang,
+        p_kecamatan: kecamatan,
+        p_nama_ks: namaKs,
+        p_nip_ks: nipKs,
+        p_pin_ks: pinKs || '123456',
+      });
+      if (error) throw error;
+      if (!data.success) {
+        setFeedback({ type: 'err', text: data.message });
+      } else {
+        setFeedback({ type: 'ok', text: data.message });
+        setEditingSchoolId(null);
+        setModalType(null);
+        fetchAllData();
+      }
+    } catch (err: any) {
+      setFeedback({ type: 'err', text: err.message || 'Gagal menyimpan data sekolah & KS.' });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDeleteSchoolKs = async (sc: any) => {
+    if (
+      !window.confirm(
+        `Hapus sekolah "${sc.nama_sekolah}" (NPSN: ${sc.npsn}) beserta akun Kepala Sekolahnya?`
+      )
+    )
       return;
-    }
-    if (!data?.success) {
-      setPassFeedback({ type: 'err', text: data.message });
-      return;
-    }
-    setStudentData((prev) => (prev ? { ...prev, activePassword: newPass.trim() } : null));
-    setPassFeedback({ type: 'ok', text: data.message });
-    setOldPass('');
-    setNewPass('');
-    setTimeout(() => {
-      setShowPassModal(false);
-      setPassFeedback(null);
-    }, 1200);
-  };
-
-  // =========================================================================
-  // HANDLER VERIFIKASI TOKEN RESMI PADA MENU TES
-  // =========================================================================
-  const handleStartOfficialExam = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!studentData?.student?.nisn) return;
-    setVerifyingToken(true);
-    setErrorMsg(null);
-
+    setSubmitting(true);
     try {
-      const cleanToken = tokenInput.trim().toUpperCase();
-      if (!cleanToken) {
-        setErrorMsg('Masukkan kode Token Ujian Resmi dari Guru terlebih dahulu.');
-        setVerifyingToken(false);
-        return;
-      }
-
-      const { data, error } = await supabase.rpc('student_verify_exam_token', {
-        p_nisn: studentData.student.nisn,
-        p_token_code: cleanToken,
-        p_mapel: selectedMapel,
+      const { data, error } = await supabase.rpc('supervisor_delete_school_ks', {
+        p_supervisor_id: staff.id,
+        p_school_id: sc.id,
       });
-
       if (error) throw error;
-      if (!data?.success) {
-        setErrorMsg(data?.message || 'Token tidak valid, sudah kedaluwarsa, atau sudah dipakai.');
-        return;
-      }
-
-      setActiveOfficialExam({
-        mapel: selectedMapel,
-        tokenCode: cleanToken,
-      });
+      setFeedback({ type: data.success ? 'ok' : 'err', text: data.message });
+      if (data.success) fetchAllData();
     } catch (err: any) {
-      setErrorMsg(err.message || 'Gagal memverifikasi token ujian.');
+      setFeedback({ type: 'err', text: err.message || 'Gagal menghapus data sekolah.' });
     } finally {
-      setVerifyingToken(false);
+      setSubmitting(false);
     }
   };
 
   // =========================================================================
-  // HANDLER LOGIN ORANG TUA / WALI (VIA RPC AMAN RLS)
+  // HANDLER KEPALA SEKOLAH -> GURU
   // =========================================================================
-  const handleParentLogin = async (e: React.FormEvent) => {
+  const openTeacherModal = (tc?: any) => {
+    setFeedback(null);
+    if (tc) {
+      setEditingTeacherId(tc.id);
+      setNuptk(tc.login_id);
+      setNamaGuru(tc.nama_lengkap);
+      setKelasBinaan(tc.kelas_binaan || '');
+      setPinGuru(tc.pin_code || '123456');
+    } else {
+      setEditingTeacherId(null);
+      setNuptk('');
+      setNamaGuru('');
+      setKelasBinaan('');
+      setPinGuru('123456');
+    }
+    setModalType('teacher');
+  };
+
+  const handleSaveTeacher = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
-    setErrorMsg(null);
+    setSubmitting(true);
+    setFeedback(null);
     try {
-      const cleanCode = parentCodeInput.trim().toUpperCase();
-      const { data, error } = await supabase.rpc('parent_login_with_code', {
-        p_access_code: cleanCode,
+      const { data, error } = await supabase.rpc('ks_upsert_teacher', {
+        p_ks_id: staff.id,
+        p_teacher_id: editingTeacherId,
+        p_nuptk: nuptk,
+        p_nama_guru: namaGuru,
+        p_kelas_binaan: kelasBinaan,
+        p_pin_guru: pinGuru || '123456',
       });
-
       if (error) throw error;
-      if (!data?.success) {
-        setErrorMsg(data?.message || 'Kode Akses Wali tidak ditemukan. Periksa kembali kartu akses dari Guru.');
-        return;
+      if (!data.success) {
+        setFeedback({ type: 'err', text: data.message });
+      } else {
+        setFeedback({ type: 'ok', text: data.message });
+        setModalType(null);
+        fetchAllData();
       }
-
-      setParentSession({
-        ...data.student,
-        schools: data.schools,
-      });
-      setLoginModalOpen(false);
     } catch (err: any) {
-      setErrorMsg(err.message || 'Gagal masuk ke portal orang tua.');
+      setFeedback({ type: 'err', text: err.message || 'Gagal menyimpan data guru.' });
     } finally {
-      setLoading(false);
+      setSubmitting(false);
+    }
+  };
+
+  const handleDeleteTeacher = async (tc: any) => {
+    if (!window.confirm(`Hapus akun Guru "${tc.nama_lengkap}" (NUPTK: ${tc.login_id})?`)) return;
+    setSubmitting(true);
+    try {
+      const { data, error } = await supabase.rpc('ks_delete_teacher', {
+        p_ks_id: staff.id,
+        p_teacher_id: tc.id,
+      });
+      if (error) throw error;
+      setFeedback({ type: data.success ? 'ok' : 'err', text: data.message });
+      if (data.success) fetchAllData();
+    } catch (err: any) {
+      setFeedback({ type: 'err', text: err.message });
+    } finally {
+      setSubmitting(false);
     }
   };
 
   // =========================================================================
-  // HANDLER LOGIN STAF / PENDIDIK (VIA RPC AMAN RLS)
+  // HANDLER GURU -> MURID & CSV
   // =========================================================================
-  const handleStaffLogin = async (e: React.FormEvent) => {
+  const openStudentModal = (st?: any) => {
+    setFeedback(null);
+    if (st) {
+      setEditingStudentId(st.id);
+      setNisn(st.nisn);
+      setNamaSiswa(st.nama_siswa);
+      setKelasSiswa(st.kelas || staff?.kelas_binaan || '6A');
+      setNamaOrtu(st.nama_orang_tua || '');
+      setNoHpOrtu(st.no_hp_ortu || '');
+      setKodeWali(st.parent_access_code || '');
+    } else {
+      setEditingStudentId(null);
+      setNisn('');
+      setNamaSiswa('');
+      setKelasSiswa(staff?.kelas_binaan || '6A');
+      setNamaOrtu('');
+      setNoHpOrtu('');
+      setKodeWali('');
+    }
+    setModalType('student');
+  };
+
+  const handleSaveStudent = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
-    setErrorMsg(null);
+    setSubmitting(true);
+    setFeedback(null);
     try {
-      const { data, error } = await supabase.rpc('staff_login_with_pin', {
-        p_login_id: staffLoginId.trim(),
-        p_pin: staffPin.trim(),
+      const { data, error } = await supabase.rpc('teacher_upsert_student', {
+        p_teacher_id: staff.id,
+        p_student_id: editingStudentId,
+        p_nisn: nisn,
+        p_nama_siswa: namaSiswa,
+        p_kelas: kelasSiswa,
+        p_nama_ortu: namaOrtu,
+        p_no_hp_ortu: noHpOrtu,
+        p_kode_wali: kodeWali,
       });
-
       if (error) throw error;
-      if (!data?.success) {
-        setErrorMsg(data?.message || 'ID Login (NIP / NPSN / NUPTK) atau PIN salah.');
-        return;
+      if (!data.success) {
+        setFeedback({ type: 'err', text: data.message });
+      } else {
+        setFeedback({ type: 'ok', text: data.message });
+        setModalType(null);
+        fetchAllData();
       }
-
-      setStaffSession({
-        staff: data.staff,
-        school: data.school || null,
-      });
-      setLoginModalOpen(false);
     } catch (err: any) {
-      setErrorMsg(err.message || 'Gagal memverifikasi akun pendidik.');
+      setFeedback({ type: 'err', text: err.message || 'Gagal menyimpan data peserta TKA.' });
     } finally {
-      setLoading(false);
+      setSubmitting(false);
     }
   };
 
-  const handleLogout = () => {
-    setStudentData(null);
-    setParentSession(null);
-    setStaffSession(null);
-    setActiveOfficialExam(null);
-    setErrorMsg(null);
-    setTokenInput('');
-    setProfileMenuOpen(false);
-    loadAnnouncements();
+  const handleDeleteStudent = async (st: any) => {
+    if (!window.confirm(`Hapus Peserta TKA "${st.nama_siswa}" (NISN: ${st.nisn})?`)) return;
+    setSubmitting(true);
+    try {
+      const { data, error } = await supabase.rpc('teacher_delete_student', {
+        p_teacher_id: staff.id,
+        p_student_id: st.id,
+      });
+      if (error) throw error;
+      setFeedback({ type: data.success ? 'ok' : 'err', text: data.message });
+      if (data.success) fetchAllData();
+    } catch (err: any) {
+      setFeedback({ type: 'err', text: err.message });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const isAuthenticated = Boolean(studentData || parentSession || staffSession);
+  const handleDownloadCsvTemplate = () => {
+    const header = 'nisn,nama_siswa,kelas,nama_orang_tua,no_hp_ortu,kode_wali';
+    const sample1 = `0141234561,Ahmad Fauzi,${staff?.kelas_binaan || '6A'},Bapak Slamet,081234567801,WALI4561`;
+    const sample2 = `0141234562,Siti Nurhaliza,${staff?.kelas_binaan || '6A'},Ibu Suryani,081234567802,WALI4562`;
+    const blob = new Blob([`${header}\n${sample1}\n${sample2}\n`], {
+      type: 'text/csv;charset=utf-8;',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Template_Peserta_TKA_${staff?.kelas_binaan || 'Kelas'}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
-  const activeUserName = studentData
-    ? studentData.student.nama_siswa
-    : parentSession
-    ? `Wali: ${parentSession.nama_siswa}`
-    : staffSession
-    ? staffSession.staff.nama_lengkap
-    : 'Belum Masuk';
+  const handleFileUploadCsv = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      setCsvText(String(ev.target?.result || ''));
+    };
+    reader.readAsText(file);
+  };
 
-  const activeUserSub = studentData
-    ? `NISN: ${studentData.student.nisn} • Kelas ${studentData.student.kelas}`
-    : parentSession
-    ? `Kode Wali: ${parentSession.parent_access_code}`
-    : staffSession
-    ? `ID: ${staffSession.staff.login_id}`
-    : 'Masuk untuk mengakses layanan';
+  const handleBulkCsvSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitting(true);
+    setFeedback(null);
+    try {
+      const lines = csvText
+        .split('\n')
+        .map((l) => l.trim())
+        .filter((l) => l.length > 0);
 
-  const servicesList = [
-    {
-      id: 'tes-tka',
-      title: 'Tes Diagnosis TKA (Bertoken)',
-      desc: 'Asesmen pemetaan kesiapan Literasi & Numerasi berjenjang dengan token resmi dari Guru kelas.',
-      icon: KeyRound,
-      iconBg: 'bg-blue-100 text-[#1868DB]',
-      onClick: () => openLoginWithRole('student', 'tes'),
-    },
-    {
-      id: 'drill-mandiri',
-      title: 'Latihan Drill Mandiri',
-      desc: 'Latihan adaptif harian tanpa token dengan petunjuk bertahap dan pengumpulan bintang capaian.',
-      icon: Sparkles,
-      iconBg: 'bg-amber-100 text-amber-700',
-      onClick: () => openLoginWithRole('student', 'drill'),
-    },
-    {
-      id: 'buku-wali',
-      title: 'Buku Penghubung Orang Tua',
-      desc: 'Pantau level kesiapan anak & kirim laporan pendampingan belajar 10 menit di rumah.',
-      icon: Users,
-      iconBg: 'bg-emerald-100 text-emerald-700',
-      onClick: () => openLoginWithRole('parent'),
-    },
-    {
-      id: 'ruang-pendidik',
-      title: 'Ruang Pendidik & Pengawas',
-      desc: 'Kelola Bank Soal, terbitkan Token Ujian, bagi 3 Kelompok Belajar, & pantau grafik sekolah binaan.',
-      icon: ShieldCheck,
-      iconBg: 'bg-indigo-100 text-indigo-700',
-      onClick: () => openLoginWithRole('staff'),
-    },
-  ].filter(
-    (s) =>
-      !serviceSearch.trim() ||
-      s.title.toLowerCase().includes(serviceSearch.toLowerCase()) ||
-      s.desc.toLowerCase().includes(serviceSearch.toLowerCase())
+      const parsedRows = lines
+        .filter((line) => !line.toLowerCase().startsWith('nisn'))
+        .map((line) => {
+          const sep = line.includes(';') ? ';' : ',';
+          const cols = line.split(sep).map((c) => c.trim());
+          return {
+            nisn: cols[0] || '',
+            nama_siswa: cols[1] || '',
+            kelas: cols[2] || staff?.kelas_binaan || '6A',
+            nama_orang_tua: cols[3] || '',
+            no_hp_ortu: cols[4] || '',
+            parent_access_code: cols[5] || '',
+          };
+        })
+        .filter((r) => r.nisn && r.nama_siswa);
+
+      if (parsedRows.length === 0) {
+        setFeedback({ type: 'err', text: 'Data CSV kosong atau format kolom tidak sesuai template.' });
+        setSubmitting(false);
+        return;
+      }
+
+      const { data, error } = await supabase.rpc('teacher_bulk_import_students', {
+        p_teacher_id: staff.id,
+        p_students_json: parsedRows,
+      });
+      if (error) throw error;
+      if (!data.success) {
+        setFeedback({ type: 'err', text: data.message });
+      } else {
+        setFeedback({ type: 'ok', text: data.message });
+        setCsvText('');
+        setModalType(null);
+        fetchAllData();
+      }
+    } catch (err: any) {
+      setFeedback({ type: 'err', text: err.message || 'Gagal mengimpor file CSV.' });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // =========================================================================
+  // HANDLER SIKLUS, JADWAL, & TOKEN RESMI
+  // =========================================================================
+  const handleCreateCycle = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitting(true);
+    setFeedback(null);
+    try {
+      const { data, error } = await supabase.rpc('supervisor_manage_cycle', {
+        p_supervisor_id: staff.id,
+        p_action: 'create',
+        p_cycle_name: cycleName,
+        p_start_date: cycleStart,
+        p_end_date: cycleEnd,
+        p_notes: cycleNotes,
+      });
+      if (error) throw error;
+      setFeedback({ type: data.success ? 'ok' : 'err', text: data.message });
+      if (data.success) {
+        setModalType(null);
+        fetchAllData();
+      }
+    } catch (err: any) {
+      setFeedback({ type: 'err', text: err.message });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleCloseCycle = async (cycleId: string) => {
+    if (!window.confirm('Tutup periode siklus ini? Token ujian di dalam siklus ini tidak lagi aktif.')) return;
+    setSubmitting(true);
+    try {
+      const { data } = await supabase.rpc('supervisor_manage_cycle', {
+        p_supervisor_id: staff.id,
+        p_action: 'close',
+        p_cycle_id: cycleId,
+      });
+      if (data?.success) {
+        setFeedback({ type: 'ok', text: data.message });
+        fetchAllData();
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleCreateSchedule = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitting(true);
+    setFeedback(null);
+    try {
+      const { data, error } = await supabase.rpc('ks_create_exam_schedule', {
+        p_ks_id: staff.id,
+        p_cycle_id: selectedCycleId,
+        p_session_label: sessionLabel,
+        p_exam_date: examDate,
+        p_start_time: startTime,
+        p_end_time: endTime,
+      });
+      if (error) throw error;
+      setFeedback({ type: data.success ? 'ok' : 'err', text: data.message });
+      if (data.success) {
+        setModalType(null);
+        fetchAllData();
+      }
+    } catch (err: any) {
+      setFeedback({ type: 'err', text: err.message });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleGenerateToken = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitting(true);
+    setFeedback(null);
+    try {
+      const { data, error } = await supabase.rpc('teacher_generate_exam_token', {
+        p_teacher_id: staff.id,
+        p_schedule_id: selectedScheduleId,
+        p_token_label: tokenLabel,
+        p_mapel_scope: tokenMapelScope,
+        p_duration_minutes: tokenDuration,
+      });
+      if (error) throw error;
+      setFeedback({ type: data.success ? 'ok' : 'err', text: data.message });
+      if (data.success) {
+        setModalType(null);
+        fetchAllData();
+      }
+    } catch (err: any) {
+      setFeedback({ type: 'err', text: err.message });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleToggleToken = async (tokenId: string, nextOpen: boolean) => {
+    setSubmitting(true);
+    try {
+      const { data } = await supabase.rpc('teacher_toggle_exam_token', {
+        p_teacher_id: staff.id,
+        p_token_id: tokenId,
+        p_is_open: nextOpen,
+      });
+      if (data?.success) {
+        setFeedback({ type: 'ok', text: data.message });
+        fetchAllData();
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSendReply = async (checkinId: string) => {
+    const text = (replyDrafts[checkinId] || '').trim();
+    if (!text) return;
+    setSubmitting(true);
+    try {
+      const { data, error } = await supabase.rpc('teacher_reply_checkin', {
+        p_teacher_id: staff.id,
+        p_checkin_id: checkinId,
+        p_reply_text: text,
+      });
+      if (error) throw error;
+      if (data?.success) {
+        setFeedback({ type: 'ok', text: data.message });
+        setReplyDrafts((prev) => ({ ...prev, [checkinId]: '' }));
+        fetchAllData();
+      }
+    } catch (err: any) {
+      setFeedback({ type: 'err', text: err.message });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const levelKey = groupMapel === 'bindo' ? 'active_level_bindo' : 'active_level_mtk';
+  const kelompokFokus = studentsList.filter((s) =>
+    ['intervensi', 'level_0'].includes(s[levelKey] || 'level_0')
   );
-
-  const visibleSlides =
-    announcements.length <= 2
-      ? announcements
-      : [
-          announcements[slideIndex % announcements.length],
-          announcements[(slideIndex + 1) % announcements.length],
-        ];
+  const kelompokTerbimbing = studentsList.filter((s) => s[levelKey] === 'level_1_2');
+  const kelompokMandiri = studentsList.filter((s) =>
+    ['cakap', 'mahir'].includes(s[levelKey])
+  );
+  const unansweredCheckinsCount = checkinsList.filter((c) => !c.teacher_reply).length;
+  const activeCycle = cyclesList.find((c) => c.status === 'active');
 
   return (
-    <div className="min-h-screen bg-[#F5F7FA] text-slate-900 flex flex-col pb-20 md:pb-0 font-sans">
-      {/* =================================================================== */}
-      {/* TOP BAR BIRU SOLID KHAS RUANG GTK (#1868DB)                         */}
-      {/* =================================================================== */}
-      <header className="bg-[#1868DB] text-white sticky top-0 z-40 shadow-xs">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-4">
-          <div
-            onClick={() => {
-              if (!isAuthenticated) {
-                setServiceSearch('');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }
-            }}
-            className="flex items-center gap-3 cursor-pointer"
-          >
-            <div className="bg-white p-1 rounded-lg shadow-2xs">
-              <PanduLogo />
-            </div>
-            <div>
-              <span className="font-extrabold text-sm sm:text-base tracking-tight block leading-tight">
-                PANDU TKA • Ruang Pemetaan &amp; Pendampingan
-              </span>
-              <span className="text-[10px] text-blue-100 hidden sm:block">
-                Kabupaten Pacitan • Jawa Timur
-              </span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-4 text-xs font-bold">
-            <button
-              type="button"
-              onClick={() => {
-                if (isAuthenticated) handleLogout();
-                else window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              className="hidden md:inline-flex items-center gap-1.5 text-white/95 hover:text-white px-2.5 py-1.5 rounded-lg hover:bg-white/10 transition"
-            >
-              <span>Beranda</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                if (!isAuthenticated) openLoginWithRole('student');
-              }}
-              className="hidden md:inline-flex items-center gap-1.5 text-white/95 hover:text-white px-2.5 py-1.5 rounded-lg hover:bg-white/10 transition"
-            >
-              <span>Pemberitahuan</span>
-            </button>
-
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setProfileMenuOpen((o) => !o)}
-                className="inline-flex items-center gap-2 bg-white/15 hover:bg-white/25 px-3 py-1.5 rounded-full border border-white/25 transition"
-              >
-                <div className="w-6 h-6 rounded-full bg-amber-400 text-slate-900 flex items-center justify-center font-extrabold text-[11px]">
-                  {isAuthenticated ? activeUserName.charAt(0).toUpperCase() : <User className="w-3.5 h-3.5" />}
-                </div>
-                <span className="hidden sm:inline max-w-[130px] truncate">
-                  {isAuthenticated ? activeUserName : 'Masuk Akun'}
-                </span>
-                <ChevronDown className="w-3.5 h-3.5" />
-              </button>
-
-              {profileMenuOpen && (
-                <div className="absolute right-0 mt-2 w-64 bg-white text-slate-800 rounded-2xl shadow-xl border border-slate-200 overflow-hidden z-50">
-                  <div className="p-4 text-center border-b border-slate-100 bg-slate-50/70">
-                    <div className="w-12 h-12 rounded-full bg-[#1868DB] text-white font-extrabold text-lg flex items-center justify-center mx-auto mb-2 shadow-2xs">
-                      {isAuthenticated ? activeUserName.charAt(0).toUpperCase() : <User className="w-6 h-6" />}
-                    </div>
-                    <p className="font-extrabold text-sm text-slate-900 truncate">{activeUserName}</p>
-                    <p className="text-[11px] text-slate-500 mt-0.5 truncate">{activeUserSub}</p>
-                  </div>
-
-                  {!isAuthenticated ? (
-                    <div className="p-2 space-y-1 text-xs">
-                      <button
-                        type="button"
-                        onClick={() => openLoginWithRole('student')}
-                        className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-blue-50 font-bold text-slate-700 hover:text-[#1868DB] flex items-center gap-2"
-                      >
-                        <GraduationCap className="w-4 h-4 text-[#1868DB]" />
-                        <span>Masuk sebagai Murid (NISN)</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => openLoginWithRole('parent')}
-                        className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-emerald-50 font-bold text-slate-700 hover:text-emerald-700 flex items-center gap-2"
-                      >
-                        <Users className="w-4 h-4 text-emerald-600" />
-                        <span>Masuk sebagai Orang Tua</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => openLoginWithRole('staff')}
-                        className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-indigo-50 font-bold text-slate-700 hover:text-indigo-700 flex items-center gap-2"
-                      >
-                        <ShieldCheck className="w-4 h-4 text-indigo-600" />
-                        <span>Masuk Ruang Pendidik</span>
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="p-2 space-y-1 text-xs">
-                      {studentData && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setProfileMenuOpen(false);
-                            setShowPassModal(true);
-                          }}
-                          className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-50 font-semibold text-slate-700"
-                        >
-                          Ubah Password Murid
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={handleLogout}
-                        className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-rose-50 font-bold text-rose-600 flex items-center gap-2"
-                      >
-                        <LogOut className="w-4 h-4" />
-                        <span>Keluar</span>
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
+    <div className="space-y-5 pb-16 md:pb-0">
+      {/* KARTU IDENTITAS PERAN AKTIF */}
+      <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <span className="inline-block text-[11px] font-bold uppercase tracking-wider bg-blue-50 text-[#1868DB] px-2.5 py-0.5 rounded-full mb-1">
+            {role === 'super_admin'
+              ? 'Admin Dinas Pendidikan'
+              : role === 'supervisor'
+              ? 'Pengawas Sekolah'
+              : role === 'headmaster'
+              ? 'Kepala Sekolah'
+              : 'Guru Kelas / Mata Pelajaran'}
+          </span>
+          <h2 className="font-extrabold text-lg text-slate-900">{staff?.nama_lengkap}</h2>
+          <p className="text-xs text-slate-500">
+            ID Login: <span className="font-mono font-semibold text-slate-700">{staff?.login_id}</span>
+            {school?.nama_sekolah ? ` • ${school.nama_sekolah} (NPSN: ${school.npsn})` : ''}
+          </p>
         </div>
 
-        {/* SEARCH BAR LAYANAN & AKSES MASUK CEPAT (HANYA DI BERANDA) */}
-        {!isAuthenticated && (
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 pb-5 pt-1">
-            <div className="flex flex-col sm:flex-row gap-2.5">
-              <div className="flex-1 flex items-center bg-white rounded-xl overflow-hidden shadow-2xs border border-blue-400/30">
-                <input
-                  type="text"
-                  value={serviceSearch}
-                  onChange={(e) => setServiceSearch(e.target.value)}
-                  placeholder="Cari Layanan (Tes TKA, Latihan Drill, Buku Wali, Bank Soal).."
-                  className="flex-1 px-4 py-2.5 text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none"
-                />
-                <button
-                  type="button"
-                  className="px-4 py-2.5 text-[#1868DB] hover:bg-blue-50 border-l border-slate-100"
-                  aria-label="Cari"
-                >
-                  <Search className="w-4 h-4" />
-                </button>
-              </div>
+        <button
+          type="button"
+          onClick={fetchAllData}
+          disabled={loadingList}
+          className="inline-flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${loadingList ? 'animate-spin' : ''}`} />
+          Muat Ulang Data
+        </button>
+      </div>
 
-              <div className="hidden md:flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => openLoginWithRole('student')}
-                  className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-900 font-extrabold text-xs shadow-2xs transition"
-                >
-                  Masuk Murid
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openLoginWithRole('staff')}
-                  className="px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/30 font-bold text-xs transition"
-                >
-                  Masuk Pendidik
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-      </header>
-
-      {/* =================================================================== */}
-      {/* CAROUSEL HERO BANNER PENGUMUMAN PENGAWAS (BERANDA)                  */}
-      {/* =================================================================== */}
-      {!isAuthenticated && (
-        <section className="relative">
-          <div className="bg-[#1868DB] h-36 sm:h-44 w-full absolute top-0 left-0 z-0" />
-
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-2 pb-4 relative z-10">
-            <div className="relative flex items-center">
-              {announcements.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setSlideIndex((prev) => (prev - 1 + announcements.length) % announcements.length)
-                  }
-                  className="hidden sm:flex -ml-4 w-9 h-9 rounded-full bg-white text-slate-700 shadow-md border border-slate-200 items-center justify-center hover:bg-slate-50 z-20 shrink-0"
-                  aria-label="Sebelumnya"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-              )}
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 w-full">
-                {visibleSlides.map((ann, idx) => {
-                  const isDeepBlue = ann.theme_style === 'deep_blue';
-                  const targetRole: ActiveRoleTab =
-                    ann.target_role === 'parent'
-                      ? 'parent'
-                      : ann.target_role === 'staff'
-                      ? 'staff'
-                      : 'student';
-
-                  return (
-                    <div
-                      key={ann.id || idx}
-                      className={`rounded-2xl p-6 sm:p-7 min-h-[210px] flex flex-col justify-between shadow-sm border transition ${
-                        idx === 1 ? 'hidden md:flex' : 'flex'
-                      } ${
-                        isDeepBlue
-                          ? 'bg-gradient-to-br from-[#1565C0] to-[#0D47A1] text-white border-blue-700'
-                          : 'bg-[#CCE4FF] text-[#0A2540] border-blue-200/80'
-                      }`}
-                    >
-                      <div className="space-y-2 max-w-md">
-                        <span
-                          className={`inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full ${
-                            isDeepBlue
-                              ? 'bg-white/15 text-blue-100'
-                              : 'bg-white/80 text-[#1868DB]'
-                          }`}
-                        >
-                          <Megaphone className="w-3 h-3" /> Pengumuman Pengawas
-                        </span>
-                        <h2 className="text-lg sm:text-xl font-extrabold leading-snug">
-                          {ann.title}
-                        </h2>
-                        {ann.subtitle && (
-                          <p
-                            className={`text-xs leading-relaxed ${
-                              isDeepBlue ? 'text-blue-100' : 'text-slate-700'
-                            }`}
-                          >
-                            {ann.subtitle}
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="pt-4">
-                        <button
-                          type="button"
-                          onClick={() => openLoginWithRole(targetRole)}
-                          className={`px-5 py-2.5 rounded-xl font-extrabold text-xs shadow-2xs transition ${
-                            isDeepBlue
-                              ? 'bg-amber-400 hover:bg-amber-300 text-slate-900'
-                              : 'bg-[#1868DB] hover:bg-blue-700 text-white'
-                          }`}
-                        >
-                          {ann.cta_label || 'Mulai Sekarang'}
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {announcements.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => setSlideIndex((prev) => (prev + 1) % announcements.length)}
-                  className="hidden sm:flex -mr-4 w-9 h-9 rounded-full bg-white text-slate-700 shadow-md border border-slate-200 items-center justify-center hover:bg-slate-50 z-20 shrink-0"
-                  aria-label="Berikutnya"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              )}
-            </div>
-
-            {announcements.length > 1 && (
-              <div className="flex items-center justify-center gap-1.5 mt-3">
-                {announcements.map((_, i) => (
-                  <button
-                    key={i}
-                    type="button"
-                    onClick={() => setSlideIndex(i)}
-                    className={`h-2 rounded-full transition-all ${
-                      slideIndex % announcements.length === i
-                        ? 'w-5 bg-[#1868DB]'
-                        : 'w-2 bg-slate-300'
-                    }`}
-                    aria-label={`Slide ${i + 1}`}
-                  />
-                ))}
-              </div>
+      {/* NOTIFIKASI STATUS */}
+      {feedback && (
+        <div
+          className={`p-4 rounded-2xl border text-xs font-medium flex items-center justify-between gap-3 ${
+            feedback.type === 'ok'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+              : 'bg-rose-50 border-rose-200 text-rose-800'
+          }`}
+        >
+          <div className="flex items-center gap-2.5">
+            {feedback.type === 'ok' ? (
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+            ) : (
+              <ShieldAlert className="w-4 h-4 shrink-0 text-rose-600" />
             )}
+            <span>{feedback.text}</span>
           </div>
-        </section>
+          <button onClick={() => setFeedback(null)} className="text-slate-400 hover:text-slate-700">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
       )}
 
-      {/* =================================================================== */}
-      {/* KONTEN UTAMA                                                        */}
-      {/* =================================================================== */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-4 sm:py-6">
-        {!isAuthenticated && (
-          <div className="space-y-4">
-            <h2 className="font-extrabold text-base sm:text-lg text-slate-900">
-              Layanan yang Tersedia
-            </h2>
+      {/* NAVIGASI SUB-TAB ADMIN DINAS (DATA PENGAWAS & PENGUMUMAN BANNER) */}
+      {role === 'super_admin' && (
+        <div className="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => setActiveTab('master')}
+            className={`flex-1 min-w-[150px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
+              activeTab === 'master'
+                ? 'bg-[#1868DB] text-white shadow-2xs'
+                : 'text-slate-600 hover:bg-slate-50'
+            }`}
+          >
+            <Users className="w-4 h-4" />
+            <span>Data Pengawas ({supervisorsList.length})</span>
+          </button>
 
-            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
-              <div className="px-5 py-3.5 border-b border-slate-100 bg-slate-50/70">
-                <span className="font-extrabold text-xs sm:text-sm text-slate-800">
-                  Asesmen Diagnostik &amp; Pendampingan Belajar
-                </span>
-              </div>
+          <button
+            type="button"
+            onClick={() => setActiveTab('pengumuman')}
+            className={`flex-1 min-w-[150px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
+              activeTab === 'pengumuman'
+                ? 'bg-[#1868DB] text-white shadow-2xs'
+                : 'text-slate-600 hover:bg-slate-50'
+            }`}
+          >
+            <Megaphone className="w-4 h-4" />
+            <span>Pengumuman Banner ({announcementsList.length})</span>
+          </button>
+        </div>
+      )}
 
-              <div className="divide-y divide-slate-100">
-                {servicesList.map((srv) => {
-                  const IconComp = srv.icon;
-                  return (
-                    <button
-                      key={srv.id}
-                      type="button"
-                      onClick={srv.onClick}
-                      className="w-full text-left px-5 py-4 hover:bg-blue-50/40 transition flex items-center justify-between gap-4 group"
-                    >
-                      <div className="flex items-start sm:items-center gap-4">
-                        <div
-                          className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${srv.iconBg}`}
-                        >
-                          <IconComp className="w-5 h-5" />
-                        </div>
-                        <div>
-                          <p className="font-extrabold text-sm text-slate-900 group-hover:text-[#1868DB] transition">
-                            {srv.title}
-                          </p>
-                          <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
-                            {srv.desc}
-                          </p>
-                        </div>
-                      </div>
-                      <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-[#1868DB] shrink-0" />
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        )}
+      {/* NAVIGASI SUB-TAB DESKTOP PENGAWAS / KS / GURU */}
+      {role !== 'super_admin' && (
+        <div className="hidden md:flex bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => setActiveTab('master')}
+            className={`flex-1 min-w-[125px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
+              activeTab === 'master'
+                ? 'bg-[#1868DB] text-white shadow-2xs'
+                : 'text-slate-600 hover:bg-slate-50'
+            }`}
+          >
+            <Users className="w-4 h-4" />
+            <span>
+              {role === 'supervisor'
+                ? `Sekolah (${schoolsList.length})`
+                : role === 'headmaster'
+                ? `Guru (${teachersList.length})`
+                : `Murid (${studentsList.length})`}
+            </span>
+          </button>
 
-        {/* ================================================================= */}
-        {/* HALAMAN MURID: PROFIL, REKAM PENCAPAIAN, MENU TES & MENU DRILL    */}
-        {/* ================================================================= */}
-        {studentData && (
-          <div className="space-y-5">
-            <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs flex flex-wrap items-center justify-between gap-4">
-              <div className="flex items-start gap-3.5">
-                <div className="w-12 h-12 rounded-2xl bg-blue-50 text-[#1868DB] flex items-center justify-center shrink-0">
-                  <UserCheck className="w-6 h-6" />
-                </div>
-                <div>
-                  <span className="inline-block text-[10px] font-extrabold uppercase tracking-wider bg-blue-50 text-[#1868DB] px-2.5 py-0.5 rounded-full mb-1">
-                    Profil Peserta Didik TKA
-                  </span>
-                  <h2 className="font-extrabold text-lg text-slate-900">
-                    {studentData.student.nama_siswa}
-                  </h2>
-                  <p className="text-xs text-slate-600">
-                    NISN: <span className="font-mono font-bold">{studentData.student.nisn}</span> • Kelas{' '}
-                    <strong>{studentData.student.kelas}</strong>
-                    {studentData.school?.nama_sekolah
-                      ? ` • ${studentData.school.nama_sekolah} (NPSN: ${studentData.school.npsn})`
-                      : ''}
-                  </p>
-                  {studentData.student.nama_orang_tua && (
-                    <p className="text-[11px] text-slate-500 mt-0.5">
-                      Orang Tua / Wali: {studentData.student.nama_orang_tua}
-                    </p>
-                  )}
-                </div>
-              </div>
+          <button
+            type="button"
+            onClick={() => setActiveTab('monitoring')}
+            className={`flex-1 min-w-[140px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
+              activeTab === 'monitoring'
+                ? 'bg-[#1868DB] text-white shadow-2xs'
+                : 'text-slate-600 hover:bg-slate-50'
+            }`}
+          >
+            <BarChart3 className="w-4 h-4" />
+            <span>Monitoring</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('jadwal_token')}
+            className={`flex-1 min-w-[140px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
+              activeTab === 'jadwal_token'
+                ? 'bg-[#1868DB] text-white shadow-2xs'
+                : 'text-slate-600 hover:bg-slate-50'
+            }`}
+          >
+            <CalendarClock className="w-4 h-4" />
+            <span>
+              {role === 'supervisor'
+                ? 'Siklus'
+                : role === 'headmaster'
+                ? 'Jadwal Uji'
+                : `Token (${tokensList.length}/3)`}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('bank_soal')}
+            className={`flex-1 min-w-[130px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
+              activeTab === 'bank_soal'
+                ? 'bg-[#1868DB] text-white shadow-2xs'
+                : 'text-slate-600 hover:bg-slate-50'
+            }`}
+          >
+            <BookOpen className="w-4 h-4" />
+            <span>Bank Soal</span>
+          </button>
+
+          {(role === 'teacher' || role === 'headmaster') && (
+            <>
+              <button
+                type="button"
+                onClick={() => setActiveTab('kelompok')}
+                className={`flex-1 min-w-[130px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
+                  activeTab === 'kelompok'
+                    ? 'bg-[#1868DB] text-white shadow-2xs'
+                    : 'text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                <Layers className="w-4 h-4" />
+                <span>3 Kelompok</span>
+              </button>
 
               <button
                 type="button"
-                onClick={() => {
-                  setPassFeedback(null);
-                  setShowPassModal(true);
-                }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-700"
+                onClick={() => setActiveTab('checkin')}
+                className={`flex-1 min-w-[130px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
+                  activeTab === 'checkin'
+                    ? 'bg-[#1868DB] text-white shadow-2xs'
+                    : 'text-slate-600 hover:bg-slate-50'
+                }`}
               >
-                <KeyRound className="w-3.5 h-3.5 text-slate-500" />
-                <span>Ubah Password</span>
+                <MessageSquareHeart className="w-4 h-4" />
+                <span>Wali</span>
+                {unansweredCheckinsCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-amber-400 text-slate-900 font-extrabold">
+                    {unansweredCheckinsCount}
+                  </span>
+                )}
               </button>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* TAB 1: MASTER DATA */}
+      {activeTab === 'master' && (
+        <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+            <div>
+              <h3 className="font-bold text-sm text-slate-900">
+                {role === 'super_admin' && `Daftar Pengawas Sekolah (${supervisorsList.length})`}
+                {role === 'supervisor' && `Daftar Sekolah Binaan & Kepala Sekolah (${schoolsList.length})`}
+                {role === 'headmaster' && `Daftar Guru Satuan Pendidikan (${teachersList.length})`}
+                {role === 'teacher' && `Daftar Peserta TKA & Akses Orang Tua (${studentsList.length})`}
+              </h3>
+              <p className="text-xs text-slate-500">
+                Klik tombol tambah atau ikon ubah untuk membuka formulir modal pop-up
+              </p>
             </div>
 
-            <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
-              <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
-                <h3 className="font-extrabold text-sm text-slate-900 flex items-center gap-2">
-                  <Award className="w-4 h-4 text-[#1868DB]" />
-                  <span>Rekam Pencapaian Belajar</span>
-                </h3>
-                <span className="text-[11px] text-slate-500">
-                  Pembaruan otomatis setelah Tes Resmi &amp; Drill
-                </span>
-              </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {role === 'super_admin' && (
+                <button
+                  type="button"
+                  onClick={() => openSupervisorModal()}
+                  className="inline-flex items-center gap-1.5 bg-[#1868DB] hover:bg-blue-700 text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow-2xs transition"
+                >
+                  <Plus className="w-4 h-4" />
+                  Tambah Pengawas
+                </button>
+              )}
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 text-xs">
-                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-slate-600 flex items-center gap-1.5">
-                      <BookOpen className="w-3.5 h-3.5 text-[#1868DB]" /> Bahasa Indonesia
-                    </span>
-                    <span
-                      className={`px-2.5 py-0.5 rounded-full font-extrabold text-[11px] ${
-                        (LEVEL_INFO[studentData.student.active_level_bindo] || LEVEL_INFO.level_0).badge
-                      }`}
-                    >
-                      {(LEVEL_INFO[studentData.student.active_level_bindo] || LEVEL_INFO.level_0).label}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-slate-500">
-                    {(LEVEL_INFO[studentData.student.active_level_bindo] || LEVEL_INFO.level_0).desc}
-                  </p>
-                </div>
+              {role === 'supervisor' && (
+                <button
+                  type="button"
+                  onClick={() => openSchoolModal()}
+                  className="inline-flex items-center gap-1.5 bg-[#1868DB] hover:bg-blue-700 text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow-2xs transition"
+                >
+                  <Plus className="w-4 h-4" />
+                  Daftarkan Sekolah & KS
+                </button>
+              )}
 
-                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-slate-600 flex items-center gap-1.5">
-                      <Calculator className="w-3.5 h-3.5 text-[#1868DB]" /> Matematika
-                    </span>
-                    <span
-                      className={`px-2.5 py-0.5 rounded-full font-extrabold text-[11px] ${
-                        (LEVEL_INFO[studentData.student.active_level_mtk] || LEVEL_INFO.level_0).badge
-                      }`}
-                    >
-                      {(LEVEL_INFO[studentData.student.active_level_mtk] || LEVEL_INFO.level_0).label}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-slate-500">
-                    {(LEVEL_INFO[studentData.student.active_level_mtk] || LEVEL_INFO.level_0).desc}
-                  </p>
-                </div>
+              {role === 'headmaster' && (
+                <button
+                  type="button"
+                  onClick={() => openTeacherModal()}
+                  className="inline-flex items-center gap-1.5 bg-[#1868DB] hover:bg-blue-700 text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow-2xs transition"
+                >
+                  <Plus className="w-4 h-4" />
+                  Tambah Guru (NUPTK)
+                </button>
+              )}
 
-                <div className="p-4 rounded-2xl bg-amber-50/60 border border-amber-200 space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-amber-900 flex items-center gap-1.5">
-                      <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" /> Bintang Latihan Drill
-                    </span>
-                    <span className="px-2.5 py-0.5 rounded-full bg-amber-200/80 text-amber-950 font-extrabold text-xs">
-                      ★ {studentData.drill_summary?.total_stars || 0}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-amber-800">
-                    Menjawab tepat <strong>{studentData.drill_summary?.correct_attempts || 0}</strong> dari{' '}
-                    <strong>{studentData.drill_summary?.total_attempts || 0}</strong> soal latihan mandiri.
-                  </p>
-                </div>
-              </div>
-
-              {studentData.sessions.length > 0 && (
-                <div className="pt-1 space-y-2">
-                  <p className="text-[11px] font-bold text-slate-600 flex items-center gap-1.5">
-                    <History className="w-3.5 h-3.5 text-slate-400" />
-                    <span>Riwayat Tes Diagnosis Resmi Terakhir:</span>
-                  </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
-                    {studentData.sessions.slice(0, 6).map((ses) => {
-                      const info = LEVEL_INFO[ses.determined_level] || LEVEL_INFO.level_0;
-                      return (
-                        <div
-                          key={ses.id}
-                          className="p-3 rounded-xl border border-slate-200 bg-white flex items-center justify-between"
-                        >
-                          <div>
-                            <p className="font-bold text-slate-800">{ses.mapel}</p>
-                            <p className="text-[10px] text-slate-500">
-                              {new Date(ses.created_at).toLocaleDateString('id-ID')} • Ketepatan{' '}
-                              {ses.score_percentage}%
-                            </p>
-                          </div>
-                          <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${info.badge}`}>
-                            {info.label}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
+              {role === 'teacher' && (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleDownloadCsvTemplate}
+                    className="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs px-3.5 py-2.5 rounded-xl transition"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    Template CSV
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFeedback(null);
+                      setModalType('csv_import');
+                    }}
+                    className="inline-flex items-center gap-1.5 bg-blue-50 hover:bg-blue-100 text-[#1868DB] font-bold text-xs px-3.5 py-2.5 rounded-xl transition"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    Upload CSV
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openStudentModal()}
+                    className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow-2xs transition"
+                  >
+                    <Plus className="w-4 h-4" />
+                    Tambah Murid
+                  </button>
+                </>
               )}
             </div>
+          </div>
 
-            {!activeOfficialExam && (
-              <div className="hidden md:grid bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs grid-cols-2 gap-1.5">
+          {role === 'super_admin' && (
+            <div className="overflow-x-auto border border-slate-200 rounded-xl">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
+                    <th className="p-3 font-bold">NIP & PIN</th>
+                    <th className="p-3 font-bold">Nama Pengawas</th>
+                    <th className="p-3 font-bold text-center">Sekolah Binaan</th>
+                    <th className="p-3 font-bold text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {supervisorsList.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="p-6 text-center text-slate-400">
+                        Belum ada data Pengawas. Klik "Tambah Pengawas".
+                      </td>
+                    </tr>
+                  ) : (
+                    supervisorsList.map((sp) => (
+                      <tr key={sp.id} className="hover:bg-slate-50">
+                        <td className="p-3">
+                          <p className="font-mono font-bold text-blue-700">{sp.login_id}</p>
+                          <p className="text-[11px] font-mono text-slate-500">PIN: {sp.pin_code}</p>
+                        </td>
+                        <td className="p-3">
+                          <p className="font-bold text-slate-800">{sp.nama_lengkap}</p>
+                          <p className="text-[11px] text-slate-500">{sp.jabatan}</p>
+                        </td>
+                        <td className="p-3 text-center">
+                          <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 font-bold">
+                            {sp.school_count || 0} Sekolah
+                          </span>
+                        </td>
+                        <td className="p-3 text-right">
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => openSupervisorModal(sp)}
+                              className="p-1.5 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100"
+                              title="Edit Pengawas"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteSupervisor(sp)}
+                              className="p-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100"
+                              title="Hapus Pengawas"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {role === 'supervisor' && (
+            <div className="overflow-x-auto border border-slate-200 rounded-xl">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
+                    <th className="p-3 font-bold">NPSN (Login KS)</th>
+                    <th className="p-3 font-bold">Satuan Pendidikan</th>
+                    <th className="p-3 font-bold">Kepala Sekolah</th>
+                    <th className="p-3 font-bold text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {schoolsList.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="p-6 text-center text-slate-400">
+                        Belum ada sekolah binaan. Klik "Daftarkan Sekolah & KS".
+                      </td>
+                    </tr>
+                  ) : (
+                    schoolsList.map((sc) => (
+                      <tr key={sc.id} className="hover:bg-slate-50">
+                        <td className="p-3 font-mono font-bold text-blue-700">{sc.npsn}</td>
+                        <td className="p-3">
+                          <p className="font-bold text-slate-800">{sc.nama_sekolah}</p>
+                          <p className="text-[11px] text-slate-500">
+                            {sc.jenjang} • Kec. {sc.kecamatan || '-'}
+                          </p>
+                        </td>
+                        <td className="p-3">
+                          <p className="font-semibold text-slate-800">{sc.nama_kepsek || '-'}</p>
+                          {sc.nip_kepsek && (
+                            <p className="text-[11px] font-mono text-slate-500">NIP: {sc.nip_kepsek}</p>
+                          )}
+                        </td>
+                        <td className="p-3 text-right">
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => openSchoolModal(sc)}
+                              className="p-1.5 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100"
+                              title="Edit Sekolah & Kepala Sekolah"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteSchoolKs(sc)}
+                              className="p-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100"
+                              title="Hapus Sekolah & Kepala Sekolah"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {role === 'headmaster' && (
+            <div className="overflow-x-auto border border-slate-200 rounded-xl">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
+                    <th className="p-3 font-bold">NUPTK & PIN</th>
+                    <th className="p-3 font-bold">Nama Guru</th>
+                    <th className="p-3 font-bold">Rombel Binaan</th>
+                    <th className="p-3 font-bold text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {teachersList.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="p-6 text-center text-slate-400">
+                        Belum ada data Guru. Klik "Tambah Guru (NUPTK)".
+                      </td>
+                    </tr>
+                  ) : (
+                    teachersList.map((tc) => (
+                      <tr key={tc.id} className="hover:bg-slate-50">
+                        <td className="p-3">
+                          <p className="font-mono font-bold text-indigo-700">{tc.login_id}</p>
+                          <p className="text-[11px] font-mono text-slate-500">PIN: {tc.pin_code}</p>
+                        </td>
+                        <td className="p-3 font-semibold text-slate-800">{tc.nama_lengkap}</td>
+                        <td className="p-3 text-slate-600">{tc.kelas_binaan || '-'}</td>
+                        <td className="p-3 text-right">
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => openTeacherModal(tc)}
+                              className="p-1.5 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100"
+                              title="Edit Guru"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteTeacher(tc)}
+                              className="p-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100"
+                              title="Hapus Guru"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {role === 'teacher' && (
+            <div className="overflow-x-auto border border-slate-200 rounded-xl">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
+                    <th className="p-3 font-bold">Murid & NISN</th>
+                    <th className="p-3 font-bold">Orang Tua & Kode Wali</th>
+                    <th className="p-3 font-bold">Level B. Indo</th>
+                    <th className="p-3 font-bold">Level Mat</th>
+                    <th className="p-3 font-bold text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {studentsList.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="p-6 text-center text-slate-400">
+                        Belum ada peserta TKA terdaftar. Gunakan "Tambah Murid" atau "Upload CSV".
+                      </td>
+                    </tr>
+                  ) : (
+                    studentsList.map((st) => {
+                      const bIndo = LEVEL_BADGE[st.active_level_bindo] || LEVEL_BADGE.level_0;
+                      const bMtk = LEVEL_BADGE[st.active_level_mtk] || LEVEL_BADGE.level_0;
+                      return (
+                        <tr key={st.id} className="hover:bg-slate-50">
+                          <td className="p-3">
+                            <p className="font-bold text-slate-800">{st.nama_siswa}</p>
+                            <p className="text-[11px] font-mono text-slate-500">
+                              NISN: {st.nisn} • Kls {st.kelas}
+                            </p>
+                          </td>
+                          <td className="p-3">
+                            <p className="text-slate-700 font-medium">{st.nama_orang_tua || '-'}</p>
+                            <button
+                              type="button"
+                              onClick={() => handleCopy(st.parent_access_code)}
+                              className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 font-mono font-bold text-[11px] hover:bg-purple-100"
+                            >
+                              <KeyRound className="w-3 h-3" />
+                              <span>{st.parent_access_code}</span>
+                              <Copy className="w-3 h-3 ml-0.5" />
+                              {copiedCode === st.parent_access_code && (
+                                <span className="text-[10px] text-emerald-700 ml-1">Tersalin!</span>
+                              )}
+                            </button>
+                          </td>
+                          <td className="p-3">
+                            <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${bIndo.cls}`}>
+                              {bIndo.label}
+                            </span>
+                          </td>
+                          <td className="p-3">
+                            <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${bMtk.cls}`}>
+                              {bMtk.label}
+                            </span>
+                          </td>
+                          <td className="p-3 text-right">
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => openStudentModal(st)}
+                                className="p-1.5 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100"
+                                title="Edit Murid"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteStudent(st)}
+                                className="p-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100"
+                                title="Hapus Murid"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB KHUSUS ADMIN DINAS: PENGUMUMAN HERO BANNER BERANDA */}
+      {activeTab === 'pengumuman' && role === 'super_admin' && (
+        <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
+          <div className="pb-3 border-b border-slate-100">
+            <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
+              <Megaphone className="w-4 h-4 text-[#1868DB]" />
+              <span>Kelola Pengumuman Hero Banner Halaman Depan</span>
+            </h3>
+            <p className="text-xs text-slate-500">
+              Informasi yang Anda terbitkan langsung tampil pada carousel biru di beranda PANDU TKA
+            </p>
+          </div>
+
+          <form
+            onSubmit={handleSaveAnnouncement}
+            className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs"
+          >
+            <div className="sm:col-span-2">
+              <label className="block font-bold text-slate-700 mb-1">Judul Utama Pengumuman *</label>
+              <input
+                type="text"
+                required
+                value={annTitle}
+                onChange={(e) => setAnnTitle(e.target.value)}
+                placeholder="Contoh: Pemetaan Kesiapan TKA Semester Genap 2026 Dimulai!"
+                className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 bg-white font-semibold"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="block font-bold text-slate-700 mb-1">Keterangan / Subjudul</label>
+              <input
+                type="text"
+                value={annSubtitle}
+                onChange={(e) => setAnnSubtitle(e.target.value)}
+                placeholder="Contoh: Pastikan seluruh sekolah menjadwalkan sesi pemetaan minggu ini."
+                className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 bg-white"
+              />
+            </div>
+
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Teks Tombol Aksi</label>
+              <input
+                type="text"
+                required
+                value={annCta}
+                onChange={(e) => setAnnCta(e.target.value)}
+                placeholder="Mulai Sekarang"
+                className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 bg-white"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Warna Kartu</label>
+                <select
+                  value={annTheme}
+                  onChange={(e) => setAnnTheme(e.target.value)}
+                  className="w-full border border-slate-300 rounded-xl px-3 py-2.5 bg-white"
+                >
+                  <option value="light_blue">Biru Muda</option>
+                  <option value="deep_blue">Biru Tua</option>
+                </select>
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Arahkan Tombol Ke</label>
+                <select
+                  value={annTargetRole}
+                  onChange={(e) => setAnnTargetRole(e.target.value)}
+                  className="w-full border border-slate-300 rounded-xl px-3 py-2.5 bg-white"
+                >
+                  <option value="student">Portal Murid</option>
+                  <option value="parent">Portal Wali</option>
+                  <option value="staff">Ruang Pendidik</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="sm:col-span-2 flex justify-end gap-2 pt-1">
+              {editingAnnId && (
                 <button
                   type="button"
                   onClick={() => {
-                    setStudentMenu('tes');
-                    setErrorMsg(null);
+                    setEditingAnnId(null);
+                    setAnnTitle('');
+                    setAnnSubtitle('');
                   }}
-                  className={`py-3.5 px-4 rounded-xl text-sm font-extrabold flex items-center justify-center gap-2 transition ${
-                    studentMenu === 'tes'
-                      ? 'bg-[#1868DB] text-white shadow-2xs'
-                      : 'text-slate-600 hover:bg-slate-50'
-                  }`}
+                  className="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-600 bg-white"
                 >
-                  <KeyRound className="w-4 h-4" />
-                  <span>Menu Tes (Resmi Bertoken)</span>
+                  Batal Edit
                 </button>
+              )}
+              <button
+                type="submit"
+                disabled={submitting}
+                className="px-5 py-2.5 rounded-xl bg-[#1868DB] hover:bg-blue-700 text-white font-bold shadow-2xs"
+              >
+                {submitting
+                  ? 'Menyimpan...'
+                  : editingAnnId
+                  ? 'Simpan Perubahan Banner'
+                  : 'Terbitkan ke Hero Banner'}
+              </button>
+            </div>
+          </form>
 
+          <div className="space-y-2.5">
+            {announcementsList.length === 0 ? (
+              <p className="text-xs text-slate-400 py-6 text-center">
+                Belum ada pengumuman banner aktif.
+              </p>
+            ) : (
+              announcementsList.map((a) => (
+                <div
+                  key={a.id}
+                  className="p-4 rounded-xl border border-slate-200 flex items-center justify-between gap-3 text-xs hover:bg-slate-50"
+                >
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                          a.theme_style === 'deep_blue'
+                            ? 'bg-[#1565C0] text-white'
+                            : 'bg-[#CCE4FF] text-[#0A2540]'
+                        }`}
+                      >
+                        {a.theme_style === 'deep_blue' ? 'Biru Tua' : 'Biru Muda'}
+                      </span>
+                      <p className="font-extrabold text-slate-900">{a.title}</p>
+                    </div>
+                    <p className="text-[11px] text-slate-500">{a.subtitle || '-'}</p>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingAnnId(a.id);
+                        setAnnTitle(a.title);
+                        setAnnSubtitle(a.subtitle || '');
+                        setAnnCta(a.cta_label || 'Mulai Sekarang');
+                        setAnnTargetRole(a.target_role || 'student');
+                        setAnnTheme(a.theme_style || 'light_blue');
+                        setAnnOrder(a.sort_order || 1);
+                      }}
+                      className="p-1.5 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100"
+                      title="Edit Pengumuman"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteAnnouncement(a.id)}
+                      className="p-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100"
+                      title="Hapus Pengumuman"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: MONITORING CHART & LAPORAN DIAGNOSTIK PER MURID */}
+      {activeTab === 'monitoring' && role !== 'super_admin' && (
+        <MonitoringAnalyticsView staffSession={staffSession} />
+      )}
+
+      {/* TAB 3: TATA KELOLA SIKLUS, JADWAL, & TOKEN RESMI */}
+      {activeTab === 'jadwal_token' && (
+        <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
+          {role === 'supervisor' && (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                <div>
+                  <h3 className="font-bold text-sm text-slate-900">
+                    Periode Siklus Pemetaan (Kendali Waktu Pengawas)
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Tetapkan rentang waktu siklus (misal 1 minggu) sebagai acuan jadwal sekolah binaan
+                  </p>
+                </div>
                 <button
                   type="button"
-                  onClick={() => {
-                    setStudentMenu('drill');
-                    setErrorMsg(null);
-                  }}
-                  className={`py-3.5 px-4 rounded-xl text-sm font-extrabold flex items-center justify-center gap-2 transition ${
-                    studentMenu === 'drill'
-                      ? 'bg-emerald-600 text-white shadow-2xs'
-                      : 'text-slate-600 hover:bg-slate-50'
-                  }`}
+                  onClick={() => setModalType('cycle')}
+                  className="inline-flex items-center gap-1.5 bg-[#1868DB] hover:bg-blue-700 text-white font-bold text-xs px-4 py-2.5 rounded-xl"
                 >
-                  <Sparkles className="w-4 h-4" />
-                  <span>Menu Drill (Latihan Mandiri)</span>
+                  <Plus className="w-4 h-4" />
+                  Buka Siklus Baru
                 </button>
               </div>
-            )}
 
-            {studentMenu === 'tes' && (
-              <>
-                {!activeOfficialExam ? (
-                  <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-2xs max-w-xl mx-auto space-y-5">
-                    <div className="space-y-1">
-                      <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase bg-amber-50 text-amber-800 px-2.5 py-0.5 rounded-full">
-                        <Lock className="w-3 h-3" /> Sesi Resmi Terjadwal • 1 Kali Pakai
+              <div className="space-y-3">
+                {cyclesList.length === 0 ? (
+                  <p className="text-xs text-slate-400 py-6 text-center">
+                    Belum ada periode siklus. Klik "Buka Siklus Baru" untuk memulai.
+                  </p>
+                ) : (
+                  cyclesList.map((cy) => (
+                    <div
+                      key={cy.id}
+                      className="p-4 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50/60"
+                    >
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-sm text-slate-900">{cy.cycle_name}</span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                              cy.status === 'active'
+                                ? 'bg-emerald-100 text-emerald-700'
+                                : 'bg-slate-200 text-slate-600'
+                            }`}
+                          >
+                            {cy.status === 'active' ? 'Aktif' : 'Ditutup'}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-600 mt-0.5">
+                          Periode: <strong>{cy.start_date}</strong> s.d. <strong>{cy.end_date}</strong>
+                        </p>
+                        {cy.notes && <p className="text-[11px] text-slate-500 mt-1">{cy.notes}</p>}
+                      </div>
+
+                      {cy.status === 'active' && (
+                        <button
+                          type="button"
+                          onClick={() => handleCloseCycle(cy.id)}
+                          className="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-bold"
+                        >
+                          Tutup Siklus
+                        </button>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+            </>
+          )}
+
+          {role === 'headmaster' && (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                <div>
+                  <h3 className="font-bold text-sm text-slate-900">
+                    Jadwal Uji Satuan Pendidikan
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    {activeCycle
+                      ? `Siklus Aktif Pengawas: ${activeCycle.cycle_name} (${activeCycle.start_date} s.d. ${activeCycle.end_date})`
+                      : 'Menunggu Pengawas membuka periode siklus aktif'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={!activeCycle}
+                  onClick={() => setModalType('schedule')}
+                  className="inline-flex items-center gap-1.5 bg-[#1868DB] hover:bg-blue-700 disabled:bg-slate-300 text-white font-bold text-xs px-4 py-2.5 rounded-xl"
+                >
+                  <Plus className="w-4 h-4" />
+                  Tetapkan Jadwal Sekolah
+                </button>
+              </div>
+
+              <div className="space-y-2.5">
+                {schedulesList.length === 0 ? (
+                  <p className="text-xs text-slate-400 py-6 text-center">
+                    Belum ada jadwal uji sekolah yang ditetapkan pada siklus ini.
+                  </p>
+                ) : (
+                  schedulesList.map((sc) => (
+                    <div
+                      key={sc.id}
+                      className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2 text-xs"
+                    >
+                      <div>
+                        <p className="font-bold text-slate-900">{sc.session_label}</p>
+                        <p className="text-slate-600">
+                          Tanggal: <strong>{sc.exam_date}</strong> • Pukul {sc.start_time} – {sc.end_time} WIB
+                        </p>
+                      </div>
+                      <span className="px-2.5 py-1 rounded-full bg-blue-100 text-blue-800 font-bold text-[10px]">
+                        Terjadwal
                       </span>
-                      <h3 className="font-extrabold text-base text-slate-900">
-                        Tes Diagnosis Kemampuan Akademik
-                      </h3>
-                      <p className="text-xs text-slate-500">
-                        Pilih mata uji dan masukkan kode Token Ujian Resmi yang diberikan oleh Guru kelas Anda.
+                    </div>
+                  ))
+                )}
+              </div>
+            </>
+          )}
+
+          {role === 'teacher' && (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                <div>
+                  <h3 className="font-bold text-sm text-slate-900">
+                    Token Ujian Resmi Kelas (Kuota {tokensList.length} / 3 per Siklus)
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Token berbatas masa aktif, 1 kali pakai per murid/mapel, dan khusus peserta pendataan resmi
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={schedulesList.length === 0 || tokensList.length >= 3}
+                  onClick={() => setModalType('token')}
+                  className="inline-flex items-center gap-1.5 bg-[#1868DB] hover:bg-blue-700 disabled:bg-slate-300 text-white font-bold text-xs px-4 py-2.5 rounded-xl"
+                >
+                  <KeyRound className="w-4 h-4" />
+                  Terbitkan Token Resmi
+                </button>
+              </div>
+
+              {schedulesList.length === 0 && (
+                <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
+                  Kepala Sekolah belum menetapkan jadwal uji aktif pada siklus berjalan.
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {tokensList.map((tk) => (
+                  <div
+                    key={tk.id}
+                    className={`p-4 rounded-2xl border space-y-2.5 ${
+                      tk.is_open ? 'bg-blue-50/40 border-blue-200' : 'bg-slate-50 border-slate-200'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-bold text-slate-600">{tk.token_label}</span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          tk.is_open
+                            ? 'bg-emerald-100 text-emerald-700'
+                            : 'bg-slate-200 text-slate-600'
+                        }`}
+                      >
+                        {tk.is_open ? 'Terbuka' : 'Ditutup'}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between bg-white p-2.5 rounded-xl border border-slate-200">
+                      <span className="font-mono font-extrabold text-base text-[#1868DB] tracking-wider">
+                        {tk.token_code}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(tk.token_code)}
+                        className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600"
+                        title="Salin Token"
+                      >
+                        <Copy className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    <div className="text-[11px] text-slate-600 space-y-0.5">
+                      <p>Mata Uji: <strong>{tk.mapel_scope}</strong></p>
+                      <p>Terpakai: <strong>{tk.usage_count || 0} sesi murid</strong></p>
+                      <p className="text-[10px] text-slate-500">
+                        Batas Aktif: {new Date(tk.valid_until).toLocaleString('id-ID')}
                       </p>
                     </div>
 
-                    {errorMsg && (
-                      <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-start gap-2">
-                        <ShieldAlert className="w-4 h-4 shrink-0 text-rose-600 mt-0.5" />
-                        <span>{errorMsg}</span>
-                      </div>
-                    )}
-
-                    <form onSubmit={handleStartOfficialExam} className="space-y-4 text-xs">
-                      <div>
-                        <label className="block font-bold text-slate-700 mb-2">
-                          1. Pilih Mata Uji TKA *
-                        </label>
-                        <div className="grid grid-cols-2 gap-3">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedMapel('Bahasa Indonesia')}
-                            className={`p-3.5 rounded-xl border text-left transition flex items-center gap-2.5 ${
-                              selectedMapel === 'Bahasa Indonesia'
-                                ? 'border-[#1868DB] bg-blue-50/70 text-[#1868DB] font-extrabold'
-                                : 'border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold'
-                            }`}
-                          >
-                            <BookOpen className="w-4 h-4 shrink-0" />
-                            <span>Bahasa Indonesia</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => setSelectedMapel('Matematika')}
-                            className={`p-3.5 rounded-xl border text-left transition flex items-center gap-2.5 ${
-                              selectedMapel === 'Matematika'
-                                ? 'border-[#1868DB] bg-blue-50/70 text-[#1868DB] font-extrabold'
-                                : 'border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold'
-                            }`}
-                          >
-                            <Calculator className="w-4 h-4 shrink-0" />
-                            <span>Matematika</span>
-                          </button>
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="block font-bold text-slate-700 mb-1.5">
-                          2. Masukkan Kode Token Resmi dari Guru *
-                        </label>
-                        <input
-                          type="text"
-                          required
-                          value={tokenInput}
-                          onChange={(e) => setTokenInput(e.target.value.toUpperCase())}
-                          placeholder="Contoh: TKA-07892"
-                          className="w-full border border-slate-300 rounded-xl px-4 py-3 font-mono font-extrabold text-base tracking-widest uppercase focus:outline-none focus:border-[#1868DB]"
-                        />
-                      </div>
-
-                      <button
-                        type="submit"
-                        disabled={verifyingToken}
-                        className="w-full py-3 rounded-xl bg-[#1868DB] hover:bg-blue-700 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-2xs transition"
-                      >
-                        <span>{verifyingToken ? 'Memverifikasi Token...' : 'Mulai Tes Sekarang'}</span>
-                        <ArrowRight className="w-4 h-4" />
-                      </button>
-                    </form>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleToken(tk.id, !tk.is_open)}
+                      className={`w-full py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition ${
+                        tk.is_open
+                          ? 'bg-rose-50 text-rose-700 hover:bg-rose-100'
+                          : 'bg-emerald-600 text-white hover:bg-emerald-700'
+                      }`}
+                    >
+                      {tk.is_open ? (
+                        <>
+                          <Lock className="w-3.5 h-3.5" /> Tutup Token
+                        </>
+                      ) : (
+                        <>
+                          <Unlock className="w-3.5 h-3.5" /> Buka Kembali Token
+                        </>
+                      )}
+                    </button>
                   </div>
-                ) : (
-                  <div className="space-y-3">
-                    <div className="bg-emerald-50 border border-emerald-200 px-4 py-2.5 rounded-xl flex items-center justify-between text-xs text-emerald-900">
-                      <span className="inline-flex items-center gap-1.5 font-bold">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                        Sesi Tes Resmi Aktif • Token: <span className="font-mono">{activeOfficialExam.tokenCode}</span>
-                      </span>
-                      <span className="font-bold">{activeOfficialExam.mapel}</span>
-                    </div>
-
-                    <StudentExamPortal
-                      student={studentData.student}
-                      mapel={activeOfficialExam.mapel}
-                      tokenCode={activeOfficialExam.tokenCode}
-                      onComplete={refreshStudentDashboard}
-                      onCancel={() => setActiveOfficialExam(null)}
-                    />
-                  </div>
-                )}
-              </>
-            )}
-
-            {studentMenu === 'drill' && (
-              <div className="space-y-3">
-                <MicroDrillPortal student={studentData.student} />
+                ))}
               </div>
-            )}
-          </div>
-        )}
+            </>
+          )}
+        </div>
+      )}
 
-        {/* PORTAL ORANG TUA / WALI */}
-        {parentSession && (
-          <ParentDashboard
-            parentSession={parentSession}
-            accessCredentials={{
-              nisn: parentSession.nisn || '',
-              accessCode: parentSession.parent_access_code || parentCodeInput.trim().toUpperCase(),
-            }}
-            onRefreshSession={(updatedData) => setParentSession(updatedData)}
-          />
-        )}
+      {/* TAB 4: BANK SOAL & GENERATOR ILUSTRASI/DATA */}
+      {activeTab === 'bank_soal' && role !== 'super_admin' && (
+        <QuestionBankManager staffSession={staffSession} />
+      )}
 
-        {/* DASBOR PENDIDIK BERJENJANG */}
-        {staffSession && <StaffHierarchyDashboard staffSession={staffSession} />}
-      </main>
+      {/* TAB 5: 3 KELOMPOK BELAJAR ADAPTIF */}
+      {activeTab === 'kelompok' && (role === 'teacher' || role === 'headmaster') && (
+        <div className="space-y-4">
+          <div className="bg-white rounded-2xl p-4 border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="font-bold text-sm text-slate-900">
+                Pemetaan 3 Kelompok Belajar Adaptif
+              </h3>
+              <p className="text-xs text-slate-500">
+                Diferensiasi otomatis berdasarkan hasil diagnosis terakhir
+              </p>
+            </div>
 
-      {/* =================================================================== */}
-      {/* MOBILE BOTTOM NAVIGATION BAR (SEMUA TOMBOL DI BAWAH PADA MOBILE)    */}
-      {/* =================================================================== */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 shadow-[0_-2px_10px_rgba(0,0,0,0.05)]">
-        {!isAuthenticated ? (
-          <div className="grid grid-cols-4 h-16 text-[10px] font-bold">
-            <button
-              type="button"
-              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-              className="flex flex-col items-center justify-center gap-1 text-[#1868DB]"
-            >
-              <Home className="w-5 h-5" />
-              <span>Beranda</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => openLoginWithRole('student')}
-              className="flex flex-col items-center justify-center gap-1 text-slate-600 hover:text-[#1868DB]"
-            >
-              <GraduationCap className="w-5 h-5" />
-              <span>Murid</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => openLoginWithRole('parent')}
-              className="flex flex-col items-center justify-center gap-1 text-slate-600 hover:text-[#1868DB]"
-            >
-              <Users className="w-5 h-5" />
-              <span>Orang Tua</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => openLoginWithRole('staff')}
-              className="flex flex-col items-center justify-center gap-1 text-slate-600 hover:text-[#1868DB]"
-            >
-              <ShieldCheck className="w-5 h-5" />
-              <span>Pendidik</span>
-            </button>
+            <div className="flex bg-slate-100 p-1 rounded-xl text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => setGroupMapel('bindo')}
+                className={`px-3.5 py-1.5 rounded-lg transition ${
+                  groupMapel === 'bindo' ? 'bg-white text-[#1868DB] shadow-2xs' : 'text-slate-600'
+                }`}
+              >
+                Bahasa Indonesia
+              </button>
+              <button
+                type="button"
+                onClick={() => setGroupMapel('mtk')}
+                className={`px-3.5 py-1.5 rounded-lg transition ${
+                  groupMapel === 'mtk' ? 'bg-white text-[#1868DB] shadow-2xs' : 'text-slate-600'
+                }`}
+              >
+                Matematika
+              </button>
+            </div>
           </div>
-        ) : studentData ? (
-          <div className="grid grid-cols-3 h-16 text-[10px] font-bold">
-            <button
-              type="button"
-              onClick={() => {
-                setStudentMenu('tes');
-                setActiveOfficialExam(null);
-              }}
-              className={`flex flex-col items-center justify-center gap-1 ${
-                studentMenu === 'tes' ? 'text-[#1868DB]' : 'text-slate-500'
-              }`}
-            >
-              <KeyRound className="w-5 h-5" />
-              <span>Menu Tes</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setStudentMenu('drill');
-                setActiveOfficialExam(null);
-              }}
-              className={`flex flex-col items-center justify-center gap-1 ${
-                studentMenu === 'drill' ? 'text-emerald-600' : 'text-slate-500'
-              }`}
-            >
-              <Sparkles className="w-5 h-5" />
-              <span>Menu Drill</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="flex flex-col items-center justify-center gap-1 text-rose-600"
-            >
-              <LogOut className="w-5 h-5" />
-              <span>Keluar</span>
-            </button>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="bg-white rounded-2xl border-t-4 border-t-rose-500 border border-slate-200 p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="font-extrabold text-sm text-rose-700">1. Kelompok Fokus</span>
+                <span className="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 font-bold text-xs">
+                  {kelompokFokus.length} Murid
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-600 bg-rose-50/70 p-2.5 rounded-xl">
+                Pendampingan intensif prasyarat dasar & konsep konkret (Intervensi & Level 0).
+              </p>
+              <div className="divide-y divide-slate-100">
+                {kelompokFokus.map((st) => (
+                  <div key={st.id} className="py-2 flex items-center justify-between text-xs">
+                    <span className="font-bold text-slate-800">{st.nama_siswa}</span>
+                    <span className="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 font-bold text-[10px]">
+                      {LEVEL_BADGE[st[levelKey] || 'level_0']?.label}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="bg-white rounded-2xl border-t-4 border-t-amber-500 border border-slate-200 p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="font-extrabold text-sm text-amber-800">2. Kelompok Terbimbing</span>
+                <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold text-xs">
+                  {kelompokTerbimbing.length} Murid
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-600 bg-amber-50/70 p-2.5 rounded-xl">
+                Latihan terbimbing menghubungkan informasi & data sederhana (Level 1–2).
+              </p>
+              <div className="divide-y divide-slate-100">
+                {kelompokTerbimbing.map((st) => (
+                  <div key={st.id} className="py-2 flex items-center justify-between text-xs">
+                    <span className="font-bold text-slate-800">{st.nama_siswa}</span>
+                    <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 font-bold text-[10px]">
+                      Level 1–2
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="bg-white rounded-2xl border-t-4 border-t-emerald-500 border border-slate-200 p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="font-extrabold text-sm text-emerald-700">3. Kelompok Mandiri</span>
+                <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-xs">
+                  {kelompokMandiri.length} Murid
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-600 bg-emerald-50/70 p-2.5 rounded-xl">
+                Pengayaan penalaran kompleks & soal HOTS multi-variabel (Cakap & Mahir).
+              </p>
+              <div className="divide-y divide-slate-100">
+                {kelompokMandiri.map((st) => (
+                  <div key={st.id} className="py-2 flex items-center justify-between text-xs">
+                    <span className="font-bold text-slate-800">{st.nama_siswa}</span>
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold text-[10px]">
+                      {LEVEL_BADGE[st[levelKey]]?.label}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
-        ) : (
+        </div>
+      )}
+
+      {/* TAB 6: BUKU PENGHUBUNG / CHECK-IN ORANG TUA */}
+      {activeTab === 'checkin' && (role === 'teacher' || role === 'headmaster') && (
+        <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
+          <div>
+            <h3 className="font-bold text-sm text-slate-900">
+              Laporan Pendampingan Orang Tua (Buku Penghubung Digital)
+            </h3>
+            <p className="text-xs text-slate-500">
+              Umpan balik pendampingan belajar 10 menit di rumah
+            </p>
+          </div>
+
+          {checkinsList.length === 0 ? (
+            <p className="text-xs text-slate-400 py-8 text-center">
+              Belum ada laporan Check-In dari orang tua.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {checkinsList.map((ci) => (
+                <div
+                  key={ci.id}
+                  className="p-4 rounded-2xl border border-slate-200 bg-slate-50/60 space-y-2.5"
+                >
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <p className="font-bold text-xs text-slate-900">
+                        {ci.nama_siswa} (Kls {ci.kelas})
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        Wali: {ci.nama_orang_tua || '-'} • {ci.checkin_date}
+                      </p>
+                    </div>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        ci.teacher_reply
+                          ? 'bg-emerald-100 text-emerald-700'
+                          : 'bg-amber-100 text-amber-800'
+                      }`}
+                    >
+                      {ci.teacher_reply ? 'Sudah Dibalas' : 'Perlu Balasan'}
+                    </span>
+                  </div>
+
+                  <div className="bg-white p-3 rounded-xl border border-slate-200 text-xs space-y-1">
+                    <p className="font-semibold text-emerald-800">✓ {ci.completed_activity}</p>
+                    {ci.parent_note && <p className="text-slate-600 italic">"{ci.parent_note}"</p>}
+                  </div>
+
+                  {ci.teacher_reply ? (
+                    <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-950">
+                      <span className="font-bold block text-[11px] text-blue-700">Balasan Guru:</span>
+                      {ci.teacher_reply}
+                    </div>
+                  ) : (
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={replyDrafts[ci.id] || ''}
+                        onChange={(e) =>
+                          setReplyDrafts((prev) => ({ ...prev, [ci.id]: e.target.value }))
+                        }
+                        placeholder="Tulis balasan singkat untuk wali..."
+                        className="flex-1 bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs"
+                      />
+                      <button
+                        type="button"
+                        disabled={submitting || !(replyDrafts[ci.id] || '').trim()}
+                        onClick={() => handleSendReply(ci.id)}
+                        className="px-3.5 py-2 rounded-xl bg-[#1868DB] text-white text-xs font-bold flex items-center gap-1"
+                      >
+                        <Send className="w-3.5 h-3.5" /> Kirim
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* MOBILE BOTTOM NAVIGATION BAR */}
+      {role === 'super_admin' ? (
+        <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 shadow-[0_-2px_10px_rgba(0,0,0,0.05)]">
           <div className="grid grid-cols-2 h-16 text-[11px] font-bold">
             <button
               type="button"
-              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-              className="flex flex-col items-center justify-center gap-1 text-[#1868DB]"
+              onClick={() => setActiveTab('master')}
+              className={`flex flex-col items-center justify-center gap-1 ${
+                activeTab === 'master' ? 'text-[#1868DB]' : 'text-slate-500'
+              }`}
             >
-              <Bell className="w-5 h-5" />
-              <span>Dasbor Aktif</span>
+              <Users className="w-4 h-4" />
+              <span>Data Pengawas</span>
             </button>
             <button
               type="button"
-              onClick={handleLogout}
-              className="flex flex-col items-center justify-center gap-1 text-rose-600"
+              onClick={() => setActiveTab('pengumuman')}
+              className={`flex flex-col items-center justify-center gap-1 ${
+                activeTab === 'pengumuman' ? 'text-[#1868DB]' : 'text-slate-500'
+              }`}
             >
-              <LogOut className="w-5 h-5" />
-              <span>Keluar Sesi</span>
+              <Megaphone className="w-4 h-4" />
+              <span>Pengumuman</span>
             </button>
           </div>
-        )}
-      </nav>
+        </nav>
+      ) : (
+        <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 shadow-[0_-2px_10px_rgba(0,0,0,0.05)]">
+          <div className="flex items-center justify-around h-16 px-1 text-[10px] font-bold">
+            <button
+              type="button"
+              onClick={() => setActiveTab('master')}
+              className={`flex-1 flex flex-col items-center justify-center gap-1 ${
+                activeTab === 'master' ? 'text-[#1868DB]' : 'text-slate-500'
+              }`}
+            >
+              <Users className="w-4 h-4" />
+              <span>Data</span>
+            </button>
 
-      {/* =================================================================== */}
-      {/* MODAL POP-UP LOGIN TERPADU (MURID / ORANG TUA / PENDIDIK)           */}
-      {/* =================================================================== */}
-      {loginModalOpen && !isAuthenticated && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-2xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl border border-slate-200 shadow-2xl overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-100 bg-slate-50 flex items-center justify-between">
-              <span className="font-extrabold text-sm text-slate-900">Masuk Layanan PANDU TKA</span>
+            <button
+              type="button"
+              onClick={() => setActiveTab('monitoring')}
+              className={`flex-1 flex flex-col items-center justify-center gap-1 ${
+                activeTab === 'monitoring' ? 'text-[#1868DB]' : 'text-slate-500'
+              }`}
+            >
+              <BarChart3 className="w-4 h-4" />
+              <span>Laporan</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('jadwal_token')}
+              className={`flex-1 flex flex-col items-center justify-center gap-1 ${
+                activeTab === 'jadwal_token' ? 'text-[#1868DB]' : 'text-slate-500'
+              }`}
+            >
+              <CalendarClock className="w-4 h-4" />
+              <span>{role === 'teacher' ? 'Token' : 'Jadwal'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('bank_soal')}
+              className={`flex-1 flex flex-col items-center justify-center gap-1 ${
+                activeTab === 'bank_soal' ? 'text-[#1868DB]' : 'text-slate-500'
+              }`}
+            >
+              <BookOpen className="w-4 h-4" />
+              <span>Soal</span>
+            </button>
+
+            {(role === 'teacher' || role === 'headmaster') && (
               <button
                 type="button"
-                onClick={() => setLoginModalOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700"
+                onClick={() => setActiveTab('kelompok')}
+                className={`flex-1 flex flex-col items-center justify-center gap-1 ${
+                  activeTab === 'kelompok' ? 'text-[#1868DB]' : 'text-slate-500'
+                }`}
+              >
+                <Layers className="w-4 h-4" />
+                <span>Kelompok</span>
+              </button>
+            )}
+          </div>
+        </nav>
+      )}
+
+      {/* MODAL POP-UP TERPUSAT */}
+      {modalType && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-2xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-2xl border border-slate-200 shadow-xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+              <h3 className="font-extrabold text-sm text-slate-900">
+                {modalType === 'supervisor' &&
+                  (editingSupervisorId ? 'Ubah Data Pengawas' : 'Tambah Pengawas Sekolah')}
+                {modalType === 'school' &&
+                  (editingSchoolId
+                    ? 'Ubah Data Sekolah & Kepala Sekolah'
+                    : 'Daftarkan Sekolah & Kepala Sekolah')}
+                {modalType === 'teacher' &&
+                  (editingTeacherId ? 'Ubah Data Guru' : 'Tambah Guru (NUPTK)')}
+                {modalType === 'student' &&
+                  (editingStudentId ? 'Ubah Data Peserta TKA' : 'Tambah Peserta TKA')}
+                {modalType === 'csv_import' && 'Upload Massal Peserta TKA (CSV)'}
+                {modalType === 'cycle' && 'Buka Periode Siklus Pemetaan'}
+                {modalType === 'schedule' && 'Tetapkan Jadwal Uji Sekolah'}
+                {modalType === 'token' && 'Terbitkan Token Ujian Resmi'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setModalType(null)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-5 sm:p-6 space-y-4">
-              <div className="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-2xl text-xs font-bold">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setLoginTab('student');
-                    setErrorMsg(null);
-                  }}
-                  className={`py-2 px-2 rounded-xl flex items-center justify-center gap-1.5 transition ${
-                    loginTab === 'student'
-                      ? 'bg-white text-[#1868DB] shadow-2xs'
-                      : 'text-slate-600'
-                  }`}
-                >
-                  <GraduationCap className="w-4 h-4" />
-                  <span>Murid</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setLoginTab('parent');
-                    setErrorMsg(null);
-                  }}
-                  className={`py-2 px-2 rounded-xl flex items-center justify-center gap-1.5 transition ${
-                    loginTab === 'parent'
-                      ? 'bg-white text-[#1868DB] shadow-2xs'
-                      : 'text-slate-600'
-                  }`}
-                >
-                  <Users className="w-4 h-4" />
-                  <span>Orang Tua</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setLoginTab('staff');
-                    setErrorMsg(null);
-                  }}
-                  className={`py-2 px-2 rounded-xl flex items-center justify-center gap-1.5 transition ${
-                    loginTab === 'staff'
-                      ? 'bg-white text-[#1868DB] shadow-2xs'
-                      : 'text-slate-600'
-                  }`}
-                >
-                  <ShieldCheck className="w-4 h-4" />
-                  <span>Pendidik</span>
-                </button>
-              </div>
-
-              {errorMsg && (
-                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-start gap-2">
-                  <ShieldAlert className="w-4 h-4 shrink-0 text-rose-600 mt-0.5" />
-                  <span>{errorMsg}</span>
+            {modalType === 'supervisor' && (
+              <form onSubmit={handleSaveSupervisor} className="p-5 space-y-3 text-xs">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">NIP Pengawas *</label>
+                  <input
+                    type="text"
+                    required
+                    value={supNip}
+                    onChange={(e) => setSupNip(e.target.value)}
+                    className="w-full border border-slate-300 rounded-xl px-3 py-2 font-mono"
+                  />
                 </div>
-              )}
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Nama Lengkap & Gelar *</label>
+                  <input
+                    type="text"
+                    required
+                    value={supNama}
+                    onChange={(e) => setSupNama(e.target.value)}
+                    className="w-full border border-slate-300 rounded-xl px-3 py-2"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Wilayah / Jabatan *</label>
+                    <input
+                      type="text"
+                      required
+                      value={supJabatan}
+                      onChange={(e) => setSupJabatan(e.target.value)}
+                      className="w-full border border-slate-300 rounded-xl px-3 py-2"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">PIN Login *</label>
+                    <input
+                      type="text"
+                      required
+                      value={supPin}
+                      onChange={(e) => setSupPin(e.target.value)}
+                      className="w-full border border-slate-300 rounded-xl px-3 py-2 font-mono"
+                    />
+                  </div>
+                </div>
+                <div className="pt-2 flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setModalType(null)}
+                    className="px-4 py-2 rounded-xl border border-slate-200 font-bold text-slate-600"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="px-4 py-2 rounded-xl bg-[#1868DB] text-white font-bold"
+                  >
+                    {submitting ? 'Menyimpan...' : 'Simpan Pengawas'}
+                  </button>
+                </div>
+              </form>
+            )}
 
-              {loginTab === 'student' && (
-                <form onSubmit={handleStudentLogin} className="space-y-3.5 text-xs">
+            {modalType === 'school' && (
+              <form onSubmit={handleSaveSchoolKs} className="p-5 space-y-3 text-xs">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">NPSN (ID Login KS) *</label>
+                    <input
+                      type="text"
+                      required
+                      value={npsn}
+                      onChange={(e) => setNpsn(e.target.value)}
+                      className="w-full border border-slate-300 rounded-xl px-3 py-2 font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Jenjang *</label>
+                    <select
+                      value={jenjang}
+                      onChange={(e) => setJenjang(e.target.value)}
+                      className="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white"
+                    >
+                      <option value="SD">SD / MI</option>
+                      <option value="SMP">SMP / MTs</option>
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Nama Satuan Pendidikan *</label>
+                  <input
+                    type="text"
+                    required
+                    value={namaSekolah}
+                    onChange={(e) => setNamaSekolah(e.target.value)}
+                    className="w-full border border-slate-300 rounded-xl px-3 py-2"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Kecamatan</label>
+                  <input
+                    type="text"
+                    value={kecamatan}
+                    onChange={(e) => setKecamatan(e.target.value)}
+                    className="w-full border border-slate-300 rounded-xl px-3 py-2"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Nama Kepala Sekolah *</label>
+                  <input
+                    type="text"
+                    required
+                    value={namaKs}
+                    onChange={(e) => setNamaKs(e.target.value)}
+                    className="w-full border border-slate-300 rounded-xl px-3 py-2"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">NIP KS</label>
+                    <input
+                      type="text"
+                      value={nipKs}
+                      onChange={(e) => setNipKs(e.target.value)}
+                      className="w-full border border-slate-300 rounded-xl px-3 py-2"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">PIN Login KS *</label>
+                    <input
+                      type="text"
+                      required
+                      value={pinKs}
+                      onChange={(e) => setPinKs(e.target.value)}
+                      className="w-full border border-slate-300 rounded-xl px-3 py-2 font-mono"
+                    />
+                  </div>
+                </div>
+                <div className="pt-2 flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setModalType(null)}
+                    className="px-4 py-2 rounded-xl border border-slate-200 font-bold text-slate-600"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="px-4 py-2 rounded-xl bg-[#1868DB] text-white font-bold"
+                  >
+                    {submitting ? 'Menyimpan...' : 'Simpan Sekolah & KS'}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {modalType === 'teacher' && (
+              <form onSubmit={handleSaveTeacher} className="p-5 space-y-3 text-xs">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">NUPTK Guru *</label>
+                  <input
+                    type="text"
+                    required
+                    value={nuptk}
+                    onChange={(e) => setNuptk(e.target.value)}
+                    className="w-full border border-slate-300 rounded-xl px-3 py-2 font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Nama Lengkap Guru *</label>
+                  <input
+                    type="text"
+                    required
+                    value={namaGuru}
+                    onChange={(e) => setNamaGuru(e.target.value)}
+                    className="w-full border border-slate-300 rounded-xl px-3 py-2"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Kelas Binaan *</label>
+                    <input
+                      type="text"
+                      required
+                      value={kelasBinaan}
+                      onChange={(e) => setKelasBinaan(e.target.value)}
+                      placeholder="6A"
+                      className="w-full border border-slate-300 rounded-xl px-3 py-2"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">PIN Login *</label>
+                    <input
+                      type="text"
+                      required
+                      value={pinGuru}
+                      onChange={(e) => setPinGuru(e.target.value)}
+                      className="w-full border border-slate-300 rounded-xl px-3 py-2 font-mono"
+                    />
+                  </div>
+                </div>
+                <div className="pt-2 flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setModalType(null)}
+                    className="px-4 py-2 rounded-xl border border-slate-200 font-bold text-slate-600"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="px-4 py-2 rounded-xl bg-[#1868DB] text-white font-bold"
+                  >
+                    {submitting ? 'Menyimpan...' : 'Simpan Guru'}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {modalType === 'student' && (
+              <form onSubmit={handleSaveStudent} className="p-5 space-y-3 text-xs">
+                <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block font-bold text-slate-700 mb-1">NISN Murid *</label>
                     <input
                       type="text"
                       required
-                      value={nisnInput}
-                      onChange={(e) => setNisnInput(e.target.value)}
-                      placeholder="Masukkan 10 digit NISN"
-                      className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 font-mono text-sm"
+                      value={nisn}
+                      onChange={(e) => setNisn(e.target.value)}
+                      className="w-full border border-slate-300 rounded-xl px-3 py-2 font-mono"
                     />
                   </div>
                   <div>
-                    <label className="block font-bold text-slate-700 mb-1">
-                      Password (Default NISN) *
-                    </label>
-                    <input
-                      type="password"
-                      required
-                      value={studentPassInput}
-                      onChange={(e) => setStudentPassInput(e.target.value)}
-                      placeholder="Ketik NISN Anda"
-                      className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 font-mono text-sm"
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={loading}
-                    className="w-full py-3 rounded-xl bg-[#1868DB] hover:bg-blue-700 text-white font-bold text-sm"
-                  >
-                    {loading ? 'Memeriksa...' : 'Masuk Portal Murid'}
-                  </button>
-                </form>
-              )}
-
-              {loginTab === 'parent' && (
-                <form onSubmit={handleParentLogin} className="space-y-3.5 text-xs">
-                  <div>
-                    <label className="block font-bold text-slate-700 mb-1">Kode Akses Wali *</label>
+                    <label className="block font-bold text-slate-700 mb-1">Kelas *</label>
                     <input
                       type="text"
                       required
-                      value={parentCodeInput}
-                      onChange={(e) => setParentCodeInput(e.target.value)}
-                      placeholder="Contoh: WALI4561"
-                      className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 font-mono uppercase text-sm"
+                      value={kelasSiswa}
+                      onChange={(e) => setKelasSiswa(e.target.value)}
+                      className="w-full border border-slate-300 rounded-xl px-3 py-2"
                     />
                   </div>
-                  <button
-                    type="submit"
-                    disabled={loading}
-                    className="w-full py-3 rounded-xl bg-[#1868DB] hover:bg-blue-700 text-white font-bold text-sm"
-                  >
-                    {loading ? 'Memeriksa...' : 'Masuk Portal Orang Tua'}
-                  </button>
-                </form>
-              )}
-
-              {loginTab === 'staff' && (
-                <form onSubmit={handleStaffLogin} className="space-y-3.5 text-xs">
-                  <div>
-                    <label className="block font-bold text-slate-700 mb-1">
-                      ID Login (NIP / NPSN / NUPTK) *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={staffLoginId}
-                      onChange={(e) => setStaffLoginId(e.target.value)}
-                      placeholder="NIP, NPSN, atau NUPTK"
-                      className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 font-mono text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-bold text-slate-700 mb-1">PIN Keamanan *</label>
-                    <input
-                      type="password"
-                      required
-                      value={staffPin}
-                      onChange={(e) => setStaffPin(e.target.value)}
-                      placeholder="••••••"
-                      className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 font-mono text-sm"
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={loading}
-                    className="w-full py-3 rounded-xl bg-[#1868DB] hover:bg-blue-700 text-white font-bold text-sm"
-                  >
-                    {loading ? 'Memverifikasi...' : 'Masuk Ruang Pendidik'}
-                  </button>
-                </form>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL UBAH PASSWORD MURID */}
-      {showPassModal && studentData && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-2xs flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-sm rounded-2xl border border-slate-200 shadow-xl overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-100 bg-slate-50 flex items-center justify-between">
-              <h3 className="font-extrabold text-sm text-slate-900">Ubah Password Murid</h3>
-              <button
-                type="button"
-                onClick={() => setShowPassModal(false)}
-                className="text-slate-400 hover:text-slate-700 text-xs font-bold"
-              >
-                Tutup
-              </button>
-            </div>
-            <form onSubmit={handleChangeStudentPassword} className="p-5 space-y-3 text-xs">
-              {passFeedback && (
-                <div
-                  className={`p-3 rounded-xl font-medium ${
-                    passFeedback.type === 'ok'
-                      ? 'bg-emerald-50 text-emerald-800'
-                      : 'bg-rose-50 text-rose-800'
-                  }`}
-                >
-                  {passFeedback.text}
                 </div>
-              )}
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Password Lama (Default NISN) *</label>
-                <input
-                  type="password"
-                  required
-                  value={oldPass}
-                  onChange={(e) => setOldPass(e.target.value)}
-                  className="w-full border border-slate-300 rounded-xl px-3 py-2 font-mono"
-                />
-              </div>
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Password Baru (Min. 4 karakter) *</label>
-                <input
-                  type="password"
-                  required
-                  value={newPass}
-                  onChange={(e) => setNewPass(e.target.value)}
-                  className="w-full border border-slate-300 rounded-xl px-3 py-2 font-mono"
-                />
-              </div>
-              <div className="pt-2 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowPassModal(false)}
-                  className="px-4 py-2 rounded-xl border border-slate-200 font-bold text-slate-600"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-xl bg-[#1868DB] text-white font-bold"
-                >
-                  Simpan Password
-                </button>
-              </div>
-            </form>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Nama Lengkap Murid *</label>
+                  <input
+                    type="text"
+                    required
+                    value={namaSiswa}
+                    onChange={(e) => setNamaSiswa(e.target.value)}
+                    className="w-full border border-slate-300 rounded-xl px-3 py-2"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Nama Orang Tua / Wali *</label>
+                  <input
+                    type="text"
+                    required
+                    value={namaOrtu}
+                    onChange={(e) => setNamaOrtu(e.target.value)}
+                    className="w-full border border-slate-300 rounded-xl px-3 py-2"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">No. WA Wali</label>
+                    <input
+                      type="text"
+                      value={noHpOrtu}
+                      onChange={(e) => setNoHpOrtu(e.target.value)}
+                      className="w-full border border-slate-300 rounded-xl px-3 py-2"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Kode Akses Wali</label>
+                    <input
+                      type="text"
+                      value={kodeWali}
+                      onChange={(e) => setKodeWali(e.target.value)}
+                      placeholder="Otomatis"
+                      className="w-full border border-slate-300 rounded-xl px-3 py-2 uppercase font-mono"
+                    />
+                  </div>
+                </div>
+                <div className="pt-2 flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setModalType(null)}
+                    className="px-4 py-2 rounded-xl border border-slate-200 font-bold text-slate-600"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="px-4 py-2 rounded-xl bg-emerald-600 text-white font-bold"
+                  >
+                    {submitting ? 'Menyimpan...' : 'Simpan Peserta'}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {modalType === 'csv_import' && (
+              <form onSubmit={handleBulkCsvSubmit} className="p-5 space-y-3 text-xs">
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+                  <p className="font-bold text-slate-800">1. Unduh Template Standar Terlebih Dahulu:</p>
+                  <button
+                    type="button"
+                    onClick={handleDownloadCsvTemplate}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-300 font-bold text-blue-700 hover:bg-blue-50"
+                  >
+                    <Download className="w-3.5 h-3.5" /> Download Template_Peserta_TKA.csv
+                  </button>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    2. Pilih File .CSV atau Tempel Data:
+                  </label>
+                  <input
+                    type="file"
+                    accept=".csv,.txt"
+                    onChange={handleFileUploadCsv}
+                    className="block w-full text-xs text-slate-600 mb-2"
+                  />
+                  <textarea
+                    rows={5}
+                    required
+                    value={csvText}
+                    onChange={(e) => setCsvText(e.target.value)}
+                    placeholder="nisn,nama_siswa,kelas,nama_orang_tua,no_hp_ortu,kode_wali"
+                    className="w-full border border-slate-300 rounded-xl p-2.5 font-mono text-[11px]"
+                  />
+                </div>
+
+                <div className="pt-2 flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setModalType(null)}
+                    className="px-4 py-2 rounded-xl border border-slate-200 font-bold text-slate-600"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="px-4 py-2 rounded-xl bg-[#1868DB] text-white font-bold"
+                  >
+                    {submitting ? 'Mengimpor...' : 'Unggah & Simpan Data'}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {modalType === 'cycle' && (
+              <form onSubmit={handleCreateCycle} className="p-5 space-y-3 text-xs">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Nama Periode Siklus *</label>
+                  <input
+                    type="text"
+                    required
+                    value={cycleName}
+                    onChange={(e) => setCycleName(e.target.value)}
+                    className="w-full border border-slate-300 rounded-xl px-3 py-2"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Tanggal Mulai *</label>
+                    <input
+                      type="date"
+                      required
+                      value={cycleStart}
+                      onChange={(e) => setCycleStart(e.target.value)}
+                      className="w-full border border-slate-300 rounded-xl px-3 py-2"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Tanggal Selesai *</label>
+                    <input
+                      type="date"
+                      required
+                      value={cycleEnd}
+                      onChange={(e) => setCycleEnd(e.target.value)}
+                      className="w-full border border-slate-300 rounded-xl px-3 py-2"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Catatan Arahan Pengawas</label>
+                  <input
+                    type="text"
+                    value={cycleNotes}
+                    onChange={(e) => setCycleNotes(e.target.value)}
+                    placeholder="Contoh: Pemetaan awal semester genap"
+                    className="w-full border border-slate-300 rounded-xl px-3 py-2"
+                  />
+                </div>
+                <div className="pt-2 flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setModalType(null)}
+                    className="px-4 py-2 rounded-xl border border-slate-200 font-bold text-slate-600"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="px-4 py-2 rounded-xl bg-[#1868DB] text-white font-bold"
+                  >
+                    {submitting ? 'Menyimpan...' : 'Aktifkan Siklus'}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {modalType === 'schedule' && (
+              <form onSubmit={handleCreateSchedule} className="p-5 space-y-3 text-xs">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Nama Sesi Jadwal *</label>
+                  <input
+                    type="text"
+                    required
+                    value={sessionLabel}
+                    onChange={(e) => setSessionLabel(e.target.value)}
+                    className="w-full border border-slate-300 rounded-xl px-3 py-2"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Tanggal Uji (Dalam Siklus Pengawas) *
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={examDate}
+                    min={activeCycle?.start_date}
+                    max={activeCycle?.end_date}
+                    onChange={(e) => setExamDate(e.target.value)}
+                    className="w-full border border-slate-300 rounded-xl px-3 py-2"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Jam Mulai *</label>
+                    <input
+                      type="time"
+                      required
+                      value={startTime}
+                      onChange={(e) => setStartTime(e.target.value)}
+                      className="w-full border border-slate-300 rounded-xl px-3 py-2"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Jam Selesai *</label>
+                    <input
+                      type="time"
+                      required
+                      value={endTime}
+                      onChange={(e) => setEndTime(e.target.value)}
+                      className="w-full border border-slate-300 rounded-xl px-3 py-2"
+                    />
+                  </div>
+                </div>
+                <div className="pt-2 flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setModalType(null)}
+                    className="px-4 py-2 rounded-xl border border-slate-200 font-bold text-slate-600"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="px-4 py-2 rounded-xl bg-[#1868DB] text-white font-bold"
+                  >
+                    {submitting ? 'Menyimpan...' : 'Simpan Jadwal'}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {modalType === 'token' && (
+              <form onSubmit={handleGenerateToken} className="p-5 space-y-3 text-xs">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Jadwal Uji Sekolah *</label>
+                  <select
+                    value={selectedScheduleId}
+                    onChange={(e) => setSelectedScheduleId(e.target.value)}
+                    className="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white"
+                  >
+                    {schedulesList.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.session_label} ({s.exam_date})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Label Sesi Token *</label>
+                  <input
+                    type="text"
+                    required
+                    value={tokenLabel}
+                    onChange={(e) => setTokenLabel(e.target.value)}
+                    placeholder="Contoh: Token Sesi 1 / Susulan"
+                    className="w-full border border-slate-300 rounded-xl px-3 py-2"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Mata Uji *</label>
+                    <select
+                      value={tokenMapelScope}
+                      onChange={(e) => setTokenMapelScope(e.target.value)}
+                      className="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white"
+                    >
+                      <option value="Semua">Semua Mata Uji</option>
+                      <option value="Bahasa Indonesia">Bahasa Indonesia</option>
+                      <option value="Matematika">Matematika</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Masa Aktif (Menit) *</label>
+                    <input
+                      type="number"
+                      min={30}
+                      max={240}
+                      required
+                      value={tokenDuration}
+                      onChange={(e) => setTokenDuration(Number(e.target.value))}
+                      className="w-full border border-slate-300 rounded-xl px-3 py-2"
+                    />
+                  </div>
+                </div>
+                <div className="pt-2 flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setModalType(null)}
+                    className="px-4 py-2 rounded-xl border border-slate-200 font-bold text-slate-600"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="px-4 py-2 rounded-xl bg-[#1868DB] text-white font-bold"
+                  >
+                    {submitting ? 'Membuat Token...' : 'Terbitkan Token'}
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
         </div>
       )}
     </div>
   );
-}
-
-export default App;
+};
