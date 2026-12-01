@@ -9,7 +9,8 @@ import {
   Send,
   Flame,
   Clock,
-  Brain
+  Brain,
+  Languages
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { buildCognitiveAnalysis } from '../lib/cognitiveAnalysis';
@@ -64,7 +65,7 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
   const checkins: any[] = parentSession?.checkins || [];
   const sessions: any[] = parentSession?.sessions || [];
 
-  const [detailMapel, setDetailMapel] = useState<'Bahasa Indonesia' | 'Matematika'>('Bahasa Indonesia');
+  const [detailMapel, setDetailMapel] = useState<'Bahasa Indonesia' | 'Matematika' | 'Bahasa Inggris'>('Bahasa Indonesia');
   const [selectedActivity, setSelectedActivity] = useState<string>('');
   const [customActivity, setCustomActivity] = useState<string>('');
   const [parentNote, setParentNote] = useState<string>('');
@@ -74,6 +75,7 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
 
   const bindoMeta = LEVEL_FRIENDLY[student?.active_level_bindo] || LEVEL_FRIENDLY.level_0;
   const mtkMeta = LEVEL_FRIENDLY[student?.active_level_mtk] || LEVEL_FRIENDLY.level_0;
+  const bingMeta = LEVEL_FRIENDLY[student?.active_level_bing] || LEVEL_FRIENDLY.level_0;
 
   // Ambil daftar panduan aksi rumah dari milestone terbaru (atau gunakan panduan bawaan)
   const latestMilestone = milestones[0] || null;
@@ -97,6 +99,8 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
   const activeLevelForMapel =
     detailMapel === 'Bahasa Indonesia'
       ? student?.active_level_bindo || 'level_0'
+      : detailMapel === 'Bahasa Inggris'
+      ? student?.active_level_bing || 'level_0'
       : student?.active_level_mtk || 'level_0';
   const parentAuditList: any[] = Array.isArray(latestSessionForMapel?.answers_detail)
     ? latestSessionForMapel.answers_detail
@@ -224,7 +228,7 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
       </div>
 
       {/* PETA KESIAPAN ANAK (BAHASA NON-TEKNIS UNTUK ORANG TUA) */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className={`rounded-2xl p-4 border space-y-2 ${bindoMeta.color}`}>
           <div className="flex items-center gap-2 font-bold text-xs uppercase tracking-wider">
             <BookOpen className="w-4 h-4" />
@@ -241,6 +245,15 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
           </div>
           <h3 className="font-extrabold text-base">{mtkMeta.label}</h3>
           <p className="text-xs leading-relaxed opacity-90">{mtkMeta.summary}</p>
+        </div>
+
+        <div className={`rounded-2xl p-4 border space-y-2 ${bingMeta.color}`}>
+          <div className="flex items-center gap-2 font-bold text-xs uppercase tracking-wider">
+            <Languages className="w-4 h-4" />
+            <span>Literasi • Bahasa Inggris</span>
+          </div>
+          <h3 className="font-extrabold text-base">{bingMeta.label}</h3>
+          <p className="text-xs leading-relaxed opacity-90">{bingMeta.summary}</p>
         </div>
       </div>
 
@@ -261,7 +274,7 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
             </div>
           </div>
 
-          <div className="flex bg-slate-100 p-1 rounded-xl text-xs font-bold">
+          <div className="flex flex-wrap bg-slate-100 p-1 rounded-xl text-xs font-bold gap-0.5">
             <button
               type="button"
               onClick={() => setDetailMapel('Bahasa Indonesia')}
@@ -283,6 +296,17 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
               }`}
             >
               Matematika
+            </button>
+            <button
+              type="button"
+              onClick={() => setDetailMapel('Bahasa Inggris')}
+              className={`px-3 py-1.5 rounded-lg transition ${
+                detailMapel === 'Bahasa Inggris'
+                  ? 'bg-white text-[#1868DB] shadow-2xs'
+                  : 'text-slate-600'
+              }`}
+            >
+              Bahasa Inggris
             </button>
           </div>
         </div>

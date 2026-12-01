@@ -63,6 +63,16 @@ function getJakartaNowParts(): { dateStr: string; timeStr: string } {
   return { dateStr, timeStr };
 }
 
+const STANDARD_MAPELS = ['Bahasa Indonesia', 'Matematika', 'Bahasa Inggris'] as const;
+
+function getScheduleMapels(schedule?: any): string[] {
+  const raw = Array.isArray(schedule?.mapel_list) ? schedule.mapel_list : [];
+  const valid = raw.filter((m: any) =>
+    (STANDARD_MAPELS as readonly string[]).includes(String(m))
+  );
+  return valid.length > 0 ? valid : ['Bahasa Indonesia', 'Matematika'];
+}
+
 function clampDateToRange(target: string, minDate?: string, maxDate?: string): string {
   if (!minDate || !maxDate) return target;
   if (target < minDate) return minDate;
@@ -113,7 +123,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       // ignore storage errors
     }
   };
-  const [groupMapel, setGroupMapel] = useState<'bindo' | 'mtk'>('bindo');
+  const [groupMapel, setGroupMapel] = useState<'bindo' | 'mtk' | 'bing'>('bindo');
+  const [schoolFilterJenjang, setSchoolFilterJenjang] = useState<'ALL' | 'SD' | 'SMP' | 'SMA/SMK'>('ALL');
 
   const [supervisorsList, setSupervisorsList] = useState<any[]>([]);
   const [schoolsList, setSchoolsList] = useState<any[]>([]);
@@ -186,10 +197,15 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [examDate, setExamDate] = useState('');
   const [startTime, setStartTime] = useState('07:30');
   const [endTime, setEndTime] = useState('12:00');
+  const [scheduleMapels, setScheduleMapels] = useState<string[]>([
+    'Bahasa Indonesia',
+    'Matematika',
+    'Bahasa Inggris',
+  ]);
 
   const [selectedScheduleId, setSelectedScheduleId] = useState('');
   const [tokenLabel, setTokenLabel] = useState('Token Sesi Utama');
-  const [tokenMapelScope, setTokenMapelScope] = useState('Semua');
+  const [tokenMapelScope, setTokenMapelScope] = useState('Bahasa Indonesia');
   const [tokenDuration, setTokenDuration] = useState(90);
 
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
@@ -809,6 +825,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     setSessionLabel('Sesi Utama Pemetaan TKA');
     setStartTime('07:30');
     setEndTime('12:00');
+    setScheduleMapels(['Bahasa Indonesia', 'Matematika', 'Bahasa Inggris']);
     setModalType('schedule');
   };
 
@@ -836,15 +853,23 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       });
       return;
     }
+    if (scheduleMapels.length === 0) {
+      setFeedback({
+        type: 'err',
+        text: 'Pilih minimal 1 mata pelajaran yang diujikan pada jadwal ini.',
+      });
+      return;
+    }
     setSubmitting(true);
     try {
-      const { data, error } = await supabase.rpc('ks_create_exam_schedule', {
+      const { data, error } = await supabase.rpc('ks_create_exam_schedule_v2', {
         p_ks_id: staff.id,
         p_cycle_id: activeCycle.id,
         p_session_label: sessionLabel,
         p_exam_date: examDate,
         p_start_time: startTime,
         p_end_time: endTime,
+        p_mapel_list: scheduleMapels,
       });
       if (error) throw error;
       setFeedback({ type: data.success ? 'ok' : 'err', text: data.message });
@@ -894,7 +919,10 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       });
       return;
     }
-    setSelectedScheduleId(releasableSchedules[0].id);
+    const firstSchedule = releasableSchedules[0];
+    const allowedMapels = getScheduleMapels(firstSchedule);
+    setSelectedScheduleId(firstSchedule.id);
+    setTokenMapelScope(allowedMapels[0] || 'Bahasa Indonesia');
     setModalType('token');
   };
 
@@ -906,6 +934,14 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       setFeedback({
         type: 'err',
         text: `Token hanya bisa dirilis sesuai tanggal dan jam jadwal Kepala Sekolah (${todayJakarta} WIB).`,
+      });
+      return;
+    }
+    const allowedMapels = getScheduleMapels(chosenSchedule);
+    if (!allowedMapels.includes(tokenMapelScope)) {
+      setFeedback({
+        type: 'err',
+        text: `Mata uji ${tokenMapelScope} tidak termasuk jadwal Kepala Sekolah untuk sesi ini (${allowedMapels.join(', ')}).`,
       });
       return;
     }
@@ -1090,7 +1126,12 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     return matchStatus && matchQuery;
   });
 
-  const levelKey = groupMapel === 'bindo' ? 'active_level_bindo' : 'active_level_mtk';
+  const levelKey =
+    groupMapel === 'bindo'
+      ? 'active_level_bindo'
+      : groupMapel === 'bing'
+      ? 'active_level_bing'
+      : 'active_level_mtk';
   const kelompokFokus = studentsList.filter((s) =>
     ['intervensi', 'level_0'].includes(s[levelKey] || 'level_0')
   );
@@ -1630,64 +1671,93 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
           )}
 
           {role === 'supervisor' && (
-            <div className="overflow-x-auto border border-slate-200 rounded-xl">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
-                    <th className="p-3 font-bold">NPSN (Login KS)</th>
-                    <th className="p-3 font-bold">Satuan Pendidikan</th>
-                    <th className="p-3 font-bold">Kepala Sekolah</th>
-                    <th className="p-3 font-bold text-right">Aksi</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {schoolsList.length === 0 ? (
-                    <tr>
-                      <td colSpan={4} className="p-6 text-center text-slate-400">
-                        Belum ada sekolah binaan. Klik "Daftarkan Sekolah & KS".
-                      </td>
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-bold text-slate-600">
+                  Filter Jenjang Sekolah Binaan:
+                </span>
+                <div className="flex flex-wrap gap-1.5 text-[11px] font-bold">
+                  {(['ALL', 'SD', 'SMP', 'SMA/SMK'] as const).map((jn) => (
+                    <button
+                      key={jn}
+                      type="button"
+                      onClick={() => setSchoolFilterJenjang(jn)}
+                      className={`px-3 py-1 rounded-full transition ${
+                        schoolFilterJenjang === jn
+                          ? 'bg-[#1868DB] text-white'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      {jn === 'ALL' ? 'Semua Jenjang' : jn}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="overflow-x-auto border border-slate-200 rounded-xl">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
+                      <th className="p-3 font-bold">NPSN (Login KS)</th>
+                      <th className="p-3 font-bold">Satuan Pendidikan</th>
+                      <th className="p-3 font-bold">Kepala Sekolah</th>
+                      <th className="p-3 font-bold text-right">Aksi</th>
                     </tr>
-                  ) : (
-                    schoolsList.map((sc) => (
-                      <tr key={sc.id} className="hover:bg-slate-50">
-                        <td className="p-3 font-mono font-bold text-blue-700">{sc.npsn}</td>
-                        <td className="p-3">
-                          <p className="font-bold text-slate-800">{sc.nama_sekolah}</p>
-                          <p className="text-[11px] text-slate-500">
-                            {sc.jenjang} • Kec. {sc.kecamatan || '-'}
-                          </p>
-                        </td>
-                        <td className="p-3">
-                          <p className="font-semibold text-slate-800">{sc.nama_kepsek || '-'}</p>
-                          {sc.nip_kepsek && (
-                            <p className="text-[11px] font-mono text-slate-500">NIP: {sc.nip_kepsek}</p>
-                          )}
-                        </td>
-                        <td className="p-3 text-right">
-                          <div className="inline-flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => openSchoolModal(sc)}
-                              className="p-1.5 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100"
-                              title="Edit Sekolah & Kepala Sekolah"
-                            >
-                              <Pencil className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteSchoolKs(sc)}
-                              className="p-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100"
-                              title="Hapus Sekolah & Kepala Sekolah"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {schoolsList.filter((sc) =>
+                      schoolFilterJenjang === 'ALL' ? true : (sc.jenjang || 'SD') === schoolFilterJenjang
+                    ).length === 0 ? (
+                      <tr>
+                        <td colSpan={4} className="p-6 text-center text-slate-400">
+                          Belum ada sekolah binaan pada filter ini. Klik "Daftarkan Sekolah & KS".
                         </td>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+                    ) : (
+                      schoolsList
+                        .filter((sc) =>
+                          schoolFilterJenjang === 'ALL' ? true : (sc.jenjang || 'SD') === schoolFilterJenjang
+                        )
+                        .map((sc) => (
+                          <tr key={sc.id} className="hover:bg-slate-50">
+                            <td className="p-3 font-mono font-bold text-blue-700">{sc.npsn}</td>
+                            <td className="p-3">
+                              <p className="font-bold text-slate-800">{sc.nama_sekolah}</p>
+                              <p className="text-[11px] text-slate-500">
+                                {sc.jenjang} • Kec. {sc.kecamatan || '-'}
+                              </p>
+                            </td>
+                            <td className="p-3">
+                              <p className="font-semibold text-slate-800">{sc.nama_kepsek || '-'}</p>
+                              {sc.nip_kepsek && (
+                                <p className="text-[11px] font-mono text-slate-500">NIP: {sc.nip_kepsek}</p>
+                              )}
+                            </td>
+                            <td className="p-3 text-right">
+                              <div className="inline-flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => openSchoolModal(sc)}
+                                  className="p-1.5 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100"
+                                  title="Edit Sekolah & Kepala Sekolah"
+                                >
+                                  <Pencil className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteSchoolKs(sc)}
+                                  className="p-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100"
+                                  title="Hapus Sekolah & Kepala Sekolah"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
 
@@ -1753,15 +1823,16 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                   <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
                     <th className="p-3 font-bold">Murid & NISN</th>
                     <th className="p-3 font-bold">Orang Tua & Kode Wali</th>
-                    <th className="p-3 font-bold">Level B. Indo</th>
-                    <th className="p-3 font-bold">Level Mat</th>
+                    <th className="p-3 font-bold">B. Indonesia</th>
+                    <th className="p-3 font-bold">Matematika</th>
+                    <th className="p-3 font-bold">B. Inggris</th>
                     <th className="p-3 font-bold text-right">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {studentsList.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="p-6 text-center text-slate-400">
+                      <td colSpan={6} className="p-6 text-center text-slate-400">
                         Belum ada peserta TKA terdaftar. Gunakan "Tambah Murid" atau "Upload CSV".
                       </td>
                     </tr>
@@ -1769,6 +1840,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                     studentsList.map((st) => {
                       const bIndo = LEVEL_BADGE[st.active_level_bindo] || LEVEL_BADGE.level_0;
                       const bMtk = LEVEL_BADGE[st.active_level_mtk] || LEVEL_BADGE.level_0;
+                      const bBing = LEVEL_BADGE[st.active_level_bing] || LEVEL_BADGE.level_0;
                       return (
                         <tr key={st.id} className="hover:bg-slate-50">
                           <td className="p-3">
@@ -1800,6 +1872,11 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                           <td className="p-3">
                             <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${bMtk.cls}`}>
                               {bMtk.label}
+                            </span>
+                          </td>
+                          <td className="p-3">
+                            <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${bBing.cls}`}>
+                              {bBing.label}
                             </span>
                           </td>
                           <td className="p-3 text-right">
@@ -2194,11 +2271,21 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                         key={sc.id}
                         className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2 text-xs"
                       >
-                        <div>
+                        <div className="space-y-1">
                           <p className="font-bold text-slate-900">{sc.session_label}</p>
                           <p className="text-slate-600">
                             Tanggal: <strong>{sc.exam_date}</strong> • Pukul {sc.start_time} – {sc.end_time} WIB
                           </p>
+                          <div className="flex flex-wrap gap-1 pt-0.5">
+                            {getScheduleMapels(sc).map((m) => (
+                              <span
+                                key={m}
+                                className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-800 border border-blue-100 font-bold text-[10px]"
+                              >
+                                {m}
+                              </span>
+                            ))}
+                          </div>
                         </div>
                         <div className="flex items-center gap-2">
                           <span
@@ -2238,15 +2325,15 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
               <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
                 <div>
                   <h3 className="font-bold text-sm text-slate-900">
-                    Token Ujian Resmi Kelas (Kuota {tokensList.length} / 3 per Siklus)
+                    Token Ujian Resmi Kelas ({tokensList.length} Token Aktif pada Siklus Berjalan)
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Token hanya dapat dirilis tepat pada tanggal &amp; jam jadwal Kepala Sekolah ({todayJakarta} WIB), otomatis terhapus saat berada di luar jadwal Kepala Sekolah, hanya berlaku 1 kali per murid per mata uji, dan menghasilkan 30 soal berbeda yang setara.
+                    Token hanya dapat dirilis tepat pada tanggal, jam, dan mata uji dari jadwal Kepala Sekolah ({todayJakarta} WIB), otomatis terhapus saat berada di luar jadwal, membatasi murid maksimal 1 kali tes per mata uji per siklus, dan menghasilkan 30 soal setara berbeda tiap murid.
                   </p>
                 </div>
                 <button
                   type="button"
-                  disabled={releasableSchedules.length === 0 || tokensList.length >= 3}
+                  disabled={releasableSchedules.length === 0}
                   onClick={openTokenModal}
                   className="inline-flex items-center gap-1.5 bg-[#1868DB] hover:bg-blue-700 disabled:bg-slate-300 text-white font-bold text-xs px-4 py-2.5 rounded-xl"
                 >
@@ -2371,7 +2458,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
               </p>
             </div>
 
-            <div className="flex bg-slate-100 p-1 rounded-xl text-xs font-bold">
+            <div className="flex flex-wrap bg-slate-100 p-1 rounded-xl text-xs font-bold gap-0.5">
               <button
                 type="button"
                 onClick={() => setGroupMapel('bindo')}
@@ -2389,6 +2476,15 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                 }`}
               >
                 Matematika
+              </button>
+              <button
+                type="button"
+                onClick={() => setGroupMapel('bing')}
+                className={`px-3.5 py-1.5 rounded-lg transition ${
+                  groupMapel === 'bing' ? 'bg-white text-[#1868DB] shadow-2xs' : 'text-slate-600'
+                }`}
+              >
+                Bahasa Inggris
               </button>
             </div>
           </div>
@@ -3015,6 +3111,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                     >
                       <option value="SD">SD / MI</option>
                       <option value="SMP">SMP / MTs</option>
+                      <option value="SMA/SMK">SMA / SMK / MA</option>
                     </select>
                   </div>
                 </div>
@@ -3406,6 +3503,42 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                     />
                   </div>
                 </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1.5">
+                    Mata Pelajaran yang Diujikan pada Jadwal Ini *
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    {STANDARD_MAPELS.map((mp) => {
+                      const checked = scheduleMapels.includes(mp);
+                      return (
+                        <label
+                          key={mp}
+                          className={`flex items-center gap-2 p-2.5 rounded-xl border cursor-pointer font-semibold transition ${
+                            checked
+                              ? 'border-[#1868DB] bg-blue-50/70 text-[#1868DB]'
+                              : 'border-slate-200 bg-white text-slate-700'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={(e) => {
+                              setScheduleMapels((prev) =>
+                                e.target.checked
+                                  ? Array.from(new Set([...prev, mp]))
+                                  : prev.filter((item) => item !== mp)
+                              );
+                            }}
+                          />
+                          <span>{mp}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    Guru hanya dapat menerbitkan token untuk mata pelajaran yang dicentang Kepala Sekolah di atas.
+                  </p>
+                </div>
                 <div className="pt-2 flex justify-end gap-2">
                   <button
                     type="button"
@@ -3425,12 +3558,17 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
               </form>
             )}
 
-            {modalType === 'token' && (
+            {modalType === 'token' && (() => {
+              const currentTokenSchedule =
+                releasableSchedules.find((s) => s.id === selectedScheduleId) ||
+                releasableSchedules[0];
+              const availableTokenMapels = getScheduleMapels(currentTokenSchedule);
+              return (
               <form onSubmit={handleGenerateToken} className="p-5 space-y-3 text-xs">
                 <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-[11px]">
                   <p className="font-bold">Aturan Rilis &amp; Penghapusan Token Otomatis:</p>
                   <p>
-                    Token hanya dapat diterbitkan sesuai jadwal Kepala Sekolah hari ini ({todayJakarta} WIB) dan akan otomatis terhapus ketika waktu/tanggal melewati jadwal tersebut.
+                    Token hanya dapat diterbitkan sesuai tanggal, jam, dan mata uji yang ditetapkan Kepala Sekolah hari ini ({todayJakarta} WIB) dan akan otomatis terhapus ketika melewati jadwal tersebut.
                   </p>
                 </div>
                 <div>
@@ -3439,7 +3577,15 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                   </label>
                   <select
                     value={selectedScheduleId}
-                    onChange={(e) => setSelectedScheduleId(e.target.value)}
+                    onChange={(e) => {
+                      const nextId = e.target.value;
+                      setSelectedScheduleId(nextId);
+                      const nextSched = releasableSchedules.find((s) => s.id === nextId);
+                      const nextMapels = getScheduleMapels(nextSched);
+                      if (!nextMapels.includes(tokenMapelScope)) {
+                        setTokenMapelScope(nextMapels[0] || 'Bahasa Indonesia');
+                      }
+                    }}
                     className="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white"
                   >
                     {releasableSchedules.map((s) => (
@@ -3462,15 +3608,23 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block font-bold text-slate-700 mb-1">Mata Uji *</label>
+                    <label className="block font-bold text-slate-700 mb-1">
+                      Mata Uji (Sesuai Jadwal KS) *
+                    </label>
                     <select
-                      value={tokenMapelScope}
+                      value={
+                        availableTokenMapels.includes(tokenMapelScope)
+                          ? tokenMapelScope
+                          : availableTokenMapels[0] || 'Bahasa Indonesia'
+                      }
                       onChange={(e) => setTokenMapelScope(e.target.value)}
                       className="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white"
                     >
-                      <option value="Semua">Semua Mata Uji</option>
-                      <option value="Bahasa Indonesia">Bahasa Indonesia</option>
-                      <option value="Matematika">Matematika</option>
+                      {availableTokenMapels.map((mp) => (
+                        <option key={mp} value={mp}>
+                          {mp}
+                        </option>
+                      ))}
                     </select>
                   </div>
                   <div>
@@ -3503,7 +3657,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                   </button>
                 </div>
               </form>
-            )}
+              );
+            })()}
           </div>
         </div>
       )}

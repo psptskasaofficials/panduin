@@ -24,7 +24,8 @@ import {
   ChevronDown,
   User,
   X,
-  Megaphone
+  Megaphone,
+  Languages
 } from 'lucide-react';
 import { supabase } from './lib/supabase';
 import { buildCognitiveAnalysis } from './lib/cognitiveAnalysis';
@@ -167,11 +168,11 @@ export function App() {
       // ignore storage errors
     }
   };
-  const [selectedMapel, setSelectedMapel] = useState<'Bahasa Indonesia' | 'Matematika'>('Bahasa Indonesia');
+  const [selectedMapel, setSelectedMapel] = useState<'Bahasa Indonesia' | 'Matematika' | 'Bahasa Inggris'>('Bahasa Indonesia');
   const [tokenInput, setTokenInput] = useState('');
   const [verifyingToken, setVerifyingToken] = useState(false);
   const [activeOfficialExam, setActiveOfficialExam] = useState<{
-    mapel: 'Bahasa Indonesia' | 'Matematika';
+    mapel: 'Bahasa Indonesia' | 'Matematika' | 'Bahasa Inggris';
     tokenCode: string;
   } | null>(null);
   const [completedPeriodKeys, setCompletedPeriodKeys] = useState<string[]>([]);
@@ -1025,7 +1026,7 @@ export function App() {
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 text-xs">
                 <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-slate-600 flex items-center gap-1.5">
@@ -1059,6 +1060,24 @@ export function App() {
                   </div>
                   <p className="text-[11px] text-slate-500">
                     {(LEVEL_INFO[studentData.student.active_level_mtk] || LEVEL_INFO.level_0).desc}
+                  </p>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-slate-600 flex items-center gap-1.5">
+                      <Languages className="w-3.5 h-3.5 text-[#1868DB]" /> Bahasa Inggris
+                    </span>
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full font-extrabold text-[11px] ${
+                        (LEVEL_INFO[studentData.student.active_level_bing] || LEVEL_INFO.level_0).badge
+                      }`}
+                    >
+                      {(LEVEL_INFO[studentData.student.active_level_bing] || LEVEL_INFO.level_0).label}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500">
+                    {(LEVEL_INFO[studentData.student.active_level_bing] || LEVEL_INFO.level_0).desc}
                   </p>
                 </div>
 
@@ -1208,7 +1227,7 @@ export function App() {
                         <label className="block font-bold text-slate-700 mb-2">
                           1. Pilih Mata Uji TKA *
                         </label>
-                        <div className="grid grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                           <button
                             type="button"
                             onClick={() => setSelectedMapel('Bahasa Indonesia')}
@@ -1233,6 +1252,19 @@ export function App() {
                           >
                             <Calculator className="w-4 h-4 shrink-0" />
                             <span>Matematika</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setSelectedMapel('Bahasa Inggris')}
+                            className={`p-3.5 rounded-xl border text-left transition flex items-center gap-2.5 ${
+                              selectedMapel === 'Bahasa Inggris'
+                                ? 'border-[#1868DB] bg-blue-50/70 text-[#1868DB] font-extrabold'
+                                : 'border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold'
+                            }`}
+                          >
+                            <Languages className="w-4 h-4 shrink-0" />
+                            <span>Bahasa Inggris</span>
                           </button>
                         </div>
                       </div>
@@ -1275,6 +1307,7 @@ export function App() {
                       student={studentData.student}
                       mapel={activeOfficialExam.mapel}
                       tokenCode={activeOfficialExam.tokenCode}
+                      schoolJenjang={studentData.school?.jenjang}
                       onComplete={refreshStudentDashboard}
                       onCancel={() => setActiveOfficialExam(null)}
                     />
@@ -1285,7 +1318,7 @@ export function App() {
 
             {studentMenu === 'drill' && (
               <div className="space-y-3">
-                <MicroDrillPortal student={studentData.student} />
+                <MicroDrillPortal student={studentData.student} schoolJenjang={studentData.school?.jenjang} />
               </div>
             )}
           </div>

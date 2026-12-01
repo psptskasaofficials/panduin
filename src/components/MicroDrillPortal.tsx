@@ -19,6 +19,7 @@ import { buildDrillPackage, type NormalizedQuestion } from '../lib/questionPacka
 
 interface MicroDrillPortalProps {
   student: any;
+  schoolJenjang?: string;
 }
 
 const DrillStimulusBox: React.FC<{ type: string; data: any }> = ({ type, data }) => {
@@ -118,8 +119,8 @@ const DrillStimulusBox: React.FC<{ type: string; data: any }> = ({ type, data })
   return null;
 };
 
-export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({ student }) => {
-  const [mapel, setMapel] = useState<'Bahasa Indonesia' | 'Matematika'>('Bahasa Indonesia');
+export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({ student, schoolJenjang }) => {
+  const [mapel, setMapel] = useState<'Bahasa Indonesia' | 'Matematika' | 'Bahasa Inggris'>('Bahasa Indonesia');
   const [questions, setQuestions] = useState<NormalizedQuestion[]>([]);
   const [targetLevel, setTargetLevel] = useState<string>('level_0');
   const [sessionNonce, setSessionNonce] = useState<number>(1);
@@ -157,6 +158,8 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({ student }) =
     const studentDefaultLevel =
       mapel === 'Bahasa Indonesia'
         ? student.active_level_bindo || 'level_0'
+        : mapel === 'Bahasa Inggris'
+        ? student.active_level_bing || 'level_0'
         : student.active_level_mtk || 'level_0';
 
     try {
@@ -173,6 +176,7 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({ student }) =
         targetLevel: resolvedLevel,
         sessionNonce: activeNonce,
         targetCount: 10,
+        jenjang: schoolJenjang || student?.jenjang,
       });
       setTargetLevel(resolvedLevel);
       setQuestions(packaged);
@@ -253,7 +257,7 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({ student }) =
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="flex bg-slate-100 p-1 rounded-xl text-xs font-bold">
+          <div className="flex flex-wrap bg-slate-100 p-1 rounded-xl text-xs font-bold gap-0.5">
             <button
               type="button"
               onClick={() => setMapel('Bahasa Indonesia')}
@@ -271,6 +275,15 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({ student }) =
               }`}
             >
               Matematika
+            </button>
+            <button
+              type="button"
+              onClick={() => setMapel('Bahasa Inggris')}
+              className={`px-3 py-1.5 rounded-lg ${
+                mapel === 'Bahasa Inggris' ? 'bg-white text-[#1D63DC] shadow-2xs' : 'text-slate-600'
+              }`}
+            >
+              B. Inggris
             </button>
           </div>
 

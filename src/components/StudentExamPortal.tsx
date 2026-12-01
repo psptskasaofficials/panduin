@@ -23,8 +23,9 @@ import { buildOfficialExamPackage, type NormalizedQuestion } from '../lib/questi
 
 interface StudentExamPortalProps {
   student: any;
-  mapel: 'Bahasa Indonesia' | 'Matematika';
+  mapel: 'Bahasa Indonesia' | 'Matematika' | 'Bahasa Inggris';
   tokenCode: string;
+  schoolJenjang?: string;
   onComplete: () => void;
   onCancel: () => void;
 }
@@ -184,6 +185,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
   student,
   mapel,
   tokenCode,
+  schoolJenjang,
   onComplete,
   onCancel,
 }) => {
@@ -227,6 +229,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
           mapel,
           tokenCode,
           targetCount: 30,
+          jenjang: schoolJenjang || student?.jenjang,
         });
         setQuestions(packaged);
         setCurrentIndex(0);
@@ -238,7 +241,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
     };
 
     loadExamQuestions();
-  }, [student?.nisn, mapel, tokenCode]);
+  }, [student?.nisn, mapel, tokenCode, schoolJenjang, student?.jenjang]);
 
   useEffect(() => {
     if (loading || resultSummary || questions.length === 0) return;

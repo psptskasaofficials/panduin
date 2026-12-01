@@ -14,8 +14,10 @@ export interface BankDimensionItem {
   pct: number;
 }
 
+export type StandardMapel = 'Bahasa Indonesia' | 'Matematika' | 'Bahasa Inggris';
+
 export interface BankGapRecommendation {
-  mapel: 'Bahasa Indonesia' | 'Matematika';
+  mapel: StandardMapel;
   level_code: CognitiveLevelKey;
   level_label: string;
   elemen: string;
@@ -26,7 +28,7 @@ export interface BankGapRecommendation {
 
 export interface QuestionBankAnalysis {
   total: number;
-  mapelCounts: { bindo: number; mtk: number };
+  mapelCounts: { bindo: number; mtk: number; bing: number };
   levelCoverage: BankLevelCoverage[];
   elemenCoverage: BankDimensionItem[];
   typeCoverage: BankDimensionItem[];
@@ -36,7 +38,7 @@ export interface QuestionBankAnalysis {
 }
 
 export interface AnalystGeneratedDraft {
-  mapel: 'Bahasa Indonesia' | 'Matematika';
+  mapel: StandardMapel;
   elemen: string;
   sub_elemen: string;
   level_code: CognitiveLevelKey;
@@ -54,9 +56,10 @@ export interface AnalystGeneratedDraft {
 
 const TARGET_PER_LEVEL = 6;
 
-const EXPECTED_ELEMENTS: Record<'Bahasa Indonesia' | 'Matematika', string[]> = {
+const EXPECTED_ELEMENTS: Record<StandardMapel, string[]> = {
   'Bahasa Indonesia': ['Teks Informasi', 'Teks Fiksi'],
   Matematika: ['Bilangan', 'Geometri dan Pengukuran', 'Data dan Ketidakpastian'],
+  'Bahasa Inggris': ['Reading Comprehension', 'Vocabulary & Grammar', 'Functional & Multimodal Text'],
 };
 
 const EXPECTED_TYPES: Array<'pg_tunggal' | 'pgk_mcma' | 'pgk_kategori'> = [
@@ -76,10 +79,20 @@ function normalizeStimulusBucket(rawType?: string): string {
 
 function normalizeElemenBucket(rawElemen: string | undefined, mapel: string): string {
   const val = (rawElemen || '').trim();
-  if (!val) return mapel === 'Matematika' ? 'Bilangan' : 'Teks Informasi';
-  if (val.toLowerCase().includes('sastra')) return 'Teks Fiksi';
-  if (val.toLowerCase().includes('data')) return 'Data dan Ketidakpastian';
-  if (val.toLowerCase().includes('geometri')) return 'Geometri dan Pengukuran';
+  if (!val) {
+    if (mapel === 'Matematika') return 'Bilangan';
+    if (mapel === 'Bahasa Inggris') return 'Reading Comprehension';
+    return 'Teks Informasi';
+  }
+  const lower = val.toLowerCase();
+  if (lower.includes('sastra')) return 'Teks Fiksi';
+  if (lower.includes('data')) return 'Data dan Ketidakpastian';
+  if (lower.includes('geometri')) return 'Geometri dan Pengukuran';
+  if (lower.includes('grammar') || lower.includes('vocab')) return 'Vocabulary & Grammar';
+  if (lower.includes('functional') || lower.includes('notice') || lower.includes('multimodal')) {
+    return 'Functional & Multimodal Text';
+  }
+  if (lower.includes('reading') || mapel === 'Bahasa Inggris') return 'Reading Comprehension';
   return val;
 }
 
@@ -89,16 +102,19 @@ function normalizeElemenBucket(rawElemen: string | undefined, mapel: string): st
  */
 export function analyzeQuestionBank(
   questions: any[],
-  scopeMapel: 'Semua' | 'Bahasa Indonesia' | 'Matematika' = 'Semua'
+  scopeMapel: 'Semua' | StandardMapel = 'Semua'
 ): QuestionBankAnalysis {
   const bindoAll = questions.filter((q) => q.mapel === 'Bahasa Indonesia');
   const mtkAll = questions.filter((q) => q.mapel === 'Matematika');
+  const bingAll = questions.filter((q) => q.mapel === 'Bahasa Inggris');
 
-  const activeMapel: 'Bahasa Indonesia' | 'Matematika' =
+  const activeMapel: StandardMapel =
     scopeMapel === 'Semua'
-      ? bindoAll.length <= mtkAll.length
-        ? 'Bahasa Indonesia'
-        : 'Matematika'
+      ? [
+          { mapel: 'Bahasa Indonesia' as StandardMapel, count: bindoAll.length },
+          { mapel: 'Matematika' as StandardMapel, count: mtkAll.length },
+          { mapel: 'Bahasa Inggris' as StandardMapel, count: bingAll.length },
+        ].sort((a, b) => a.count - b.count)[0].mapel
       : scopeMapel;
 
   const scoped =
@@ -107,7 +123,7 @@ export function analyzeQuestionBank(
       : questions.filter((q) => q.mapel === scopeMapel);
 
   const mapelScoped = questions.filter((q) => q.mapel === activeMapel);
-  const levelTarget = scopeMapel === 'Semua' ? TARGET_PER_LEVEL * 2 : TARGET_PER_LEVEL;
+  const levelTarget = scopeMapel === 'Semua' ? TARGET_PER_LEVEL * 3 : TARGET_PER_LEVEL;
 
   const levelCoverage: BankLevelCoverage[] = COGNITIVE_LEVELS.map((lv) => {
     const count = scoped.filter((q) => normalizeLevelCode(q.level_code) === lv.key).length;
@@ -170,7 +186,7 @@ export function analyzeQuestionBank(
   })).sort((a, b) => a.count - b.count)[0].tp;
 
   const stimCandidates: Array<'text' | 'table' | 'chart'> =
-    activeMapel === 'Bahasa Indonesia' ? ['text', 'table', 'chart'] : ['chart', 'table', 'text'];
+    activeMapel === 'Matematika' ? ['chart', 'table', 'text'] : ['text', 'table', 'chart'];
   const weakestStim = stimCandidates
     .map((st) => ({
       st,
@@ -192,7 +208,7 @@ export function analyzeQuestionBank(
 
   return {
     total: scoped.length,
-    mapelCounts: { bindo: bindoAll.length, mtk: mtkAll.length },
+    mapelCounts: { bindo: bindoAll.length, mtk: mtkAll.length, bing: bingAll.length },
     levelCoverage,
     elemenCoverage,
     typeCoverage,
@@ -216,12 +232,156 @@ export function analyzeQuestionBank(
  */
 export function generateAnalystDraftQuestion(
   questions: any[],
-  preferredMapel: 'Semua' | 'Bahasa Indonesia' | 'Matematika' = 'Semua',
+  preferredMapel: 'Semua' | StandardMapel = 'Semua',
   variantCounter = 0
 ): AnalystGeneratedDraft {
   const analysis = analyzeQuestionBank(questions, preferredMapel);
   const gap = analysis.topGap;
   const v = (variantCounter % 3) + 1;
+
+  if (gap.mapel === 'Bahasa Inggris') {
+    const englishContexts = [
+      {
+        elemen: 'Reading Comprehension',
+        title: 'School Green Library Corner',
+        body: 'Every Wednesday afternoon, students in the English Club gather at the Green Library Corner to exchange storybooks and write short book reviews. To reduce paper waste, each student submits their review on a reusable wooden board placed beside the reading shelf. The best review of the month earns two extra borrowing vouchers.',
+        qPg: 'Why do students write their book reviews on a reusable wooden board?',
+        optPg: [
+          'To help reduce paper waste in the library corner.',
+          'Because the school ran out of storybooks to read.',
+          'To replace Wednesday afternoon English Club meetings.',
+          'Because extra borrowing vouchers are only for teachers.',
+        ],
+        ansPg: 0,
+        qMcma: 'Choose TWO statements that match the passage about the Green Library Corner!',
+        optMcma: [
+          'English Club students meet every Wednesday afternoon to exchange storybooks.',
+          'The best monthly book review receives two extra borrowing vouchers.',
+          'Students must throw away their wooden boards after each meeting.',
+          'Book reviews are only written during weekend holidays.',
+        ],
+        ansMcma: [0, 1],
+        qKat: 'Determine whether each statement below is TRUE (BENAR) or FALSE (SALAH) based on the text!',
+        optKat: [
+          'The Green Library Corner activity takes place every Wednesday afternoon.',
+          'Each student prints ten copies of their book review on new paper.',
+          'Reusable wooden boards are placed beside the reading shelf.',
+        ],
+        ansKat: [true, false, true],
+        hint: 'Focus on the second sentence ("To reduce paper waste...") and the reward mentioned in the final sentence.',
+        exp: 'The passage explicitly states the reusable wooden board is used to reduce paper waste, and the best review receives two extra borrowing vouchers.',
+      },
+      {
+        elemen: 'Functional & Multimodal Text',
+        title: 'Announcement: Science & English Fair',
+        body: 'Attention all students! Our school will hold an Annual Science & English Fair on Saturday, November 14, from 08:30 to 13:00 in the Main Hall. Participants joining the Storytelling Booth must register at the Student Council desk no later than Tuesday afternoon. Visitors are encouraged to bring reusable water bottles.',
+        qPg: 'When is the deadline for Storytelling Booth registration?',
+        optPg: [
+          'No later than Tuesday afternoon.',
+          'Saturday morning at 08:30.',
+          'After 13:00 in the Main Hall.',
+          'Sunday afternoon after the fair.',
+        ],
+        ansPg: 0,
+        qMcma: 'Select TWO accurate details from the Science & English Fair announcement!',
+        optMcma: [
+          'The event runs from 08:30 to 13:00 in the Main Hall on Saturday.',
+          'Visitors are encouraged to bring reusable water bottles.',
+          'Storytelling Booth registration happens inside the Main Hall on Saturday.',
+          'Only science teachers are allowed to attend the fair.',
+        ],
+        ansMcma: [0, 1],
+        qKat: 'Decide whether each statement is TRUE (BENAR) or FALSE (SALAH) according to the announcement!',
+        optKat: [
+          'The fair lasts for four and a half hours in the Main Hall.',
+          'Registration for the Storytelling Booth closes on Saturday morning.',
+          'The Student Council desk handles Storytelling Booth registration.',
+        ],
+        ansKat: [true, false, true],
+        hint: 'Check the registration deadline ("no later than Tuesday afternoon") and calculate the duration between 08:30 and 13:00.',
+        exp: '08:30 to 13:00 is 4.5 hours, and registration closes on Tuesday afternoon at the Student Council desk.',
+      },
+      {
+        elemen: 'Vocabulary & Grammar',
+        title: 'Healthy Morning Routine',
+        body: 'Before walking to school, Rafi always checks his backpack carefully. Yesterday, he forgot his umbrella, so he got caught in a sudden drizzle. Since then, he has kept a compact raincoat inside the side pocket so he stays dry even when the weather changes unexpectedly.',
+        qPg: 'What does the word "compact" most nearly mean in the text?',
+        optPg: [
+          'Small and easy to pack into a pocket.',
+          'Very heavy and difficult to carry.',
+          'Made of glass and easily broken.',
+          'Brightly decorated with large posters.',
+        ],
+        ansPg: 0,
+        qMcma: 'Choose TWO statements that accurately reflect Rafi’s habit and word meaning in the passage!',
+        optMcma: [
+          'Rafi keeps a small raincoat in his backpack pocket after getting caught in the rain.',
+          'The phrase "unexpectedly" refers to weather that changes suddenly without warning.',
+          'Rafi stopped walking to school every day after yesterday.',
+          'The raincoat is too large to fit inside any part of the backpack.',
+        ],
+        ansMcma: [0, 1],
+        qKat: 'Determine whether each statement is TRUE (BENAR) or FALSE (SALAH) based on the passage!',
+        optKat: [
+          'Rafi learned from forgetting his umbrella yesterday.',
+          'Rafi puts the raincoat inside the side pocket of his backpack.',
+          'The weather yesterday stayed sunny all day long.',
+        ],
+        ansKat: [true, true, false],
+        hint: 'Look at where Rafi stores the raincoat ("inside the side pocket") to infer the meaning of "compact".',
+        exp: 'Because the raincoat fits in a backpack side pocket, "compact" means small and easy to pack; yesterday had a sudden drizzle.',
+      },
+    ];
+
+    const chosen =
+      englishContexts.find((c) => c.elemen === gap.elemen) ||
+      englishContexts[(v - 1) % englishContexts.length];
+
+    return {
+      mapel: 'Bahasa Inggris',
+      elemen: chosen.elemen,
+      sub_elemen:
+        gap.level_code === 'mahir'
+          ? 'Critical Evaluation & Inference'
+          : gap.level_code === 'cakap'
+          ? 'Inferential Meaning & Discourse'
+          : 'Literal Comprehension & Context Clues',
+      level_code: gap.level_code,
+      question_type: gap.question_type,
+      competency_indicator:
+        gap.question_type === 'pgk_kategori'
+          ? `Evaluating true/false statements in ${chosen.elemen}`
+          : gap.question_type === 'pgk_mcma'
+          ? `Identifying two accurate key ideas in ${chosen.elemen}`
+          : `Determining explicit meaning and inference in ${chosen.elemen}`,
+      stimulus_type: 'text',
+      stimulus_data: {
+        title: chosen.title,
+        body: chosen.body,
+      },
+      question_text:
+        gap.question_type === 'pgk_kategori'
+          ? chosen.qKat
+          : gap.question_type === 'pgk_mcma'
+          ? chosen.qMcma
+          : chosen.qPg,
+      options_json:
+        gap.question_type === 'pgk_kategori'
+          ? chosen.optKat
+          : gap.question_type === 'pgk_mcma'
+          ? chosen.optMcma
+          : chosen.optPg,
+      correct_answer:
+        gap.question_type === 'pgk_kategori'
+          ? chosen.ansKat
+          : gap.question_type === 'pgk_mcma'
+          ? chosen.ansMcma
+          : chosen.ansPg,
+      hint_text: chosen.hint,
+      explanation_text: chosen.exp,
+      analystNote: gap.reason,
+    };
+  }
 
   if (gap.mapel === 'Matematika') {
     if (gap.level_code === 'mahir') {

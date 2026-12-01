@@ -4,6 +4,7 @@ export interface NormalizedQuestion {
   id: string;
   db_question_id?: string | null;
   mapel: string;
+  jenjang?: string;
   elemen: string;
   sub_elemen: string;
   level_code: CognitiveLevelKey;
@@ -105,11 +106,19 @@ export function normalizeQuestion(raw: any, fallbackIndex: number): NormalizedQu
     ? raw.id
     : null;
 
+  const fallbackElemen =
+    raw.mapel === 'Matematika'
+      ? 'Bilangan'
+      : raw.mapel === 'Bahasa Inggris'
+      ? 'Reading Comprehension'
+      : 'Teks Informasi';
+
   return {
     id: rawId,
     db_question_id: dbUuid,
     mapel: raw.mapel || 'Bahasa Indonesia',
-    elemen: raw.elemen || (raw.mapel === 'Matematika' ? 'Bilangan & Data' : 'Teks Informasi'),
+    jenjang: raw.jenjang || 'SEMUA',
+    elemen: raw.elemen || fallbackElemen,
     sub_elemen: raw.sub_elemen || '',
     level_code: normalizeLevelCode(raw.level_code),
     question_type: raw.question_type || 'pg_tunggal',
@@ -1052,6 +1061,325 @@ const CURATED_BASE_BANK: Omit<NormalizedQuestion, 'id' | 'stimulus_data'>[] = [
     explanation_text:
       '25% × 120 = 30 liter terpakai -> sisa 90 liter. Lalu 1/3 × 90 = 30 liter terpakai -> sisa akhir 60 liter.',
   },
+  // ==================== BAHASA INGGRIS CURATED BANK (ALL 5 LEVELS) ====================
+  {
+    mapel: 'Bahasa Inggris',
+    elemen: 'Vocabulary & Grammar',
+    sub_elemen: 'Basic Daily Vocabulary',
+    level_code: 'intervensi',
+    question_type: 'pg_tunggal',
+    competency_indicator: 'Mengidentifikasi makna kosakata benda kelas dasar',
+    stimulus_type: 'none',
+    question_text: 'You use a ____ to write words in your notebook.',
+    options_json: ['pencil', 'window', 'pillow', 'shoe'],
+    correct_answer: 0,
+    hint_text: 'Pilih alat tulis yang biasa digunakan di atas kertas.',
+    explanation_text: 'A pencil is a writing tool used for notebooks.',
+  },
+  {
+    mapel: 'Bahasa Inggris',
+    elemen: 'Functional & Multimodal Text',
+    sub_elemen: 'Simple Classroom Notice',
+    level_code: 'intervensi',
+    question_type: 'pg_tunggal',
+    competency_indicator: 'Memahami arti instruksi singkat di ruang sekolah',
+    stimulus_type: 'text',
+    stimulus_content: {
+      title: 'Library Sign',
+      body: 'KEEP QUIET PLEASE. STUDENTS ARE READING.',
+    },
+    question_text: 'What should students do when they see this sign in the library?',
+    options_json: [
+      'Speak softly or stay silent.',
+      'Sing loudly with friends.',
+      'Run around the bookshelves.',
+      'Turn off all the lights.',
+    ],
+    correct_answer: 0,
+    hint_text: '"Keep quiet" berarti menjaga ketenangan.',
+    explanation_text: '"Keep quiet" asks visitors to stay silent while others are reading.',
+  },
+  {
+    mapel: 'Bahasa Inggris',
+    elemen: 'Reading Comprehension',
+    sub_elemen: 'Literal Information',
+    level_code: 'intervensi',
+    question_type: 'pgk_kategori',
+    competency_indicator: 'Menentukan benar/salah fakta sederhana dari teks pendek',
+    stimulus_type: 'text',
+    stimulus_content: {
+      title: 'My Pet Cat',
+      body: 'Nadia has a white cat named Snowy. Snowy likes drinking warm milk every morning and sleeping near the sunny window.',
+    },
+    question_text: 'Determine TRUE or FALSE for each statement based on the text!',
+    options_json: [
+      'Snowy is a white cat owned by Nadia.',
+      'Snowy likes drinking cold coffee every morning.',
+      'Snowy enjoys sleeping near the sunny window.',
+    ],
+    correct_answer: [true, false, true],
+    hint_text: 'Cocokkan warna kucing dan minuman kesukaannya pada kalimat kedua.',
+    explanation_text: 'Snowy is white, drinks warm milk (not coffee), and sleeps near the sunny window.',
+  },
+  {
+    mapel: 'Bahasa Inggris',
+    elemen: 'Vocabulary & Grammar',
+    sub_elemen: 'Present Simple & Pronouns',
+    level_code: 'level_0',
+    question_type: 'pg_tunggal',
+    competency_indicator: 'Menggunakan bentuk kata kerja yang tepat untuk kebiasaan sehari-hari',
+    stimulus_type: 'none',
+    question_text: 'Every morning, Dimas and his sister ____ to school together by bicycle.',
+    options_json: ['ride', 'rides', 'riding', 'rode yesterday'],
+    correct_answer: 0,
+    hint_text: 'Subjek jamak ("Dimas and his sister") memakai bentuk kata kerja dasar untuk kebiasaan rutin.',
+    explanation_text: 'Plural subject + present simple routine uses base verb "ride".',
+  },
+  {
+    mapel: 'Bahasa Inggris',
+    elemen: 'Reading Comprehension',
+    sub_elemen: 'Explicit Details',
+    level_code: 'level_0',
+    question_type: 'pg_tunggal',
+    competency_indicator: 'Menemukan informasi tersurat waktu dan kegiatan pada paragraf deskriptif',
+    stimulus_type: 'text',
+    stimulus_content: {
+      title: 'Saturday Gardening Club',
+      body: 'At seven in the morning, twelve students meet behind the canteen to water the vegetable beds. Miss Rina brings small trowels and organic compost for planting spinach.',
+    },
+    question_text: 'Where do the students meet for the Saturday Gardening Club?',
+    options_json: [
+      'Behind the canteen.',
+      'Inside the computer lab.',
+      'At Miss Rina’s house.',
+      'In front of the main gate.',
+    ],
+    correct_answer: 0,
+    hint_text: 'Cari keterangan tempat pada kalimat pertama teks.',
+    explanation_text: 'The text states the students meet "behind the canteen".',
+  },
+  {
+    mapel: 'Bahasa Inggris',
+    elemen: 'Reading Comprehension',
+    sub_elemen: 'Explicit Details',
+    level_code: 'level_0',
+    question_type: 'pgk_mcma',
+    competency_indicator: 'Memilih dua informasi faktual dari teks yang sama',
+    stimulus_type: 'text',
+    stimulus_content: {
+      title: 'Saturday Gardening Club',
+      body: 'At seven in the morning, twelve students meet behind the canteen to water the vegetable beds. Miss Rina brings small trowels and organic compost for planting spinach.',
+    },
+    question_text: 'Choose TWO true details from the Saturday Gardening Club passage!',
+    options_json: [
+      'Twelve students gather at 07:00 in the morning.',
+      'Miss Rina brings small trowels and organic compost.',
+      'The students plant apple trees on the school roof.',
+      'The club meets late at night.',
+    ],
+    correct_answer: [0, 1],
+    hint_text: 'Perhatikan jumlah siswa, waktu pertemuan, dan barang yang dibawa Miss Rina.',
+    explanation_text: 'Twelve students meet at 7 a.m. and Miss Rina brings trowels and organic compost for spinach.',
+  },
+  {
+    mapel: 'Bahasa Inggris',
+    elemen: 'Functional & Multimodal Text',
+    sub_elemen: 'Schedule & Table Interpretation',
+    level_code: 'level_1_2',
+    question_type: 'pg_tunggal',
+    competency_indicator: 'Menafsirkan informasi jadwal ekstrakurikuler dari tabel',
+    stimulus_type: 'table',
+    stimulus_content: {
+      title: 'School Club Weekly Schedule',
+      headers: ['Club Name', 'Day', 'Time', 'Room'],
+      rows: [
+        ['English Debate', 'Tuesday', '15:00 - 16:30', 'Room 204'],
+        ['Robotics Lab', 'Thursday', '15:30 - 17:00', 'STEM Studio'],
+        ['Choir Practice', 'Friday', '14:00 - 15:30', 'Music Hall'],
+      ],
+    },
+    question_text: 'Which club finishes earliest in the afternoon according to the table?',
+    options_json: ['Choir Practice', 'English Debate', 'Robotics Lab', 'All finish at 17:00'],
+    correct_answer: 0,
+    hint_text: 'Bandingkan jam selesai masing-masing klub pada kolom Time.',
+    explanation_text: 'Choir Practice finishes at 15:30, earlier than English Debate (16:30) and Robotics Lab (17:00).',
+  },
+  {
+    mapel: 'Bahasa Inggris',
+    elemen: 'Vocabulary & Grammar',
+    sub_elemen: 'Contextual Connectors',
+    level_code: 'level_1_2',
+    question_type: 'pg_tunggal',
+    competency_indicator: 'Melengkapi kalimat dengan kata hubung sebab-akibat yang tepat',
+    stimulus_type: 'none',
+    question_text:
+      'Siti practiced her English speech every evening ____ she felt confident during the school competition.',
+    options_json: ['so', 'although', 'unless', 'because of'],
+    correct_answer: 0,
+    hint_text: 'Klausa kedua adalah hasil atau akibat dari latihan rutin pada klausa pertama.',
+    explanation_text: '"so" connects an action (practicing every evening) to its result (feeling confident).',
+  },
+  {
+    mapel: 'Bahasa Inggris',
+    elemen: 'Functional & Multimodal Text',
+    sub_elemen: 'Notice & Comparison',
+    level_code: 'level_1_2',
+    question_type: 'pgk_kategori',
+    competency_indicator: 'Mengevaluasi kesesuaian pernyataan berdasarkan jadwal klub',
+    stimulus_type: 'table',
+    stimulus_content: {
+      title: 'School Club Weekly Schedule',
+      headers: ['Club Name', 'Day', 'Time', 'Room'],
+      rows: [
+        ['English Debate', 'Tuesday', '15:00 - 16:30', 'Room 204'],
+        ['Robotics Lab', 'Thursday', '15:30 - 17:00', 'STEM Studio'],
+        ['Choir Practice', 'Friday', '14:00 - 15:30', 'Music Hall'],
+      ],
+    },
+    question_text: 'Decide whether each statement is TRUE or FALSE based on the schedule!',
+    options_json: [
+      'English Debate runs for 90 minutes on Tuesday.',
+      'Robotics Lab takes place in Room 204.',
+      'All three clubs meet on different days of the week.',
+    ],
+    correct_answer: [true, false, true],
+    hint_text: 'Hitung selisih 15:00-16:30 dan periksa ruang Robotics Lab.',
+    explanation_text: '15:00 to 16:30 is 90 minutes; Robotics Lab is in STEM Studio; Tuesday, Thursday, and Friday are three distinct days.',
+  },
+  {
+    mapel: 'Bahasa Inggris',
+    elemen: 'Reading Comprehension',
+    sub_elemen: 'Inference & Main Idea',
+    level_code: 'cakap',
+    question_type: 'pg_tunggal',
+    competency_indicator: 'Menyimpulkan gagasan utama paragraf teks eksplanasi',
+    stimulus_type: 'text',
+    stimulus_content: {
+      title: 'Why Urban Parks Matter',
+      body: 'Green parks inside crowded cities do more than beautify neighborhoods. Dense tree canopies absorb excess rainwater, lower street temperatures during dry afternoons, and give families safe open areas to walk and exercise without leaving the district.',
+    },
+    question_text: 'What is the main idea of the passage?',
+    options_json: [
+      'City parks provide environmental and social benefits beyond visual beauty.',
+      'Crowded cities should replace all streets with forests.',
+      'Families prefer exercising indoors during dry afternoons.',
+      'Tree canopies increase street temperatures in residential districts.',
+    ],
+    correct_answer: 0,
+    hint_text: 'Perhatikan kalimat topik pertama dan rincian manfaat ekologis serta sosial sesudahnya.',
+    explanation_text: 'The passage highlights environmental (water absorption, cooling) and social (walking/exercise space) benefits of urban parks.',
+  },
+  {
+    mapel: 'Bahasa Inggris',
+    elemen: 'Vocabulary & Grammar',
+    sub_elemen: 'Word Meaning in Context',
+    level_code: 'cakap',
+    question_type: 'pgk_mcma',
+    competency_indicator: 'Menafsirkan makna kosakata dan hubungan ide dalam teks eksplanasi',
+    stimulus_type: 'text',
+    stimulus_content: {
+      title: 'Why Urban Parks Matter',
+      body: 'Green parks inside crowded cities do more than beautify neighborhoods. Dense tree canopies absorb excess rainwater, lower street temperatures during dry afternoons, and give families safe open areas to walk and exercise without leaving the district.',
+    },
+    question_text: 'Select TWO accurate inferences supported by the passage!',
+    options_json: [
+      'Trees in urban parks can help reduce local heat on hot afternoons.',
+      'The word "excess" means more than the usual or needed amount.',
+      'Urban parks are only useful for decorative photos.',
+      'Families must travel far outside their district to use green parks.',
+    ],
+    correct_answer: [0, 1],
+    hint_text: 'Hubungkan frasa "lower street temperatures" dan konteks kata "excess rainwater".',
+    explanation_text: 'Tree canopies cool hot streets, and "excess rainwater" refers to extra/surplus rain beyond normal amounts.',
+  },
+  {
+    mapel: 'Bahasa Inggris',
+    elemen: 'Functional & Multimodal Text',
+    sub_elemen: 'Announcement Analysis',
+    level_code: 'cakap',
+    question_type: 'pg_tunggal',
+    competency_indicator: 'Menganalisis syarat dan tujuan dalam pengumuman sekolah',
+    stimulus_type: 'text',
+    stimulus_content: {
+      title: 'Notice: Digital Literacy Workshop',
+      body: 'Students wishing to join Friday’s Digital Literacy Workshop must submit the parent consent slip to the counseling office before Thursday at 15:00. Because lab seats are limited to 30 participants, applications will be confirmed in order of submission.',
+    },
+    question_text: 'What is the most likely consequence if a student submits the form on Thursday at 16:00?',
+    options_json: [
+      'The student may miss the deadline and lose eligibility to join.',
+      'The counseling office will move the workshop to Saturday.',
+      'Extra lab seats will automatically be added for late applicants.',
+      'Parent consent is no longer required after 15:00.',
+    ],
+    correct_answer: 0,
+    hint_text: 'Batas waktu pengumpulan formulir adalah "before Thursday at 15:00".',
+    explanation_text: 'Submitting at 16:00 passes the 15:00 deadline, risking rejection due to both deadline and seat limit.',
+  },
+  {
+    mapel: 'Bahasa Inggris',
+    elemen: 'Reading Comprehension',
+    sub_elemen: 'Critical Evaluation & Author Purpose',
+    level_code: 'mahir',
+    question_type: 'pgk_kategori',
+    competency_indicator: 'Mengevaluasi argumen dan implikasi teks argumentatif singkat',
+    stimulus_type: 'text',
+    stimulus_content: {
+      title: 'Rethinking Single-Use Canteen Packaging',
+      body: 'Switching a school canteen from plastic wrap to washable stainless trays requires a higher upfront budget in the first semester. However, schools that tracked waste bills over two years found that eliminating daily plastic purchases offset the tray cost within eight months while cutting landfill trash by 70%.',
+    },
+    question_text: 'Evaluate each conclusion below as TRUE or FALSE based on the text!',
+    options_json: [
+      'Washable trays appear cost-effective within the first school year despite initial expenses.',
+      'The passage claims plastic wrap reduces landfill trash faster than washable trays.',
+      'The author uses two-year waste tracking evidence to support long-term sustainability.',
+    ],
+    correct_answer: [true, false, true],
+    hint_text: 'Perhatikan kalimat kedua: "offset the tray cost within eight months" dan pengurangan sampah 70%.',
+    explanation_text: 'Eight months is within a year, trash drops by 70%, and the two-year tracking supports the shift.',
+  },
+  {
+    mapel: 'Bahasa Inggris',
+    elemen: 'Reading Comprehension',
+    sub_elemen: 'Synthesizing Arguments',
+    level_code: 'mahir',
+    question_type: 'pg_tunggal',
+    competency_indicator: 'Menentukan tujuan utama penulis dalam teks argumentatif berbasis bukti',
+    stimulus_type: 'text',
+    stimulus_content: {
+      title: 'Rethinking Single-Use Canteen Packaging',
+      body: 'Switching a school canteen from plastic wrap to washable stainless trays requires a higher upfront budget in the first semester. However, schools that tracked waste bills over two years found that eliminating daily plastic purchases offset the tray cost within eight months while cutting landfill trash by 70%.',
+    },
+    question_text: 'Why does the author mention the "higher upfront budget in the first semester" first?',
+    options_json: [
+      'To acknowledge a common financial concern before showing data that refutes long-term loss.',
+      'To discourage schools from ever buying stainless trays.',
+      'To prove that plastic wrap is completely free for all canteens.',
+      'To argue that two-year studies are always unreliable.',
+    ],
+    correct_answer: 0,
+    hint_text: 'Kata hubung "However" menandakan pengakuan kontra-argumen sebelum menyajikan bukti tandingan.',
+    explanation_text: 'Starting with the counter-concern and pivoting with "However" strengthens a balanced persuasive argument.',
+  },
+  {
+    mapel: 'Bahasa Inggris',
+    elemen: 'Vocabulary & Grammar',
+    sub_elemen: 'Complex Clause & Precision',
+    level_code: 'mahir',
+    question_type: 'pgk_mcma',
+    competency_indicator: 'Menganalisis kesepadanan struktur dan makna kalimat kompleks',
+    stimulus_type: 'none',
+    question_text:
+      'Choose TWO sentences that use clear, grammatically accurate academic English!',
+    options_json: [
+      'Had the team verified the survey data earlier, fewer errors would have appeared in the report.',
+      'Not only did the students collect local rainfall records, but they also compared them with last year’s figures.',
+      'Despite of the heavy rain yesterday, the outdoor presentation continued as planned.',
+      'Each of the participants were asked to submit their digital portfolios before noon.',
+    ],
+    correct_answer: [0, 1],
+    hint_text: 'Waspadai kesalahan preposisi "Despite of" dan subject-verb agreement pada "Each of...".',
+    explanation_text: 'Inverted third conditional (Had...) and parallel correlative conjunction (Not only... but also...) are accurate; "Despite of" and "Each... were" are ungrammatical.',
+  },
 ];
 
 /**
@@ -1078,15 +1406,27 @@ function makeVariantQuestion(
  * - Every student receives a different ordering and option permutation (seeded by nisn + tokenCode + mapel)
  * - Equivalent difficulty across all 5 cognitive levels (target 6 items per level = 30 items).
  */
+function filterQuestionsByJenjang(questions: NormalizedQuestion[], jenjang?: string): NormalizedQuestion[] {
+  if (!jenjang || jenjang === 'SEMUA' || jenjang === 'ALL') return questions;
+  const matching = questions.filter((q) => {
+    const j = (q.jenjang || 'SEMUA').toUpperCase();
+    return j === 'SEMUA' || j === jenjang.toUpperCase();
+  });
+  return matching.length > 0 ? matching : questions;
+}
+
 export function buildOfficialExamPackage(
   rawQuestions: any[],
-  params: { nisn: string; mapel: string; tokenCode: string; targetCount?: number }
+  params: { nisn: string; mapel: string; tokenCode: string; targetCount?: number; jenjang?: string }
 ): NormalizedQuestion[] {
   const targetCount = params.targetCount ?? 30;
   const seedKey = `official|${params.nisn}|${params.mapel}|${params.tokenCode}`;
   const rng = createRng(seedKey);
 
-  const normalizedDb = rawQuestions.map((q, idx) => normalizeQuestion(q, idx));
+  const normalizedDb = filterQuestionsByJenjang(
+    rawQuestions.map((q, idx) => normalizeQuestion(q, idx)),
+    params.jenjang
+  );
   const curatedPool = CURATED_BASE_BANK.filter((q) => q.mapel === params.mapel).map((q, idx) =>
     normalizeQuestion({ ...q, id: `curated-${params.mapel}-${idx}` }, idx)
   );
@@ -1174,6 +1514,7 @@ export function buildDrillPackage(
     targetLevel: string;
     sessionNonce: string | number;
     targetCount?: number;
+    jenjang?: string;
   }
 ): NormalizedQuestion[] {
   const targetCount = params.targetCount ?? 10;
@@ -1181,7 +1522,10 @@ export function buildDrillPackage(
   const seedKey = `drill|${params.nisn}|${params.mapel}|${targetLv}|${params.sessionNonce}`;
   const rng = createRng(seedKey);
 
-  const normalizedDb = rawQuestions.map((q, idx) => normalizeQuestion(q, idx));
+  const normalizedDb = filterQuestionsByJenjang(
+    rawQuestions.map((q, idx) => normalizeQuestion(q, idx)),
+    params.jenjang
+  );
   const curatedPool = CURATED_BASE_BANK.filter((q) => q.mapel === params.mapel).map((q, idx) =>
     normalizeQuestion({ ...q, id: `curated-drill-${params.mapel}-${idx}` }, idx)
   );

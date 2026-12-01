@@ -34,7 +34,15 @@ const LEVEL_OPTIONS = [
 const ELEMEN_OPTIONS: Record<string, string[]> = {
   'Bahasa Indonesia': ['Teks Informasi', 'Teks Fiksi', 'Teks Sastra'],
   Matematika: ['Bilangan', 'Geometri dan Pengukuran', 'Data dan Ketidakpastian', 'Aljabar & Perbandingan'],
+  'Bahasa Inggris': ['Reading Comprehension', 'Vocabulary & Grammar', 'Functional & Multimodal Text'],
 };
+
+const JENJANG_OPTIONS = [
+  { value: 'SEMUA', label: 'Semua Jenjang (Lintas Level)' },
+  { value: 'SD', label: 'SD / MI' },
+  { value: 'SMP', label: 'SMP / MTs' },
+  { value: 'SMA/SMK', label: 'SMA / SMK / MA' },
+];
 
 const normalizeStimTypeForForm = (
   rawType?: string
@@ -147,6 +155,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
   const { staff } = staffSession;
   const [questions, setQuestions] = useState<any[]>([]);
   const [filterMapel, setFilterMapel] = useState<string>('Semua');
+  const [filterJenjang, setFilterJenjang] = useState<string>('SEMUA');
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -154,6 +163,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [mapel, setMapel] = useState('Bahasa Indonesia');
+  const [jenjang, setJenjang] = useState('SEMUA');
   const [elemen, setElemen] = useState('Teks Informasi');
   const [subElemen, setSubElemen] = useState('');
   const [levelCode, setLevelCode] = useState('level_0');
@@ -186,9 +196,10 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
     if (!staff?.id) return;
     setLoading(true);
     try {
-      const { data, error } = await supabase.rpc('staff_get_questions', {
+      const { data, error } = await supabase.rpc('staff_get_questions_v2', {
         p_staff_id: staff.id,
         p_mapel: filterMapel,
+        p_jenjang: filterJenjang,
       });
       if (error) throw error;
       if (data?.success) setQuestions(data.questions || []);
@@ -201,7 +212,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
 
   useEffect(() => {
     loadQuestions();
-  }, [staff?.id, filterMapel]);
+  }, [staff?.id, filterMapel, filterJenjang]);
 
   const buildStimulusPayload = () => {
     const cleanImg = stimImageUrl.trim();
@@ -253,15 +264,22 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
     }
   };
 
-  const applyGeneratedTemplate = (preferredScope?: 'Semua' | 'Bahasa Indonesia' | 'Matematika') => {
+  const applyGeneratedTemplate = (
+    preferredScope?: 'Semua' | 'Bahasa Indonesia' | 'Matematika' | 'Bahasa Inggris'
+  ) => {
     const scope =
       preferredScope ||
-      (filterMapel === 'Bahasa Indonesia' || filterMapel === 'Matematika' ? filterMapel : 'Semua');
+      (filterMapel === 'Bahasa Indonesia' ||
+      filterMapel === 'Matematika' ||
+      filterMapel === 'Bahasa Inggris'
+        ? filterMapel
+        : 'Semua');
     const draft = generateAnalystDraftQuestion(questions, scope, genIndex);
     setGenIndex((prev) => prev + 1);
     setAnalystBanner(draft.analystNote);
 
     setMapel(draft.mapel);
+    setJenjang(filterJenjang || 'SEMUA');
     setElemen(draft.elemen);
     setSubElemen(draft.sub_elemen);
     setLevelCode(draft.level_code);
@@ -309,9 +327,14 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
       return;
     }
     const defaultMapel =
-      filterMapel === 'Matematika' ? 'Matematika' : 'Bahasa Indonesia';
+      filterMapel === 'Matematika'
+        ? 'Matematika'
+        : filterMapel === 'Bahasa Inggris'
+        ? 'Bahasa Inggris'
+        : 'Bahasa Indonesia';
     setMapel(defaultMapel);
-    setElemen(defaultMapel === 'Matematika' ? 'Bilangan' : 'Teks Informasi');
+    setJenjang(filterJenjang || 'SEMUA');
+    setElemen(ELEMEN_OPTIONS[defaultMapel]?.[0] || 'Teks Informasi');
     setSubElemen('');
     setCompetency('');
     setStimulusType('none');
@@ -334,7 +357,8 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
     setAnalystBanner(null);
     setImageUploadError(null);
     setMapel(q.mapel);
-    setElemen(q.elemen || (q.mapel === 'Matematika' ? 'Bilangan' : 'Teks Informasi'));
+    setJenjang(q.jenjang || 'SEMUA');
+    setElemen(q.elemen || ELEMEN_OPTIONS[q.mapel]?.[0] || 'Teks Informasi');
     setSubElemen(q.sub_elemen || '');
     setLevelCode(q.level_code);
     setQuestionType(q.question_type);
@@ -375,7 +399,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
           ? mcmaCorrect
           : catCorrect.slice(0, cleanOptions.length);
 
-      const { data, error } = await supabase.rpc('staff_upsert_question_v2', {
+      const { data, error } = await supabase.rpc('staff_upsert_question_v3', {
         p_staff_id: staff.id,
         p_question_id: editingId,
         p_mapel: mapel,
@@ -393,6 +417,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
         p_is_drill_available: isDrillAvailable,
         p_elemen: elemen,
         p_sub_elemen: subElemen,
+        p_jenjang: jenjang || 'SEMUA',
       });
       if (error) throw error;
       if (!data.success) {
@@ -423,7 +448,11 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
 
   const bankAnalysis = analyzeQuestionBank(
     questions,
-    filterMapel === 'Bahasa Indonesia' || filterMapel === 'Matematika' ? filterMapel : 'Semua'
+    filterMapel === 'Bahasa Indonesia' ||
+      filterMapel === 'Matematika' ||
+      filterMapel === 'Bahasa Inggris'
+      ? filterMapel
+      : 'Semua'
   );
 
   return (
@@ -448,6 +477,18 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
             <option value="Semua">Semua Mata Uji</option>
             <option value="Bahasa Indonesia">Bahasa Indonesia</option>
             <option value="Matematika">Matematika</option>
+            <option value="Bahasa Inggris">Bahasa Inggris</option>
+          </select>
+
+          <select
+            value={filterJenjang}
+            onChange={(e) => setFilterJenjang(e.target.value)}
+            className="text-xs font-bold border border-slate-200 rounded-xl px-3 py-2 bg-slate-50"
+          >
+            <option value="SEMUA">Semua Jenjang</option>
+            <option value="SD">Jenjang SD</option>
+            <option value="SMP">Jenjang SMP</option>
+            <option value="SMA/SMK">Jenjang SMA/SMK</option>
           </select>
 
           <button
@@ -566,6 +607,9 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
                 <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
                   <span className="px-2 py-0.5 rounded-md bg-slate-800 text-white">#{idx + 1}</span>
                   <span className="px-2 py-0.5 rounded-md bg-blue-100 text-blue-800">{q.mapel}</span>
+                  <span className="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-800">
+                    {q.jenjang && q.jenjang !== 'SEMUA' ? q.jenjang : 'Semua Jenjang'}
+                  </span>
                   {q.elemen && (
                     <span className="px-2 py-0.5 rounded-md bg-slate-200 text-slate-700">{q.elemen}</span>
                   )}
@@ -668,7 +712,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
                 </div>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Mata Uji *</label>
                   <select
@@ -682,6 +726,21 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
                   >
                     <option value="Bahasa Indonesia">Bahasa Indonesia</option>
                     <option value="Matematika">Matematika</option>
+                    <option value="Bahasa Inggris">Bahasa Inggris</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Jenjang *</label>
+                  <select
+                    value={jenjang}
+                    onChange={(e) => setJenjang(e.target.value)}
+                    className="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white"
+                  >
+                    {JENJANG_OPTIONS.map((jn) => (
+                      <option key={jn.value} value={jn.value}>
+                        {jn.label}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div>

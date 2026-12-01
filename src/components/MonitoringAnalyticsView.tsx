@@ -11,7 +11,8 @@ import {
   Users,
   Sparkles,
   BookOpen,
-  Calculator
+  Calculator,
+  Languages
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { buildCognitiveAnalysis, COGNITIVE_LEVELS } from '../lib/cognitiveAnalysis';
@@ -36,16 +37,17 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
   const [students, setStudents] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
 
-  // Filter Sekolah (Untuk Pengawas; KS & Guru terkunci ke sekolahnya)
+  // Filter Sekolah & Jenjang (Untuk Pengawas; KS & Guru terkunci ke sekolahnya)
   const [selectedSchoolId, setSelectedSchoolId] = useState<string>('ALL');
+  const [selectedJenjang, setSelectedJenjang] = useState<string>('ALL');
   const [selectedKelas, setSelectedKelas] = useState<string>('ALL');
-  const [chartMapel, setChartMapel] = useState<'bindo' | 'mtk'>('bindo');
+  const [chartMapel, setChartMapel] = useState<'bindo' | 'mtk' | 'bing'>('bindo');
 
   // State Modal Laporan Diagnostik Mendetail per Murid
   const [reportModalOpen, setReportModalOpen] = useState(false);
   const [loadingReport, setLoadingReport] = useState(false);
   const [reportData, setReportData] = useState<any | null>(null);
-  const [reportMapelTab, setReportMapelTab] = useState<'Bahasa Indonesia' | 'Matematika'>('Bahasa Indonesia');
+  const [reportMapelTab, setReportMapelTab] = useState<'Bahasa Indonesia' | 'Matematika' | 'Bahasa Inggris'>('Bahasa Indonesia');
 
   const fetchMonitoringData = async () => {
     if (!staff?.id) return;
@@ -93,8 +95,17 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
     }
   };
 
-  // Terapkan filter sekolah dan kelas
+  const filteredSchools = schools.filter((sc) =>
+    selectedJenjang === 'ALL' ? true : (sc.jenjang || 'SD') === selectedJenjang
+  );
+
+  // Terapkan filter jenjang, sekolah, dan kelas
   const filteredStudents = students.filter((st) => {
+    const stJenjang =
+      st.jenjang || schools.find((sc) => sc.id === st.school_id)?.jenjang || 'SD';
+    if (selectedJenjang !== 'ALL' && stJenjang !== selectedJenjang) {
+      return false;
+    }
     if (role === 'supervisor' && selectedSchoolId !== 'ALL' && st.school_id !== selectedSchoolId) {
       return false;
     }
@@ -105,7 +116,12 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
   });
 
   const availableClasses = Array.from(new Set(filteredStudents.map((s) => s.kelas).filter(Boolean))).sort();
-  const levelField = chartMapel === 'bindo' ? 'active_level_bindo' : 'active_level_mtk';
+  const levelField =
+    chartMapel === 'bindo'
+      ? 'active_level_bindo'
+      : chartMapel === 'bing'
+      ? 'active_level_bing'
+      : 'active_level_mtk';
   const totalFiltered = filteredStudents.length;
 
   const levelCounts = LEVELS_META.map((lv) => {
@@ -136,6 +152,8 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
   const activeStudentLevel =
     reportMapelTab === 'Bahasa Indonesia'
       ? reportData?.student?.active_level_bindo || 'level_0'
+      : reportMapelTab === 'Bahasa Inggris'
+      ? reportData?.student?.active_level_bing || 'level_0'
       : reportData?.student?.active_level_mtk || 'level_0';
 
   const auditItems: any[] = Array.isArray(selectedSession?.answers_detail)
@@ -165,6 +183,21 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 text-xs">
+          <select
+            value={selectedJenjang}
+            onChange={(e) => {
+              setSelectedJenjang(e.target.value);
+              if (role === 'supervisor') setSelectedSchoolId('ALL');
+              setSelectedKelas('ALL');
+            }}
+            className="border border-slate-300 rounded-xl px-3 py-2 font-bold bg-slate-50 text-slate-800"
+          >
+            <option value="ALL">Semua Jenjang</option>
+            <option value="SD">SD / MI</option>
+            <option value="SMP">SMP / MTs</option>
+            <option value="SMA/SMK">SMA / SMK / MA</option>
+          </select>
+
           {role === 'supervisor' ? (
             <div className="flex items-center gap-1.5">
               <School className="w-3.5 h-3.5 text-slate-500" />
@@ -176,10 +209,10 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                 }}
                 className="border border-slate-300 rounded-xl px-3 py-2 font-bold bg-slate-50 text-slate-800"
               >
-                <option value="ALL">Semua Sekolah Binaan ({schools.length} Sekolah)</option>
-                {schools.map((sc) => (
+                <option value="ALL">Semua Sekolah Binaan ({filteredSchools.length} Sekolah)</option>
+                {filteredSchools.map((sc) => (
                   <option key={sc.id} value={sc.id}>
-                    {sc.nama_sekolah} (NPSN: {sc.npsn})
+                    [{sc.jenjang || 'SD'}] {sc.nama_sekolah} (NPSN: {sc.npsn})
                   </option>
                 ))}
               </select>
@@ -220,7 +253,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
               </p>
             </div>
 
-            <div className="flex bg-slate-100 p-1 rounded-xl text-xs font-bold">
+            <div className="flex flex-wrap bg-slate-100 p-1 rounded-xl text-xs font-bold gap-0.5">
               <button
                 type="button"
                 onClick={() => setChartMapel('bindo')}
@@ -238,6 +271,15 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                 }`}
               >
                 Matematika
+              </button>
+              <button
+                type="button"
+                onClick={() => setChartMapel('bing')}
+                className={`px-3 py-1.5 rounded-lg transition ${
+                  chartMapel === 'bing' ? 'bg-white text-[#1D63DC] shadow-2xs' : 'text-slate-600'
+                }`}
+              >
+                Bahasa Inggris
               </button>
             </div>
           </div>
@@ -328,8 +370,9 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                 <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
                   <th className="p-3 font-bold">Nama Murid &amp; NISN</th>
                   {role === 'supervisor' && <th className="p-3 font-bold">Satuan Pendidikan</th>}
-                  <th className="p-3 font-bold">Level B. Indonesia</th>
-                  <th className="p-3 font-bold">Level Matematika</th>
+                  <th className="p-3 font-bold">B. Indonesia</th>
+                  <th className="p-3 font-bold">Matematika</th>
+                  <th className="p-3 font-bold">B. Inggris</th>
                   <th className="p-3 font-bold text-center">Latihan Drill</th>
                   <th className="p-3 font-bold text-right">Laporan</th>
                 </tr>
@@ -338,6 +381,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                 {filteredStudents.map((st) => {
                   const bInfo = LEVELS_META.find((l) => l.key === st.active_level_bindo) || LEVELS_META[1];
                   const mInfo = LEVELS_META.find((l) => l.key === st.active_level_mtk) || LEVELS_META[1];
+                  const eInfo = LEVELS_META.find((l) => l.key === st.active_level_bing) || LEVELS_META[1];
                   return (
                     <tr key={st.id} className="hover:bg-slate-50">
                       <td className="p-3">
@@ -347,7 +391,14 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                         </p>
                       </td>
                       {role === 'supervisor' && (
-                        <td className="p-3 text-slate-700 font-medium">{st.nama_sekolah}</td>
+                        <td className="p-3 text-slate-700 font-medium">
+                          <span>{st.nama_sekolah}</span>
+                          {st.jenjang && (
+                            <span className="ml-1.5 px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-bold text-slate-600">
+                              {st.jenjang}
+                            </span>
+                          )}
+                        </td>
                       )}
                       <td className="p-3">
                         <span className={`px-2.5 py-0.5 rounded-full font-bold text-[10px] ${bInfo.badgeCls}`}>
@@ -357,6 +408,11 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                       <td className="p-3">
                         <span className={`px-2.5 py-0.5 rounded-full font-bold text-[10px] ${mInfo.badgeCls}`}>
                           {mInfo.label}
+                        </span>
+                      </td>
+                      <td className="p-3">
+                        <span className={`px-2.5 py-0.5 rounded-full font-bold text-[10px] ${eInfo.badgeCls}`}>
+                          {eInfo.label}
                         </span>
                       </td>
                       <td className="p-3 text-center">
@@ -455,7 +511,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                 </div>
 
                 {/* Pemilih Mata Uji Laporan */}
-                <div className="flex bg-slate-100 p-1 rounded-xl font-bold">
+                <div className="flex flex-wrap bg-slate-100 p-1 rounded-xl font-bold gap-1">
                   <button
                     type="button"
                     onClick={() => setReportMapelTab('Bahasa Indonesia')}
@@ -479,6 +535,18 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                   >
                     <Calculator className="w-3.5 h-3.5" />
                     <span>Matematika</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setReportMapelTab('Bahasa Inggris')}
+                    className={`flex-1 py-2 px-3 rounded-lg flex items-center justify-center gap-1.5 transition ${
+                      reportMapelTab === 'Bahasa Inggris'
+                        ? 'bg-white text-[#1D63DC] shadow-2xs'
+                        : 'text-slate-600'
+                    }`}
+                  >
+                    <Languages className="w-3.5 h-3.5" />
+                    <span>Bahasa Inggris</span>
                   </button>
                 </div>
 
