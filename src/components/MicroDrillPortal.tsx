@@ -15,7 +15,12 @@ import {
   buildCognitiveAnalysis,
   evaluateQuestionAnswer,
 } from '../lib/cognitiveAnalysis';
-import { buildDrillPackage, type NormalizedQuestion } from '../lib/questionPackage';
+import {
+  buildDrillPackage,
+  extractKategoriLabels,
+  parseOptionContent,
+  type NormalizedQuestion,
+} from '../lib/questionPackage';
 
 interface MicroDrillPortalProps {
   student: any;
@@ -28,30 +33,40 @@ const DrillStimulusBox: React.FC<{ type: string; data: any }> = ({ type, data })
   if (type === 'text' || type === 'teks') {
     const body = typeof data === 'string' ? data : data.body || data.text || '';
     const imgUrl = typeof data === 'object' ? data.image_url || data.gambar_url || data.url : '';
+    const extraImages: string[] = Array.isArray(data?.extra_images) ? data.extra_images : [];
+    const allImgs = [imgUrl, ...extraImages].filter(Boolean);
     return (
       <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-2">
         {data.title && <p className="font-extrabold text-slate-900">{data.title}</p>}
-        {imgUrl && (
+        {allImgs.map((src, i) => (
           <img
-            src={imgUrl}
-            alt={data.title || 'Ilustrasi Latihan'}
-            className="max-h-56 rounded-xl mx-auto border border-slate-200 bg-white p-1 object-contain"
+            key={i}
+            src={src}
+            alt={data.title ? `${data.title} (${i + 1})` : `Ilustrasi Latihan ${i + 1}`}
+            className="max-h-60 rounded-xl mx-auto border border-slate-200 bg-white p-1 object-contain"
           />
-        )}
+        ))}
         {body && <p className="text-slate-700 leading-relaxed whitespace-pre-line">{body}</p>}
       </div>
     );
   }
 
   if (type === 'gambar_url' && (data.url || data.gambar_url || data.image_url)) {
+    const src = data.url || data.gambar_url || data.image_url;
+    const extraImages: string[] = Array.isArray(data?.extra_images) ? data.extra_images : [];
+    const allImgs = [src, ...extraImages].filter(Boolean);
     return (
       <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-2 text-center">
         {data.title && <p className="font-extrabold text-slate-900">{data.title}</p>}
-        <img
-          src={data.url || data.gambar_url || data.image_url}
-          alt={data.title || 'Ilustrasi Latihan'}
-          className="max-h-60 rounded-xl mx-auto border border-slate-200 bg-white p-1 object-contain"
-        />
+        {allImgs.map((u, i) => (
+          <img
+            key={i}
+            src={u}
+            alt={data.title ? `${data.title} (${i + 1})` : `Ilustrasi Latihan ${i + 1}`}
+            className="max-h-64 rounded-xl mx-auto border border-slate-200 bg-white p-1 object-contain"
+          />
+        ))}
+        {data.caption && <p className="text-[11px] text-slate-500">{data.caption}</p>}
       </div>
     );
   }
@@ -399,51 +414,65 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({ student, sch
           <p className="text-sm font-bold text-slate-900">{currentQ.question_text}</p>
 
           <div className="space-y-2">
-            {(currentQ.options_json || []).map((opt: string, idx: number) => (
-              <div
-                key={idx}
-                onClick={() => {
-                  if (checked) return;
-                  if (currentQ.question_type === 'pg_tunggal') setSelectedSingle(idx);
-                  if (currentQ.question_type === 'pgk_mcma') {
-                    setSelectedMcma((prev) =>
-                      prev.includes(idx) ? prev.filter((i) => i !== idx) : [...prev, idx]
-                    );
-                  }
-                }}
-                className={`p-3 rounded-xl border text-xs flex items-center justify-between gap-3 cursor-pointer transition ${
-                  currentQ.question_type === 'pg_tunggal' && selectedSingle === idx
-                    ? 'border-[#1D63DC] bg-blue-50 font-bold'
-                    : currentQ.question_type === 'pgk_mcma' && selectedMcma.includes(idx)
-                    ? 'border-[#1D63DC] bg-blue-50 font-bold'
-                    : 'border-slate-200 hover:bg-slate-50'
-                }`}
-              >
-                <span>{opt}</span>
-                {currentQ.question_type === 'pgk_kategori' && (
-                  <div className="flex gap-1.5">
-                    {[true, false].map((val) => (
-                      <button
-                        key={String(val)}
-                        type="button"
-                        disabled={checked}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setSelectedCat((prev) => ({ ...prev, [idx]: val }));
-                        }}
-                        className={`px-2.5 py-1 rounded-lg font-bold text-[11px] border ${
-                          selectedCat[idx] === val
-                            ? 'bg-[#1D63DC] text-white border-[#1D63DC]'
-                            : 'bg-white text-slate-600 border-slate-300'
-                        }`}
-                      >
-                        {val ? 'Benar' : 'Salah'}
-                      </button>
+            {(currentQ.options_json || []).map((opt: string, idx: number) => {
+              const parsedOpt = parseOptionContent(opt);
+              const [catTrueLabel, catFalseLabel] = extractKategoriLabels(currentQ);
+              return (
+                <div
+                  key={idx}
+                  onClick={() => {
+                    if (checked) return;
+                    if (currentQ.question_type === 'pg_tunggal') setSelectedSingle(idx);
+                    if (currentQ.question_type === 'pgk_mcma') {
+                      setSelectedMcma((prev) =>
+                        prev.includes(idx) ? prev.filter((i) => i !== idx) : [...prev, idx]
+                      );
+                    }
+                  }}
+                  className={`p-3 rounded-xl border text-xs flex items-center justify-between gap-3 cursor-pointer transition ${
+                    currentQ.question_type === 'pg_tunggal' && selectedSingle === idx
+                      ? 'border-[#1D63DC] bg-blue-50 font-bold'
+                      : currentQ.question_type === 'pgk_mcma' && selectedMcma.includes(idx)
+                      ? 'border-[#1D63DC] bg-blue-50 font-bold'
+                      : 'border-slate-200 hover:bg-slate-50'
+                  }`}
+                >
+                  <div className="space-y-1.5">
+                    {parsedOpt.text && <span>{parsedOpt.text}</span>}
+                    {parsedOpt.images.map((imgSrc, imgIdx) => (
+                      <img
+                        key={imgIdx}
+                        src={imgSrc}
+                        alt={`Opsi ${idx + 1}`}
+                        className="max-h-36 rounded-lg border border-slate-200 bg-white p-1 object-contain"
+                      />
                     ))}
                   </div>
-                )}
-              </div>
-            ))}
+                  {currentQ.question_type === 'pgk_kategori' && (
+                    <div className="flex gap-1.5 shrink-0">
+                      {[true, false].map((val) => (
+                        <button
+                          key={String(val)}
+                          type="button"
+                          disabled={checked}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedCat((prev) => ({ ...prev, [idx]: val }));
+                          }}
+                          className={`px-2.5 py-1 rounded-lg font-bold text-[11px] border ${
+                            selectedCat[idx] === val
+                              ? 'bg-[#1D63DC] text-white border-[#1D63DC]'
+                              : 'bg-white text-slate-600 border-slate-300'
+                          }`}
+                        >
+                          {val ? catTrueLabel : catFalseLabel}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
 
           {checked && (

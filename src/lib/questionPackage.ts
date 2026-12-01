@@ -30,6 +30,53 @@ function isUuid(val: unknown): val is string {
   return typeof val === 'string' && UUID_REGEX.test(val);
 }
 
+/** Extract clean text + optional embedded image URLs (`[IMG:https://...]`) from an option string. */
+export function parseOptionContent(raw: unknown): { text: string; images: string[] } {
+  const str = String(raw || '');
+  const images: string[] = [];
+  const cleanedText = str
+    .replace(/\[IMG:(https?:\/\/[^\]]+)\]/gi, (_, url) => {
+      images.push(url.trim());
+      return '';
+    })
+    .replace(/\s+/g, ' ')
+    .trim();
+  return { text: cleanedText, images };
+}
+
+/** Resolve the two semantic category button labels (`[trueLabel, falseLabel]`) for a PGK Kategori item. */
+export function extractKategoriLabels(question: {
+  question_text?: string;
+  stimulus_content?: any;
+  stimulus_data?: any;
+}): [string, string] {
+  const payload = question?.stimulus_content || question?.stimulus_data;
+  if (Array.isArray(payload?.kategori_labels) && payload.kategori_labels.length >= 2) {
+    return [String(payload.kategori_labels[0]), String(payload.kategori_labels[1])];
+  }
+  const q = (question?.question_text || '').toLowerCase();
+  if (q.includes('setuju atau tidak setuju')) return ['Setuju', 'Tidak Setuju'];
+  if (q.includes('tepat atau tidak tepat')) return ['Tepat', 'Tidak Tepat'];
+  if (q.includes('sesuai atau tidak sesuai')) return ['Sesuai', 'Tidak Sesuai'];
+  if (q.includes('mungkin atau tidak mungkin')) return ['Mungkin', 'Tidak Mungkin'];
+  if (q.includes('fungsi atau bukan fungsi')) return ['Fungsi', 'Bukan Fungsi'];
+  if (q.includes('bisa ditanami') && q.includes('tidak bisa ditanami')) {
+    return ['Bisa Ditanami', 'Tidak Bisa'];
+  }
+  if (q.includes('similarity or difference') || q.includes('similarities or differences')) {
+    return ['Similarity', 'Difference'];
+  }
+  if (q.includes('preparation or breaks')) return ['Preparation', 'Breaks'];
+  if (q.includes('conservation or relaxation')) return ['Conservation', 'Relaxation'];
+  if (q.includes('time management or self management')) {
+    return ['Time Management', 'Self Management'];
+  }
+  if (q.includes('short-term') && q.includes('long-term')) {
+    return ['Short-term', 'Long-term'];
+  }
+  return ['Benar', 'Salah'];
+}
+
 /** Compute deterministic 32-bit seed from a string key. */
 export function hashStringToSeed(input: string): number {
   let h = 2166136261;

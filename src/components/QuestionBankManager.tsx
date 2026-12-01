@@ -17,7 +17,12 @@ import {
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { compressImageFileToDataUrl, isValidImageSrc } from '../lib/imageUpload';
-import { analyzeQuestionBank, generateAnalystDraftQuestion } from '../lib/questionAnalyzer';
+import {
+  analyzeQuestionBank,
+  generateAnalystDraftQuestion,
+  type StandardJenjang,
+  type StandardMapel,
+} from '../lib/questionAnalyzer';
 
 interface QuestionBankManagerProps {
   staffSession: any;
@@ -174,6 +179,8 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
   const [stimTitle, setStimTitle] = useState('');
   const [stimBody, setStimBody] = useState('');
   const [stimImageUrl, setStimImageUrl] = useState('');
+  const [stimKategoriLabels, setStimKategoriLabels] = useState<string[] | null>(null);
+  const [stimExtraImages, setStimExtraImages] = useState<string[]>([]);
   const [imageUploadError, setImageUploadError] = useState<string | null>(null);
   const [tableHeadersText, setTableHeadersText] = useState('Kolom 1, Kolom 2, Kolom 3');
   const [tableRowsText, setTableRowsText] = useState('Data A1, Data A2, Data A3\nData B1, Data B2, Data B3');
@@ -216,14 +223,22 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
 
   const buildStimulusPayload = () => {
     const cleanImg = stimImageUrl.trim();
-    if (stimulusType === 'none') return null;
+    const metaExtras = {
+      ...(stimExtraImages.length > 0 ? { extra_images: stimExtraImages } : {}),
+      ...(questionType === 'pgk_kategori' && stimKategoriLabels && stimKategoriLabels.length >= 2
+        ? { kategori_labels: stimKategoriLabels }
+        : {}),
+    };
+    if (stimulusType === 'none') {
+      return Object.keys(metaExtras).length > 0 ? metaExtras : null;
+    }
     if (stimulusType === 'gambar_url') {
-      return { title: stimTitle, url: cleanImg };
+      return { title: stimTitle, url: cleanImg, ...metaExtras };
     }
     if (stimulusType === 'text') {
       return cleanImg
-        ? { title: stimTitle, body: stimBody, image_url: cleanImg }
-        : { title: stimTitle, body: stimBody };
+        ? { title: stimTitle, body: stimBody, image_url: cleanImg, ...metaExtras }
+        : { title: stimTitle, body: stimBody, ...metaExtras };
     }
     if (stimulusType === 'table') {
       const headers = tableHeadersText.split(',').map((h) => h.trim()).filter(Boolean);
@@ -232,8 +247,8 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
         .map((line) => line.split(',').map((c) => c.trim()))
         .filter((r) => r.length > 0 && r[0] !== '');
       return cleanImg
-        ? { title: stimTitle, headers, rows, image_url: cleanImg }
-        : { title: stimTitle, headers, rows };
+        ? { title: stimTitle, headers, rows, image_url: cleanImg, ...metaExtras }
+        : { title: stimTitle, headers, rows, ...metaExtras };
     }
     if (stimulusType === 'chart') {
       const bars = chartBarsText
@@ -244,8 +259,8 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
         })
         .filter((b) => b.label);
       return cleanImg
-        ? { title: stimTitle, unit: chartUnit, bars, image_url: cleanImg }
-        : { title: stimTitle, unit: chartUnit, bars };
+        ? { title: stimTitle, unit: chartUnit, bars, image_url: cleanImg, ...metaExtras }
+        : { title: stimTitle, unit: chartUnit, bars, ...metaExtras };
     }
     return null;
   };
@@ -265,7 +280,8 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
   };
 
   const applyGeneratedTemplate = (
-    preferredScope?: 'Semua' | 'Bahasa Indonesia' | 'Matematika' | 'Bahasa Inggris'
+    preferredScope?: 'Semua' | StandardMapel,
+    preferredJenjang?: StandardJenjang
   ) => {
     const scope =
       preferredScope ||
@@ -274,12 +290,15 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
       filterMapel === 'Bahasa Inggris'
         ? filterMapel
         : 'Semua');
-    const draft = generateAnalystDraftQuestion(questions, scope, genIndex);
+    const targetJenjang =
+      preferredJenjang ||
+      ((filterJenjang as StandardJenjang) || 'SEMUA');
+    const draft = generateAnalystDraftQuestion(questions, scope, genIndex, targetJenjang);
     setGenIndex((prev) => prev + 1);
     setAnalystBanner(draft.analystNote);
 
     setMapel(draft.mapel);
-    setJenjang(filterJenjang || 'SEMUA');
+    setJenjang(draft.jenjang || targetJenjang || 'SEMUA');
     setElemen(draft.elemen);
     setSubElemen(draft.sub_elemen);
     setLevelCode(draft.level_code);
@@ -288,6 +307,12 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
     setStimulusType(draft.stimulus_type);
     setStimTitle(draft.stimulus_data?.title || '');
     setStimImageUrl('');
+    setStimKategoriLabels(
+      Array.isArray(draft.stimulus_data?.kategori_labels) ? draft.stimulus_data.kategori_labels : null
+    );
+    setStimExtraImages(
+      Array.isArray(draft.stimulus_data?.extra_images) ? draft.stimulus_data.extra_images : []
+    );
     setImageUploadError(null);
 
     if (draft.stimulus_type === 'text') {
@@ -341,6 +366,8 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
     setStimTitle('');
     setStimBody('');
     setStimImageUrl('');
+    setStimKategoriLabels(null);
+    setStimExtraImages([]);
     setQuestionText('');
     setOptions(['', '', '', '']);
     setSingleCorrect(0);
@@ -367,6 +394,12 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
     setStimTitle(stimObj.title || '');
     setStimBody(stimObj.body || stimObj.text || '');
     setStimImageUrl(stimObj.url || stimObj.gambar_url || stimObj.image_url || '');
+    setStimKategoriLabels(
+      Array.isArray(stimObj.kategori_labels) ? stimObj.kategori_labels : null
+    );
+    setStimExtraImages(
+      Array.isArray(stimObj.extra_images) ? stimObj.extra_images : []
+    );
     if (formStimType === 'table') {
       setTableHeadersText((stimObj.headers || []).join(', '));
       setTableRowsText((stimObj.rows || []).map((r: string[]) => r.join(', ')).join('\n'));
@@ -452,7 +485,8 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
       filterMapel === 'Matematika' ||
       filterMapel === 'Bahasa Inggris'
       ? filterMapel
-      : 'Semua'
+      : 'Semua',
+    (filterJenjang as StandardJenjang) || 'SEMUA'
   );
 
   return (
@@ -565,7 +599,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
                 ))}
               </div>
             </div>
-            <div className="p-2.5 rounded-xl bg-white border border-slate-200">
+              <div className="p-2.5 rounded-xl bg-white border border-slate-200">
               <span className="font-extrabold text-slate-700 block mb-1">Sebaran Stimulus:</span>
               <div className="flex flex-wrap gap-1">
                 {bankAnalysis.stimulusCoverage.map((s) => (
@@ -574,6 +608,24 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
                   </span>
                 ))}
               </div>
+            </div>
+          </div>
+
+          <div className="p-3 rounded-xl bg-white border border-purple-200 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <div className="text-slate-700">
+              <strong className="text-purple-900">Pola Pusmendik ({bankAnalysis.topGap.jenjang}):</strong>{' '}
+              {bankAnalysis.topGap.difficultyGuide}
+            </div>
+            <div className="flex flex-wrap gap-1.5 font-bold">
+              <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                PG {bankAnalysis.pusmendikMix.pgPct}%
+              </span>
+              <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-800">
+                MCMA {bankAnalysis.pusmendikMix.mcmaPct}%
+              </span>
+              <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-800">
+                Kategori {bankAnalysis.pusmendikMix.katPct}%
+              </span>
             </div>
           </div>
         </div>
@@ -685,7 +737,12 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => applyGeneratedTemplate(mapel === 'Matematika' ? 'Matematika' : 'Bahasa Indonesia')}
+                  onClick={() =>
+                    applyGeneratedTemplate(
+                      (mapel as StandardMapel) || 'Bahasa Indonesia',
+                      (jenjang as StandardJenjang) || 'SEMUA'
+                    )
+                  }
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs"
                 >
                   <Sparkles className="w-3.5 h-3.5" />

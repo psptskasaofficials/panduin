@@ -15,15 +15,74 @@ export interface BankDimensionItem {
 }
 
 export type StandardMapel = 'Bahasa Indonesia' | 'Matematika' | 'Bahasa Inggris';
+export type StandardJenjang = 'SEMUA' | 'SD' | 'SMP' | 'SMA/SMK';
+
+export interface PusmendikLevelBlueprint {
+  key: CognitiveLevelKey;
+  label: string;
+  cognitiveDepth: string;
+  stimulusGuide: string;
+  formatGuide: string;
+  distractorGuide: string;
+}
+
+/**
+ * Empirically derived from 165+ Pusmendik TKA simulation items (SD, SMP Paket 1-2, SMA/SMK Paket 1-2):
+ * captures cognitive demand, stimulus length/modality, and distractor design per mastery gate.
+ */
+export const PUSMENDIK_LEVEL_BLUEPRINTS: Record<CognitiveLevelKey, PusmendikLevelBlueprint> = {
+  intervensi: {
+    key: 'intervensi',
+    label: 'Intervensi',
+    cognitiveDepth: 'Mengenali informasi eksplisit tunggal atau operasi hitung dasar 1 langkah.',
+    stimulusGuide: '1 paragraf pendek (40-80 kata) atau 1 gambar/tabel sederhana.',
+    formatGuide: 'PG Tunggal (1 langkah langsung).',
+    distractorGuide: 'Pengecoh berbeda angka/objek secara jelas namun tetap masuk konteks.',
+  },
+  level_0: {
+    key: 'level_0',
+    label: 'Level 0',
+    cognitiveDepth: 'Pemahaman literal: menemukan fakta tersurat (apa/siapa/di mana), nilai tabel, atau sifat pangkat/desimal dasar.',
+    stimulusGuide: 'Bacaan singkat (80-140 kata), tabel ringkas, atau grafik batang langsung.',
+    formatGuide: 'PG Tunggal atau PGK MCMA sederhana (2 fakta tersurat).',
+    distractorGuide: 'Pengecoh mengacu pada detail lain di teks atau salah baca baris/kolom.',
+  },
+  level_1_2: {
+    key: 'level_1_2',
+    label: 'Level 1-2',
+    cognitiveDepth: 'Interpretasi & inferensi awal: urutan proses/alur, gagasan utama, rasio sederhana, atau perbandingan pola.',
+    stimulusGuide: 'Wacana 120-220 kata dengan daftar istilah/gambar alur, atau grafik/tabel perbandingan.',
+    formatGuide: 'PG Tunggal, PGK MCMA, dan pengenalan PGK Kategori.',
+    distractorGuide: 'Pengecoh membalik sebab-akibat, menukar urutan tahap, atau keliru memilih satuan.',
+  },
+  cakap: {
+    key: 'cakap',
+    label: 'Cakap',
+    cognitiveDepth: 'Penalaran terstandar TKA: pemodelan aljabar/SPLDV/kesebangunan, nilai tokoh, dan evaluasi 3 pernyataan bersyarat.',
+    stimulusGuide: 'Teks informasional/eksposisi panjang (200-350 kata) atau stimulus klaster 2-3 soal (teks + bagan/tabel).',
+    formatGuide: 'Seimbang antara PGK MCMA (~30%) dan PGK Kategori label kontekstual (Setuju/Tidak Setuju, Preparation/Breaks).',
+    distractorGuide: 'Pengecoh berupa generalisasi berlebihan, asumsi tidak tertulis, atau langkah hitung parsial.',
+  },
+  mahir: {
+    key: 'mahir',
+    label: 'Mahir',
+    cognitiveDepth: 'Evaluasi, refleksi kritis, optimasi multi-variabel, kendala Diophantine/peluang invers, dan sintesis lintas sumber.',
+    stimulusGuide: 'Multi-stimulus (teks + infografis/tabel/grafik) dengan batasan syarat bertingkat.',
+    formatGuide: 'Dominan PGK Kategori evaluatif & PGK MCMA bernalar kompleks (5 opsi pada SMA/SMK).',
+    distractorGuide: 'Pengecoh sangat dekat secara logika/numerik (menguji ketelitian pada syarat batas).',
+  },
+};
 
 export interface BankGapRecommendation {
   mapel: StandardMapel;
+  jenjang: StandardJenjang;
   level_code: CognitiveLevelKey;
   level_label: string;
   elemen: string;
   question_type: 'pg_tunggal' | 'pgk_mcma' | 'pgk_kategori';
   stimulus_type: 'text' | 'table' | 'chart';
   reason: string;
+  difficultyGuide: string;
 }
 
 export interface QuestionBankAnalysis {
@@ -33,12 +92,14 @@ export interface QuestionBankAnalysis {
   elemenCoverage: BankDimensionItem[];
   typeCoverage: BankDimensionItem[];
   stimulusCoverage: BankDimensionItem[];
+  pusmendikMix: { pgPct: number; mcmaPct: number; katPct: number; stimPct: number };
   topGap: BankGapRecommendation;
   readinessPct: number;
 }
 
 export interface AnalystGeneratedDraft {
   mapel: StandardMapel;
+  jenjang: StandardJenjang;
   elemen: string;
   sub_elemen: string;
   level_code: CognitiveLevelKey;
@@ -102,11 +163,19 @@ function normalizeElemenBucket(rawElemen: string | undefined, mapel: string): st
  */
 export function analyzeQuestionBank(
   questions: any[],
-  scopeMapel: 'Semua' | StandardMapel = 'Semua'
+  scopeMapel: 'Semua' | StandardMapel = 'Semua',
+  scopeJenjang: StandardJenjang = 'SEMUA'
 ): QuestionBankAnalysis {
-  const bindoAll = questions.filter((q) => q.mapel === 'Bahasa Indonesia');
-  const mtkAll = questions.filter((q) => q.mapel === 'Matematika');
-  const bingAll = questions.filter((q) => q.mapel === 'Bahasa Inggris');
+  const jenjangFiltered =
+    scopeJenjang === 'SEMUA'
+      ? questions
+      : questions.filter(
+          (q) => !q.jenjang || q.jenjang === 'SEMUA' || q.jenjang === scopeJenjang
+        );
+
+  const bindoAll = jenjangFiltered.filter((q) => q.mapel === 'Bahasa Indonesia');
+  const mtkAll = jenjangFiltered.filter((q) => q.mapel === 'Matematika');
+  const bingAll = jenjangFiltered.filter((q) => q.mapel === 'Bahasa Inggris');
 
   const activeMapel: StandardMapel =
     scopeMapel === 'Semua'
@@ -119,10 +188,10 @@ export function analyzeQuestionBank(
 
   const scoped =
     scopeMapel === 'Semua'
-      ? questions
-      : questions.filter((q) => q.mapel === scopeMapel);
+      ? jenjangFiltered
+      : jenjangFiltered.filter((q) => q.mapel === scopeMapel);
 
-  const mapelScoped = questions.filter((q) => q.mapel === activeMapel);
+  const mapelScoped = jenjangFiltered.filter((q) => q.mapel === activeMapel);
   const levelTarget = scopeMapel === 'Semua' ? TARGET_PER_LEVEL * 3 : TARGET_PER_LEVEL;
 
   const levelCoverage: BankLevelCoverage[] = COGNITIVE_LEVELS.map((lv) => {
@@ -180,10 +249,18 @@ export function analyzeQuestionBank(
     }))
     .sort((a, b) => a.count - b.count)[0].el;
 
-  const weakestType = EXPECTED_TYPES.map((tp) => ({
-    tp,
-    count: mapelScoped.filter((q) => (q.question_type || 'pg_tunggal') === tp).length,
-  })).sort((a, b) => a.count - b.count)[0].tp;
+  // Target proporsi format Pusmendik: ~50% PG Tunggal, ~25% PGK MCMA, ~25% PGK Kategori
+  const mapelTotalSafe = Math.max(mapelScoped.length, 1);
+  const typeTargets: Record<'pg_tunggal' | 'pgk_mcma' | 'pgk_kategori', number> = {
+    pg_tunggal: activeMapel === 'Bahasa Inggris' ? 0.45 : 0.5,
+    pgk_mcma: activeMapel === 'Bahasa Inggris' ? 0.35 : 0.25,
+    pgk_kategori: activeMapel === 'Bahasa Inggris' ? 0.2 : 0.25,
+  };
+  const weakestType = EXPECTED_TYPES.map((tp) => {
+    const actualRatio =
+      mapelScoped.filter((q) => (q.question_type || 'pg_tunggal') === tp).length / mapelTotalSafe;
+    return { tp, deficitRatio: typeTargets[tp] - actualRatio };
+  }).sort((a, b) => b.deficitRatio - a.deficitRatio)[0].tp;
 
   const stimCandidates: Array<'text' | 'table' | 'chart'> =
     activeMapel === 'Matematika' ? ['chart', 'table', 'text'] : ['text', 'table', 'chart'];
@@ -202,9 +279,22 @@ export function analyzeQuestionBank(
     }))
     .sort((a, b) => a.count - b.count)[0].st;
 
+  const scopedSafe = Math.max(scoped.length, 1);
+  const pgCount = scoped.filter((q) => (q.question_type || 'pg_tunggal') === 'pg_tunggal').length;
+  const mcmaCount = scoped.filter((q) => q.question_type === 'pgk_mcma').length;
+  const katCount = scoped.filter((q) => q.question_type === 'pgk_kategori').length;
+  const stimCount = scoped.filter((q) => q.stimulus_type && q.stimulus_type !== 'none').length;
+
   const totalTarget = levelTarget * COGNITIVE_LEVELS.length;
   const cappedSum = levelCoverage.reduce((acc, l) => acc + Math.min(l.count, l.target), 0);
   const readinessPct = totalTarget > 0 ? Math.round((cappedSum / totalTarget) * 100) : 0;
+  const blueprint = PUSMENDIK_LEVEL_BLUEPRINTS[weakestLevel.key] || PUSMENDIK_LEVEL_BLUEPRINTS.level_0;
+  const targetJenjang: StandardJenjang =
+    scopeJenjang !== 'SEMUA'
+      ? scopeJenjang
+      : activeMapel === 'Bahasa Inggris'
+      ? 'SMA/SMK'
+      : 'SMP';
 
   return {
     total: scoped.length,
@@ -213,30 +303,41 @@ export function analyzeQuestionBank(
     elemenCoverage,
     typeCoverage,
     stimulusCoverage,
+    pusmendikMix: {
+      pgPct: Math.round((pgCount / scopedSafe) * 100),
+      mcmaPct: Math.round((mcmaCount / scopedSafe) * 100),
+      katPct: Math.round((katCount / scopedSafe) * 100),
+      stimPct: Math.round((stimCount / scopedSafe) * 100),
+    },
     readinessPct,
     topGap: {
       mapel: activeMapel,
+      jenjang: targetJenjang,
       level_code: weakestLevel.key,
       level_label: weakestLevel.label,
       elemen: weakestElem,
       question_type: weakestType,
       stimulus_type: weakestStim,
-      reason: `Prioritas tertinggi: ${activeMapel} • ${weakestLevel.label} (${mapelLevelCounts[0]?.count || 0}/${TARGET_PER_LEVEL} butir) • Elemen ${weakestElem} • Format ${weakestType.toUpperCase()}`,
+      reason: `Prioritas tertinggi: ${activeMapel} (${targetJenjang}) • ${weakestLevel.label} (${mapelLevelCounts[0]?.count || 0}/${TARGET_PER_LEVEL} butir) • Elemen ${weakestElem} • Format ${weakestType.toUpperCase()}`,
+      difficultyGuide: `${blueprint.cognitiveDepth} Stimulus: ${blueprint.stimulusGuide}`,
     },
   };
 }
 
 /**
- * Generate a rich, curriculum-aligned question draft based on the bank's mapped gaps
- * and a variant seed so repeated clicks yield distinct items.
+ * Generate a rich, curriculum-aligned question draft based on the bank's mapped gaps,
+ * Pusmendik TKA level/jenjang characteristics, and a variant seed so repeated clicks yield distinct items.
  */
 export function generateAnalystDraftQuestion(
   questions: any[],
   preferredMapel: 'Semua' | StandardMapel = 'Semua',
-  variantCounter = 0
+  variantCounter = 0,
+  preferredJenjang: StandardJenjang = 'SEMUA'
 ): AnalystGeneratedDraft {
-  const analysis = analyzeQuestionBank(questions, preferredMapel);
+  const analysis = analyzeQuestionBank(questions, preferredMapel, preferredJenjang);
   const gap = analysis.topGap;
+  const activeJenjang: StandardJenjang =
+    preferredJenjang !== 'SEMUA' ? preferredJenjang : gap.jenjang;
   const v = (variantCounter % 3) + 1;
 
   if (gap.mapel === 'Bahasa Inggris') {
@@ -339,6 +440,7 @@ export function generateAnalystDraftQuestion(
 
     return {
       mapel: 'Bahasa Inggris',
+      jenjang: activeJenjang,
       elemen: chosen.elemen,
       sub_elemen:
         gap.level_code === 'mahir'
@@ -350,14 +452,17 @@ export function generateAnalystDraftQuestion(
       question_type: gap.question_type,
       competency_indicator:
         gap.question_type === 'pgk_kategori'
-          ? `Evaluating true/false statements in ${chosen.elemen}`
+          ? `Evaluating statements in ${chosen.elemen} (${activeJenjang})`
           : gap.question_type === 'pgk_mcma'
-          ? `Identifying two accurate key ideas in ${chosen.elemen}`
-          : `Determining explicit meaning and inference in ${chosen.elemen}`,
+          ? `Identifying two accurate key ideas in ${chosen.elemen} (${activeJenjang})`
+          : `Determining explicit meaning and inference in ${chosen.elemen} (${activeJenjang})`,
       stimulus_type: 'text',
       stimulus_data: {
         title: chosen.title,
         body: chosen.body,
+        ...(gap.question_type === 'pgk_kategori'
+          ? { kategori_labels: ['True', 'False'] }
+          : {}),
       },
       question_text:
         gap.question_type === 'pgk_kategori'
@@ -370,6 +475,8 @@ export function generateAnalystDraftQuestion(
           ? chosen.optKat
           : gap.question_type === 'pgk_mcma'
           ? chosen.optMcma
+          : activeJenjang === 'SMA/SMK' && chosen.optPg.length === 4
+          ? [...chosen.optPg, 'All options contradict the main idea of the passage.']
           : chosen.optPg,
       correct_answer:
         gap.question_type === 'pgk_kategori'
@@ -379,7 +486,7 @@ export function generateAnalystDraftQuestion(
           : chosen.ansPg,
       hint_text: chosen.hint,
       explanation_text: chosen.exp,
-      analystNote: gap.reason,
+      analystNote: `${gap.reason} | Karakteristik level ${gap.level_label}: ${gap.difficultyGuide}`,
     };
   }
 
@@ -391,6 +498,7 @@ export function generateAnalystDraftQuestion(
       if (gap.question_type === 'pgk_kategori') {
         return {
           mapel: 'Matematika',
+          jenjang: activeJenjang,
           elemen: 'Geometri dan Pengukuran',
           sub_elemen: 'Kecepatan, Jarak, dan Optimasi Waktu',
           level_code: 'mahir',
@@ -416,11 +524,12 @@ export function generateAnalystDraftQuestion(
           correct_answer: [true, false, true],
           hint_text: 'Gunakan rumus Jarak = Kecepatan × Waktu untuk masing-masing peserta.',
           explanation_text: `Jarak Riko = ${(12 + v * 2) * 2} km, jarak Dina = ${(15 + v * 2) * 2} km, selisihnya tepat 6 km.`,
-          analystNote: gap.reason,
+          analystNote: `${gap.reason} | Karakteristik level ${gap.level_label}: ${gap.difficultyGuide}`,
         };
       }
       return {
         mapel: 'Matematika',
+        jenjang: activeJenjang,
         elemen: gap.elemen,
         sub_elemen: 'Evaluasi Masalah Multi-Langkah',
         level_code: 'mahir',
@@ -456,11 +565,63 @@ export function generateAnalystDraftQuestion(
         correct_answer: gap.question_type === 'pgk_mcma' ? [0, 1] : 0,
         hint_text: 'Hitung total harga 6 satuan lalu bandingkan dengan harga 1 Paket Hemat 5 + 1 satuan.',
         explanation_text: `6 satuan = Rp${(hargaUnit * 6).toLocaleString('id-ID')}; Paket 5 + 1 satuan = Rp${(hargaPaket + hargaUnit).toLocaleString('id-ID')}; hemat Rp${hemat.toLocaleString('id-ID')}.`,
-        analystNote: `${gap.reason} (Jarak acuan ${40 + v * 10} km/jam → varian #${v})`,
+        analystNote: `${gap.reason} | Karakteristik level ${gap.level_label}: ${gap.difficultyGuide}`,
       };
     }
 
-    // Matematika level lainnya (intervensi / level_0 / level_1_2 / cakap)
+    // Matematika Cakap/SMP: pemodelan aljabar linear & perbandingan berbalik nilai ala Pusmendik SMP
+    if (gap.level_code === 'cakap' && (activeJenjang === 'SMP' || activeJenjang === 'SMA/SMK')) {
+      const baseFee = 10000 + v * 2000;
+      const ratePerKm = 3000 + v * 500;
+      const budget = baseFee + ratePerKm * 6;
+      return {
+        mapel: 'Matematika',
+        jenjang: activeJenjang,
+        elemen: 'Aljabar & Perbandingan',
+        sub_elemen: `Model Pertidaksamaan Linear (${activeJenjang})`,
+        level_code: 'cakap',
+        question_type: gap.question_type,
+        competency_indicator: 'Memodelkan dan mengevaluasi pertidaksamaan linear dari konteks tarif bertingkat',
+        stimulus_type: 'text',
+        stimulus_data: {
+          title: `Tarif Jasa Kurir Lokal (Varian ${v})`,
+          body: `Sebuah layanan kurir sekolah menetapkan biaya tetap pemesanan sebesar Rp${baseFee.toLocaleString('id-ID')} ditambah biaya pengantaran Rp${ratePerKm.toLocaleString('id-ID')} per kilometer. Seorang pelanggan memiliki anggaran paling banyak Rp${budget.toLocaleString('id-ID')} untuk satu kali pengantaran.`,
+          ...(gap.question_type === 'pgk_kategori' ? { kategori_labels: ['Benar', 'Salah'] } : {}),
+        },
+        question_text:
+          gap.question_type === 'pgk_kategori'
+            ? 'Tentukan BENAR atau SALAH setiap pernyataan berikut mengenai batasan jarak pengantaran!'
+            : gap.question_type === 'pgk_mcma'
+            ? 'Pilihlah DUA pernyataan yang benar mengenai model matematis biaya kurir tersebut!'
+            : 'Berapakah jarak maksimum (km) yang dapat dipilih pelanggan agar biaya tidak melebihi anggaran?',
+        options_json:
+          gap.question_type === 'pgk_kategori'
+            ? [
+                `Jika x menyatakan jarak (km), model pertidaksamaannya adalah ${ratePerKm}x + ${baseFee} ≤ ${budget}.`,
+                `Jarak pengantaran sejauh 7 km masih mencukupi anggaran pelanggan.`,
+                `Jarak maksimum yang dapat dipilih pelanggan adalah tepat 6 km.`,
+              ]
+            : gap.question_type === 'pgk_mcma'
+            ? [
+                `Pertidaksamaan yang memodelkan kondisi tersebut adalah ${ratePerKm}x + ${baseFee} ≤ ${budget}.`,
+                `Jarak tempuh maksimum yang dapat ditempuh adalah 6 km.`,
+                `Setiap penambahan 1 km jarak akan menambah biaya sebesar Rp${(baseFee + ratePerKm).toLocaleString('id-ID')}.`,
+                `Anggaran pelanggan masih cukup untuk jarak sejauh 8 km.`,
+              ]
+            : ['6 km', '5 km', '7 km', '8 km'],
+        correct_answer:
+          gap.question_type === 'pgk_kategori'
+            ? [true, false, true]
+            : gap.question_type === 'pgk_mcma'
+            ? [0, 1]
+            : 0,
+        hint_text: 'Kurangi anggaran dengan biaya tetap pemesanan terlebih dahulu, lalu bagi dengan tarif per kilometer.',
+        explanation_text: `Sisa anggaran untuk jarak = Rp${budget.toLocaleString('id-ID')} - Rp${baseFee.toLocaleString('id-ID')} = Rp${(budget - baseFee).toLocaleString('id-ID')}, sehingga x ≤ (${budget - baseFee})/${ratePerKm} = 6 km.`,
+        analystNote: `${gap.reason} | Karakteristik level ${gap.level_label}: ${gap.difficultyGuide}`,
+      };
+    }
+
+    // Matematika level lainnya (intervensi / level_0 / level_1_2)
     const a = 20 + v * 10;
     const b = 30 + v * 10;
     const c = 10 + v * 10;
@@ -468,6 +629,7 @@ export function generateAnalystDraftQuestion(
     const avg = (a + b + c + d) / 4;
     return {
       mapel: 'Matematika',
+      jenjang: activeJenjang,
       elemen: gap.elemen,
       sub_elemen:
         gap.level_code === 'intervensi'
@@ -523,11 +685,11 @@ export function generateAnalystDraftQuestion(
           : 0,
       hint_text: 'Perhatikan tinggi setiap batang dan jumlahkan nilainya sebelum dibagi 4 hari.',
       explanation_text: `Total = ${a} + ${b} + ${c} + ${d} = ${a + b + c + d} siswa; rata-rata = ${avg} siswa.`,
-      analystNote: gap.reason,
+      analystNote: `${gap.reason} | Karakteristik level ${gap.level_label}: ${gap.difficultyGuide}`,
     };
   }
 
-  // Bahasa Indonesia analyst blueprint matched to weakest level / elemen / format
+  // Bahasa Indonesia analyst blueprint matched to weakest level / elemen / format / jenjang
   const contexts = [
     {
       elemen: 'Teks Informasi',
@@ -594,6 +756,7 @@ export function generateAnalystDraftQuestion(
 
   return {
     mapel: 'Bahasa Indonesia',
+    jenjang: activeJenjang,
     elemen: chosen.elemen,
     sub_elemen:
       gap.level_code === 'mahir'
@@ -605,18 +768,28 @@ export function generateAnalystDraftQuestion(
     question_type: gap.question_type,
     competency_indicator:
       gap.question_type === 'pgk_kategori'
-        ? `Menilai kesesuaian pernyataan (Benar/Salah) pada ${chosen.elemen}`
+        ? `Menilai kesesuaian pernyataan pada ${chosen.elemen} (${activeJenjang})`
         : gap.question_type === 'pgk_mcma'
-        ? `Menyimpulkan dua gagasan/peristiwa tepat dari ${chosen.elemen}`
-        : `Menentukan informasi dan simpulan tepat pada ${chosen.elemen}`,
+        ? `Menyimpulkan dua gagasan/peristiwa tepat dari ${chosen.elemen} (${activeJenjang})`
+        : `Menentukan informasi dan simpulan tepat pada ${chosen.elemen} (${activeJenjang})`,
     stimulus_type: 'text',
     stimulus_data: {
       title: chosen.title,
       body: chosen.body,
+      ...(gap.question_type === 'pgk_kategori'
+        ? {
+            kategori_labels:
+              gap.level_code === 'cakap' || gap.level_code === 'mahir'
+                ? ['Tepat', 'Tidak Tepat']
+                : ['Benar', 'Salah'],
+          }
+        : {}),
     },
     question_text:
       gap.question_type === 'pgk_kategori'
-        ? chosen.qKat
+        ? gap.level_code === 'cakap' || gap.level_code === 'mahir'
+          ? 'Tentukan Tepat atau Tidak Tepat setiap pernyataan berikut berdasarkan teks!'
+          : chosen.qKat
         : gap.question_type === 'pgk_mcma'
         ? chosen.qMcma
         : chosen.qPg,
@@ -634,6 +807,6 @@ export function generateAnalystDraftQuestion(
         : chosen.ansPg,
     hint_text: chosen.hint,
     explanation_text: chosen.exp,
-    analystNote: gap.reason,
+    analystNote: `${gap.reason} | Karakteristik level ${gap.level_label}: ${gap.difficultyGuide}`,
   };
 }

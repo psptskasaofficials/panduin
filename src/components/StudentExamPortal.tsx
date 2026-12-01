@@ -19,7 +19,12 @@ import {
   computeMasteryLevel,
   evaluateQuestionAnswer,
 } from '../lib/cognitiveAnalysis';
-import { buildOfficialExamPackage, type NormalizedQuestion } from '../lib/questionPackage';
+import {
+  buildOfficialExamPackage,
+  extractKategoriLabels,
+  parseOptionContent,
+  type NormalizedQuestion,
+} from '../lib/questionPackage';
 
 interface StudentExamPortalProps {
   student: any;
@@ -85,18 +90,21 @@ const ExamStimulusViewer: React.FC<{
     const title = typeof content === 'object' ? content.title : null;
     const body = typeof content === 'string' ? content : content.body || content.text || '';
     const imgUrl = typeof content === 'object' ? content.image_url || content.gambar_url || content.url : '';
-    if (!title && !body && !imgUrl) return null;
+    const extraImages: string[] = Array.isArray(content?.extra_images) ? content.extra_images : [];
+    const allImgs = [imgUrl, ...extraImages].filter(Boolean);
+    if (!title && !body && allImgs.length === 0) return null;
 
     return (
       <div className="space-y-2.5 text-slate-800">
         {title && <h4 className={`${f.stimulusTitle} text-slate-900`}>{title}</h4>}
-        {imgUrl && (
+        {allImgs.map((src, i) => (
           <img
-            src={imgUrl}
-            alt={title || 'Ilustrasi Bacaan'}
-            className="max-h-72 rounded-xl mx-auto border border-slate-200 bg-white p-1 object-contain"
+            key={i}
+            src={src}
+            alt={title ? `${title} (${i + 1})` : `Ilustrasi Bacaan ${i + 1}`}
+            className="max-h-80 rounded-xl mx-auto border border-slate-200 bg-white p-1 object-contain"
           />
-        )}
+        ))}
         {body && <p className={`${f.stimulusBody} whitespace-pre-line text-slate-800`}>{body}</p>}
       </div>
     );
@@ -166,14 +174,20 @@ const ExamStimulusViewer: React.FC<{
 
   if (type === 'gambar_url' && (content.url || content.gambar_url || content.image_url)) {
     const src = content.url || content.gambar_url || content.image_url;
+    const extraImages: string[] = Array.isArray(content?.extra_images) ? content.extra_images : [];
+    const allImgs = [src, ...extraImages].filter(Boolean);
     return (
       <div className="space-y-2.5">
         {content.title && <p className={`${f.stimulusTitle} text-slate-800`}>{content.title}</p>}
-        <img
-          src={src}
-          alt={content.title || 'Ilustrasi Soal'}
-          className="max-h-80 rounded-xl mx-auto border border-slate-200 bg-white p-1 object-contain"
-        />
+        {allImgs.map((u, i) => (
+          <img
+            key={i}
+            src={u}
+            alt={content.title ? `${content.title} (${i + 1})` : `Ilustrasi Soal ${i + 1}`}
+            className="max-h-80 rounded-xl mx-auto border border-slate-200 bg-white p-1 object-contain"
+          />
+        ))}
+        {content.caption && <p className="text-xs text-slate-500 text-center">{content.caption}</p>}
       </div>
     );
   }
@@ -618,7 +632,10 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
             )}
             {currentQ.question_type === 'pgk_kategori' && (
               <span className="inline-block text-[11px] font-bold text-indigo-700 bg-indigo-50 px-2.5 py-0.5 rounded-md">
-                Tentukan Benar atau Salah untuk setiap pernyataan
+                {(() => {
+                  const [tLbl, fLbl] = extractKategoriLabels(currentQ);
+                  return `Tentukan ${tLbl} atau ${fLbl} untuk setiap pernyataan`;
+                })()}
               </span>
             )}
             <p className={`${f.questionText} text-slate-900`}>{currentQ.question_text}</p>
@@ -632,6 +649,8 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
                 currentQ.question_type === 'pgk_mcma' &&
                 Array.isArray(currentAns) &&
                 currentAns.includes(idx);
+              const parsedOpt = parseOptionContent(opt);
+              const [catTrueLabel, catFalseLabel] = extractKategoriLabels(currentQ);
 
               return (
                 <div
@@ -667,7 +686,17 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
                         {String.fromCharCode(65 + idx)}
                       </span>
                     )}
-                    <span>{opt}</span>
+                    <div className="space-y-2">
+                      {parsedOpt.text && <span>{parsedOpt.text}</span>}
+                      {parsedOpt.images.map((imgSrc, imgIdx) => (
+                        <img
+                          key={imgIdx}
+                          src={imgSrc}
+                          alt={`Opsi ${String.fromCharCode(65 + idx)}`}
+                          className="max-h-44 rounded-lg border border-slate-200 bg-white p-1 object-contain"
+                        />
+                      ))}
+                    </div>
                   </div>
 
                   {currentQ.question_type === 'pgk_kategori' && (
@@ -692,7 +721,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
                                 : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'
                             }`}
                           >
-                            {val ? 'Benar' : 'Salah'}
+                            {val ? catTrueLabel : catFalseLabel}
                           </button>
                         );
                       })}
