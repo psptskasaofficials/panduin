@@ -35,9 +35,11 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
 
   const [schools, setSchools] = useState<any[]>([]);
   const [students, setStudents] = useState<any[]>([]);
+  const [scopeInfo, setScopeInfo] = useState<any | null>(null);
   const [loading, setLoading] = useState(false);
 
-  // Filter Sekolah & Jenjang (Untuk Pengawas; KS & Guru terkunci ke sekolahnya)
+  // Filter Pengawas (Admin), Sekolah & Jenjang (Admin/Pengawas; KS & Guru terkunci ke sekolahnya)
+  const [selectedSupervisorId, setSelectedSupervisorId] = useState<string>('ALL');
   const [selectedSchoolId, setSelectedSchoolId] = useState<string>('ALL');
   const [selectedJenjang, setSelectedJenjang] = useState<string>('ALL');
   const [selectedKelas, setSelectedKelas] = useState<string>('ALL');
@@ -60,7 +62,8 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
       if (data?.success) {
         setSchools(data.schools || []);
         setStudents(data.students || []);
-        if (role !== 'supervisor' && data.schools?.length > 0) {
+        setScopeInfo(data.scope_info || null);
+        if (role !== 'supervisor' && role !== 'super_admin' && data.schools?.length > 0) {
           setSelectedSchoolId(data.schools[0].id);
         }
       }
@@ -95,18 +98,33 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
     }
   };
 
-  const filteredSchools = schools.filter((sc) =>
-    selectedJenjang === 'ALL' ? true : (sc.jenjang || 'SD') === selectedJenjang
+  const availableSupervisors = Array.from(
+    new Map(
+      schools
+        .filter((sc) => sc.supervisor_id)
+        .map((sc) => [sc.supervisor_id, sc.supervisor_nama || 'Pengawas'])
+    ).entries()
   );
 
-  // Terapkan filter jenjang, sekolah, dan kelas
+  const filteredSchools = schools.filter((sc) => {
+    if (selectedJenjang !== 'ALL' && (sc.jenjang || 'SD') !== selectedJenjang) return false;
+    if (role === 'super_admin' && selectedSupervisorId !== 'ALL' && sc.supervisor_id !== selectedSupervisorId) {
+      return false;
+    }
+    return true;
+  });
+
+  // Terapkan filter pengawas, jenjang, sekolah, dan kelas
   const filteredStudents = students.filter((st) => {
     const stJenjang =
       st.jenjang || schools.find((sc) => sc.id === st.school_id)?.jenjang || 'SD';
     if (selectedJenjang !== 'ALL' && stJenjang !== selectedJenjang) {
       return false;
     }
-    if (role === 'supervisor' && selectedSchoolId !== 'ALL' && st.school_id !== selectedSchoolId) {
+    if (role === 'super_admin' && selectedSupervisorId !== 'ALL' && st.supervisor_id !== selectedSupervisorId) {
+      return false;
+    }
+    if ((role === 'supervisor' || role === 'super_admin') && selectedSchoolId !== 'ALL' && st.school_id !== selectedSchoolId) {
       return false;
     }
     if (selectedKelas !== 'ALL' && st.kelas !== selectedKelas) {
@@ -175,6 +193,42 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
 
   return (
     <div className="space-y-5">
+      {/* BANNER CAKUPAN MONITORING AKTIF */}
+      {scopeInfo && (
+        <div className="rounded-2xl border border-blue-200 bg-blue-50/70 p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div>
+            <span className="inline-block px-2 py-0.5 rounded-full bg-blue-100 text-[#1D63DC] font-extrabold text-[10px] uppercase mb-1">
+              {scopeInfo.scope_mode === 'active_schedule'
+                ? 'Monitoring Jadwal Uji Aktif'
+                : 'Monitoring Siklus Aktif'}
+            </span>
+            <p className="font-extrabold text-slate-900 text-sm">
+              {scopeInfo.scope_label || 'Pemantauan Aktif'}
+            </p>
+            {role === 'super_admin' && scopeInfo.active_cycle_names && (
+              <p className="text-[11px] text-slate-600 mt-0.5">
+                Siklus aktif terpantau: <strong>{scopeInfo.active_cycle_names}</strong>
+              </p>
+            )}
+            {scopeInfo.has_legacy_fallback && Number(scopeInfo.legacy_fallback_count || 0) > 0 && (
+              <p className="text-[11px] text-amber-800 font-medium mt-0.5">
+                Fallback data lama aktif: mencakup {scopeInfo.legacy_fallback_count} sesi lama yang belum memiliki tautan langsung ke schedule_id.
+              </p>
+            )}
+          </div>
+          <div className="px-3.5 py-2 rounded-xl bg-white border border-blue-200 text-right">
+            <span className="text-[10px] font-bold uppercase text-slate-500 block">
+              Sesi pada Cakupan Aktif
+            </span>
+            <span className="text-base font-extrabold text-[#1D63DC]">
+              {scopeInfo.scoped_sessions_total ??
+                filteredStudents.reduce((acc, s) => acc + Number(s.scoped_sessions_count || 0), 0)}{' '}
+              Sesi
+            </span>
+          </div>
+        </div>
+      )}
+
       {/* BAR FILTER CAKUPAN SEKOLAH & KELAS */}
       <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-2xs flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-xs">
@@ -183,11 +237,30 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 text-xs">
+          {role === 'super_admin' && (
+            <select
+              value={selectedSupervisorId}
+              onChange={(e) => {
+                setSelectedSupervisorId(e.target.value);
+                setSelectedSchoolId('ALL');
+                setSelectedKelas('ALL');
+              }}
+              className="border border-slate-300 rounded-xl px-3 py-2 font-bold bg-slate-50 text-slate-800"
+            >
+              <option value="ALL">Semua Pengawas ({availableSupervisors.length})</option>
+              {availableSupervisors.map(([id, nama]) => (
+                <option key={id} value={id}>
+                  {nama}
+                </option>
+              ))}
+            </select>
+          )}
+
           <select
             value={selectedJenjang}
             onChange={(e) => {
               setSelectedJenjang(e.target.value);
-              if (role === 'supervisor') setSelectedSchoolId('ALL');
+              if (role === 'supervisor' || role === 'super_admin') setSelectedSchoolId('ALL');
               setSelectedKelas('ALL');
             }}
             className="border border-slate-300 rounded-xl px-3 py-2 font-bold bg-slate-50 text-slate-800"
@@ -198,7 +271,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
             <option value="SMA/SMK">SMA / SMK / MA</option>
           </select>
 
-          {role === 'supervisor' ? (
+          {role === 'supervisor' || role === 'super_admin' ? (
             <div className="flex items-center gap-1.5">
               <School className="w-3.5 h-3.5 text-slate-500" />
               <select

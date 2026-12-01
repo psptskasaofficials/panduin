@@ -25,20 +25,23 @@ import {
   User,
   X,
   Megaphone,
-  Languages
+  Languages,
+  Compass
 } from 'lucide-react';
 import { supabase } from './lib/supabase';
 import { buildCognitiveAnalysis } from './lib/cognitiveAnalysis';
 import { getBannerTheme } from './lib/bannerThemes';
 import { isValidImageSrc } from './lib/imageUpload';
+import { type FocusMapel } from './lib/focusMaterials';
 import { PanduLogo } from './components/PanduLogo';
 import { StaffHierarchyDashboard } from './components/StaffHierarchyDashboard';
 import { StudentExamPortal } from './components/StudentExamPortal';
 import { MicroDrillPortal } from './components/MicroDrillPortal';
+import { FocusMaterialView } from './components/FocusMaterialView';
 import { ParentDashboard } from './components/ParentDashboard';
 
 type ActiveRoleTab = 'student' | 'parent' | 'staff';
-type StudentMenuTab = 'tes' | 'drill';
+type StudentMenuTab = 'tes' | 'drill' | 'fokus';
 
 const AUTH_STORAGE_KEY = 'pandu_tka_auth_v1';
 const STUDENT_MENU_KEY = 'pandu_tka_student_menu_v1';
@@ -150,11 +153,11 @@ export function App() {
     return stored?.role === 'staff' ? stored.staffSession || null : null;
   });
 
-  // Navigasi Menu Murid (Tes vs Drill)
+  // Navigasi Menu Murid (Tes vs Drill vs Materi Fokus)
   const [studentMenu, setStudentMenuState] = useState<StudentMenuTab>(() => {
     try {
       const saved = window.localStorage.getItem(STUDENT_MENU_KEY);
-      if (saved === 'tes' || saved === 'drill') return saved;
+      if (saved === 'tes' || saved === 'drill' || saved === 'fokus') return saved;
     } catch {
       // ignore storage errors
     }
@@ -168,6 +171,7 @@ export function App() {
       // ignore storage errors
     }
   };
+  const [drillInitialMapel, setDrillInitialMapel] = useState<FocusMapel | undefined>(undefined);
   const [selectedMapel, setSelectedMapel] = useState<'Bahasa Indonesia' | 'Matematika' | 'Bahasa Inggris'>('Bahasa Indonesia');
   const [tokenInput, setTokenInput] = useState('');
   const [verifyingToken, setVerifyingToken] = useState(false);
@@ -1171,7 +1175,7 @@ export function App() {
             </div>
 
             {!activeOfficialExam && (
-              <div className="hidden md:grid bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs grid-cols-2 gap-1.5">
+              <div className="hidden md:grid bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs grid-cols-3 gap-1.5">
                 <button
                   type="button"
                   onClick={() => {
@@ -1202,6 +1206,22 @@ export function App() {
                 >
                   <Sparkles className="w-4 h-4" />
                   <span>Menu Drill (Latihan Mandiri)</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStudentMenu('fokus');
+                    setErrorMsg(null);
+                  }}
+                  className={`py-3.5 px-4 rounded-xl text-sm font-extrabold flex items-center justify-center gap-2 transition ${
+                    studentMenu === 'fokus'
+                      ? 'bg-indigo-600 text-white shadow-2xs'
+                      : 'text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  <Compass className="w-4 h-4" />
+                  <span>Materi Fokus (Personal)</span>
                 </button>
               </div>
             )}
@@ -1325,7 +1345,25 @@ export function App() {
 
             {studentMenu === 'drill' && (
               <div className="space-y-3">
-                <MicroDrillPortal student={studentData.student} schoolJenjang={studentData.school?.jenjang} />
+                <MicroDrillPortal
+                  student={studentData.student}
+                  schoolJenjang={studentData.school?.jenjang}
+                  initialMapel={drillInitialMapel}
+                />
+              </div>
+            )}
+
+            {studentMenu === 'fokus' && (
+              <div className="space-y-3">
+                <FocusMaterialView
+                  student={studentData.student}
+                  sessions={studentData.sessions || []}
+                  onGoToDrill={(targetMapel) => {
+                    setDrillInitialMapel(targetMapel);
+                    setStudentMenu('drill');
+                    setActiveOfficialExam(null);
+                  }}
+                />
               </div>
             )}
           </div>
@@ -1398,7 +1436,7 @@ export function App() {
             </button>
           </div>
         ) : studentData ? (
-          <div className="grid grid-cols-3 h-16 text-[10px] font-bold">
+          <div className="grid grid-cols-4 h-16 text-[10px] font-bold">
             <button
               type="button"
               onClick={() => {
@@ -1424,6 +1462,19 @@ export function App() {
             >
               <Sparkles className="w-5 h-5" />
               <span>Menu Drill</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setStudentMenu('fokus');
+                setActiveOfficialExam(null);
+              }}
+              className={`flex flex-col items-center justify-center gap-1 ${
+                studentMenu === 'fokus' ? 'text-indigo-600' : 'text-slate-500'
+              }`}
+            >
+              <Compass className="w-5 h-5" />
+              <span>Materi Fokus</span>
             </button>
             <button
               type="button"

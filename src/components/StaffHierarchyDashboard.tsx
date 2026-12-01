@@ -32,6 +32,7 @@ import { BANNER_THEMES, getBannerTheme } from '../lib/bannerThemes';
 import { compressImageFileToDataUrl, isValidImageSrc } from '../lib/imageUpload';
 import { QuestionBankManager } from './QuestionBankManager';
 import { MonitoringAnalyticsView } from './MonitoringAnalyticsView';
+import { ScopedReportPanel } from './ScopedReportPanel';
 
 interface StaffHierarchyDashboardProps {
   staffSession: any;
@@ -188,10 +189,13 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [csvText, setCsvText] = useState('');
 
   // Form Modal Siklus, Jadwal, & Token
+  const [editingCycleId, setEditingCycleId] = useState<string | null>(null);
   const [cycleName, setCycleName] = useState('Siklus Pemetaan Minggu 1');
   const [cycleStart, setCycleStart] = useState('');
   const [cycleEnd, setCycleEnd] = useState('');
   const [cycleNotes, setCycleNotes] = useState('');
+  const [detailCycleId, setDetailCycleId] = useState<string | null>(null);
+  const [detailScheduleId, setDetailScheduleId] = useState<string | null>(null);
 
   const [sessionLabel, setSessionLabel] = useState('Sesi Utama Pemetaan TKA');
   const [examDate, setExamDate] = useState('');
@@ -217,10 +221,15 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [newJournalActivity, setNewJournalActivity] = useState('Pendampingan Belajar Terarah (10 Menit di Rumah)');
   const [newJournalNote, setNewJournalNote] = useState('');
 
-  // State Detail Sekolah Binaan Pengawas (Admin) & Laporan Pengawas
+  // State Detail Sekolah Binaan Pengawas (Admin) & Laporan Berjenjang
   const [selectedSupervisorDetailId, setSelectedSupervisorDetailId] = useState<string>('ALL');
+  const [adminDetailCycleId, setAdminDetailCycleId] = useState<string>('');
   const [reportsList, setReportsList] = useState<any[]>([]);
   const [reportFilterSupervisor, setReportFilterSupervisor] = useState<string>('ALL');
+  const [adminReportCycleId, setAdminReportCycleId] = useState<string>('');
+  const [adminReportSchoolId, setAdminReportSchoolId] = useState<string>('ALL');
+  const [reportSelectedCycleId, setReportSelectedCycleId] = useState<string>('');
+  const [reportSelectedScheduleId, setReportSelectedScheduleId] = useState<string>('');
   const [reportTitle, setReportTitle] = useState('');
   const [reportPeriod, setReportPeriod] = useState('Minggu 1 • Pemetaan TKA');
   const [reportSchoolId, setReportSchoolId] = useState('');
@@ -265,6 +274,9 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
 
         const activeCyc = cyc.find((c: any) => c.status === 'active');
         if (activeCyc && !reportCycleId) setReportCycleId(activeCyc.id);
+        if (!reportSelectedCycleId && cyc.length > 0) {
+          setReportSelectedCycleId(activeCyc?.id || cyc[0].id);
+        }
 
         const { dateStr: jktToday, timeStr: jktTime } = getJakartaNowParts();
         const releasable = sch.find(
@@ -276,6 +288,11 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         );
         if (releasable) setSelectedScheduleId(releasable.id);
         else if (sch.length > 0) setSelectedScheduleId(sch[0].id);
+
+        if (!reportSelectedScheduleId && sch.length > 0) {
+          const activeSch = sch.find((s: any) => s.is_active !== false);
+          setReportSelectedScheduleId(activeSch?.id || sch[0].id);
+        }
       }
 
       if (annRes.data?.success) {
@@ -767,6 +784,24 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   // =========================================================================
   // HANDLER SIKLUS, JADWAL, & TOKEN RESMI
   // =========================================================================
+  const openCycleModal = (existing?: any) => {
+    setFeedback(null);
+    if (existing) {
+      setEditingCycleId(existing.id);
+      setCycleName(existing.cycle_name || '');
+      setCycleStart(existing.start_date || '');
+      setCycleEnd(existing.end_date || '');
+      setCycleNotes(existing.notes || '');
+    } else {
+      setEditingCycleId(null);
+      setCycleName(`Siklus Pemetaan Minggu ${cyclesList.length + 1}`);
+      setCycleStart('');
+      setCycleEnd('');
+      setCycleNotes('');
+    }
+    setModalType('cycle');
+  };
+
   const handleCreateCycle = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
@@ -774,15 +809,17 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     try {
       const { data, error } = await supabase.rpc('supervisor_manage_cycle', {
         p_supervisor_id: staff.id,
-        p_action: 'create',
+        p_action: editingCycleId ? 'update' : 'create',
         p_cycle_name: cycleName,
         p_start_date: cycleStart,
         p_end_date: cycleEnd,
         p_notes: cycleNotes,
+        p_cycle_id: editingCycleId,
       });
       if (error) throw error;
       setFeedback({ type: data.success ? 'ok' : 'err', text: data.message });
       if (data.success) {
+        setEditingCycleId(null);
         setModalType(null);
         fetchAllData();
       }
@@ -806,6 +843,46 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         setFeedback({ type: 'ok', text: data.message });
         fetchAllData();
       }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleReopenCycle = async (cycleId: string) => {
+    if (!window.confirm('Aktifkan kembali siklus ini? Siklus lain yang sedang aktif akan otomatis ditutup.')) return;
+    setSubmitting(true);
+    try {
+      const { data } = await supabase.rpc('supervisor_manage_cycle', {
+        p_supervisor_id: staff.id,
+        p_action: 'reopen',
+        p_cycle_id: cycleId,
+      });
+      if (data) {
+        setFeedback({ type: data.success ? 'ok' : 'err', text: data.message });
+        if (data.success) fetchAllData();
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDeleteCycle = async (cy: any) => {
+    if (!window.confirm(`Hapus siklus "${cy.cycle_name}"? Hanya siklus tanpa jadwal/sesi terkait yang dapat dihapus.`)) return;
+    setSubmitting(true);
+    try {
+      const { data, error } = await supabase.rpc('supervisor_manage_cycle', {
+        p_supervisor_id: staff.id,
+        p_action: 'delete',
+        p_cycle_id: cy.id,
+      });
+      if (error) throw error;
+      setFeedback({ type: data.success ? 'ok' : 'err', text: data.message });
+      if (data.success) {
+        if (detailCycleId === cy.id) setDetailCycleId(null);
+        fetchAllData();
+      }
+    } catch (err: any) {
+      setFeedback({ type: 'err', text: err.message });
     } finally {
       setSubmitting(false);
     }
@@ -1105,10 +1182,14 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       ? schoolsList
       : schoolsList.filter((sc) => sc.supervisor_id === selectedSupervisorDetailId);
   const selectedSupervisorObj = supervisorsList.find((sp) => sp.id === selectedSupervisorDetailId) || null;
-  const filteredReports =
-    reportFilterSupervisor === 'ALL'
-      ? reportsList
-      : reportsList.filter((r) => r.supervisor_id === reportFilterSupervisor);
+  const filteredReports = reportsList.filter((r) => {
+    if (role === 'super_admin') {
+      if (reportFilterSupervisor !== 'ALL' && r.supervisor_id !== reportFilterSupervisor) return false;
+      if (adminReportCycleId && r.cycle_id !== adminReportCycleId) return false;
+      if (adminReportSchoolId !== 'ALL' && r.school_id !== adminReportSchoolId) return false;
+    }
+    return true;
+  });
   const filteredCheckins = checkinsList.filter((ci) => {
     const matchStatus =
       journalFilterStatus === 'all'
@@ -1210,13 +1291,13 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         </div>
       )}
 
-      {/* NAVIGASI SUB-TAB ADMIN DINAS (DATA PENGAWAS, LAPORAN PENGAWAS, & PENGUMUMAN BANNER) */}
+      {/* NAVIGASI SUB-TAB ADMIN DINAS (DATA PENGAWAS, MONITORING, LAPORAN PENGAWAS, & PENGUMUMAN BANNER) */}
       {role === 'super_admin' && (
         <div className="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs flex flex-wrap gap-1.5">
           <button
             type="button"
             onClick={() => setActiveTab('master')}
-            className={`flex-1 min-w-[150px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
+            className={`flex-1 min-w-[140px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
               activeTab === 'master'
                 ? 'bg-[#1868DB] text-white shadow-2xs'
                 : 'text-slate-600 hover:bg-slate-50'
@@ -1228,15 +1309,28 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
 
           <button
             type="button"
+            onClick={() => setActiveTab('monitoring')}
+            className={`flex-1 min-w-[130px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
+              activeTab === 'monitoring'
+                ? 'bg-[#1868DB] text-white shadow-2xs'
+                : 'text-slate-600 hover:bg-slate-50'
+            }`}
+          >
+            <BarChart3 className="w-4 h-4" />
+            <span>Monitoring</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setActiveTab('laporan')}
-            className={`flex-1 min-w-[170px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
+            className={`flex-1 min-w-[165px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
               activeTab === 'laporan'
                 ? 'bg-[#1868DB] text-white shadow-2xs'
                 : 'text-slate-600 hover:bg-slate-50'
             }`}
           >
             <FileText className="w-4 h-4" />
-            <span>Laporan dari Pengawas ({reportsList.length})</span>
+            <span>Menu Report ({reportsList.length})</span>
             {unreviewedReportsCount > 0 && (
               <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-amber-400 text-slate-900 font-extrabold">
                 {unreviewedReportsCount}
@@ -1247,7 +1341,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
           <button
             type="button"
             onClick={() => setActiveTab('pengumuman')}
-            className={`flex-1 min-w-[150px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
+            className={`flex-1 min-w-[155px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
               activeTab === 'pengumuman'
                 ? 'bg-[#1868DB] text-white shadow-2xs'
                 : 'text-slate-600 hover:bg-slate-50'
@@ -1326,7 +1420,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             <span>Bank Soal</span>
           </button>
 
-          {role === 'supervisor' && (
+          {(role === 'supervisor' || role === 'headmaster') && (
             <button
               type="button"
               onClick={() => setActiveTab('laporan')}
@@ -1337,7 +1431,11 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
               }`}
             >
               <FileText className="w-4 h-4" />
-              <span>Laporan ke Dinas ({reportsList.length})</span>
+              <span>
+                {role === 'supervisor'
+                  ? `Menu Report (${reportsList.length})`
+                  : 'Menu Report'}
+              </span>
             </button>
           )}
 
@@ -1583,7 +1681,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-2 text-xs">
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
                     <select
                       value={selectedSupervisorDetailId}
                       onChange={(e) => setSelectedSupervisorDetailId(e.target.value)}
@@ -1595,6 +1693,25 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                           {sp.nama_lengkap} ({sp.school_count || 0} Sekolah)
                         </option>
                       ))}
+                    </select>
+
+                    <select
+                      value={adminDetailCycleId}
+                      onChange={(e) => setAdminDetailCycleId(e.target.value)}
+                      className="border border-slate-300 rounded-xl px-3 py-1.5 bg-white font-semibold text-slate-700"
+                    >
+                      <option value="">Siklus Aktif Masing-Masing Pengawas</option>
+                      {cyclesList
+                        .filter(
+                          (c) =>
+                            selectedSupervisorDetailId === 'ALL' ||
+                            c.supervisor_id === selectedSupervisorDetailId
+                        )
+                        .map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.cycle_name} ({c.supervisor_nama || 'Pengawas'}) {c.status === 'active' ? '• Aktif' : ''}
+                          </option>
+                        ))}
                     </select>
                   </div>
                 </div>
@@ -1666,6 +1783,17 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                     </tbody>
                   </table>
                 </div>
+
+                <ScopedReportPanel
+                  staffId={staff.id}
+                  role="super_admin"
+                  cycleId={adminDetailCycleId || null}
+                  supervisorId={selectedSupervisorDetailId}
+                  title={`Rekap Capaian Sekolah Binaan per Siklus${
+                    selectedSupervisorObj ? ` • ${selectedSupervisorObj.nama_lengkap}` : ''
+                  }`}
+                  compact
+                />
               </div>
             </div>
           )}
@@ -2157,7 +2285,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       )}
 
       {/* TAB 2: MONITORING CHART & LAPORAN DIAGNOSTIK PER MURID */}
-      {activeTab === 'monitoring' && role !== 'super_admin' && (
+      {activeTab === 'monitoring' && (
         <MonitoringAnalyticsView staffSession={staffSession} />
       )}
 
@@ -2177,7 +2305,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                 </div>
                 <button
                   type="button"
-                  onClick={() => setModalType('cycle')}
+                  onClick={() => openCycleModal()}
                   className="inline-flex items-center gap-1.5 bg-[#1868DB] hover:bg-blue-700 text-white font-bold text-xs px-4 py-2.5 rounded-xl"
                 >
                   <Plus className="w-4 h-4" />
@@ -2191,41 +2319,102 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                     Belum ada periode siklus. Klik "Buka Siklus Baru" untuk memulai.
                   </p>
                 ) : (
-                  cyclesList.map((cy) => (
-                    <div
-                      key={cy.id}
-                      className="p-4 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50/60"
-                    >
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold text-sm text-slate-900">{cy.cycle_name}</span>
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                              cy.status === 'active'
-                                ? 'bg-emerald-100 text-emerald-700'
-                                : 'bg-slate-200 text-slate-600'
-                            }`}
-                          >
-                            {cy.status === 'active' ? 'Aktif' : 'Ditutup'}
-                          </span>
-                        </div>
-                        <p className="text-xs text-slate-600 mt-0.5">
-                          Periode: <strong>{cy.start_date}</strong> s.d. <strong>{cy.end_date}</strong>
-                        </p>
-                        {cy.notes && <p className="text-[11px] text-slate-500 mt-1">{cy.notes}</p>}
-                      </div>
+                  cyclesList.map((cy) => {
+                    const isDetailOpen = detailCycleId === cy.id;
+                    return (
+                      <div
+                        key={cy.id}
+                        className="p-4 rounded-xl border border-slate-200 bg-slate-50/60 space-y-3"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className="font-bold text-sm text-slate-900">{cy.cycle_name}</span>
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                                  cy.status === 'active'
+                                    ? 'bg-emerald-100 text-emerald-700'
+                                    : 'bg-slate-200 text-slate-600'
+                                }`}
+                              >
+                                {cy.status === 'active' ? 'Aktif' : 'Ditutup'}
+                              </span>
+                            </div>
+                            <p className="text-xs text-slate-600 mt-0.5">
+                              Periode: <strong>{cy.start_date}</strong> s.d. <strong>{cy.end_date}</strong>
+                            </p>
+                            {cy.notes && <p className="text-[11px] text-slate-500 mt-1">{cy.notes}</p>}
+                          </div>
 
-                      {cy.status === 'active' && (
-                        <button
-                          type="button"
-                          onClick={() => handleCloseCycle(cy.id)}
-                          className="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-bold"
-                        >
-                          Tutup Siklus
-                        </button>
-                      )}
-                    </div>
-                  ))
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setDetailCycleId(isDetailOpen ? null : cy.id)}
+                              className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                                isDetailOpen
+                                  ? 'bg-[#1868DB] text-white'
+                                  : 'bg-blue-50 text-[#1868DB] hover:bg-blue-100'
+                              }`}
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>{isDetailOpen ? 'Tutup Detail' : 'Detail Siklus'}</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => openCycleModal(cy)}
+                              className="p-1.5 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100"
+                              title="Edit Siklus"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+
+                            {cy.status === 'active' ? (
+                              <button
+                                type="button"
+                                onClick={() => handleCloseCycle(cy.id)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-bold"
+                                title="Tutup Siklus"
+                              >
+                                <Lock className="w-3.5 h-3.5" />
+                                <span>Tutup</span>
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => handleReopenCycle(cy.id)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-bold"
+                                title="Aktifkan Kembali Siklus"
+                              >
+                                <Unlock className="w-3.5 h-3.5" />
+                                <span>Aktifkan</span>
+                              </button>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteCycle(cy)}
+                              className="p-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100"
+                              title="Hapus Siklus Kosong"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+
+                        {isDetailOpen && (
+                          <ScopedReportPanel
+                            staffId={staff.id}
+                            role="supervisor"
+                            cycleId={cy.id}
+                            title={`Detail Siklus: ${cy.cycle_name}`}
+                            subtitle={`Laporan per sekolah binaan pada periode ${cy.start_date} s.d. ${cy.end_date}`}
+                            compact
+                          />
+                        )}
+                      </div>
+                    );
+                  })
                 )}
               </div>
             </>
@@ -2266,52 +2455,78 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                       activeCycle &&
                       (sc.exam_date < activeCycle.start_date || sc.exam_date > activeCycle.end_date);
                     const isTodaySched = sc.exam_date === todayJakarta;
+                    const isDetailOpen = detailScheduleId === sc.id;
                     return (
                       <div
                         key={sc.id}
-                        className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2 text-xs"
+                        className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 space-y-3 text-xs"
                       >
-                        <div className="space-y-1">
-                          <p className="font-bold text-slate-900">{sc.session_label}</p>
-                          <p className="text-slate-600">
-                            Tanggal: <strong>{sc.exam_date}</strong> • Pukul {sc.start_time} – {sc.end_time} WIB
-                          </p>
-                          <div className="flex flex-wrap gap-1 pt-0.5">
-                            {getScheduleMapels(sc).map((m) => (
-                              <span
-                                key={m}
-                                className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-800 border border-blue-100 font-bold text-[10px]"
-                              >
-                                {m}
-                              </span>
-                            ))}
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="space-y-1">
+                            <p className="font-bold text-slate-900">{sc.session_label}</p>
+                            <p className="text-slate-600">
+                              Tanggal: <strong>{sc.exam_date}</strong> • Pukul {sc.start_time} – {sc.end_time} WIB
+                            </p>
+                            <div className="flex flex-wrap gap-1 pt-0.5">
+                              {getScheduleMapels(sc).map((m) => (
+                                <span
+                                  key={m}
+                                  className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-800 border border-blue-100 font-bold text-[10px]"
+                                >
+                                  {m}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setDetailScheduleId(isDetailOpen ? null : sc.id)}
+                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold text-[11px] transition ${
+                                isDetailOpen
+                                  ? 'bg-[#1868DB] text-white'
+                                  : 'bg-blue-50 text-[#1868DB] hover:bg-blue-100'
+                              }`}
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>{isDetailOpen ? 'Tutup Detail' : 'Detail Jadwal'}</span>
+                            </button>
+                            <span
+                              className={`px-2.5 py-1 rounded-full font-bold text-[10px] ${
+                                isOutOfCycle
+                                  ? 'bg-amber-100 text-amber-800'
+                                  : isTodaySched
+                                  ? 'bg-emerald-100 text-emerald-700'
+                                  : 'bg-blue-100 text-blue-800'
+                              }`}
+                            >
+                              {isOutOfCycle
+                                ? 'Di Luar Rentang Siklus'
+                                : isTodaySched
+                                ? 'Aktif Hari Ini'
+                                : 'Terjadwal'}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteSchedule(sc)}
+                              className="p-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100"
+                              title="Hapus Jadwal Sekolah"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
                           </div>
                         </div>
-                        <div className="flex items-center gap-2">
-                          <span
-                            className={`px-2.5 py-1 rounded-full font-bold text-[10px] ${
-                              isOutOfCycle
-                                ? 'bg-amber-100 text-amber-800'
-                                : isTodaySched
-                                ? 'bg-emerald-100 text-emerald-700'
-                                : 'bg-blue-100 text-blue-800'
-                            }`}
-                          >
-                            {isOutOfCycle
-                              ? 'Di Luar Rentang Siklus'
-                              : isTodaySched
-                              ? 'Aktif Hari Ini'
-                              : 'Terjadwal'}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteSchedule(sc)}
-                            className="p-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100"
-                            title="Hapus Jadwal Sekolah"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
+
+                        {isDetailOpen && (
+                          <ScopedReportPanel
+                            staffId={staff.id}
+                            role="headmaster"
+                            scheduleId={sc.id}
+                            title={`Detail Jadwal Uji: ${sc.session_label}`}
+                            subtitle={`Laporan per kelas (${sc.exam_date})`}
+                            compact
+                          />
+                        )}
                       </div>
                     );
                   })
@@ -2559,11 +2774,84 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         </div>
       )}
 
-      {/* TAB BARU: LAPORAN PENGAWAS (ADMIN DINAS & PENGAWAS) */}
-      {activeTab === 'laporan' && (role === 'super_admin' || role === 'supervisor') && (
+      {/* TAB BARU: MENU REPORT BERJENJANG (ADMIN DINAS, PENGAWAS, & KEPALA SEKOLAH) */}
+      {activeTab === 'laporan' &&
+        (role === 'super_admin' || role === 'supervisor' || role === 'headmaster') && (
         <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-5">
+          {role === 'headmaster' && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                <div>
+                  <h3 className="font-bold text-sm text-slate-900">
+                    Menu Report Jadwal Ujian Satuan Pendidikan
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Pilih jadwal ujian untuk meninjau partisipasi, rata-rata skor, dan sebaran level kognitif per kelas.
+                  </p>
+                </div>
+                <select
+                  value={reportSelectedScheduleId}
+                  onChange={(e) => setReportSelectedScheduleId(e.target.value)}
+                  className="border border-slate-300 rounded-xl px-3.5 py-2 text-xs bg-white font-semibold text-slate-800"
+                >
+                  {schedulesList.length === 0 ? (
+                    <option value="">Belum Ada Jadwal (Fallback Semua Sesi)</option>
+                  ) : (
+                    schedulesList.map((sch) => (
+                      <option key={sch.id} value={sch.id}>
+                        {sch.session_label} ({sch.exam_date}){sch.is_active === false ? ' • Nonaktif' : ' • Aktif'}
+                      </option>
+                    ))
+                  )}
+                </select>
+              </div>
+
+              <ScopedReportPanel
+                staffId={staff.id}
+                role="headmaster"
+                scheduleId={reportSelectedScheduleId || null}
+                title="Laporan Per Kelas pada Jadwal Uji Terpilih"
+              />
+            </div>
+          )}
+
           {role === 'supervisor' && (
             <>
+              <div className="space-y-4 pb-5 border-b border-slate-200">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="font-bold text-sm text-slate-900">
+                      Menu Report Siklus Pengawasan
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Pilih periode siklus untuk melihat rekap agregat sekolah binaan per siklus secara ringan.
+                    </p>
+                  </div>
+                  <select
+                    value={reportSelectedCycleId}
+                    onChange={(e) => setReportSelectedCycleId(e.target.value)}
+                    className="border border-slate-300 rounded-xl px-3.5 py-2 text-xs bg-white font-semibold text-slate-800"
+                  >
+                    {cyclesList.length === 0 ? (
+                      <option value="">Belum Ada Siklus</option>
+                    ) : (
+                      cyclesList.map((cy) => (
+                        <option key={cy.id} value={cy.id}>
+                          {cy.cycle_name} ({cy.start_date} s.d. {cy.end_date}) {cy.status === 'active' ? '• Aktif' : '• Ditutup'}
+                        </option>
+                      ))
+                    )}
+                  </select>
+                </div>
+
+                <ScopedReportPanel
+                  staffId={staff.id}
+                  role="supervisor"
+                  cycleId={reportSelectedCycleId || null}
+                  title="Laporan Agregat Sekolah Binaan pada Siklus Terpilih"
+                />
+              </div>
+
               <div>
                 <h3 className="font-bold text-sm text-slate-900">
                   Kirim Laporan Pengawasan ke Admin Dinas
@@ -2658,30 +2946,85 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
           )}
 
           {role === 'super_admin' && (
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
-              <div>
-                <h3 className="font-bold text-sm text-slate-900">
-                  Laporan dari Pengawas Sekolah ({filteredReports.length})
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Tinjau laporan supervisi dari setiap pengawas sekolah dan berikan arahan/tanggapan resmi Dinas Pendidikan.
-                </p>
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                <div>
+                  <h3 className="font-bold text-sm text-slate-900">
+                    Menu Report Berjenjang &amp; Laporan dari Pengawas ({filteredReports.length})
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Filter laporan berdasarkan siklus, pengawas sekolah, atau sekolah binaan serta berikan arahan resmi Dinas Pendidikan.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <select
+                    value={adminReportCycleId}
+                    onChange={(e) => setAdminReportCycleId(e.target.value)}
+                    className="border border-slate-300 rounded-xl px-3 py-2 bg-white font-semibold text-slate-700"
+                  >
+                    <option value="">Siklus Aktif Pengawas</option>
+                    {cyclesList
+                      .filter(
+                        (c) =>
+                          reportFilterSupervisor === 'ALL' ||
+                          c.supervisor_id === reportFilterSupervisor
+                      )
+                      .map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.cycle_name} ({c.supervisor_nama || 'Pengawas'})
+                        </option>
+                      ))}
+                  </select>
+
+                  <select
+                    value={reportFilterSupervisor}
+                    onChange={(e) => {
+                      setReportFilterSupervisor(e.target.value);
+                      setAdminReportSchoolId('ALL');
+                    }}
+                    className="border border-slate-300 rounded-xl px-3 py-2 bg-white font-semibold text-slate-700"
+                  >
+                    <option value="ALL">Semua Pengawas ({reportsList.length} Laporan)</option>
+                    {supervisorsList.map((sp) => (
+                      <option key={sp.id} value={sp.id}>
+                        {sp.nama_lengkap} ({sp.report_count || 0})
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    value={adminReportSchoolId}
+                    onChange={(e) => setAdminReportSchoolId(e.target.value)}
+                    className="border border-slate-300 rounded-xl px-3 py-2 bg-white font-semibold text-slate-700"
+                  >
+                    <option value="ALL">Semua Sekolah Binaan</option>
+                    {schoolsList
+                      .filter(
+                        (sc) =>
+                          reportFilterSupervisor === 'ALL' ||
+                          sc.supervisor_id === reportFilterSupervisor
+                      )
+                      .map((sc) => (
+                        <option key={sc.id} value={sc.id}>
+                          {sc.nama_sekolah} ({sc.npsn})
+                        </option>
+                      ))}
+                  </select>
+                </div>
               </div>
-              <select
-                value={reportFilterSupervisor}
-                onChange={(e) => setReportFilterSupervisor(e.target.value)}
-                className="border border-slate-300 rounded-xl px-3.5 py-2 text-xs bg-white font-semibold text-slate-700"
-              >
-                <option value="ALL">Semua Pengawas ({reportsList.length} Laporan)</option>
-                {supervisorsList.map((sp) => (
-                  <option key={sp.id} value={sp.id}>
-                    {sp.nama_lengkap} ({sp.report_count || 0})
-                  </option>
-                ))}
-              </select>
+
+              <ScopedReportPanel
+                staffId={staff.id}
+                role="super_admin"
+                cycleId={adminReportCycleId || null}
+                supervisorId={reportFilterSupervisor}
+                schoolId={adminReportSchoolId}
+                title="Rekap Laporan Lintas Pengawas & Sekolah Binaan"
+              />
             </div>
           )}
 
+          {role !== 'headmaster' && (
           <div className="space-y-3">
             {filteredReports.length === 0 ? (
               <p className="text-xs text-slate-400 py-8 text-center">
@@ -2776,6 +3119,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
               })
             )}
           </div>
+          )}
         </div>
       )}
 
@@ -3013,7 +3357,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                 {modalType === 'student' &&
                   (editingStudentId ? 'Ubah Data Peserta TKA' : 'Tambah Peserta TKA')}
                 {modalType === 'csv_import' && 'Upload Massal Peserta TKA (CSV)'}
-                {modalType === 'cycle' && 'Buka Periode Siklus Pemetaan'}
+                {modalType === 'cycle' &&
+                  (editingCycleId ? 'Ubah Periode Siklus Pemetaan' : 'Buka Periode Siklus Pemetaan')}
                 {modalType === 'schedule' && 'Tetapkan Jadwal Uji Sekolah'}
                 {modalType === 'token' && 'Terbitkan Token Ujian Resmi'}
               </h3>
@@ -3441,7 +3786,11 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                     disabled={submitting}
                     className="px-4 py-2 rounded-xl bg-[#1868DB] text-white font-bold"
                   >
-                    {submitting ? 'Menyimpan...' : 'Aktifkan Siklus'}
+                    {submitting
+                      ? 'Menyimpan...'
+                      : editingCycleId
+                      ? 'Simpan Perubahan Siklus'
+                      : 'Aktifkan Siklus'}
                   </button>
                 </div>
               </form>

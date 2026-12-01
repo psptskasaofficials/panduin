@@ -21,10 +21,12 @@ import {
   parseOptionContent,
   type NormalizedQuestion,
 } from '../lib/questionPackage';
+import { saveLatestDrillResult, type FocusMapel } from '../lib/focusMaterials';
 
 interface MicroDrillPortalProps {
   student: any;
   schoolJenjang?: string;
+  initialMapel?: FocusMapel;
 }
 
 const DrillStimulusBox: React.FC<{ type: string; data: any }> = ({ type, data }) => {
@@ -134,8 +136,20 @@ const DrillStimulusBox: React.FC<{ type: string; data: any }> = ({ type, data })
   return null;
 };
 
-export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({ student, schoolJenjang }) => {
-  const [mapel, setMapel] = useState<'Bahasa Indonesia' | 'Matematika' | 'Bahasa Inggris'>('Bahasa Indonesia');
+export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
+  student,
+  schoolJenjang,
+  initialMapel,
+}) => {
+  const [mapel, setMapel] = useState<'Bahasa Indonesia' | 'Matematika' | 'Bahasa Inggris'>(
+    initialMapel || 'Bahasa Indonesia'
+  );
+
+  useEffect(() => {
+    if (initialMapel) {
+      setMapel(initialMapel);
+    }
+  }, [initialMapel]);
   const [questions, setQuestions] = useState<NormalizedQuestion[]>([]);
   const [targetLevel, setTargetLevel] = useState<string>('level_0');
   const [sessionNonce, setSessionNonce] = useState<number>(1);
@@ -521,7 +535,14 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({ student, sch
             ) : (
               <button
                 type="button"
-                onClick={() => setDrillCompleted(true)}
+                onClick={() => {
+                  saveLatestDrillResult(student?.nisn, {
+                    mapel,
+                    targetLevel,
+                    auditList: drillAudit,
+                  });
+                  setDrillCompleted(true);
+                }}
                 className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs"
               >
                 <Award className="w-3.5 h-3.5" /> Lihat Hasil &amp; Analisis (10 Soal)
