@@ -808,8 +808,8 @@ BEGIN
                 WHEN v_active_schedule.id IS NOT NULL AND COALESCE(v_active_schedule.is_active, TRUE) = TRUE
                     THEN 'Jadwal Uji Aktif: ' || v_active_schedule.session_label
                 WHEN v_active_schedule.id IS NOT NULL
-                    THEN 'Jadwal Terakhir (Fallback): ' || v_active_schedule.session_label
-                ELSE 'Semua Sesi Sekolah (Fallback Data Lama)'
+                    THEN 'Jadwal Terakhir: ' || v_active_schedule.session_label
+                ELSE 'Rekap Sesi Ujian Sekolah'
             END,
             'active_schedule_id', v_active_schedule.id,
             'active_schedule_label', v_active_schedule.session_label,
@@ -1189,7 +1189,7 @@ BEGIN
         v_meta := jsonb_build_object(
             'role', v_staff.role,
             'schedule_id', v_target_schedule.id,
-            'session_label', COALESCE(v_target_schedule.session_label, 'Semua Sesi Sekolah (Fallback Data Lama)'),
+            'session_label', COALESCE(v_target_schedule.session_label, 'Rekap Sesi Ujian Sekolah'),
             'exam_date', v_target_schedule.exam_date,
             'cycle_id', v_target_schedule.cycle_id,
             'mapel_list', COALESCE(v_target_schedule.mapel_list, '[]'::jsonb),

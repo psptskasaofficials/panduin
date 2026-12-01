@@ -203,22 +203,17 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                 : 'Monitoring Siklus Aktif'}
             </span>
             <p className="font-extrabold text-slate-900 text-sm">
-              {scopeInfo.scope_label || 'Pemantauan Aktif'}
+              {String(scopeInfo.scope_label || 'Pemantauan Aktif').replace(/\s*\(Fallback[^)]*\)/gi, '')}
             </p>
             {role === 'super_admin' && scopeInfo.active_cycle_names && (
               <p className="text-[11px] text-slate-600 mt-0.5">
                 Siklus aktif terpantau: <strong>{scopeInfo.active_cycle_names}</strong>
               </p>
             )}
-            {scopeInfo.has_legacy_fallback && Number(scopeInfo.legacy_fallback_count || 0) > 0 && (
-              <p className="text-[11px] text-amber-800 font-medium mt-0.5">
-                Fallback data lama aktif: mencakup {scopeInfo.legacy_fallback_count} sesi lama yang belum memiliki tautan langsung ke schedule_id.
-              </p>
-            )}
           </div>
           <div className="px-3.5 py-2 rounded-xl bg-white border border-blue-200 text-right">
             <span className="text-[10px] font-bold uppercase text-slate-500 block">
-              Sesi pada Cakupan Aktif
+              Total Sesi Tes
             </span>
             <span className="text-base font-extrabold text-[#1D63DC]">
               {scopeInfo.scoped_sessions_total ??

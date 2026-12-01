@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BarChart3, RefreshCw, School, Users, AlertTriangle, Layers } from 'lucide-react';
+import { BarChart3, RefreshCw, School, Users, Layers, PieChart } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
 interface LevelDist {
@@ -22,31 +22,35 @@ interface ScopedReportPanelProps {
   compact?: boolean;
 }
 
+const LEVEL_SEGMENTS = [
+  { key: 'intervensi' as const, label: 'Intervensi', short: 'Int', color: '#f43f5e', badgeCls: 'bg-rose-50 text-rose-700 border-rose-200', dotCls: 'bg-rose-500' },
+  { key: 'level_0' as const, label: 'Level 0', short: 'L0', color: '#f97316', badgeCls: 'bg-orange-50 text-orange-700 border-orange-200', dotCls: 'bg-orange-500' },
+  { key: 'level_1_2' as const, label: 'Level 1–2', short: 'L1-2', color: '#f59e0b', badgeCls: 'bg-amber-50 text-amber-800 border-amber-200', dotCls: 'bg-amber-500' },
+  { key: 'cakap' as const, label: 'Cakap', short: 'Ckp', color: '#10b981', badgeCls: 'bg-emerald-50 text-emerald-700 border-emerald-200', dotCls: 'bg-emerald-500' },
+  { key: 'mahir' as const, label: 'Mahir', short: 'Mhr', color: '#2563eb', badgeCls: 'bg-blue-50 text-blue-700 border-blue-200', dotCls: 'bg-blue-600' },
+];
+
 function renderLevelPills(levels?: LevelDist) {
   const lv = levels || {};
-  const items = [
-    { key: 'intervensi', label: 'Int', val: Number(lv.intervensi || 0), cls: 'bg-rose-50 text-rose-700 border-rose-200' },
-    { key: 'level_0', label: 'L0', val: Number(lv.level_0 || 0), cls: 'bg-orange-50 text-orange-700 border-orange-200' },
-    { key: 'level_1_2', label: 'L1-2', val: Number(lv.level_1_2 || 0), cls: 'bg-amber-50 text-amber-800 border-amber-200' },
-    { key: 'cakap', label: 'Ckp', val: Number(lv.cakap || 0), cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-    { key: 'mahir', label: 'Mhr', val: Number(lv.mahir || 0), cls: 'bg-blue-50 text-blue-700 border-blue-200' },
-  ];
   return (
     <div className="flex flex-wrap gap-1 justify-center">
-      {items.map((it) => (
-        <span
-          key={it.key}
-          className={`px-1.5 py-0.5 rounded border text-[10px] font-bold ${it.cls}`}
-          title={`${it.key}: ${it.val} sesi`}
-        >
-          {it.label}:{it.val}
-        </span>
-      ))}
+      {LEVEL_SEGMENTS.map((it) => {
+        const val = Number(lv[it.key] || 0);
+        return (
+          <span
+            key={it.key}
+            className={`px-1.5 py-0.5 rounded border text-[10px] font-bold ${it.badgeCls}`}
+            title={`${it.label}: ${val} sesi`}
+          >
+            {it.short}:{val}
+          </span>
+        );
+      })}
     </div>
   );
 }
 
-/** Panel ringkas agregasi laporan berjenjang berbasis RPC staff_get_scoped_report. */
+/** Panel ringkas agregasi laporan berjenjang + visualisasi Pie/Doughnut & Bar Chart ringan. */
 export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
   staffId,
   role,
@@ -61,6 +65,7 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [report, setReport] = useState<any | null>(null);
+  const [barScope, setBarScope] = useState<'school' | 'supervisor'>('school');
 
   const loadReport = async () => {
     if (!staffId) return;
@@ -111,6 +116,67 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
       ? classRows.reduce((acc, r) => acc + Number(r.sessions_count || 0), 0)
       : schoolRows.reduce((acc, r) => acc + Number(r.sessions_count || 0), 0);
 
+  // Agregasi sebaran 5 level untuk Pie/Doughnut Chart (Pengawas & Admin)
+  const levelTotals = LEVEL_SEGMENTS.map((seg) => {
+    const count = schoolRows.reduce(
+      (acc, sc) => acc + Number(sc?.levels?.[seg.key] || 0),
+      0
+    );
+    return { ...seg, count };
+  });
+  const totalLevelSessions = levelTotals.reduce((acc, seg) => acc + seg.count, 0);
+  const doughnutRadius = 42;
+  const doughnutCircumference = 2 * Math.PI * doughnutRadius;
+  const doughnutArcs = levelTotals.reduce<
+    Array<(typeof levelTotals)[number] & { pct: number; dashArray: string; dashOffset: number; endOffset: number }>
+  >((acc, seg) => {
+    const ratio = totalLevelSessions > 0 ? seg.count / totalLevelSessions : 0;
+    const dashLen = ratio * doughnutCircumference;
+    const prevOffset = acc.length > 0 ? acc[acc.length - 1].endOffset : 0;
+    acc.push({
+      ...seg,
+      pct: totalLevelSessions > 0 ? Math.round(ratio * 100) : 0,
+      dashArray: `${dashLen} ${doughnutCircumference - dashLen}`,
+      dashOffset: -prevOffset,
+      endOffset: prevOffset + dashLen,
+    });
+    return acc;
+  }, []);
+
+  // Data Bar Chart perbandingan antar-sekolah atau antar-pengawas
+  const barItems =
+    role === 'super_admin' && barScope === 'supervisor' && supervisorRows.length > 0
+      ? supervisorRows.map((sp) => {
+          const total = Number(sp.student_count || 0);
+          const assessed = Number(sp.assessed_students || 0);
+          return {
+            id: sp.supervisor_id,
+            label: sp.supervisor_nama,
+            sublabel: `${sp.school_count || 0} Sekolah • ${sp.active_cycle_name || 'Siklus'}`,
+            assessed,
+            total,
+            participationPct: total > 0 ? Math.min(100, Math.round((assessed / total) * 100)) : 0,
+            avgScore: sp.avg_score !== null && sp.avg_score !== undefined ? Number(sp.avg_score) : null,
+          };
+        })
+      : schoolRows.map((sc) => {
+          const total = Number(sc.student_count || 0);
+          const assessed = Number(sc.assessed_students || 0);
+          return {
+            id: sc.school_id,
+            label: sc.nama_sekolah,
+            sublabel: `${sc.jenjang || 'SD'}${sc.supervisor_nama ? ` • ${sc.supervisor_nama}` : ''}`,
+            assessed,
+            total,
+            participationPct: total > 0 ? Math.min(100, Math.round((assessed / total) * 100)) : 0,
+            avgScore: sc.avg_score !== null && sc.avg_score !== undefined ? Number(sc.avg_score) : null,
+          };
+        });
+
+  const cleanSessionLabel = String(meta.session_label || 'Jadwal Uji')
+    .replace(/\s*\(Fallback[^)]*\)/gi, '')
+    .trim();
+
   return (
     <div
       className={`rounded-2xl border border-slate-200 bg-white ${
@@ -133,9 +199,7 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
           <p className="text-[11px] text-slate-500 mt-0.5">
             {subtitle ||
               (role === 'headmaster' || role === 'teacher'
-                ? `${meta.session_label || 'Jadwal Uji'} ${
-                    meta.exam_date ? `• ${meta.exam_date}` : ''
-                  }`
+                ? `${cleanSessionLabel}${meta.exam_date ? ` • ${meta.exam_date}` : ''}`
                 : `${meta.cycle_name || 'Siklus Aktif'} ${
                     meta.start_date && meta.end_date
                       ? `(${meta.start_date} s.d. ${meta.end_date})`
@@ -158,17 +222,6 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
       {errorMsg && (
         <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
           {errorMsg}
-        </div>
-      )}
-
-      {Number(meta.legacy_fallback_count || 0) > 0 && (
-        <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] flex items-start gap-2">
-          <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-          <span>
-            Termasuk <strong>{meta.legacy_fallback_count}</strong> sesi tes lama yang belum
-            memiliki tautan langsung ke jadwal (ditampilkan otomatis melalui fallback siklus agar
-            data historis tetap terbaca utuh).
-          </span>
         </div>
       )}
 
@@ -195,6 +248,154 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
           <span className="text-lg font-extrabold text-emerald-900">{totalSessions} Sesi</span>
         </div>
       </div>
+
+      {/* PIE / DOUGHNUT CHART & BAR CHART (KHUSUS REPORT PENGAWAS & ADMIN) */}
+      {(role === 'super_admin' || role === 'supervisor') && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {/* DOUGHNUT CHART SEBARAN 5 LEVEL */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
+                <PieChart className="w-4 h-4 text-[#1868DB]" />
+                <span>Sebaran 5 Level Kesiapan (Doughnut Chart)</span>
+              </p>
+              <span className="text-[10px] font-bold text-slate-500">
+                {totalLevelSessions} Sesi Tercatat
+              </span>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-center gap-4">
+              <div className="relative w-32 h-32 shrink-0">
+                <svg viewBox="0 0 112 112" className="w-full h-full -rotate-90" aria-label="Doughnut Sebaran 5 Level Kesiapan">
+                  <circle
+                    cx="56"
+                    cy="56"
+                    r={doughnutRadius}
+                    fill="transparent"
+                    stroke="#e2e8f0"
+                    strokeWidth="16"
+                  />
+                  {totalLevelSessions > 0 &&
+                    doughnutArcs.map((arc) =>
+                      arc.count > 0 ? (
+                        <circle
+                          key={arc.key}
+                          cx="56"
+                          cy="56"
+                          r={doughnutRadius}
+                          fill="transparent"
+                          stroke={arc.color}
+                          strokeWidth="16"
+                          strokeDasharray={arc.dashArray}
+                          strokeDashoffset={arc.dashOffset}
+                        />
+                      ) : null
+                    )}
+                </svg>
+                <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+                  <span className="text-lg font-extrabold text-slate-900 leading-none">
+                    {totalLevelSessions}
+                  </span>
+                  <span className="text-[9px] font-bold uppercase text-slate-500 mt-0.5">
+                    Sesi
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex-1 w-full space-y-1.5 text-xs">
+                {doughnutArcs.map((arc) => (
+                  <div
+                    key={arc.key}
+                    className="flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200/80"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${arc.dotCls}`} />
+                      <span className="font-bold text-slate-800 truncate">{arc.label}</span>
+                    </div>
+                    <div className="font-mono text-[11px] font-bold text-slate-700 shrink-0">
+                      {arc.count} <span className="text-slate-400">({arc.pct}%)</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* BAR CHART PERBANDINGAN ANTAR-SEKOLAH / ANTAR-PENGAWAS */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
+                <BarChart3 className="w-4 h-4 text-emerald-600" />
+                <span>
+                  {role === 'super_admin' && barScope === 'supervisor'
+                    ? 'Perbandingan Antar-Pengawas'
+                    : 'Perbandingan Antar-Sekolah'}
+                </span>
+              </p>
+
+              {role === 'super_admin' && supervisorRows.length > 0 && (
+                <div className="inline-flex bg-slate-200/80 p-0.5 rounded-lg text-[10px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setBarScope('school')}
+                    className={`px-2 py-1 rounded-md transition ${
+                      barScope === 'school' ? 'bg-white text-[#1868DB] shadow-2xs' : 'text-slate-600'
+                    }`}
+                  >
+                    Per Sekolah
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBarScope('supervisor')}
+                    className={`px-2 py-1 rounded-md transition ${
+                      barScope === 'supervisor' ? 'bg-white text-[#1868DB] shadow-2xs' : 'text-slate-600'
+                    }`}
+                  >
+                    Per Pengawas
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {barItems.length === 0 ? (
+              <p className="text-xs text-slate-400 py-8 text-center">
+                Belum ada entitas untuk dibandingkan pada filter ini.
+              </p>
+            ) : (
+              <div className="space-y-2.5 max-h-56 overflow-y-auto pr-1">
+                {barItems.map((item) => (
+                  <div
+                    key={item.id}
+                    className="bg-white p-2.5 rounded-xl border border-slate-200/80 space-y-1.5 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-bold text-slate-900 truncate">{item.label}</p>
+                        <p className="text-[10px] text-slate-500 truncate">{item.sublabel}</p>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <span className="inline-block px-2 py-0.5 rounded-full bg-blue-50 text-[#1868DB] font-bold text-[10px]">
+                          {item.assessed}/{item.total} ({item.participationPct}%)
+                        </span>
+                        <span className="block text-[10px] font-bold text-slate-600 mt-0.5">
+                          Skor: {item.avgScore !== null ? `${item.avgScore}%` : '-'}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden flex">
+                      <div
+                        className="h-full bg-[#1868DB] rounded-full transition-all"
+                        style={{ width: `${item.participationPct}%` }}
+                        title={`Partisipasi: ${item.participationPct}%`}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* REKAP PER PENGAWAS (KHUSUS ADMIN) */}
       {role === 'super_admin' && supervisorRows.length > 0 && (
@@ -331,11 +532,6 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
                       </td>
                       <td className="p-2.5 text-center font-mono text-[11px] text-slate-700">
                         {cl.sessions_count} ({cl.bindo_count}/{cl.mtk_count}/{cl.bing_count})
-                        {Number(cl.legacy_sessions_count || 0) > 0 && (
-                          <span className="block text-[9px] text-amber-700">
-                            +{cl.legacy_sessions_count} fallback lama
-                          </span>
-                        )}
                       </td>
                       <td className="p-2.5 text-center font-extrabold text-slate-900">
                         {cl.avg_score !== null && cl.avg_score !== undefined ? `${cl.avg_score}%` : '-'}

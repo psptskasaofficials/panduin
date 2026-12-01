@@ -2795,7 +2795,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                   className="border border-slate-300 rounded-xl px-3.5 py-2 text-xs bg-white font-semibold text-slate-800"
                 >
                   {schedulesList.length === 0 ? (
-                    <option value="">Belum Ada Jadwal (Fallback Semua Sesi)</option>
+                    <option value="">Belum Ada Jadwal Uji</option>
                   ) : (
                     schedulesList.map((sch) => (
                       <option key={sch.id} value={sch.id}>
