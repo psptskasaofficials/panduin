@@ -178,8 +178,9 @@ export function App() {
   const [completedPeriodKeys, setCompletedPeriodKeys] = useState<string[]>([]);
   const [selectedHistorySessionId, setSelectedHistorySessionId] = useState<string | null>(null);
 
-  // Modal Ubah Password Murid
+  // Modal Ubah Password Murid & Konfirmasi Logout
   const [showPassModal, setShowPassModal] = useState(false);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [oldPass, setOldPass] = useState('');
   const [newPass, setNewPass] = useState('');
   const [passFeedback, setPassFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -547,6 +548,11 @@ export function App() {
     }
   };
 
+  const requestLogout = () => {
+    setProfileMenuOpen(false);
+    setLogoutConfirmOpen(true);
+  };
+
   const handleLogout = () => {
     writeStoredAuth(null);
     try {
@@ -565,6 +571,7 @@ export function App() {
     setErrorMsg(null);
     setTokenInput('');
     setProfileMenuOpen(false);
+    setLogoutConfirmOpen(false);
     loadAnnouncements();
   };
 
@@ -775,7 +782,7 @@ export function App() {
                       )}
                       <button
                         type="button"
-                        onClick={handleLogout}
+                        onClick={requestLogout}
                         className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-rose-50 font-bold text-rose-600 flex items-center gap-2"
                       >
                         <LogOut className="w-4 h-4" />
@@ -1420,7 +1427,7 @@ export function App() {
             </button>
             <button
               type="button"
-              onClick={handleLogout}
+              onClick={requestLogout}
               className="flex flex-col items-center justify-center gap-1 text-rose-600"
             >
               <LogOut className="w-5 h-5" />
@@ -1439,7 +1446,7 @@ export function App() {
             </button>
             <button
               type="button"
-              onClick={handleLogout}
+              onClick={requestLogout}
               className="flex flex-col items-center justify-center gap-1 text-rose-600"
             >
               <LogOut className="w-5 h-5" />
@@ -1692,6 +1699,67 @@ export function App() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL KONFIRMASI KELUAR AKUN */}
+      {logoutConfirmOpen && isAuthenticated && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-2xs flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="logout-confirm-title"
+        >
+          <div className="bg-white w-full max-w-sm rounded-3xl border border-slate-200 shadow-2xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-100 bg-rose-50/70 flex items-center justify-between">
+              <div className="flex items-center gap-2 text-rose-700 font-extrabold text-sm">
+                <LogOut className="w-4 h-4" />
+                <h3 id="logout-confirm-title" className="text-sm font-extrabold">
+                  Konfirmasi Keluar Akun
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLogoutConfirmOpen(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-700"
+                aria-label="Tutup konfirmasi keluar"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3 text-xs text-slate-700">
+              <p className="leading-relaxed">
+                Apakah Anda yakin ingin keluar dari sesi{' '}
+                <strong className="text-slate-900">{activeUserName}</strong>?
+              </p>
+              {activeOfficialExam && (
+                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 flex items-start gap-2 text-[11px]">
+                  <ShieldAlert className="w-4 h-4 shrink-0 text-amber-600 mt-0.5" />
+                  <span>
+                    Perhatian: Sesi Tes Resmi sedang berlangsung ({activeOfficialExam.mapel}). Progres yang belum dikirim tidak akan tersimpan jika Anda keluar sekarang.
+                  </span>
+                </div>
+              )}
+              <div className="pt-2 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setLogoutConfirmOpen(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 font-bold text-slate-600"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold inline-flex items-center gap-1.5"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>Ya, Keluar</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

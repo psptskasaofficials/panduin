@@ -1309,7 +1309,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                 ? 'Siklus'
                 : role === 'headmaster'
                 ? 'Jadwal Uji'
-                : `Token (${tokensList.length}/3)`}
+                : `Token (${tokensList.length})`}
             </span>
           </button>
 
