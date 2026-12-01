@@ -1,27 +1,32 @@
 import React from 'react';
+import { isValidImageSrc } from '../lib/imageUpload';
 
 interface StimulusRendererProps {
-  type: 'teks' | 'tabel_json' | 'chart_json' | 'gambar_url';
+  type: 'teks' | 'tabel_json' | 'chart_json' | 'gambar_url' | 'text' | 'table' | 'chart' | 'none';
   payload: any;
 }
 
 export const StimulusRenderer: React.FC<StimulusRendererProps> = ({ type, payload }) => {
-  if (!payload) return null;
+  if (!payload || type === 'none') return null;
+
+  const title = payload.judul || payload.title;
+  const imgSrc = payload.gambar_url || payload.image_url || payload.url;
 
   // 1. RENDER TEKS BACAAN (CERPEN / TEKS INFORMASI) + OPSIONAL GAMBAR
-  if (type === 'teks') {
+  if (type === 'teks' || type === 'text') {
+    const bodyText = payload.teks || payload.body || payload.text;
     return (
       <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 lg:p-5 space-y-3">
-        {payload.judul && (
+        {title && (
           <h4 className="font-bold text-center text-gray-800 text-base">
-            {payload.judul}
+            {title}
           </h4>
         )}
-        {payload.gambar_url && (
+        {isValidImageSrc(imgSrc) && (
           <div className="flex flex-col items-center">
             <img
-              src={payload.gambar_url}
-              alt={payload.judul || 'Ilustrasi bacaan'}
+              src={imgSrc}
+              alt={title || 'Ilustrasi bacaan'}
               className="max-h-56 rounded-xl object-contain border border-gray-200 bg-white p-1"
             />
             {payload.caption && (
@@ -29,23 +34,32 @@ export const StimulusRenderer: React.FC<StimulusRendererProps> = ({ type, payloa
             )}
           </div>
         )}
-        <p className="text-gray-700 leading-relaxed whitespace-pre-line text-justify">
-          {payload.teks}
-        </p>
+        {bodyText && (
+          <p className="text-gray-700 leading-relaxed whitespace-pre-line text-justify">
+            {bodyText}
+          </p>
+        )}
       </div>
     );
   }
 
   // 2. RENDER TABEL DATA TERSTRUKTUR
-  if (type === 'tabel_json') {
+  if (type === 'tabel_json' || type === 'table') {
     const headers: string[] = payload.headers || [];
     const rows: string[][] = payload.rows || [];
     return (
       <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
-        {payload.judul && (
+        {title && (
           <h4 className="font-bold text-center text-gray-800 text-sm lg:text-base">
-            {payload.judul}
+            {title}
           </h4>
+        )}
+        {isValidImageSrc(imgSrc) && (
+          <img
+            src={imgSrc}
+            alt={title || 'Ilustrasi tabel'}
+            className="max-h-56 mx-auto rounded-xl object-contain border border-gray-200 bg-white p-1"
+          />
         )}
         <div className="overflow-x-auto rounded-xl border border-gray-300 bg-white">
           <table className="w-full text-left border-collapse text-sm">
@@ -76,22 +90,37 @@ export const StimulusRenderer: React.FC<StimulusRendererProps> = ({ type, payloa
   }
 
   // 3. RENDER GRAFIK BATANG SVG RINGAN & TAJAM (HEMAT EGRESS)
-  if (type === 'chart_json') {
-    const labels: string[] = payload.labels || [];
-    const values: number[] = payload.values || [];
+  if (type === 'chart_json' || type === 'chart') {
+    const bars: Array<{ label: string; value: number }> = Array.isArray(payload.bars)
+      ? payload.bars
+      : (payload.labels || []).map((lbl: string, idx: number) => ({
+          label: lbl,
+          value: Number((payload.values || [])[idx] || 0),
+        }));
+    const labels = bars.map((b) => b.label);
+    const values = bars.map((b) => Number(b.value) || 0);
     const maxVal = Math.max(...values, 10);
     const chartHeight = 160;
 
     return (
       <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
-        {payload.judul && (
+        {title && (
           <h4 className="font-bold text-center text-gray-800 text-sm lg:text-base">
-            {payload.judul}
+            {title}
           </h4>
         )}
+        {isValidImageSrc(imgSrc) && (
+          <img
+            src={imgSrc}
+            alt={title || 'Ilustrasi grafik'}
+            className="max-h-56 mx-auto rounded-xl object-contain border border-gray-200 bg-white p-1"
+          />
+        )}
         <div className="bg-white border border-gray-200 rounded-xl p-4">
-          {payload.y_label && (
-            <div className="text-[11px] font-semibold text-gray-500 mb-2">{payload.y_label}</div>
+          {(payload.y_label || payload.unit) && (
+            <div className="text-[11px] font-semibold text-gray-500 mb-2">
+              {payload.y_label || `Satuan: ${payload.unit}`}
+            </div>
           )}
           <div className="flex items-end justify-around gap-3 h-48 pt-6 pb-2 px-2 border-b-2 border-l-2 border-gray-400">
             {values.map((val, idx) => {
@@ -125,12 +154,13 @@ export const StimulusRenderer: React.FC<StimulusRendererProps> = ({ type, payloa
   }
 
   // 4. RENDER GAMBAR MURNI (INFOGRAFIK / GEOMETRI)
-  if (type === 'gambar_url') {
+  if (type === 'gambar_url' && isValidImageSrc(imgSrc)) {
     return (
       <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex flex-col items-center space-y-2">
+        {title && <h4 className="font-bold text-center text-gray-800 text-sm">{title}</h4>}
         <img
-          src={payload.gambar_url || payload.url}
-          alt={payload.caption || 'Stimulus Gambar'}
+          src={imgSrc}
+          alt={payload.caption || title || 'Stimulus Gambar'}
           className="max-h-64 rounded-xl object-contain bg-white border border-gray-200 p-2"
         />
         {payload.caption && (
