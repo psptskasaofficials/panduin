@@ -278,7 +278,7 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
         <div>
           <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase bg-cyan-50 text-cyan-800 px-2.5 py-0.5 rounded-full">
-            <Sparkles className="w-3 h-3" /> Latihan Drill Mandiri (Tanpa Token Resmi)
+            <Sparkles className="w-3 h-3" /> Menu Drill Adaptif • 10 Soal Bertahap
           </span>
           <h3 className="font-extrabold text-sm text-slate-900 mt-1">
             Penguatan Kompetensi • Target Level: {targetLevel.toUpperCase()}

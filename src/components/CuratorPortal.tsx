@@ -8,9 +8,7 @@ import {
   Eye,
   Plus,
   CalendarClock,
-  Play,
   ArrowLeft,
-  ArrowRight,
   Lock,
   Layers,
   Award,
@@ -23,20 +21,16 @@ import {
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { compressImageFileToDataUrl, isValidImageSrc } from '../lib/imageUpload';
-import { evaluateQuestionAnswer } from '../lib/cognitiveAnalysis';
-import { extractKategoriLabels, normalizeQuestion, parseOptionContent, type NormalizedQuestion } from '../lib/questionPackage';
 import { evaluateQuestionWithTkaRubric, type TkaRubricEvaluation } from '../lib/tkaRubricCurator';
-import { StimulusRenderer } from './StimulusRenderer';
 import { StudentQuestionPreview } from './StudentQuestionPreview';
 
 interface CuratorPortalProps {
   initialNpsn?: string;
   initialAuthorName?: string;
-  initialMode?: 'curator' | 'student_practice';
   onBackToMain: () => void;
 }
 
-type CuratorTab = 'compose' | 'drafts' | 'schedules' | 'practice';
+type CuratorTab = 'compose' | 'drafts' | 'schedules';
 
 const ELEMEN_MAP: Record<string, string[]> = {
   'Bahasa Indonesia': ['Teks Informasi', 'Teks Fiksi', 'Teks Sastra'],
@@ -53,25 +47,22 @@ const LEVEL_CHOICES = [
 ];
 
 /**
- * Sub-sistem Kurator Soal & Latihan Mandiri TKA (Identitas UI Studio Independen).
+ * Sub-sistem Kurator & Bank Soal TKA (Identitas UI Studio Independen).
  * Terpisah total dari jadwal ujian resmi, mapping_cycles, token, dan level resmi siswa.
+ * Eksekusi latihan soal mandiri siswa tetap berada pada menu Latihan Mandiri di halaman Murid PANDU TKA.
  */
 export const CuratorPortal: React.FC<CuratorPortalProps> = ({
   initialNpsn = '',
   initialAuthorName = '',
-  initialMode = 'curator',
   onBackToMain,
 }) => {
-  const [portalMode, setPortalMode] = useState<'curator' | 'student_practice'>(initialMode);
   const [npsnInput, setNpsnInput] = useState(initialNpsn);
   const [authorNameInput, setAuthorNameInput] = useState(initialAuthorName);
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
   const [schoolInfo, setSchoolInfo] = useState<any | null>(null);
-  const [activeTab, setActiveTab] = useState<CuratorTab>(
-    initialMode === 'student_practice' ? 'practice' : 'compose'
-  );
+  const [activeTab, setActiveTab] = useState<CuratorTab>('compose');
   const [workspaceLoading, setWorkspaceLoading] = useState(false);
   const [drafts, setDrafts] = useState<any[]>([]);
   const [practiceSchedules, setPracticeSchedules] = useState<any[]>([]);
@@ -129,20 +120,6 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
   const [schedSource, setSchedSource] = useState<'mixed' | 'curator_school' | 'bank_kurasi'>('mixed');
   const [savingSched, setSavingSched] = useState(false);
 
-  // State Runner Latihan Mandiri Siswa (Tanpa Token)
-  const [practiceStudentName, setPracticeStudentName] = useState('');
-  const [practiceStudentNisn, setPracticeStudentNisn] = useState('');
-  const [activePracticeSched, setActivePracticeSched] = useState<any | null>(null);
-  const [practiceQuestions, setPracticeQuestions] = useState<NormalizedQuestion[]>([]);
-  const [practiceIdx, setPracticeIdx] = useState(0);
-  const [practiceAnswers, setPracticeAnswers] = useState<Record<string, any>>({});
-  const [practiceResult, setPracticeResult] = useState<{
-    correct: number;
-    total: number;
-    scorePct: number;
-  } | null>(null);
-  const [loadingPractice, setLoadingPractice] = useState(false);
-
   const loadWorkspace = async (targetNpsn: string) => {
     setWorkspaceLoading(true);
     try {
@@ -167,37 +144,10 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
     }
   };
 
-  const loadStudentPracticePortal = async (targetNpsn: string) => {
-    setAuthLoading(true);
-    setAuthError(null);
-    try {
-      const { data, error } = await supabase.rpc('public_get_school_practice_portal', {
-        p_npsn: targetNpsn.trim(),
-      });
-      if (error) throw error;
-      if (!data?.success) {
-        setAuthError(data?.message || 'Portal latihan NPSN ini belum aktif.');
-        setSchoolInfo(null);
-      } else {
-        setSchoolInfo(data.school);
-        setPracticeSchedules(data.schedules || []);
-        setActiveTab('practice');
-      }
-    } catch (err: any) {
-      setAuthError(err.message || 'Gagal memverifikasi NPSN.');
-    } finally {
-      setAuthLoading(false);
-    }
-  };
-
   const handleCuratorNpsnLogin = async (e?: React.FormEvent, overrideNpsn?: string) => {
     if (e) e.preventDefault();
     const target = (overrideNpsn ?? npsnInput).trim();
     if (!target) return;
-    if (portalMode === 'student_practice') {
-      await loadStudentPracticePortal(target);
-      return;
-    }
 
     setAuthLoading(true);
     setAuthError(null);
@@ -496,70 +446,6 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
     }
   };
 
-  const handleStartPracticeSession = async (sched: any) => {
-    if (!schoolInfo?.npsn) return;
-    setLoadingPractice(true);
-    setPracticeResult(null);
-    setPracticeAnswers({});
-    setPracticeIdx(0);
-    setFeedback(null);
-    try {
-      const { data, error } = await supabase.rpc('student_start_practice_questions', {
-        p_npsn: schoolInfo.npsn,
-        p_schedule_id: sched.id,
-      });
-      if (error) throw error;
-      if (!data?.success) {
-        setFeedback({ type: 'err', text: data?.message || 'Gagal memuat soal latihan mandiri.' });
-      } else {
-        const rawList: any[] = Array.isArray(data.questions) ? data.questions : [];
-        if (rawList.length === 0) {
-          setFeedback({
-            type: 'err',
-            text: 'Belum ada butir soal berstatus LAYAK yang tersedia untuk mapel & jenjang jadwal ini.',
-          });
-          return;
-        }
-        const normalized = rawList.map((r, i) => normalizeQuestion(r, i));
-        setActivePracticeSched(sched);
-        setPracticeQuestions(normalized);
-      }
-    } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message || 'Gagal memulai latihan mandiri.' });
-    } finally {
-      setLoadingPractice(false);
-    }
-  };
-
-  const handleFinishPracticeSession = async () => {
-    if (!activePracticeSched || practiceQuestions.length === 0) return;
-    const auditSummary = practiceQuestions.map((q, i) => {
-      const ans = practiceAnswers[q.id];
-      const ok = evaluateQuestionAnswer(q, ans);
-      return { no: i + 1, question_id: q.id, level_code: q.level_code, is_correct: ok };
-    });
-    const correct = auditSummary.filter((a) => a.is_correct).length;
-    const total = practiceQuestions.length;
-    const scorePct = Math.round((correct / Math.max(total, 1)) * 100);
-
-    setPracticeResult({ correct, total, scorePct });
-
-    await supabase.rpc('student_submit_practice_attempt', {
-      p_npsn: schoolInfo.npsn,
-      p_schedule_id: activePracticeSched.id,
-      p_student_nisn: practiceStudentNisn.trim() || 'LATIHAN',
-      p_student_name: practiceStudentName.trim() || 'Peserta Latihan',
-      p_mapel: activePracticeSched.mapel,
-      p_total_questions: total,
-      p_correct_count: correct,
-      p_score_percentage: scorePct,
-      p_answers_summary: auditSummary,
-    });
-    if (portalMode === 'curator') {
-      loadWorkspace(schoolInfo.npsn);
-    }
-  };
-
   const filteredDrafts = drafts.filter((d) => {
     if (draftFilterMapel !== 'ALL' && d.mapel !== draftFilterMapel) return false;
     if (draftFilterStatus !== 'ALL' && d.curation_status !== draftFilterStatus) return false;
@@ -585,10 +471,10 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
             </div>
             <div>
               <span className="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-indigo-500/30 text-indigo-200 border border-indigo-400/30">
-                Studio Kurator &amp; Bank Soal Latihan TKA
+                Studio Kurator &amp; Bank Soal TKA
               </span>
               <h1 className="font-extrabold text-sm sm:text-base text-white">
-                Ruang Penyusunan Soal AI-Rubric &amp; Latihan Mandiri Tanpa Token
+                Ruang Penyusunan Soal AI-Rubric &amp; Pengaturan Jadwal Sekolah
               </h1>
             </div>
           </div>
@@ -599,7 +485,6 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                 type="button"
                 onClick={() => {
                   setSchoolInfo(null);
-                  setActivePracticeSched(null);
                   setLastEvaluation(null);
                 }}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-700"
@@ -626,7 +511,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
           <div className="flex items-center gap-2">
             <Lock className="w-4 h-4 text-emerald-400 shrink-0" />
             <span>
-              <strong>Isolasi Aman Terjamin:</strong> Penyusunan kurator &amp; jadwal latihan mandiri (10–30 soal tanpa token) terpisah total dari jadwal ujian resmi, token resmi, siklus pengawas, maupun level resmi siswa.
+              <strong>Isolasi Aman Terjamin:</strong> Penyusunan soal kurator terpisah dari jadwal ujian resmi, token resmi, siklus pengawas, maupun level resmi siswa. Paket soal latihan aktif dapat langsung dikerjakan siswa di menu <strong>Latihan Mandiri</strong> portal PANDU TKA.
             </span>
           </div>
           {schoolInfo && (
@@ -639,44 +524,15 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
         {/* GERBANG LOGIN NPSN */}
         {!schoolInfo ? (
           <div className="max-w-lg mx-auto bg-white rounded-3xl border border-slate-200 shadow-lg overflow-hidden">
-            <div className="bg-slate-900 px-6 py-5 text-white space-y-2">
-              <div className="flex bg-slate-800 p-1 rounded-xl text-xs font-bold">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPortalMode('curator');
-                    setAuthError(null);
-                  }}
-                  className={`flex-1 py-2 rounded-lg transition ${
-                    portalMode === 'curator'
-                      ? 'bg-indigo-600 text-white'
-                      : 'text-slate-300 hover:text-white'
-                  }`}
-                >
-                  Login Pendidik / Kurator (NPSN)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPortalMode('student_practice');
-                    setAuthError(null);
-                  }}
-                  className={`flex-1 py-2 rounded-lg transition ${
-                    portalMode === 'student_practice'
-                      ? 'bg-emerald-600 text-white'
-                      : 'text-slate-300 hover:text-white'
-                  }`}
-                >
-                  Latihan Mandiri Murid (Tanpa Token)
-                </button>
-              </div>
+            <div className="bg-slate-900 px-6 py-5 text-white space-y-1.5">
+              <span className="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-indigo-500/30 text-indigo-200">
+                Login Pendidik / Kurator (NPSN)
+              </span>
               <h2 className="font-extrabold text-base pt-1">
-                {portalMode === 'curator'
-                  ? 'Masuk Studio Kurator & Bank Soal Latihan TKA'
-                  : 'Akses Latihan Mandiri Sekolah Tanpa Token'}
+                Masuk Studio Kurator &amp; Bank Soal TKA
               </h2>
               <p className="text-xs text-slate-300">
-                Hanya sekolah dengan checkbox NPSN aktif di halaman Admin Dinas yang dapat masuk ke ruang ini.
+                Hanya sekolah dengan checkbox NPSN aktif di halaman Admin Dinas yang dapat masuk ke ruang penyusunan soal ini.
               </p>
             </div>
 
@@ -700,89 +556,69 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                 />
               </div>
 
-              {portalMode === 'curator' && (
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">
-                    Nama Pendidik / Penyusun Soal
-                  </label>
-                  <input
-                    type="text"
-                    value={authorNameInput}
-                    onChange={(e) => setAuthorNameInput(e.target.value)}
-                    placeholder="Contoh: Ibu Rina, S.Pd."
-                    className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-indigo-600"
-                  />
-                </div>
-              )}
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">
+                  Nama Pendidik / Penyusun Soal
+                </label>
+                <input
+                  type="text"
+                  value={authorNameInput}
+                  onChange={(e) => setAuthorNameInput(e.target.value)}
+                  placeholder="Contoh: Ibu Rina, S.Pd."
+                  className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-indigo-600"
+                />
+              </div>
 
               <button
                 type="submit"
                 disabled={authLoading}
                 className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm transition"
               >
-                {authLoading
-                  ? 'Memeriksa Status Aktif NPSN...'
-                  : portalMode === 'curator'
-                  ? 'Masuk ke Sub-sistem Kurator TKA'
-                  : 'Lihat Jadwal Latihan Sekolah'}
+                {authLoading ? 'Memeriksa Status Aktif NPSN...' : 'Masuk ke Sub-sistem Kurator TKA'}
               </button>
             </form>
           </div>
         ) : (
           <div className="space-y-5">
             {/* NAVIGASI TAB SUB-SISTEM KURATOR */}
-            {portalMode === 'curator' && (
-              <div className="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs grid grid-cols-2 lg:grid-cols-4 gap-1.5 text-xs font-bold">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('compose')}
-                  className={`py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition ${
-                    activeTab === 'compose'
-                      ? 'bg-indigo-600 text-white shadow-2xs'
-                      : 'text-slate-600 hover:bg-slate-50'
-                  }`}
-                >
-                  <Sparkles className="w-4 h-4" />
-                  <span>Susun &amp; Kurasi AI</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('drafts')}
-                  className={`py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition ${
-                    activeTab === 'drafts'
-                      ? 'bg-indigo-600 text-white shadow-2xs'
-                      : 'text-slate-600 hover:bg-slate-50'
-                  }`}
-                >
-                  <Layers className="w-4 h-4" />
-                  <span>Bank Terkurasi ({drafts.length})</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('schedules')}
-                  className={`py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition ${
-                    activeTab === 'schedules'
-                      ? 'bg-indigo-600 text-white shadow-2xs'
-                      : 'text-slate-600 hover:bg-slate-50'
-                  }`}
-                >
-                  <CalendarClock className="w-4 h-4" />
-                  <span>Jadwal Mandiri ({practiceSchedules.length})</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('practice')}
-                  className={`py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition ${
-                    activeTab === 'practice'
-                      ? 'bg-emerald-600 text-white shadow-2xs'
-                      : 'text-slate-600 hover:bg-slate-50'
-                  }`}
-                >
-                  <Play className="w-4 h-4" />
-                  <span>Tes Latihan (10–30 Soal)</span>
-                </button>
-              </div>
-            )}
+            <div className="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs grid grid-cols-1 sm:grid-cols-3 gap-1.5 text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => setActiveTab('compose')}
+                className={`py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition ${
+                  activeTab === 'compose'
+                    ? 'bg-indigo-600 text-white shadow-2xs'
+                    : 'text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                <Sparkles className="w-4 h-4" />
+                <span>Susun &amp; Kurasi AI</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('drafts')}
+                className={`py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition ${
+                  activeTab === 'drafts'
+                    ? 'bg-indigo-600 text-white shadow-2xs'
+                    : 'text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                <Layers className="w-4 h-4" />
+                <span>Bank Terkurasi ({drafts.length})</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('schedules')}
+                className={`py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition ${
+                  activeTab === 'schedules'
+                    ? 'bg-indigo-600 text-white shadow-2xs'
+                    : 'text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                <CalendarClock className="w-4 h-4" />
+                <span>Jadwal Latihan Sekolah ({practiceSchedules.length})</span>
+              </button>
+            </div>
 
             {feedback && (
               <div
@@ -807,7 +643,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
             )}
 
             {/* TAB 1: PENYUSUNAN & KURASI RUBRIK AI (5 DIMENSI × 1-4 = 20 POIN) */}
-            {portalMode === 'curator' && activeTab === 'compose' && (
+            {activeTab === 'compose' && (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
                 <form
                   onSubmit={handleSubmitDraftWithRubric}
@@ -1316,7 +1152,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
             )}
 
             {/* TAB 2: DAFTAR DRAF & BANK SOAL TERKURASI */}
-            {portalMode === 'curator' && activeTab === 'drafts' && (
+            {activeTab === 'drafts' && (
               <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4 shadow-2xs">
                 <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
                   <div>
@@ -1428,8 +1264,8 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
               </div>
             )}
 
-            {/* TAB 3: JADWAL LATIHAN MANDIRI (10-30 SOAL TANPA TOKEN) */}
-            {portalMode === 'curator' && activeTab === 'schedules' && (
+            {/* TAB 3: PENGATURAN JADWAL LATIHAN SEKOLAH (MUNCUL DI PORTAL MURID PANDU TKA) */}
+            {activeTab === 'schedules' && (
               <div className="space-y-5">
                 <form
                   onSubmit={handleCreatePracticeSchedule}
@@ -1437,10 +1273,10 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                 >
                   <div className="pb-2 border-b border-slate-100">
                     <h3 className="font-extrabold text-sm text-slate-900">
-                      Buat Jadwal Latihan / Ujian Mandiri Sekolah (10–30 Soal Tanpa Token)
+                      Buat Jadwal Latihan Sekolah untuk Halaman Murid PANDU TKA (10–30 Soal)
                     </h3>
                     <p className="text-[11px] text-slate-500">
-                      Khusus latihan internal NPSN {schoolInfo.npsn}. Tidak memakai token, tidak masuk pemetaan siklus pengawas, dan tidak mengubah level resmi siswa.
+                      Jadwal aktif otomatis tampil pada menu <strong>Latihan Mandiri</strong> murid di PANDU TKA NPSN {schoolInfo.npsn} tanpa token, tanpa mengisi ulang data murid, dan tidak mengubah siklus atau level resmi siswa.
                     </p>
                   </div>
 
@@ -1606,239 +1442,6 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                     )}
                   </div>
                 </div>
-              </div>
-            )}
-
-            {/* TAB 4: SIMULASI / UJIAN LATIHAN MANDIRI TANPA TOKEN (10-30 SOAL) */}
-            {activeTab === 'practice' && (
-              <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4 shadow-2xs text-xs">
-                {!activePracticeSched ? (
-                  <div className="space-y-4">
-                    <div className="border-b border-slate-100 pb-3">
-                      <h3 className="font-extrabold text-sm text-slate-900">
-                        Latihan Mandiri Tanpa Token • {schoolInfo.nama_sekolah} (NPSN: {schoolInfo.npsn})
-                      </h3>
-                      <p className="text-slate-500">
-                        Pilih jadwal latihan mandiri aktif (10–30 soal) tanpa memerlukan token. Urutan soal terkait tetap terjaga.
-                      </p>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
-                      <div>
-                        <label className="block font-bold text-slate-700 mb-1">Nama Peserta *</label>
-                        <input
-                          type="text"
-                          value={practiceStudentName}
-                          onChange={(e) => setPracticeStudentName(e.target.value)}
-                          placeholder="Nama lengkap murid"
-                          className="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white"
-                        />
-                      </div>
-                      <div>
-                        <label className="block font-bold text-slate-700 mb-1">NISN (Opsional)</label>
-                        <input
-                          type="text"
-                          value={practiceStudentNisn}
-                          onChange={(e) => setPracticeStudentNisn(e.target.value)}
-                          placeholder="Nomor NISN"
-                          className="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white font-mono"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      {practiceSchedules.filter((s) => s.is_active).length === 0 ? (
-                        <p className="text-slate-400 py-6 text-center md:col-span-2">
-                          Belum ada jadwal latihan mandiri aktif pada sekolah ini.
-                        </p>
-                      ) : (
-                        practiceSchedules
-                          .filter((s) => s.is_active)
-                          .map((sch) => (
-                            <div
-                              key={sch.id}
-                              className="p-4 rounded-2xl border border-slate-200 hover:border-emerald-300 bg-slate-50/60 flex items-center justify-between gap-3"
-                            >
-                              <div>
-                                <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">
-                                  Tanpa Token • {sch.question_count} Soal
-                                </span>
-                                <p className="font-extrabold text-sm text-slate-900 mt-1">{sch.title}</p>
-                                <p className="text-[11px] text-slate-600">
-                                  {sch.mapel} ({sch.jenjang}) • {sch.duration_minutes} Menit
-                                </p>
-                              </div>
-                              <button
-                                type="button"
-                                disabled={loadingPractice}
-                                onClick={() => handleStartPracticeSession(sch)}
-                                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shrink-0"
-                              >
-                                <Play className="w-3.5 h-3.5" />
-                                <span>Mulai</span>
-                              </button>
-                            </div>
-                          ))
-                      )}
-                    </div>
-                  </div>
-                ) : practiceResult ? (
-                  <div className="max-w-lg mx-auto text-center space-y-4 py-6">
-                    <Award className="w-12 h-12 text-emerald-600 mx-auto" />
-                    <h3 className="font-extrabold text-lg text-slate-900">
-                      Latihan Mandiri Selesai!
-                    </h3>
-                    <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-1">
-                      <p className="text-3xl font-extrabold text-emerald-700">{practiceResult.scorePct}%</p>
-                      <p className="text-xs font-bold text-emerald-900">
-                        Menjawab benar {practiceResult.correct} dari {practiceResult.total} soal ({activePracticeSched.mapel})
-                      </p>
-                      <p className="text-[11px] text-slate-600">
-                        Tercatat pada rekap latihan mandiri sekolah (terpisah dari siklus resmi PANDU TKA).
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActivePracticeSched(null);
-                        setPracticeResult(null);
-                      }}
-                      className="px-5 py-2.5 rounded-xl bg-indigo-600 text-white font-bold"
-                    >
-                      Kembali ke Daftar Jadwal Latihan
-                    </button>
-                  </div>
-                ) : (
-                  (() => {
-                    const curQ = practiceQuestions[practiceIdx];
-                    if (!curQ) return null;
-                    const curAns = practiceAnswers[curQ.id];
-                    const [catT, catF] = extractKategoriLabels(curQ);
-                    return (
-                      <div className="space-y-4">
-                        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
-                          <div>
-                            <span className="font-extrabold text-sm text-slate-900">
-                              Soal {practiceIdx + 1} dari {practiceQuestions.length} • {activePracticeSched.title}
-                            </span>
-                            {curQ.context_key?.startsWith('linked:') && (
-                              <span className="ml-2 px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 text-[10px] font-bold">
-                                Soal Terkait (Urutan Terjaga)
-                              </span>
-                            )}
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setActivePracticeSched(null)}
-                            className="text-rose-700 font-bold hover:underline"
-                          >
-                            Batalkan Latihan
-                          </button>
-                        </div>
-
-                        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-                          {curQ.stimulus_type !== 'none' && curQ.stimulus_content && (
-                            <div className="lg:col-span-6">
-                              <StimulusRenderer type={curQ.stimulus_type as any} payload={curQ.stimulus_content} />
-                            </div>
-                          )}
-                          <div className={`${curQ.stimulus_type !== 'none' && curQ.stimulus_content ? 'lg:col-span-6' : 'lg:col-span-12'} space-y-3`}>
-                            <p className="text-sm font-bold text-slate-900 leading-relaxed">{curQ.question_text}</p>
-                            <div className="space-y-2">
-                              {(curQ.options_json || []).map((rawOpt, i) => {
-                                const parsed = parseOptionContent(String(rawOpt));
-                                const isSel =
-                                  curQ.question_type === 'pg_tunggal'
-                                    ? Number(curAns) === i
-                                    : Array.isArray(curAns) && curAns.includes(i);
-                                return (
-                                  <div
-                                    key={i}
-                                    onClick={() => {
-                                      if (curQ.question_type === 'pg_tunggal') {
-                                        setPracticeAnswers((p) => ({ ...p, [curQ.id]: i }));
-                                      } else if (curQ.question_type === 'pgk_mcma') {
-                                        const arr: number[] = Array.isArray(curAns) ? curAns : [];
-                                        setPracticeAnswers((p) => ({
-                                          ...p,
-                                          [curQ.id]: arr.includes(i) ? arr.filter((x) => x !== i) : [...arr, i],
-                                        }));
-                                      }
-                                    }}
-                                    className={`p-3 rounded-xl border flex items-center justify-between gap-2 cursor-pointer ${
-                                      isSel ? 'border-emerald-500 bg-emerald-50 font-bold' : 'border-slate-200 hover:bg-slate-50'
-                                    }`}
-                                  >
-                                    <div className="space-y-1">
-                                      {parsed.text && <span>{parsed.text}</span>}
-                                      {parsed.images?.map((src, k) => (
-                                        <img key={k} src={src} alt="opsi" className="max-h-24 rounded border bg-white p-1" />
-                                      ))}
-                                    </div>
-                                    {curQ.question_type === 'pgk_kategori' && (
-                                      <div className="flex gap-1.5 shrink-0">
-                                        {[true, false].map((val) => (
-                                          <button
-                                            key={String(val)}
-                                            type="button"
-                                            onClick={(ev) => {
-                                              ev.stopPropagation();
-                                              const curObj = (typeof curAns === 'object' && curAns) || {};
-                                              setPracticeAnswers((p) => ({
-                                                ...p,
-                                                [curQ.id]: { ...curObj, [i]: val },
-                                              }));
-                                            }}
-                                            className={`px-2.5 py-1 rounded-lg border font-bold text-[11px] ${
-                                              curAns?.[i] === val
-                                                ? 'bg-emerald-600 text-white border-emerald-600'
-                                                : 'bg-white text-slate-600 border-slate-300'
-                                            }`}
-                                          >
-                                            {val ? catT : catF}
-                                          </button>
-                                        ))}
-                                      </div>
-                                    )}
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center justify-between pt-3 border-t border-slate-100">
-                          <button
-                            type="button"
-                            disabled={practiceIdx <= 0}
-                            onClick={() => setPracticeIdx((i) => i - 1)}
-                            className="inline-flex items-center gap-1 px-4 py-2 rounded-xl border border-slate-300 font-bold disabled:opacity-40"
-                          >
-                            <ArrowLeft className="w-3.5 h-3.5" /> Sebelumnya
-                          </button>
-
-                          {practiceIdx + 1 < practiceQuestions.length ? (
-                            <button
-                              type="button"
-                              onClick={() => setPracticeIdx((i) => i + 1)}
-                              className="inline-flex items-center gap-1 px-4 py-2 rounded-xl bg-indigo-600 text-white font-bold"
-                            >
-                              Berikutnya <ArrowRight className="w-3.5 h-3.5" />
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={handleFinishPracticeSession}
-                              className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
-                            >
-                              <CheckCircle2 className="w-4 h-4" /> Selesaikan Latihan Mandiri
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })()
-                )}
               </div>
             )}
           </div>

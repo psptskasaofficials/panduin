@@ -41,9 +41,10 @@ import { MicroDrillPortal } from './components/MicroDrillPortal';
 import { FocusMaterialView } from './components/FocusMaterialView';
 import { ParentDashboard } from './components/ParentDashboard';
 import { CuratorPortal } from './components/CuratorPortal';
+import { StudentIndependentPractice } from './components/StudentIndependentPractice';
 
 type ActiveRoleTab = 'student' | 'parent' | 'staff';
-type StudentMenuTab = 'tes' | 'drill' | 'fokus';
+type StudentMenuTab = 'tes' | 'latihan' | 'drill' | 'fokus';
 
 const AUTH_STORAGE_KEY = 'pandu_tka_auth_v1';
 const STUDENT_MENU_KEY = 'pandu_tka_student_menu_v1';
@@ -155,11 +156,13 @@ export function App() {
     return stored?.role === 'staff' ? stored.staffSession || null : null;
   });
 
-  // Navigasi Menu Murid (Tes vs Drill vs Materi Fokus)
+  // Navigasi Menu Murid (Menu Test, Latihan Mandiri, Drill, Materi Fokus, Exit)
   const [studentMenu, setStudentMenuState] = useState<StudentMenuTab>(() => {
     try {
+      const p = new URLSearchParams(window.location.search).get('portal');
+      if (p === 'latihan') return 'latihan';
       const saved = window.localStorage.getItem(STUDENT_MENU_KEY);
-      if (saved === 'tes' || saved === 'drill' || saved === 'fokus') return saved;
+      if (saved === 'tes' || saved === 'latihan' || saved === 'drill' || saved === 'fokus') return saved;
     } catch {
       // ignore storage errors
     }
@@ -177,24 +180,14 @@ export function App() {
   const [curatorPortalOpen, setCuratorPortalOpen] = useState<boolean>(() => {
     try {
       const p = new URLSearchParams(window.location.search).get('portal');
-      return p === 'kurator' || p === 'latihan';
+      return p === 'kurator';
     } catch {
       return false;
     }
   });
   const [curatorInitialNpsn, setCuratorInitialNpsn] = useState('');
-  const [curatorInitialMode, setCuratorInitialMode] = useState<'curator' | 'student_practice'>(() => {
-    try {
-      return new URLSearchParams(window.location.search).get('portal') === 'latihan'
-        ? 'student_practice'
-        : 'curator';
-    } catch {
-      return 'curator';
-    }
-  });
-  const openCuratorPortal = (npsn = '', mode: 'curator' | 'student_practice' = 'curator') => {
+  const openCuratorPortal = (npsn = '') => {
     setCuratorInitialNpsn(npsn);
-    setCuratorInitialMode(mode);
     setCuratorPortalOpen(true);
   };
   const [selectedMapel, setSelectedMapel] = useState<'Bahasa Indonesia' | 'Matematika' | 'Bahasa Inggris'>('Bahasa Indonesia');
@@ -626,15 +619,23 @@ export function App() {
   const servicesList = [
     {
       id: 'tes-tka',
-      title: 'Tes Diagnosis TKA (Bertoken)',
+      title: 'Menu Test • Diagnosis TKA (Bertoken)',
       desc: 'Asesmen pemetaan kesiapan Literasi & Numerasi berjenjang dengan token resmi dari Guru kelas.',
       icon: KeyRound,
       iconBg: 'bg-blue-100 text-[#1868DB]',
       onClick: () => openLoginWithRole('student', 'tes'),
     },
     {
+      id: 'latihan-mandiri',
+      title: 'Latihan Mandiri (Tanpa Token)',
+      desc: 'Latihan terstruktur 10–30 soal dari sekolah langsung di portal murid tanpa token.',
+      icon: BookOpen,
+      iconBg: 'bg-emerald-100 text-emerald-700',
+      onClick: () => openLoginWithRole('student', 'latihan'),
+    },
+    {
       id: 'drill-mandiri',
-      title: 'Latihan Drill Mandiri',
+      title: 'Menu Drill Adaptif (10 Soal)',
       desc: 'Latihan adaptif harian tanpa token dengan petunjuk bertahap dan pengumpulan bintang capaian.',
       icon: Sparkles,
       iconBg: 'bg-amber-100 text-amber-700',
@@ -658,11 +659,11 @@ export function App() {
     },
     {
       id: 'kurator-soal',
-      title: 'Kurator & Bank Soal Latihan TKA (NPSN)',
-      desc: 'Studio penyusunan soal AI-Rubric 20 poin, rantai "Kaitkan Soal", & jadwal latihan mandiri 10–30 soal tanpa token.',
+      title: 'Studio Kurator & Bank Soal TKA (NPSN)',
+      desc: 'Ruang penyusunan soal AI-Rubric 20 poin, rantai "Kaitkan Soal", & jadwal soal latihan sekolah.',
       icon: FileCheck2,
       iconBg: 'bg-slate-900 text-emerald-400',
-      onClick: () => openCuratorPortal(staffSession?.school?.npsn || '', 'curator'),
+      onClick: () => openCuratorPortal(staffSession?.school?.npsn || ''),
     },
   ].filter(
     (s) =>
@@ -710,7 +711,6 @@ export function App() {
       <CuratorPortal
         initialNpsn={curatorInitialNpsn}
         initialAuthorName={staffSession?.staff?.nama_lengkap || ''}
-        initialMode={curatorInitialMode}
         onBackToMain={() => setCuratorPortalOpen(false)}
       />
     );
@@ -754,11 +754,11 @@ export function App() {
 
             <button
               type="button"
-              onClick={() => openCuratorPortal(staffSession?.school?.npsn || '', 'curator')}
+              onClick={() => openCuratorPortal(staffSession?.school?.npsn || '')}
               className="hidden sm:inline-flex items-center gap-1.5 bg-slate-900/80 hover:bg-slate-900 text-emerald-300 border border-emerald-400/30 px-3 py-1.5 rounded-lg transition"
             >
               <FileCheck2 className="w-3.5 h-3.5" />
-              <span>Kurator &amp; Latihan NPSN</span>
+              <span>Studio Kurator NPSN</span>
             </button>
 
             <button
@@ -1228,21 +1228,37 @@ export function App() {
             </div>
 
             {!activeOfficialExam && (
-              <div className="hidden md:grid bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs grid-cols-3 gap-1.5">
+              <div className="hidden md:grid bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs grid-cols-5 gap-1.5">
                 <button
                   type="button"
                   onClick={() => {
                     setStudentMenu('tes');
                     setErrorMsg(null);
                   }}
-                  className={`py-3.5 px-4 rounded-xl text-sm font-extrabold flex items-center justify-center gap-2 transition ${
+                  className={`py-3 px-3 rounded-xl text-xs lg:text-sm font-extrabold flex items-center justify-center gap-2 transition ${
                     studentMenu === 'tes'
                       ? 'bg-[#1868DB] text-white shadow-2xs'
                       : 'text-slate-600 hover:bg-slate-50'
                   }`}
                 >
-                  <KeyRound className="w-4 h-4" />
-                  <span>Menu Tes (Resmi Bertoken)</span>
+                  <KeyRound className="w-4 h-4 shrink-0" />
+                  <span>Menu Test</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStudentMenu('latihan');
+                    setErrorMsg(null);
+                  }}
+                  className={`py-3 px-3 rounded-xl text-xs lg:text-sm font-extrabold flex items-center justify-center gap-2 transition ${
+                    studentMenu === 'latihan'
+                      ? 'bg-emerald-600 text-white shadow-2xs'
+                      : 'text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  <BookOpen className="w-4 h-4 shrink-0" />
+                  <span>Latihan Mandiri</span>
                 </button>
 
                 <button
@@ -1251,14 +1267,14 @@ export function App() {
                     setStudentMenu('drill');
                     setErrorMsg(null);
                   }}
-                  className={`py-3.5 px-4 rounded-xl text-sm font-extrabold flex items-center justify-center gap-2 transition ${
+                  className={`py-3 px-3 rounded-xl text-xs lg:text-sm font-extrabold flex items-center justify-center gap-2 transition ${
                     studentMenu === 'drill'
-                      ? 'bg-emerald-600 text-white shadow-2xs'
+                      ? 'bg-amber-600 text-white shadow-2xs'
                       : 'text-slate-600 hover:bg-slate-50'
                   }`}
                 >
-                  <Sparkles className="w-4 h-4" />
-                  <span>Menu Drill (Latihan Mandiri)</span>
+                  <Sparkles className="w-4 h-4 shrink-0" />
+                  <span>Drill</span>
                 </button>
 
                 <button
@@ -1267,14 +1283,23 @@ export function App() {
                     setStudentMenu('fokus');
                     setErrorMsg(null);
                   }}
-                  className={`py-3.5 px-4 rounded-xl text-sm font-extrabold flex items-center justify-center gap-2 transition ${
+                  className={`py-3 px-3 rounded-xl text-xs lg:text-sm font-extrabold flex items-center justify-center gap-2 transition ${
                     studentMenu === 'fokus'
                       ? 'bg-indigo-600 text-white shadow-2xs'
                       : 'text-slate-600 hover:bg-slate-50'
                   }`}
                 >
-                  <Compass className="w-4 h-4" />
-                  <span>Materi Fokus (Personal)</span>
+                  <Compass className="w-4 h-4 shrink-0" />
+                  <span>Materi Fokus</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={requestLogout}
+                  className="py-3 px-3 rounded-xl text-xs lg:text-sm font-extrabold flex items-center justify-center gap-2 text-rose-600 hover:bg-rose-50 transition"
+                >
+                  <LogOut className="w-4 h-4 shrink-0" />
+                  <span>Exit</span>
                 </button>
               </div>
             )}
@@ -1396,6 +1421,15 @@ export function App() {
               </>
             )}
 
+            {studentMenu === 'latihan' && (
+              <div className="space-y-3">
+                <StudentIndependentPractice
+                  student={studentData.student}
+                  school={studentData.school}
+                />
+              </div>
+            )}
+
             {studentMenu === 'drill' && (
               <div className="space-y-3">
                 <MicroDrillPortal
@@ -1452,7 +1486,7 @@ export function App() {
           <StaffHierarchyDashboard
             staffSession={staffSession}
             onOpenCuratorPortal={(npsn) =>
-              openCuratorPortal(npsn || staffSession?.school?.npsn || '', 'curator')
+              openCuratorPortal(npsn || staffSession?.school?.npsn || '')
             }
           />
         )}
@@ -1496,7 +1530,7 @@ export function App() {
             </button>
           </div>
         ) : studentData ? (
-          <div className="grid grid-cols-4 h-16 text-[10px] font-bold">
+          <div className="grid grid-cols-5 h-16 text-[10px] font-bold">
             <button
               type="button"
               onClick={() => {
@@ -1507,8 +1541,21 @@ export function App() {
                 studentMenu === 'tes' ? 'text-[#1868DB]' : 'text-slate-500'
               }`}
             >
-              <KeyRound className="w-5 h-5" />
-              <span>Menu Tes</span>
+              <KeyRound className="w-4 h-4" />
+              <span>Menu Test</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setStudentMenu('latihan');
+                setActiveOfficialExam(null);
+              }}
+              className={`flex flex-col items-center justify-center gap-1 ${
+                studentMenu === 'latihan' ? 'text-emerald-600' : 'text-slate-500'
+              }`}
+            >
+              <BookOpen className="w-4 h-4" />
+              <span className="truncate max-w-full px-0.5">Latihan</span>
             </button>
             <button
               type="button"
@@ -1517,11 +1564,11 @@ export function App() {
                 setActiveOfficialExam(null);
               }}
               className={`flex flex-col items-center justify-center gap-1 ${
-                studentMenu === 'drill' ? 'text-emerald-600' : 'text-slate-500'
+                studentMenu === 'drill' ? 'text-amber-600' : 'text-slate-500'
               }`}
             >
-              <Sparkles className="w-5 h-5" />
-              <span>Menu Drill</span>
+              <Sparkles className="w-4 h-4" />
+              <span>Drill</span>
             </button>
             <button
               type="button"
@@ -1533,16 +1580,16 @@ export function App() {
                 studentMenu === 'fokus' ? 'text-indigo-600' : 'text-slate-500'
               }`}
             >
-              <Compass className="w-5 h-5" />
-              <span>Materi Fokus</span>
+              <Compass className="w-4 h-4" />
+              <span className="truncate max-w-full px-0.5">Fokus</span>
             </button>
             <button
               type="button"
               onClick={requestLogout}
               className="flex flex-col items-center justify-center gap-1 text-rose-600"
             >
-              <LogOut className="w-5 h-5" />
-              <span>Keluar</span>
+              <LogOut className="w-4 h-4" />
+              <span>Exit</span>
             </button>
           </div>
         ) : (
