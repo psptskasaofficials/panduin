@@ -12,10 +12,13 @@ import {
   Sparkles,
   BookOpen,
   Calculator,
-  Languages
+  Languages,
+  Eye
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { buildCognitiveAnalysis, COGNITIVE_LEVELS } from '../lib/cognitiveAnalysis';
+import { findCuratedPreviewQuestion } from '../lib/questionPackage';
+import { StudentQuestionPreview, type PreviewQuestionData } from './StudentQuestionPreview';
 
 interface MonitoringAnalyticsViewProps {
   staffSession: any;
@@ -50,6 +53,9 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
   const [loadingReport, setLoadingReport] = useState(false);
   const [reportData, setReportData] = useState<any | null>(null);
   const [reportMapelTab, setReportMapelTab] = useState<'Bahasa Indonesia' | 'Matematika' | 'Bahasa Inggris'>('Bahasa Indonesia');
+  const [reviewItemIndex, setReviewItemIndex] = useState<number | null>(null);
+  const [previewQuestionsMap, setPreviewQuestionsMap] = useState<Record<string, PreviewQuestionData>>({});
+  const [loadingPreview, setLoadingPreview] = useState(false);
 
   const fetchMonitoringData = async () => {
     if (!staff?.id) return;
@@ -82,6 +88,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
     setReportModalOpen(true);
     setLoadingReport(true);
     setReportData(null);
+    setReviewItemIndex(null);
     try {
       const { data, error } = await supabase.rpc('staff_get_student_diagnostic_report', {
         p_staff_id: staff.id,
@@ -95,6 +102,70 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
       console.error('Gagal memuat laporan murid:', err);
     } finally {
       setLoadingReport(false);
+    }
+  };
+
+  const handleOpenItemReview = async (targetIndex: number, items: any[]) => {
+    setReviewItemIndex(targetIndex);
+    if (!staff?.id || !Array.isArray(items) || items.length === 0) return;
+
+    const rawIds = Array.from(
+      new Set(
+        items
+          .map((it) => String(it?.question_id || '').trim())
+          .filter(Boolean)
+      )
+    );
+    const missingCurated: Record<string, PreviewQuestionData> = {};
+    const uuidToFetch: string[] = [];
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+
+    for (const qid of rawIds) {
+      if (previewQuestionsMap[qid]) continue;
+      const curated = findCuratedPreviewQuestion(qid);
+      if (curated) {
+        missingCurated[qid] = curated;
+        continue;
+      }
+      const m = uuidRegex.exec(qid);
+      if (m) {
+        uuidToFetch.push(m[0]);
+      }
+    }
+
+    if (Object.keys(missingCurated).length > 0) {
+      setPreviewQuestionsMap((prev) => ({ ...prev, ...missingCurated }));
+    }
+
+    const uniqueUuids = Array.from(new Set(uuidToFetch));
+    if (uniqueUuids.length === 0) return;
+
+    setLoadingPreview(true);
+    try {
+      const { data, error } = await supabase.rpc('staff_get_question_preview', {
+        p_staff_id: staff.id,
+        p_question_ids: uniqueUuids,
+      });
+      if (!error && data?.success && Array.isArray(data.questions)) {
+        const mapped: Record<string, PreviewQuestionData> = {};
+        for (const q of data.questions) {
+          if (q?.id) {
+            mapped[String(q.id)] = q;
+            for (const origId of rawIds) {
+              if (origId.startsWith(String(q.id))) {
+                mapped[origId] = q;
+              }
+            }
+          }
+        }
+        if (Object.keys(mapped).length > 0) {
+          setPreviewQuestionsMap((prev) => ({ ...prev, ...mapped }));
+        }
+      }
+    } catch (err) {
+      console.error('Gagal memuat pratinjau butir soal:', err);
+    } finally {
+      setLoadingPreview(false);
     }
   };
 
@@ -582,7 +653,10 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                 <div className="flex flex-wrap bg-slate-100 p-1 rounded-xl font-bold gap-1">
                   <button
                     type="button"
-                    onClick={() => setReportMapelTab('Bahasa Indonesia')}
+                    onClick={() => {
+                      setReportMapelTab('Bahasa Indonesia');
+                      setReviewItemIndex(null);
+                    }}
                     className={`flex-1 py-2 px-3 rounded-lg flex items-center justify-center gap-1.5 transition ${
                       reportMapelTab === 'Bahasa Indonesia'
                         ? 'bg-white text-[#1D63DC] shadow-2xs'
@@ -594,7 +668,10 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                   </button>
                   <button
                     type="button"
-                    onClick={() => setReportMapelTab('Matematika')}
+                    onClick={() => {
+                      setReportMapelTab('Matematika');
+                      setReviewItemIndex(null);
+                    }}
                     className={`flex-1 py-2 px-3 rounded-lg flex items-center justify-center gap-1.5 transition ${
                       reportMapelTab === 'Matematika'
                         ? 'bg-white text-[#1D63DC] shadow-2xs'
@@ -606,7 +683,10 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                   </button>
                   <button
                     type="button"
-                    onClick={() => setReportMapelTab('Bahasa Inggris')}
+                    onClick={() => {
+                      setReportMapelTab('Bahasa Inggris');
+                      setReviewItemIndex(null);
+                    }}
                     className={`flex-1 py-2 px-3 rounded-lg flex items-center justify-center gap-1.5 transition ${
                       reportMapelTab === 'Bahasa Inggris'
                         ? 'bg-white text-[#1D63DC] shadow-2xs'
@@ -762,11 +842,12 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                             <th className="p-2.5 font-bold">Level</th>
                             <th className="p-2.5 font-bold">Indikator Kompetensi</th>
                             <th className="p-2.5 font-bold text-center">Status</th>
+                            <th className="p-2.5 font-bold text-center w-24">Aksi</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
                           {auditItems.map((item: any, idx: number) => (
-                            <tr key={idx}>
+                            <tr key={idx} className="hover:bg-slate-50">
                               <td className="p-2.5 font-mono font-bold text-slate-700">#{item.no || idx + 1}</td>
                               <td className="p-2.5 uppercase font-bold text-slate-600">{item.level_code}</td>
                               <td className="p-2.5 text-slate-800">{item.competency || '-'}</td>
@@ -780,6 +861,16 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                                     <XCircle className="w-3.5 h-3.5" /> Perlu Penguatan
                                   </span>
                                 )}
+                              </td>
+                              <td className="p-2.5 text-center">
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenItemReview(idx, auditItems)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-[#1D63DC] hover:bg-blue-100 font-bold text-[11px] transition"
+                                >
+                                  <Eye className="w-3.5 h-3.5" />
+                                  <span>Tinjau</span>
+                                </button>
                               </td>
                             </tr>
                           ))}
@@ -810,6 +901,65 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                 </div>
               </div>
             ) : null}
+          </div>
+        </div>
+      )}
+
+      {/* MODAL PRATINJAU BUTIR ON-DEMAND ("TINJAU" DARI TABEL AUDIT MURID) */}
+      {reviewItemIndex !== null && auditItems[reviewItemIndex] && (
+        <div className="fixed inset-0 z-[60] bg-slate-900/65 backdrop-blur-2xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white w-full max-w-4xl rounded-2xl border border-slate-200 shadow-2xl overflow-hidden my-6 flex flex-col max-h-[90vh]">
+            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2 bg-slate-50">
+              <div>
+                <h4 className="font-extrabold text-sm text-slate-900 flex items-center gap-2">
+                  <Eye className="w-4 h-4 text-[#1D63DC]" />
+                  <span>
+                    Tinjau Butir Soal #{auditItems[reviewItemIndex]?.no || reviewItemIndex + 1} •{' '}
+                    {reportData?.student?.nama_siswa || 'Murid'} ({reportMapelTab})
+                  </span>
+                </h4>
+                <p className="text-[11px] text-slate-500">
+                  Menampilkan stimulus &amp; soal versi murid, jawaban pilihan murid, kunci jawaban, dan pembahasan
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReviewItemIndex(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70"
+                aria-label="Tutup tinjauan butir"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 overflow-y-auto">
+              {(() => {
+                const curAudit = auditItems[reviewItemIndex];
+                const qid = String(curAudit?.question_id || '').trim();
+                const previewQuestion = qid ? previewQuestionsMap[qid] || null : null;
+                return (
+                  <StudentQuestionPreview
+                    question={previewQuestion}
+                    currentIndex={reviewItemIndex}
+                    totalCount={auditItems.length}
+                    onPrev={() =>
+                      setReviewItemIndex((i) => (i !== null && i > 0 ? i - 1 : i))
+                    }
+                    onNext={() =>
+                      setReviewItemIndex((i) =>
+                        i !== null && i < auditItems.length - 1 ? i + 1 : i
+                      )
+                    }
+                    studentAnswer={curAudit?.user_answer}
+                    isStudentCorrect={Boolean(curAudit?.is_correct)}
+                    auditFallbackCompetency={curAudit?.competency || curAudit?.competency_indicator}
+                    auditFallbackLevel={curAudit?.level_code}
+                    auditFallbackType={curAudit?.question_type}
+                    loading={loadingPreview && !previewQuestion}
+                  />
+                );
+              })()}
+            </div>
           </div>
         </div>
       )}

@@ -11,6 +11,10 @@ export const StimulusRenderer: React.FC<StimulusRendererProps> = ({ type, payloa
 
   const title = payload.judul || payload.title;
   const imgSrc = payload.gambar_url || payload.image_url || payload.url;
+  const extraImages: string[] = Array.isArray(payload.extra_images)
+    ? payload.extra_images.filter((s: any) => isValidImageSrc(s))
+    : [];
+  const allImgs = [imgSrc, ...extraImages].filter((s) => isValidImageSrc(s));
 
   // 1. RENDER TEKS BACAAN (CERPEN / TEKS INFORMASI) + OPSIONAL GAMBAR
   if (type === 'teks' || type === 'text') {
@@ -22,13 +26,16 @@ export const StimulusRenderer: React.FC<StimulusRendererProps> = ({ type, payloa
             {title}
           </h4>
         )}
-        {isValidImageSrc(imgSrc) && (
-          <div className="flex flex-col items-center">
-            <img
-              src={imgSrc}
-              alt={title || 'Ilustrasi bacaan'}
-              className="max-h-56 rounded-xl object-contain border border-gray-200 bg-white p-1"
-            />
+        {allImgs.length > 0 && (
+          <div className="flex flex-col items-center gap-2">
+            {allImgs.map((src, i) => (
+              <img
+                key={i}
+                src={src}
+                alt={title ? `${title} (${i + 1})` : `Ilustrasi bacaan ${i + 1}`}
+                className="max-h-56 rounded-xl object-contain border border-gray-200 bg-white p-1"
+              />
+            ))}
             {payload.caption && (
               <span className="text-[11px] text-gray-500 mt-1 italic">{payload.caption}</span>
             )}

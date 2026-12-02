@@ -1654,3 +1654,18 @@ export function buildDrillPackage(
 
   return orderPreservingContextGroups(selected.slice(0, targetCount), rng);
 }
+
+/**
+ * Mengambil pratinjau butir bawaan (curated) jika question_id pada audit sesi berasal dari bank starter lokal.
+ */
+export function findCuratedPreviewQuestion(questionId?: string): NormalizedQuestion | null {
+  if (!questionId) return null;
+  const match = /^curated-(.+)-(\d+)(?:-v\d+)?$/i.exec(String(questionId).trim());
+  if (!match) return null;
+  const mapelName = match[1];
+  const idx = Number(match[2]);
+  const pool = CURATED_BASE_BANK.filter((q) => q.mapel === mapelName);
+  const raw = pool[idx];
+  if (!raw) return null;
+  return normalizeQuestion({ ...raw, id: questionId }, idx);
+}

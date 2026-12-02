@@ -13,7 +13,8 @@ import {
   FileText,
   Image as ImageIcon,
   Upload,
-  Brain
+  Brain,
+  Eye
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { compressImageFileToDataUrl, isValidImageSrc } from '../lib/imageUpload';
@@ -23,6 +24,7 @@ import {
   type StandardJenjang,
   type StandardMapel,
 } from '../lib/questionAnalyzer';
+import { StudentQuestionPreview } from './StudentQuestionPreview';
 
 interface QuestionBankManagerProps {
   staffSession: any;
@@ -158,7 +160,10 @@ const StimulusPreviewBox: React.FC<{ type: string; data: any }> = ({ type, data 
 
 export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffSession }) => {
   const { staff } = staffSession;
+  const role: string = staff?.role || 'teacher';
+  const canModifyExisting = role === 'super_admin' || role === 'supervisor';
   const [questions, setQuestions] = useState<any[]>([]);
+  const [previewIndex, setPreviewIndex] = useState<number | null>(null);
   const [filterMapel, setFilterMapel] = useState<string>('Semua');
   const [filterJenjang, setFilterJenjang] = useState<string>('SEMUA');
   const [loading, setLoading] = useState(false);
@@ -378,6 +383,13 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
   };
 
   const openEditQuestionModal = (q: any) => {
+    if (!canModifyExisting) {
+      setFeedback({
+        type: 'err',
+        text: 'Akses ditolak: Guru dan Kepala Sekolah tidak dapat mengubah butir soal yang sudah ada.',
+      });
+      return;
+    }
     const stimObj = q.stimulus_data || q.stimulus_content || {};
     const formStimType = normalizeStimTypeForForm(q.stimulus_type);
     setEditingId(q.id);
@@ -468,14 +480,27 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
   };
 
   const handleDeleteQuestion = async (qId: string) => {
+    if (!canModifyExisting) {
+      setFeedback({
+        type: 'err',
+        text: 'Akses ditolak: Guru dan Kepala Sekolah tidak dapat menghapus butir soal.',
+      });
+      return;
+    }
     if (!window.confirm('Hapus butir soal ini dari Bank Soal?')) return;
-    const { data } = await supabase.rpc('staff_delete_question', {
+    const { data, error } = await supabase.rpc('staff_delete_question', {
       p_staff_id: staff.id,
       p_question_id: qId,
     });
+    if (error) {
+      setFeedback({ type: 'err', text: error.message || 'Gagal menghapus butir soal.' });
+      return;
+    }
     if (data?.success) {
       setFeedback({ type: 'ok', text: data.message });
       loadQuestions();
+    } else if (data?.message) {
+      setFeedback({ type: 'err', text: data.message });
     }
   };
 
@@ -524,6 +549,16 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
             <option value="SMP">Jenjang SMP</option>
             <option value="SMA/SMK">Jenjang SMA/SMK</option>
           </select>
+
+          <button
+            type="button"
+            disabled={questions.length === 0}
+            onClick={() => setPreviewIndex(0)}
+            className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white font-bold text-xs px-3.5 py-2 rounded-xl"
+          >
+            <Eye className="w-4 h-4" />
+            Lihat Soal (1 per 1)
+          </button>
 
           <button
             type="button"
@@ -631,6 +666,15 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
         </div>
       )}
 
+      {!canModifyExisting && (
+        <div className="p-3 rounded-xl bg-blue-50/80 border border-blue-200 text-xs text-blue-900 flex items-center gap-2">
+          <ShieldAlert className="w-4 h-4 text-[#1D63DC] shrink-0" />
+          <span>
+            <strong>Integritas Bank Soal Aktif:</strong> Aksi Edit dan Hapus dinonaktifkan untuk peran Guru dan Kepala Sekolah. Gunakan tombol <strong>Lihat Soal</strong> untuk meninjau butir soal 1 per 1 beserta kunci jawaban dan pembahasan.
+          </span>
+        </div>
+      )}
+
       {feedback && (
         <div
           className={`p-3 rounded-xl text-xs font-medium flex items-center gap-2 ${
@@ -702,18 +746,33 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
-                    onClick={() => openEditQuestionModal(q)}
-                    className="p-1.5 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100"
+                    onClick={() => setPreviewIndex(idx)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-50 text-[#1D63DC] hover:bg-blue-100 text-[11px] font-bold"
+                    title="Lihat Soal versi murid 1 per 1"
                   >
-                    <Pencil className="w-3.5 h-3.5" />
+                    <Eye className="w-3.5 h-3.5" />
+                    <span>Lihat Soal</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteQuestion(q.id)}
-                    className="p-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  {canModifyExisting && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => openEditQuestionModal(q)}
+                        className="p-1.5 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100"
+                        title="Edit Butir Soal"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteQuestion(q.id)}
+                        className="p-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100"
+                        title="Hapus Butir Soal"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
 
@@ -723,6 +782,59 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
               <p className="text-xs font-bold text-slate-900">{q.question_text}</p>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* MODAL PRATINJAU "LIHAT SOAL" 1 PER 1 VERSI MURID */}
+      {previewIndex !== null && questions[previewIndex] && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-2xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white w-full max-w-4xl rounded-2xl border border-slate-200 shadow-2xl overflow-hidden my-6 flex flex-col max-h-[90vh]">
+            <div className="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50">
+              <div>
+                <h3 className="font-extrabold text-sm text-slate-900 flex items-center gap-2">
+                  <Eye className="w-4 h-4 text-[#1D63DC]" />
+                  <span>Pratinjau Butir Bank Soal (Tampilan Murid + Verifikasi Kunci)</span>
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  Menampilkan soal ke-{previewIndex + 1} dari {questions.length} butir terfilter
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <select
+                  value={previewIndex}
+                  onChange={(e) => setPreviewIndex(Number(e.target.value))}
+                  className="text-xs font-bold border border-slate-300 rounded-xl px-2.5 py-1.5 bg-white text-slate-800"
+                  aria-label="Lompat ke nomor soal"
+                >
+                  {questions.map((item, i) => (
+                    <option key={item.id || i} value={i}>
+                      Soal #{i + 1} • {item.mapel} ({item.level_code})
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => setPreviewIndex(null)}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70"
+                  aria-label="Tutup pratinjau soal"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="p-5 overflow-y-auto">
+              <StudentQuestionPreview
+                question={questions[previewIndex]}
+                currentIndex={previewIndex}
+                totalCount={questions.length}
+                onPrev={() => setPreviewIndex((i) => (i !== null && i > 0 ? i - 1 : i))}
+                onNext={() =>
+                  setPreviewIndex((i) => (i !== null && i < questions.length - 1 ? i + 1 : i))
+                }
+              />
+            </div>
+          </div>
         </div>
       )}
 
