@@ -26,7 +26,8 @@ import {
   X,
   Megaphone,
   Languages,
-  Compass
+  Compass,
+  FileCheck2
 } from 'lucide-react';
 import { supabase } from './lib/supabase';
 import { buildCognitiveAnalysis } from './lib/cognitiveAnalysis';
@@ -39,6 +40,7 @@ import { StudentExamPortal } from './components/StudentExamPortal';
 import { MicroDrillPortal } from './components/MicroDrillPortal';
 import { FocusMaterialView } from './components/FocusMaterialView';
 import { ParentDashboard } from './components/ParentDashboard';
+import { CuratorPortal } from './components/CuratorPortal';
 
 type ActiveRoleTab = 'student' | 'parent' | 'staff';
 type StudentMenuTab = 'tes' | 'drill' | 'fokus';
@@ -172,6 +174,29 @@ export function App() {
     }
   };
   const [drillInitialMapel, setDrillInitialMapel] = useState<FocusMapel | undefined>(undefined);
+  const [curatorPortalOpen, setCuratorPortalOpen] = useState<boolean>(() => {
+    try {
+      const p = new URLSearchParams(window.location.search).get('portal');
+      return p === 'kurator' || p === 'latihan';
+    } catch {
+      return false;
+    }
+  });
+  const [curatorInitialNpsn, setCuratorInitialNpsn] = useState('');
+  const [curatorInitialMode, setCuratorInitialMode] = useState<'curator' | 'student_practice'>(() => {
+    try {
+      return new URLSearchParams(window.location.search).get('portal') === 'latihan'
+        ? 'student_practice'
+        : 'curator';
+    } catch {
+      return 'curator';
+    }
+  });
+  const openCuratorPortal = (npsn = '', mode: 'curator' | 'student_practice' = 'curator') => {
+    setCuratorInitialNpsn(npsn);
+    setCuratorInitialMode(mode);
+    setCuratorPortalOpen(true);
+  };
   const [selectedMapel, setSelectedMapel] = useState<'Bahasa Indonesia' | 'Matematika' | 'Bahasa Inggris'>('Bahasa Indonesia');
   const [tokenInput, setTokenInput] = useState('');
   const [verifyingToken, setVerifyingToken] = useState(false);
@@ -631,6 +656,14 @@ export function App() {
       iconBg: 'bg-indigo-100 text-indigo-700',
       onClick: () => openLoginWithRole('staff'),
     },
+    {
+      id: 'kurator-soal',
+      title: 'Kurator & Bank Soal Latihan TKA (NPSN)',
+      desc: 'Studio penyusunan soal AI-Rubric 20 poin, rantai "Kaitkan Soal", & jadwal latihan mandiri 10–30 soal tanpa token.',
+      icon: FileCheck2,
+      iconBg: 'bg-slate-900 text-emerald-400',
+      onClick: () => openCuratorPortal(staffSession?.school?.npsn || '', 'curator'),
+    },
   ].filter(
     (s) =>
       !serviceSearch.trim() ||
@@ -672,6 +705,17 @@ export function App() {
     openLoginWithRole(targetRole);
   };
 
+  if (curatorPortalOpen) {
+    return (
+      <CuratorPortal
+        initialNpsn={curatorInitialNpsn}
+        initialAuthorName={staffSession?.staff?.nama_lengkap || ''}
+        initialMode={curatorInitialMode}
+        onBackToMain={() => setCuratorPortalOpen(false)}
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[#F5F7FA] text-slate-900 flex flex-col pb-24 md:pb-0 font-sans">
       {/* TOP BAR BIRU SOLID KHAS RUANG GTK (#1868DB) */}
@@ -706,6 +750,15 @@ export function App() {
               className="hidden md:inline-flex items-center gap-1.5 text-white/95 hover:text-white px-2.5 py-1.5 rounded-lg hover:bg-white/10 transition"
             >
               <span>Beranda</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => openCuratorPortal(staffSession?.school?.npsn || '', 'curator')}
+              className="hidden sm:inline-flex items-center gap-1.5 bg-slate-900/80 hover:bg-slate-900 text-emerald-300 border border-emerald-400/30 px-3 py-1.5 rounded-lg transition"
+            >
+              <FileCheck2 className="w-3.5 h-3.5" />
+              <span>Kurator &amp; Latihan NPSN</span>
             </button>
 
             <button
@@ -1395,7 +1448,14 @@ export function App() {
         )}
 
         {/* DASBOR PENDIDIK BERJENJANG */}
-        {staffSession && <StaffHierarchyDashboard staffSession={staffSession} />}
+        {staffSession && (
+          <StaffHierarchyDashboard
+            staffSession={staffSession}
+            onOpenCuratorPortal={(npsn) =>
+              openCuratorPortal(npsn || staffSession?.school?.npsn || '', 'curator')
+            }
+          />
+        )}
       </main>
 
       {/* MOBILE BOTTOM NAVIGATION BAR */}

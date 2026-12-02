@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
   BookOpen,
-  Plus,
   Sparkles,
   Pencil,
   Trash2,
@@ -20,14 +19,13 @@ import { supabase } from '../lib/supabase';
 import { compressImageFileToDataUrl, isValidImageSrc } from '../lib/imageUpload';
 import {
   analyzeQuestionBank,
-  generateAnalystDraftQuestion,
   type StandardJenjang,
-  type StandardMapel,
 } from '../lib/questionAnalyzer';
 import { StudentQuestionPreview } from './StudentQuestionPreview';
 
 interface QuestionBankManagerProps {
   staffSession: any;
+  onOpenCuratorPortal?: (npsn?: string) => void;
 }
 
 const LEVEL_OPTIONS = [
@@ -158,8 +156,11 @@ const StimulusPreviewBox: React.FC<{ type: string; data: any }> = ({ type, data 
   return null;
 };
 
-export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffSession }) => {
-  const { staff } = staffSession;
+export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
+  staffSession,
+  onOpenCuratorPortal,
+}) => {
+  const { staff, school } = staffSession;
   const role: string = staff?.role || 'teacher';
   const canModifyExisting = role === 'super_admin' || role === 'supervisor';
   const [questions, setQuestions] = useState<any[]>([]);
@@ -201,8 +202,6 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
   const [explanationText, setExplanationText] = useState('');
   const [isOfficialExam, setIsOfficialExam] = useState(true);
   const [isDrillAvailable, setIsDrillAvailable] = useState(true);
-  const [genIndex, setGenIndex] = useState(0);
-  const [analystBanner, setAnalystBanner] = useState<string | null>(null);
 
   const loadQuestions = async () => {
     if (!staff?.id) return;
@@ -284,104 +283,6 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
     }
   };
 
-  const applyGeneratedTemplate = (
-    preferredScope?: 'Semua' | StandardMapel,
-    preferredJenjang?: StandardJenjang
-  ) => {
-    const scope =
-      preferredScope ||
-      (filterMapel === 'Bahasa Indonesia' ||
-      filterMapel === 'Matematika' ||
-      filterMapel === 'Bahasa Inggris'
-        ? filterMapel
-        : 'Semua');
-    const targetJenjang =
-      preferredJenjang ||
-      ((filterJenjang as StandardJenjang) || 'SEMUA');
-    const draft = generateAnalystDraftQuestion(questions, scope, genIndex, targetJenjang);
-    setGenIndex((prev) => prev + 1);
-    setAnalystBanner(draft.analystNote);
-
-    setMapel(draft.mapel);
-    setJenjang(draft.jenjang || targetJenjang || 'SEMUA');
-    setElemen(draft.elemen);
-    setSubElemen(draft.sub_elemen);
-    setLevelCode(draft.level_code);
-    setQuestionType(draft.question_type);
-    setCompetency(draft.competency_indicator);
-    setStimulusType(draft.stimulus_type);
-    setStimTitle(draft.stimulus_data?.title || '');
-    setStimImageUrl('');
-    setStimKategoriLabels(
-      Array.isArray(draft.stimulus_data?.kategori_labels) ? draft.stimulus_data.kategori_labels : null
-    );
-    setStimExtraImages(
-      Array.isArray(draft.stimulus_data?.extra_images) ? draft.stimulus_data.extra_images : []
-    );
-    setImageUploadError(null);
-
-    if (draft.stimulus_type === 'text') {
-      setStimBody(draft.stimulus_data?.body || '');
-    } else if (draft.stimulus_type === 'table') {
-      setTableHeadersText((draft.stimulus_data?.headers || []).join(', '));
-      setTableRowsText(
-        (draft.stimulus_data?.rows || []).map((r: string[]) => r.join(', ')).join('\n')
-      );
-    } else if (draft.stimulus_type === 'chart') {
-      setChartUnit(draft.stimulus_data?.unit || '');
-      setChartBarsText(
-        (draft.stimulus_data?.bars || []).map((b: any) => `${b.label}:${b.value}`).join('\n')
-      );
-    }
-
-    setQuestionText(draft.question_text);
-    setOptions(draft.options_json);
-    if (draft.question_type === 'pg_tunggal') {
-      setSingleCorrect(Number(draft.correct_answer) || 0);
-    } else if (draft.question_type === 'pgk_mcma') {
-      setMcmaCorrect((draft.correct_answer as number[]) || [0]);
-    } else {
-      setCatCorrect((draft.correct_answer as boolean[]) || [true, false, true]);
-    }
-    setHintText(draft.hint_text);
-    setExplanationText(draft.explanation_text);
-  };
-
-  const openNewQuestionModal = (autoGenerate = false) => {
-    setEditingId(null);
-    setAnalystBanner(null);
-    setImageUploadError(null);
-    setIsModalOpen(true);
-    if (autoGenerate) {
-      applyGeneratedTemplate();
-      return;
-    }
-    const defaultMapel =
-      filterMapel === 'Matematika'
-        ? 'Matematika'
-        : filterMapel === 'Bahasa Inggris'
-        ? 'Bahasa Inggris'
-        : 'Bahasa Indonesia';
-    setMapel(defaultMapel);
-    setJenjang(filterJenjang || 'SEMUA');
-    setElemen(ELEMEN_OPTIONS[defaultMapel]?.[0] || 'Teks Informasi');
-    setSubElemen('');
-    setCompetency('');
-    setStimulusType('none');
-    setStimTitle('');
-    setStimBody('');
-    setStimImageUrl('');
-    setStimKategoriLabels(null);
-    setStimExtraImages([]);
-    setQuestionText('');
-    setOptions(['', '', '', '']);
-    setSingleCorrect(0);
-    setHintText('');
-    setExplanationText('');
-    setIsOfficialExam(true);
-    setIsDrillAvailable(true);
-  };
-
   const openEditQuestionModal = (q: any) => {
     if (!canModifyExisting) {
       setFeedback({
@@ -393,7 +294,6 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
     const stimObj = q.stimulus_data || q.stimulus_content || {};
     const formStimType = normalizeStimTypeForForm(q.stimulus_type);
     setEditingId(q.id);
-    setAnalystBanner(null);
     setImageUploadError(null);
     setMapel(q.mapel);
     setJenjang(q.jenjang || 'SEMUA');
@@ -560,23 +460,16 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
             Lihat Soal (1 per 1)
           </button>
 
-          <button
-            type="button"
-            onClick={() => openNewQuestionModal(true)}
-            className="inline-flex items-center gap-1.5 bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs px-3.5 py-2 rounded-xl"
-          >
-            <Brain className="w-4 h-4" />
-            Generate Sesuai Analis
-          </button>
-
-          <button
-            type="button"
-            onClick={() => openNewQuestionModal(false)}
-            className="inline-flex items-center gap-1.5 bg-[#1D63DC] hover:bg-blue-700 text-white font-bold text-xs px-4 py-2 rounded-xl"
-          >
-            <Plus className="w-4 h-4" />
-            Buat Soal Manual
-          </button>
+          {onOpenCuratorPortal && (
+            <button
+              type="button"
+              onClick={() => onOpenCuratorPortal(school?.npsn)}
+              className="inline-flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs px-3.5 py-2 rounded-xl"
+            >
+              <Sparkles className="w-4 h-4" />
+              Buka Sub-sistem Kurator TKA
+            </button>
+          )}
         </div>
       </div>
 
@@ -690,9 +583,9 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
         <p className="text-xs text-slate-400 py-8 text-center">Memuat Bank Soal...</p>
       ) : questions.length === 0 ? (
         <div className="p-8 text-center border border-dashed border-slate-200 rounded-2xl space-y-2">
-          <p className="text-xs font-bold text-slate-700">Belum ada butir soal di Bank Soal sekolah</p>
+          <p className="text-xs font-bold text-slate-700">Belum ada butir soal di Bank Soal terstandar</p>
           <p className="text-[11px] text-slate-500">
-            Klik "Buat / Generate Soal" lalu gunakan tombol Generator Ilustrasi/Data untuk membuat soal cepat.
+            Penyusunan, analisis kurasi rubrik AI, dan latihan penyusunan soal berpusat di Sub-sistem Kurator &amp; Bank Soal Latihan TKA.
           </p>
         </div>
       ) : (
@@ -838,48 +731,24 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({ staffS
         </div>
       )}
 
-      {/* MODAL POP-UP EDITOR & GENERATOR SOAL */}
-      {isModalOpen && (
+      {/* MODAL EDIT BUTIR SOAL (KHUSUS PENGAWAS / ADMIN DINAS) */}
+      {canModifyExisting && isModalOpen && editingId && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-2xs flex items-center justify-center p-4 overflow-y-auto">
           <div className="bg-white w-full max-w-2xl rounded-2xl border border-slate-200 shadow-xl overflow-hidden my-8">
             <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
               <h3 className="font-extrabold text-sm text-slate-900">
-                {editingId ? 'Ubah Butir Bank Soal' : 'Buat / Generate Soal dengan Ilustrasi & Data'}
+                Ubah Butir Bank Soal Terkurasi
               </h3>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    applyGeneratedTemplate(
-                      (mapel as StandardMapel) || 'Bahasa Indonesia',
-                      (jenjang as StandardJenjang) || 'SEMUA'
-                    )
-                  }
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs"
-                >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  Generate Analis Soal
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="p-1 rounded-lg text-slate-400 hover:text-slate-700"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => setIsModalOpen(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-700"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
 
             <form onSubmit={handleSaveQuestion} className="p-5 space-y-3.5 text-xs max-h-[80vh] overflow-y-auto">
-              {analystBanner && (
-                <div className="p-3 rounded-xl bg-purple-50 border border-purple-200 text-purple-900 text-[11px] flex items-start gap-2">
-                  <Brain className="w-4 h-4 shrink-0 text-purple-600 mt-0.5" />
-                  <div>
-                    <span className="font-extrabold block">Pemetaan Analis Soal:</span>
-                    <span>{analystBanner}</span>
-                  </div>
-                </div>
-              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <div>

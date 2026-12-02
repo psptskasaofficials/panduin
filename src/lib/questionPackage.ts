@@ -179,8 +179,15 @@ export function normalizeQuestion(raw: any, fallbackIndex: number): NormalizedQu
     hint_text: raw.hint_text || '',
     explanation_text: raw.explanation_text || '',
     is_variant: Boolean(raw.is_variant),
-    context_key: raw.context_key || undefined,
-    original_order: typeof raw.original_order === 'number' ? raw.original_order : fallbackIndex,
+    context_key: raw.linked_group_id
+      ? `linked:${raw.linked_group_id}`
+      : raw.context_key || undefined,
+    original_order:
+      typeof raw.linked_order === 'number' && raw.linked_group_id
+        ? raw.linked_order
+        : typeof raw.original_order === 'number'
+        ? raw.original_order
+        : fallbackIndex,
   };
 }
 
