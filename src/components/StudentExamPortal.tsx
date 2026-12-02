@@ -25,6 +25,7 @@ import {
   parseOptionContent,
   type NormalizedQuestion,
 } from '../lib/questionPackage';
+import { MathText } from './MathText';
 
 interface StudentExamPortalProps {
   student: any;
@@ -105,7 +106,11 @@ const ExamStimulusViewer: React.FC<{
             className="max-h-80 rounded-xl mx-auto border border-slate-200 bg-white p-1 object-contain"
           />
         ))}
-        {body && <p className={`${f.stimulusBody} whitespace-pre-line text-slate-800`}>{body}</p>}
+        {body && (
+          <p className={`${f.stimulusBody} whitespace-pre-line text-slate-800`}>
+            <MathText text={body} />
+          </p>
+        )}
       </div>
     );
   }
@@ -638,7 +643,9 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
                 })()}
               </span>
             )}
-            <p className={`${f.questionText} text-slate-900`}>{currentQ.question_text}</p>
+            <p className={`${f.questionText} text-slate-900`}>
+              <MathText text={currentQ.question_text} />
+            </p>
           </div>
 
           <div className="space-y-2.5">
@@ -687,7 +694,11 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
                       </span>
                     )}
                     <div className="space-y-2">
-                      {parsedOpt.text && <span>{parsedOpt.text}</span>}
+                      {parsedOpt.text && (
+                        <span>
+                          <MathText text={parsedOpt.text} />
+                        </span>
+                      )}
                       {parsedOpt.images.map((imgSrc, imgIdx) => (
                         <img
                           key={imgIdx}

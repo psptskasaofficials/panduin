@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Sparkles,
   CheckCircle2,
@@ -20,9 +20,11 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
-import { compressImageFileToDataUrl, isValidImageSrc } from '../lib/imageUpload';
+import { compressImageFileToDataUrl, estimateDataUrlKb, isValidImageSrc } from '../lib/imageUpload';
 import { evaluateQuestionWithTkaRubric, type TkaRubricEvaluation } from '../lib/tkaRubricCurator';
 import { StudentQuestionPreview } from './StudentQuestionPreview';
+import { MathNotationToolbar } from './MathNotationToolbar';
+import { MathText } from './MathText';
 
 interface CuratorPortalProps {
   initialNpsn?: string;
@@ -120,6 +122,33 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
   const [schedSource, setSchedSource] = useState<'mixed' | 'curator_school' | 'bank_kurasi'>('mixed');
   const [savingSched, setSavingSched] = useState(false);
 
+  // Refs & state bantuan penulisan notasi matematika pada Bacaan, Pertanyaan, & Opsi
+  const stimBodyRef = useRef<HTMLTextAreaElement | null>(null);
+  const questionTextRef = useRef<HTMLTextAreaElement | null>(null);
+  const optionInputRefs = useRef<Array<HTMLInputElement | null>>([]);
+  const [activeOptionIdx, setActiveOptionIdx] = useState<number>(0);
+
+  const insertAtCursor = (
+    el: HTMLTextAreaElement | HTMLInputElement | null,
+    currentValue: string,
+    snippet: string,
+    onApply: (nextVal: string) => void
+  ) => {
+    if (!el || typeof el.selectionStart !== 'number') {
+      onApply(`${currentValue}${snippet}`);
+      return;
+    }
+    const start = el.selectionStart;
+    const end = el.selectionEnd ?? start;
+    const nextVal = `${currentValue.slice(0, start)}${snippet}${currentValue.slice(end)}`;
+    onApply(nextVal);
+    requestAnimationFrame(() => {
+      el.focus();
+      const caret = start + snippet.length;
+      el.setSelectionRange(caret, caret);
+    });
+  };
+
   const loadWorkspace = async (targetNpsn: string) => {
     setWorkspaceLoading(true);
     try {
@@ -128,7 +157,9 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
       });
       if (error) throw error;
       if (!data?.success) {
-        setAuthError(data?.message || 'Akses NPSN tidak aktif.');
+        setAuthError(
+          data?.message || 'Akses Di Tolak : Silahkan hubungi Admin untuk membuka akses'
+        );
         setSchoolInfo(null);
         return;
       }
@@ -158,7 +189,9 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
       });
       if (error) throw error;
       if (!data?.success) {
-        setAuthError(data?.message || 'NPSN belum diaktifkan Admin.');
+        setAuthError(
+          data?.message || 'Akses Di Tolak : Silahkan hubungi Admin untuk membuka akses'
+        );
         setSchoolInfo(null);
       } else {
         setSchoolInfo(data.school);
@@ -312,11 +345,17 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
     if (!file) return;
     try {
       const dataUrl = await compressImageFileToDataUrl(file, {
-        maxWidth: 800,
-        maxHeight: 600,
-        quality: 0.8,
+        maxWidth: 640,
+        maxHeight: 480,
+        quality: 0.68,
+        maxBytes: 3 * 1024 * 1024,
+        maxOutputBytes: 65 * 1024,
       });
       setStimImageUrl(dataUrl);
+      setFeedback({
+        type: 'ok',
+        text: `Gambar berhasil dikompres otomatis (${estimateDataUrlKb(dataUrl)} KB • hemat penyimpanan).`,
+      });
     } catch (err: any) {
       setFeedback({ type: 'err', text: err.message || 'Gagal memproses gambar.' });
     } finally {
@@ -474,7 +513,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                 Studio Kurator &amp; Bank Soal TKA
               </span>
               <h1 className="font-extrabold text-sm sm:text-base text-white">
-                Ruang Penyusunan Soal AI-Rubric &amp; Pengaturan Jadwal Sekolah
+                Ruang Penyusunan Soal dan Pengaturan Latihan TKA Mandiri
               </h1>
             </div>
           </div>
@@ -511,7 +550,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
           <div className="flex items-center gap-2">
             <Lock className="w-4 h-4 text-emerald-400 shrink-0" />
             <span>
-              <strong>Isolasi Aman Terjamin:</strong> Penyusunan soal kurator terpisah dari jadwal ujian resmi, token resmi, siklus pengawas, maupun level resmi siswa. Paket soal latihan aktif dapat langsung dikerjakan siswa di menu <strong>Latihan Mandiri</strong> portal PANDU TKA.
+              <strong>Isolasi Aman Terjamin:</strong> Penyusunan soal kurator dan paket soal latihan aktif dapat langsung dikerjakan Murid di menu <strong>Latihan Mandiri</strong> portal PANDU TKA.
             </span>
           </div>
           {schoolInfo && (
@@ -526,14 +565,11 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
           <div className="max-w-lg mx-auto bg-white rounded-3xl border border-slate-200 shadow-lg overflow-hidden">
             <div className="bg-slate-900 px-6 py-5 text-white space-y-1.5">
               <span className="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-indigo-500/30 text-indigo-200">
-                Login Pendidik / Kurator (NPSN)
+                Login Penyusun Soal
               </span>
               <h2 className="font-extrabold text-base pt-1">
                 Masuk Studio Kurator &amp; Bank Soal TKA
               </h2>
-              <p className="text-xs text-slate-300">
-                Hanya sekolah dengan checkbox NPSN aktif di halaman Admin Dinas yang dapat masuk ke ruang penyusunan soal ini.
-              </p>
             </div>
 
             <form onSubmit={(e) => handleCuratorNpsnLogin(e)} className="p-6 space-y-4 text-xs">
@@ -574,7 +610,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                 disabled={authLoading}
                 className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm transition"
               >
-                {authLoading ? 'Memeriksa Status Aktif NPSN...' : 'Masuk ke Sub-sistem Kurator TKA'}
+                {authLoading ? 'Memeriksa Status Aktif NPSN...' : 'Masuk'}
               </button>
             </form>
           </div>
@@ -859,13 +895,23 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                           className="w-full border border-slate-300 rounded-lg px-3 py-1.5 bg-white"
                         />
                         {stimulusType === 'text' && (
-                          <textarea
-                            rows={3}
-                            value={stimBody}
-                            onChange={(e) => setStimBody(e.target.value)}
-                            placeholder="Tuliskan bacaan kontekstual minimal 1 paragraf bermakna..."
-                            className="w-full border border-slate-300 rounded-lg px-3 py-1.5 bg-white"
-                          />
+                          <div className="space-y-1.5">
+                            <MathNotationToolbar
+                              label="Notasi Matematika Bacaan"
+                              previewText={stimBody}
+                              onInsert={(snip) =>
+                                insertAtCursor(stimBodyRef.current, stimBody, snip, setStimBody)
+                              }
+                            />
+                            <textarea
+                              ref={stimBodyRef}
+                              rows={3}
+                              value={stimBody}
+                              onChange={(e) => setStimBody(e.target.value)}
+                              placeholder="Tuliskan bacaan kontekstual minimal 1 paragraf bermakna (bisa sisipkan notasi matematika)..."
+                              className="w-full border border-slate-300 rounded-lg px-3 py-1.5 bg-white"
+                            />
+                          </div>
                         )}
                         {stimulusType === 'table' && (
                           <>
@@ -904,19 +950,29 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                           </div>
                         )}
                         {(stimulusType === 'text' || stimulusType === 'gambar_url') && (
-                          <div className="flex flex-wrap items-center gap-2">
-                            <input
-                              type="text"
-                              value={stimImageUrl}
-                              onChange={(e) => setStimImageUrl(e.target.value)}
-                              placeholder="URL gambar https://... atau upload file"
-                              className="flex-1 min-w-[180px] border border-slate-300 rounded-lg px-3 py-1.5 bg-white text-[11px]"
-                            />
-                            <label className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white border border-slate-300 font-bold cursor-pointer hover:bg-slate-100">
-                              <Upload className="w-3.5 h-3.5 text-indigo-600" />
-                              <span>Upload</span>
-                              <input type="file" accept="image/*" onChange={handleUploadStimImage} className="hidden" />
-                            </label>
+                          <div className="space-y-1.5">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <input
+                                type="text"
+                                value={stimImageUrl}
+                                onChange={(e) => setStimImageUrl(e.target.value)}
+                                placeholder="URL gambar https://... atau upload file"
+                                className="flex-1 min-w-[180px] border border-slate-300 rounded-lg px-3 py-1.5 bg-white text-[11px]"
+                              />
+                              <label className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white border border-slate-300 font-bold cursor-pointer hover:bg-slate-100">
+                                <Upload className="w-3.5 h-3.5 text-indigo-600" />
+                                <span>Upload</span>
+                                <input type="file" accept="image/*" onChange={handleUploadStimImage} className="hidden" />
+                              </label>
+                            </div>
+                            <p className="text-[10px] text-slate-500">
+                              File maks. 3 MB • otomatis dikompres ≤ 65 KB (maks. 640×480 px) agar tidak memenuhi penyimpanan.
+                              {stimImageUrl.startsWith('data:image/') && (
+                                <span className="ml-1.5 font-bold text-emerald-700">
+                                  (Terkompres: {estimateDataUrlKb(stimImageUrl)} KB)
+                                </span>
+                              )}
+                            </p>
                           </div>
                         )}
                         {isValidImageSrc(stimImageUrl) && (
@@ -931,14 +987,22 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                   </div>
 
                   {/* PERTANYAAN & OPSI */}
-                  <div>
-                    <label className="block font-bold text-slate-700 mb-1">Pokok Pertanyaan *</label>
+                  <div className="space-y-1.5">
+                    <label className="block font-bold text-slate-700">Pokok Pertanyaan *</label>
+                    <MathNotationToolbar
+                      label="Notasi Matematika Pertanyaan"
+                      previewText={questionText}
+                      onInsert={(snip) =>
+                        insertAtCursor(questionTextRef.current, questionText, snip, setQuestionText)
+                      }
+                    />
                     <textarea
+                      ref={questionTextRef}
                       rows={2}
                       required
                       value={questionText}
                       onChange={(e) => setQuestionText(e.target.value)}
-                      placeholder="Tuliskan pertanyaan yang jelas dan kontekstual..."
+                      placeholder="Tuliskan pertanyaan yang jelas dan kontekstual (dapat menyisipkan notasi matematika)..."
                       className="w-full border border-slate-300 rounded-xl px-3 py-2"
                     />
                   </div>
@@ -963,6 +1027,23 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                         </button>
                       )}
                     </div>
+                    <MathNotationToolbar
+                      label={`Notasi Matematika Opsi ${activeOptionIdx + 1}`}
+                      previewText={options[activeOptionIdx] || ''}
+                      onInsert={(snip) => {
+                        const targetIdx = Math.min(activeOptionIdx, Math.max(options.length - 1, 0));
+                        insertAtCursor(
+                          optionInputRefs.current[targetIdx] || null,
+                          options[targetIdx] || '',
+                          snip,
+                          (nextVal) => {
+                            const next = [...options];
+                            next[targetIdx] = nextVal;
+                            setOptions(next);
+                          }
+                        );
+                      }}
+                    />
                     {options.map((opt, idx) => (
                       <div key={idx} className="flex items-center gap-2">
                         {questionType === 'pg_tunggal' && (
@@ -985,15 +1066,21 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                           />
                         )}
                         <input
+                          ref={(el) => {
+                            optionInputRefs.current[idx] = el;
+                          }}
                           type="text"
                           value={opt}
+                          onFocus={() => setActiveOptionIdx(idx)}
                           onChange={(e) => {
                             const next = [...options];
                             next[idx] = e.target.value;
                             setOptions(next);
                           }}
-                          placeholder={`Opsi / Pernyataan ${idx + 1}`}
-                          className="flex-1 border border-slate-300 rounded-xl px-3 py-1.5"
+                          placeholder={`Opsi / Pernyataan ${idx + 1} (bisa sisipkan notasi matematika)`}
+                          className={`flex-1 border rounded-xl px-3 py-1.5 ${
+                            activeOptionIdx === idx ? 'border-indigo-400 ring-1 ring-indigo-200' : 'border-slate-300'
+                          }`}
                         />
                         {questionType === 'pgk_kategori' && (
                           <select
@@ -1253,7 +1340,9 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                             )}
                           </div>
                         </div>
-                        <p className="font-bold text-slate-900">{d.question_text}</p>
+                        <p className="font-bold text-slate-900">
+                          <MathText text={d.question_text} />
+                        </p>
                         <p className="text-[11px] text-slate-500">
                           Penyusun: {d.author_name} • Indikator: {d.competency_indicator}
                         </p>

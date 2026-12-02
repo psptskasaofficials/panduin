@@ -11,6 +11,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { StimulusRenderer } from './StimulusRenderer';
+import { MathText } from './MathText';
 import { extractKategoriLabels, parseOptionContent } from '../lib/questionPackage';
 
 export interface PreviewQuestionData {
@@ -258,7 +259,7 @@ export const StudentQuestionPreview: React.FC<StudentQuestionPreviewProps> = ({
                 </span>
               )}
               <p className="text-sm font-bold text-slate-900 leading-relaxed whitespace-pre-line">
-                {question.question_text || question.pertanyaan}
+                <MathText text={question.question_text || question.pertanyaan} />
               </p>
 
               <div className="space-y-2 pt-1">
@@ -301,7 +302,9 @@ export const StudentQuestionPreview: React.FC<StudentQuestionPreviewProps> = ({
                         )}
                         <div className="space-y-1.5 min-w-0">
                           {parsedOpt.text && (
-                            <span className="text-xs leading-relaxed block">{parsedOpt.text}</span>
+                            <span className="text-xs leading-relaxed block">
+                              <MathText text={parsedOpt.text} />
+                            </span>
                           )}
                           {parsedOpt.images?.map((imgSrc, imgIdx) => (
                             <img

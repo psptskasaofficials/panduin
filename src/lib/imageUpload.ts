@@ -1,6 +1,7 @@
 /**
  * Shared client-side image compression and validation helper
- * used by Question Bank stimulus attachments and Hero Banner image uploads.
+ * used by Question Bank stimulus attachments, Curator Studio, and Hero Banner image uploads.
+ * Enforces tight byte limits so images do not bloat database storage.
  */
 
 export interface ImageCompressOptions {
@@ -8,6 +9,13 @@ export interface ImageCompressOptions {
   maxHeight?: number;
   quality?: number;
   maxBytes?: number;
+  maxOutputBytes?: number;
+}
+
+/** Estimate size in kilobytes of a Data URL or string payload. */
+export function estimateDataUrlKb(dataUrl: string): number {
+  if (!dataUrl) return 0;
+  return Math.max(1, Math.round(dataUrl.length / 1024));
 }
 
 /** Check whether a string looks like a renderable image URL or data URI. */
@@ -23,8 +31,8 @@ export function isValidImageSrc(value: unknown): value is string {
 }
 
 /**
- * Resize and compress a user-selected image File into a lightweight Data URL
- * so it can be stored cleanly in JSONB/text columns without external hosting.
+ * Resize and iteratively compress a user-selected image File into a lightweight Data URL
+ * strictly capped for storage efficiency (default target <= 65 KB).
  */
 export async function compressImageFileToDataUrl(
   file: File,
@@ -34,13 +42,18 @@ export async function compressImageFileToDataUrl(
     throw new Error('File yang dipilih harus berupa gambar (PNG, JPG, WebP, atau SVG).');
   }
 
-  const maxBytes = options.maxBytes ?? 5 * 1024 * 1024;
+  const maxBytes = options.maxBytes ?? 3 * 1024 * 1024;
   if (file.size > maxBytes) {
-    throw new Error('Ukuran file gambar maksimal 5 MB.');
+    throw new Error(
+      `Ukuran file gambar maksimal ${Math.round(maxBytes / (1024 * 1024))} MB agar tidak memenuhi penyimpanan.`
+    );
   }
 
-  // Keep SVG text directly if under 120 KB
-  if (file.type === 'image/svg+xml' && file.size <= 120 * 1024) {
+  // Keep lightweight SVG strictly under 25 KB
+  if (file.type === 'image/svg+xml') {
+    if (file.size > 25 * 1024) {
+      throw new Error('Ukuran SVG maksimal 25 KB agar tidak memenuhi penyimpanan.');
+    }
     return await new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(String(reader.result || ''));
@@ -49,9 +62,10 @@ export async function compressImageFileToDataUrl(
     });
   }
 
-  const maxWidth = options.maxWidth ?? 960;
-  const maxHeight = options.maxHeight ?? 720;
-  const quality = options.quality ?? 0.82;
+  const maxOutputBytes = options.maxOutputBytes ?? 65 * 1024;
+  let widthLimit = options.maxWidth ?? 640;
+  let heightLimit = options.maxHeight ?? 480;
+  const initialQuality = options.quality ?? 0.68;
 
   const objectUrl = URL.createObjectURL(file);
   try {
@@ -62,25 +76,52 @@ export async function compressImageFileToDataUrl(
       el.src = objectUrl;
     });
 
-    const scale = Math.min(1, maxWidth / Math.max(img.width, 1), maxHeight / Math.max(img.height, 1));
-    const width = Math.max(1, Math.round(img.width * scale));
-    const height = Math.max(1, Math.round(img.height * scale));
+    const encodeAt = (wMax: number, hMax: number, q: number): string => {
+      const scale = Math.min(1, wMax / Math.max(img.width, 1), hMax / Math.max(img.height, 1));
+      const width = Math.max(1, Math.round(img.width * scale));
+      const height = Math.max(1, Math.round(img.height * scale));
 
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) {
-      throw new Error('Browser tidak mendukung pemrosesan kanvas gambar.');
-    }
-    ctx.drawImage(img, 0, 0, width, height);
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        throw new Error('Browser tidak mendukung pemrosesan kanvas gambar.');
+      }
+      ctx.drawImage(img, 0, 0, width, height);
 
-    // Prefer WebP when supported, fallback to JPEG
-    const webp = canvas.toDataURL('image/webp', quality);
-    if (webp.startsWith('data:image/webp')) {
-      return webp;
+      const webp = canvas.toDataURL('image/webp', q);
+      if (webp.startsWith('data:image/webp')) {
+        return webp;
+      }
+      return canvas.toDataURL('image/jpeg', q);
+    };
+
+    const qualitySteps = [initialQuality, 0.54, 0.42, 0.32];
+    let bestDataUrl = '';
+
+    for (let scaleRound = 0; scaleRound < 3; scaleRound++) {
+      for (const q of qualitySteps) {
+        const encoded = encodeAt(widthLimit, heightLimit, q);
+        if (!bestDataUrl || encoded.length < bestDataUrl.length) {
+          bestDataUrl = encoded;
+        }
+        if (encoded.length <= maxOutputBytes) {
+          return encoded;
+        }
+      }
+      widthLimit = Math.max(240, Math.round(widthLimit * 0.78));
+      heightLimit = Math.max(180, Math.round(heightLimit * 0.78));
     }
-    return canvas.toDataURL('image/jpeg', quality);
+
+    const hardMaxBytes = Math.round(maxOutputBytes * 1.4);
+    if (bestDataUrl.length <= hardMaxBytes) {
+      return bestDataUrl;
+    }
+
+    throw new Error(
+      `Gambar terlalu kompleks (${estimateDataUrlKb(bestDataUrl)} KB setelah kompresi; batas maks ${Math.round(hardMaxBytes / 1024)} KB). Gunakan gambar beresolusi lebih kecil.`
+    );
   } finally {
     URL.revokeObjectURL(objectUrl);
   }

@@ -1,5 +1,6 @@
 import React from 'react';
 import { isValidImageSrc } from '../lib/imageUpload';
+import { MathText } from './MathText';
 
 interface StimulusRendererProps {
   type: 'teks' | 'tabel_json' | 'chart_json' | 'gambar_url' | 'text' | 'table' | 'chart' | 'none';
@@ -43,7 +44,7 @@ export const StimulusRenderer: React.FC<StimulusRendererProps> = ({ type, payloa
         )}
         {bodyText && (
           <p className="text-gray-700 leading-relaxed whitespace-pre-line text-justify">
-            {bodyText}
+            <MathText text={bodyText} />
           </p>
         )}
       </div>
@@ -84,7 +85,7 @@ export const StimulusRenderer: React.FC<StimulusRendererProps> = ({ type, payloa
                 <tr key={rIdx} className={rIdx % 2 === 1 ? 'bg-gray-50' : 'bg-white'}>
                   {row.map((cell, cIdx) => (
                     <td key={cIdx} className="px-3.5 py-2 text-gray-700 border-r border-gray-200 last:border-r-0">
-                      {cell}
+                      <MathText text={cell} />
                     </td>
                   ))}
                 </tr>

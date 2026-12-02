@@ -21,6 +21,7 @@ import {
   type NormalizedQuestion,
 } from '../lib/questionPackage';
 import { StimulusRenderer } from './StimulusRenderer';
+import { MathText } from './MathText';
 
 interface StudentIndependentPracticeProps {
   student: any;
@@ -286,7 +287,9 @@ export const StudentIndependentPractice: React.FC<StudentIndependentPracticeProp
           )}
 
           <div className={`${hasStimulus ? 'lg:col-span-6' : 'lg:col-span-12'} space-y-3`}>
-            <p className="text-sm font-bold text-slate-900 leading-relaxed">{curQ.question_text}</p>
+            <p className="text-sm font-bold text-slate-900 leading-relaxed whitespace-pre-line">
+              <MathText text={curQ.question_text} />
+            </p>
 
             <div className="space-y-2">
               {(curQ.options_json || []).map((rawOpt, i) => {
@@ -316,7 +319,11 @@ export const StudentIndependentPractice: React.FC<StudentIndependentPracticeProp
                     }`}
                   >
                     <div className="space-y-1">
-                      {parsed.text && <span>{parsed.text}</span>}
+                      {parsed.text && (
+                        <span>
+                          <MathText text={parsed.text} />
+                        </span>
+                      )}
                       {parsed.images?.map((src, k) => (
                         <img key={k} src={src} alt="opsi" className="max-h-24 rounded border bg-white p-1" />
                       ))}

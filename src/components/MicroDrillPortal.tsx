@@ -22,6 +22,7 @@ import {
   type NormalizedQuestion,
 } from '../lib/questionPackage';
 import { saveLatestDrillResult, type FocusMapel } from '../lib/focusMaterials';
+import { MathText } from './MathText';
 
 interface MicroDrillPortalProps {
   student: any;
@@ -425,7 +426,9 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
             <DrillStimulusBox type={currentQ.stimulus_type} data={currentQ.stimulus_data} />
           )}
 
-          <p className="text-sm font-bold text-slate-900">{currentQ.question_text}</p>
+          <p className="text-sm font-bold text-slate-900">
+            <MathText text={currentQ.question_text} />
+          </p>
 
           <div className="space-y-2">
             {(currentQ.options_json || []).map((opt: string, idx: number) => {
@@ -452,7 +455,11 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
                   }`}
                 >
                   <div className="space-y-1.5">
-                    {parsedOpt.text && <span>{parsedOpt.text}</span>}
+                    {parsedOpt.text && (
+                      <span>
+                        <MathText text={parsedOpt.text} />
+                      </span>
+                    )}
                     {parsedOpt.images.map((imgSrc, imgIdx) => (
                       <img
                         key={imgIdx}
