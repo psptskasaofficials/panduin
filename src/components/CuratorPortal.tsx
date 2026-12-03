@@ -1131,7 +1131,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                     >
                       <Sparkles className="w-4 h-4" />
                       <span>
-                        {submittingDraft ? 'Menganalisis dengan Rubrik AI TKA...' : 'Submit Draf & Analisis Kurasi AI'}
+                        {submittingDraft ? 'Menyimpan & Mengkurasi Soal...' : 'Simpan dan Kurasi Soal'}
                       </span>
                     </button>
                   </div>
@@ -1154,7 +1154,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                       <Sparkles className="w-7 h-7 text-indigo-500 mx-auto" />
                       <p className="font-bold text-slate-800">Belum Ada Draf Dianalisis</p>
                       <p className="text-[11px] text-slate-500">
-                        Lengkapi formulir soal di sebelah kiri lalu klik <strong>Submit Draf &amp; Analisis Kurasi AI</strong> untuk melihat skor rubrik 20 poin dan umpan balik perbaikan.
+                        Lengkapi formulir soal di sebelah kiri lalu klik <strong>Simpan dan Kurasi Soal</strong> untuk melihat skor rubrik 20 poin dan umpan balik perbaikan.
                       </p>
                     </div>
                   ) : (
