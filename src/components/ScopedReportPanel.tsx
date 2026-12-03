@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { BarChart3, RefreshCw, School, Users, Layers, PieChart } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { isEnglishHiddenForJenjang } from '../lib/studentRank';
 
 interface LevelDist {
   intervensi?: number;
@@ -17,6 +18,7 @@ interface ScopedReportPanelProps {
   supervisorId?: string | null;
   schoolId?: string | null;
   scheduleId?: string | null;
+  schoolJenjang?: string | null;
   title?: string;
   subtitle?: string;
   compact?: boolean;
@@ -58,10 +60,14 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
   supervisorId = null,
   schoolId = null,
   scheduleId = null,
+  schoolJenjang = null,
   title,
   subtitle,
   compact = false,
 }) => {
+  const hideEnglishForSchool =
+    (role === 'headmaster' || role === 'teacher') &&
+    isEnglishHiddenForJenjang(schoolJenjang);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [report, setReport] = useState<any | null>(null);
@@ -510,7 +516,9 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
                 <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
                   <th className="p-2.5 font-bold">Kelas / Rombel</th>
                   <th className="p-2.5 font-bold text-center">Sudah Tes / Total</th>
-                  <th className="p-2.5 font-bold text-center">Sesi (BI / MTK / ING)</th>
+                  <th className="p-2.5 font-bold text-center">
+                    {hideEnglishForSchool ? 'Sesi (BI / MTK)' : 'Sesi (BI / MTK / ING)'}
+                  </th>
                   <th className="p-2.5 font-bold text-center">Rerata Skor</th>
                   <th className="p-2.5 font-bold text-center">Sebaran 5 Level</th>
                 </tr>
@@ -531,7 +539,9 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
                         <span className="text-slate-400"> / {cl.student_count}</span>
                       </td>
                       <td className="p-2.5 text-center font-mono text-[11px] text-slate-700">
-                        {cl.sessions_count} ({cl.bindo_count}/{cl.mtk_count}/{cl.bing_count})
+                        {hideEnglishForSchool
+                          ? `${cl.sessions_count} (${cl.bindo_count}/${cl.mtk_count})`
+                          : `${cl.sessions_count} (${cl.bindo_count}/${cl.mtk_count}/${cl.bing_count})`}
                       </td>
                       <td className="p-2.5 text-center font-extrabold text-slate-900">
                         {cl.avg_score !== null && cl.avg_score !== undefined ? `${cl.avg_score}%` : '-'}

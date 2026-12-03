@@ -18,6 +18,7 @@ import {
 import { supabase } from '../lib/supabase';
 import { buildCognitiveAnalysis, COGNITIVE_LEVELS } from '../lib/cognitiveAnalysis';
 import { findCuratedPreviewQuestion } from '../lib/questionPackage';
+import { isEnglishHiddenForJenjang } from '../lib/studentRank';
 import { StudentQuestionPreview, type PreviewQuestionData } from './StudentQuestionPreview';
 
 interface MonitoringAnalyticsViewProps {
@@ -205,10 +206,24 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
   });
 
   const availableClasses = Array.from(new Set(filteredStudents.map((s) => s.kelas).filter(Boolean))).sort();
+  const activeSchoolObj =
+    schools.find((sc) => sc.id === selectedSchoolId) || schools[0] || school || null;
+  const activeSchoolJenjang = school?.jenjang || activeSchoolObj?.jenjang || null;
+  const hideEnglishInMonitoring =
+    (role === 'teacher' || role === 'headmaster') &&
+    isEnglishHiddenForJenjang(activeSchoolJenjang);
+
+  const effectiveChartMapel: 'bindo' | 'mtk' | 'bing' =
+    hideEnglishInMonitoring && chartMapel === 'bing' ? 'bindo' : chartMapel;
+  const effectiveReportMapelTab: 'Bahasa Indonesia' | 'Matematika' | 'Bahasa Inggris' =
+    hideEnglishInMonitoring && reportMapelTab === 'Bahasa Inggris'
+      ? 'Bahasa Indonesia'
+      : reportMapelTab;
+
   const levelField =
-    chartMapel === 'bindo'
+    effectiveChartMapel === 'bindo'
       ? 'active_level_bindo'
-      : chartMapel === 'bing'
+      : effectiveChartMapel === 'bing'
       ? 'active_level_bing'
       : 'active_level_mtk';
   const totalFiltered = filteredStudents.length;
@@ -232,16 +247,16 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
   const selectedSession =
     reportData?.sessions?.find(
       (s: any) =>
-        s.mapel === reportMapelTab &&
+        s.mapel === effectiveReportMapelTab &&
         Array.isArray(s.answers_detail) &&
         s.answers_detail.length > 0
     ) ||
-    reportData?.sessions?.find((s: any) => s.mapel === reportMapelTab) ||
+    reportData?.sessions?.find((s: any) => s.mapel === effectiveReportMapelTab) ||
     null;
   const activeStudentLevel =
-    reportMapelTab === 'Bahasa Indonesia'
+    effectiveReportMapelTab === 'Bahasa Indonesia'
       ? reportData?.student?.active_level_bindo || 'level_0'
-      : reportMapelTab === 'Bahasa Inggris'
+      : effectiveReportMapelTab === 'Bahasa Inggris'
       ? reportData?.student?.active_level_bing || 'level_0'
       : reportData?.student?.active_level_mtk || 'level_0';
 
@@ -249,7 +264,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
     ? selectedSession.answers_detail
     : [];
   const cognitiveReport = buildCognitiveAnalysis({
-    mapel: reportMapelTab,
+    mapel: effectiveReportMapelTab,
     auditList: auditItems,
     finalLevel:
       auditItems.length > 0
@@ -397,7 +412,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                 type="button"
                 onClick={() => setChartMapel('bindo')}
                 className={`px-3 py-1.5 rounded-lg transition ${
-                  chartMapel === 'bindo' ? 'bg-white text-[#1D63DC] shadow-2xs' : 'text-slate-600'
+                  effectiveChartMapel === 'bindo' ? 'bg-white text-[#1D63DC] shadow-2xs' : 'text-slate-600'
                 }`}
               >
                 Bahasa Indonesia
@@ -406,20 +421,22 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                 type="button"
                 onClick={() => setChartMapel('mtk')}
                 className={`px-3 py-1.5 rounded-lg transition ${
-                  chartMapel === 'mtk' ? 'bg-white text-[#1D63DC] shadow-2xs' : 'text-slate-600'
+                  effectiveChartMapel === 'mtk' ? 'bg-white text-[#1D63DC] shadow-2xs' : 'text-slate-600'
                 }`}
               >
                 Matematika
               </button>
-              <button
-                type="button"
-                onClick={() => setChartMapel('bing')}
-                className={`px-3 py-1.5 rounded-lg transition ${
-                  chartMapel === 'bing' ? 'bg-white text-[#1D63DC] shadow-2xs' : 'text-slate-600'
-                }`}
-              >
-                Bahasa Inggris
-              </button>
+              {!hideEnglishInMonitoring && (
+                <button
+                  type="button"
+                  onClick={() => setChartMapel('bing')}
+                  className={`px-3 py-1.5 rounded-lg transition ${
+                    effectiveChartMapel === 'bing' ? 'bg-white text-[#1D63DC] shadow-2xs' : 'text-slate-600'
+                  }`}
+                >
+                  Bahasa Inggris
+                </button>
+              )}
             </div>
           </div>
 
@@ -511,7 +528,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                   {role === 'supervisor' && <th className="p-3 font-bold">Satuan Pendidikan</th>}
                   <th className="p-3 font-bold">B. Indonesia</th>
                   <th className="p-3 font-bold">Matematika</th>
-                  <th className="p-3 font-bold">B. Inggris</th>
+                  {!hideEnglishInMonitoring && <th className="p-3 font-bold">B. Inggris</th>}
                   <th className="p-3 font-bold text-center">Latihan Drill</th>
                   <th className="p-3 font-bold text-right">Laporan</th>
                 </tr>
@@ -549,11 +566,13 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                           {mInfo.label}
                         </span>
                       </td>
-                      <td className="p-3">
-                        <span className={`px-2.5 py-0.5 rounded-full font-bold text-[10px] ${eInfo.badgeCls}`}>
-                          {eInfo.label}
-                        </span>
-                      </td>
+                      {!hideEnglishInMonitoring && (
+                        <td className="p-3">
+                          <span className={`px-2.5 py-0.5 rounded-full font-bold text-[10px] ${eInfo.badgeCls}`}>
+                            {eInfo.label}
+                          </span>
+                        </td>
+                      )}
                       <td className="p-3 text-center">
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-cyan-50 text-cyan-800 font-bold text-[10px]">
                           <Sparkles className="w-3 h-3" /> {st.drill_count || 0}x
@@ -658,7 +677,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                       setReviewItemIndex(null);
                     }}
                     className={`flex-1 py-2 px-3 rounded-lg flex items-center justify-center gap-1.5 transition ${
-                      reportMapelTab === 'Bahasa Indonesia'
+                      effectiveReportMapelTab === 'Bahasa Indonesia'
                         ? 'bg-white text-[#1D63DC] shadow-2xs'
                         : 'text-slate-600'
                     }`}
@@ -673,7 +692,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                       setReviewItemIndex(null);
                     }}
                     className={`flex-1 py-2 px-3 rounded-lg flex items-center justify-center gap-1.5 transition ${
-                      reportMapelTab === 'Matematika'
+                      effectiveReportMapelTab === 'Matematika'
                         ? 'bg-white text-[#1D63DC] shadow-2xs'
                         : 'text-slate-600'
                     }`}
@@ -681,21 +700,23 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                     <Calculator className="w-3.5 h-3.5" />
                     <span>Matematika</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setReportMapelTab('Bahasa Inggris');
-                      setReviewItemIndex(null);
-                    }}
-                    className={`flex-1 py-2 px-3 rounded-lg flex items-center justify-center gap-1.5 transition ${
-                      reportMapelTab === 'Bahasa Inggris'
-                        ? 'bg-white text-[#1D63DC] shadow-2xs'
-                        : 'text-slate-600'
-                    }`}
-                  >
-                    <Languages className="w-3.5 h-3.5" />
-                    <span>Bahasa Inggris</span>
-                  </button>
+                  {!hideEnglishInMonitoring && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setReportMapelTab('Bahasa Inggris');
+                        setReviewItemIndex(null);
+                      }}
+                      className={`flex-1 py-2 px-3 rounded-lg flex items-center justify-center gap-1.5 transition ${
+                        effectiveReportMapelTab === 'Bahasa Inggris'
+                          ? 'bg-white text-[#1D63DC] shadow-2xs'
+                          : 'text-slate-600'
+                      }`}
+                    >
+                      <Languages className="w-3.5 h-3.5" />
+                      <span>Bahasa Inggris</span>
+                    </button>
+                  )}
                 </div>
 
                 {/* Bukti Capaian Mastery Gate per Level & Profil Kognitif */}
@@ -716,7 +737,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
 
                   {auditItems.length === 0 ? (
                     <p className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800">
-                      Murid belum menyelesaikan sesi tes diagnosis resmi pada mata uji {reportMapelTab}.
+                      Murid belum menyelesaikan sesi tes diagnosis resmi pada mata uji {effectiveReportMapelTab}.
                     </p>
                   ) : (
                     <>

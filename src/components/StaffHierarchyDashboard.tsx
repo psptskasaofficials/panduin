@@ -30,6 +30,7 @@ import {
 import { supabase } from '../lib/supabase';
 import { BANNER_THEMES, getBannerTheme } from '../lib/bannerThemes';
 import { compressImageFileToDataUrl, isValidImageSrc } from '../lib/imageUpload';
+import { isEnglishHiddenForJenjang, isEnglishMapel } from '../lib/studentRank';
 import { QuestionBankManager } from './QuestionBankManager';
 import { MonitoringAnalyticsView } from './MonitoringAnalyticsView';
 import { ScopedReportPanel } from './ScopedReportPanel';
@@ -88,6 +89,12 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
 }) => {
   const { staff, school } = staffSession;
   const role: string = staff?.role || 'teacher';
+  const hideEnglishForStaffSchool =
+    (role === 'teacher' || role === 'headmaster') &&
+    isEnglishHiddenForJenjang(school?.jenjang);
+  const visibleStaffMapels: string[] = hideEnglishForStaffSchool
+    ? STANDARD_MAPELS.filter((m) => !isEnglishMapel(m))
+    : [...STANDARD_MAPELS];
 
   const [loadingList, setLoadingList] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -1025,7 +1032,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     setSessionLabel('Sesi Utama Pemetaan TKA');
     setStartTime('07:30');
     setEndTime('12:00');
-    setScheduleMapels(['Bahasa Indonesia', 'Matematika', 'Bahasa Inggris']);
+    setScheduleMapels([...visibleStaffMapels]);
     setModalType('schedule');
   };
 
@@ -1330,10 +1337,12 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     return matchStatus && matchQuery;
   });
 
+  const effectiveGroupMapel: 'bindo' | 'mtk' | 'bing' =
+    hideEnglishForStaffSchool && groupMapel === 'bing' ? 'bindo' : groupMapel;
   const levelKey =
-    groupMapel === 'bindo'
+    effectiveGroupMapel === 'bindo'
       ? 'active_level_bindo'
-      : groupMapel === 'bing'
+      : effectiveGroupMapel === 'bing'
       ? 'active_level_bing'
       : 'active_level_mtk';
   const kelompokFokus = studentsList.filter((s) =>
@@ -2089,14 +2098,14 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                     <th className="p-3 font-bold">Orang Tua & Kode Wali</th>
                     <th className="p-3 font-bold">B. Indonesia</th>
                     <th className="p-3 font-bold">Matematika</th>
-                    <th className="p-3 font-bold">B. Inggris</th>
+                    {!hideEnglishForStaffSchool && <th className="p-3 font-bold">B. Inggris</th>}
                     <th className="p-3 font-bold text-right">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {studentsList.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="p-6 text-center text-slate-400">
+                      <td colSpan={hideEnglishForStaffSchool ? 5 : 6} className="p-6 text-center text-slate-400">
                         Belum ada peserta TKA terdaftar. Gunakan "Tambah Murid" atau "Upload CSV".
                       </td>
                     </tr>
@@ -2138,11 +2147,13 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                               {bMtk.label}
                             </span>
                           </td>
-                          <td className="p-3">
-                            <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${bBing.cls}`}>
-                              {bBing.label}
-                            </span>
-                          </td>
+                          {!hideEnglishForStaffSchool && (
+                            <td className="p-3">
+                              <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${bBing.cls}`}>
+                                {bBing.label}
+                              </span>
+                            </td>
+                          )}
                           <td className="p-3 text-right">
                             <div className="inline-flex items-center gap-1.5">
                               <button
@@ -2899,14 +2910,16 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                               Tanggal: <strong>{sc.exam_date}</strong> • Pukul {sc.start_time} – {sc.end_time} WIB
                             </p>
                             <div className="flex flex-wrap gap-1 pt-0.5">
-                              {getScheduleMapels(sc).map((m) => (
-                                <span
-                                  key={m}
-                                  className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-800 border border-blue-100 font-bold text-[10px]"
-                                >
-                                  {m}
-                                </span>
-                              ))}
+                              {getScheduleMapels(sc)
+                                .filter((m) => !hideEnglishForStaffSchool || !isEnglishMapel(m))
+                                .map((m) => (
+                                  <span
+                                    key={m}
+                                    className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-800 border border-blue-100 font-bold text-[10px]"
+                                  >
+                                    {m}
+                                  </span>
+                                ))}
                             </div>
                           </div>
                           <div className="flex flex-wrap items-center gap-2">
@@ -2953,6 +2966,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                             staffId={staff.id}
                             role="headmaster"
                             scheduleId={sc.id}
+                            schoolJenjang={school?.jenjang}
                             title={`Detail Jadwal Uji: ${sc.session_label}`}
                             subtitle={`Laporan per kelas (${sc.exam_date})`}
                             compact
@@ -3112,7 +3126,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                 type="button"
                 onClick={() => setGroupMapel('bindo')}
                 className={`px-3.5 py-1.5 rounded-lg transition ${
-                  groupMapel === 'bindo' ? 'bg-white text-[#1868DB] shadow-2xs' : 'text-slate-600'
+                  effectiveGroupMapel === 'bindo' ? 'bg-white text-[#1868DB] shadow-2xs' : 'text-slate-600'
                 }`}
               >
                 Bahasa Indonesia
@@ -3121,20 +3135,22 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                 type="button"
                 onClick={() => setGroupMapel('mtk')}
                 className={`px-3.5 py-1.5 rounded-lg transition ${
-                  groupMapel === 'mtk' ? 'bg-white text-[#1868DB] shadow-2xs' : 'text-slate-600'
+                  effectiveGroupMapel === 'mtk' ? 'bg-white text-[#1868DB] shadow-2xs' : 'text-slate-600'
                 }`}
               >
                 Matematika
               </button>
-              <button
-                type="button"
-                onClick={() => setGroupMapel('bing')}
-                className={`px-3.5 py-1.5 rounded-lg transition ${
-                  groupMapel === 'bing' ? 'bg-white text-[#1868DB] shadow-2xs' : 'text-slate-600'
-                }`}
-              >
-                Bahasa Inggris
-              </button>
+              {!hideEnglishForStaffSchool && (
+                <button
+                  type="button"
+                  onClick={() => setGroupMapel('bing')}
+                  className={`px-3.5 py-1.5 rounded-lg transition ${
+                    effectiveGroupMapel === 'bing' ? 'bg-white text-[#1868DB] shadow-2xs' : 'text-slate-600'
+                  }`}
+                >
+                  Bahasa Inggris
+                </button>
+              )}
             </div>
           </div>
 
@@ -3244,6 +3260,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                 staffId={staff.id}
                 role="headmaster"
                 scheduleId={reportSelectedScheduleId || null}
+                schoolJenjang={school?.jenjang}
                 title="Laporan Per Kelas pada Jadwal Uji Terpilih"
               />
             </div>
@@ -4290,8 +4307,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                   <label className="block font-bold text-slate-700 mb-1.5">
                     Mata Pelajaran yang Diujikan pada Jadwal Ini *
                   </label>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    {STANDARD_MAPELS.map((mp) => {
+                  <div className={`grid grid-cols-1 ${hideEnglishForStaffSchool ? 'sm:grid-cols-2' : 'sm:grid-cols-3'} gap-2`}>
+                    {visibleStaffMapels.map((mp) => {
                       const checked = scheduleMapels.includes(mp);
                       return (
                         <label
@@ -4345,7 +4362,11 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
               const currentTokenSchedule =
                 releasableSchedules.find((s) => s.id === selectedScheduleId) ||
                 releasableSchedules[0];
-              const availableTokenMapels = getScheduleMapels(currentTokenSchedule);
+              const rawTokenMapels = getScheduleMapels(currentTokenSchedule).filter(
+                (m) => !hideEnglishForStaffSchool || !isEnglishMapel(m)
+              );
+              const availableTokenMapels =
+                rawTokenMapels.length > 0 ? rawTokenMapels : ['Bahasa Indonesia', 'Matematika'];
               return (
               <form onSubmit={handleGenerateToken} className="p-5 space-y-3 text-xs">
                 <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-[11px]">
@@ -4364,7 +4385,9 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                       const nextId = e.target.value;
                       setSelectedScheduleId(nextId);
                       const nextSched = releasableSchedules.find((s) => s.id === nextId);
-                      const nextMapels = getScheduleMapels(nextSched);
+                      const nextMapels = getScheduleMapels(nextSched).filter(
+                        (m) => !hideEnglishForStaffSchool || !isEnglishMapel(m)
+                      );
                       if (!nextMapels.includes(tokenMapelScope)) {
                         setTokenMapelScope(nextMapels[0] || 'Bahasa Indonesia');
                       }

@@ -171,6 +171,10 @@ export function isEnglishHiddenForStudent(
   return false;
 }
 
+/** Alias semantik untuk komponen Guru/Kepala Sekolah berdasarkan jenjang sekolah. */
+export const isEnglishHiddenForJenjang = (jenjang?: string | null): boolean =>
+  isEnglishHiddenForStudent(jenjang, null);
+
 export function isEnglishMapel(mapel?: string | null): boolean {
   const low = String(mapel || '').trim().toLowerCase();
   return low.includes('inggris') || low === 'bing';

@@ -186,9 +186,7 @@ export function App() {
   } | null>(null);
   const [completedPeriodKeys, setCompletedPeriodKeys] = useState<string[]>([]);
   const [selectedHistorySessionId, setSelectedHistorySessionId] = useState<string | null>(null);
-  const [selectedAchievementMapel, setSelectedAchievementMapel] = useState<
-    'Bahasa Indonesia' | 'Matematika' | 'Bahasa Inggris' | null
-  >(null);
+  const [expandedSummaryMapels, setExpandedSummaryMapels] = useState<Record<string, boolean>>({});
   const [showTestHistory, setShowTestHistory] = useState(false);
 
   // Modal Ubah Password Murid & Konfirmasi Logout
@@ -1074,10 +1072,6 @@ export function App() {
               const visibleStudentSessions = (studentData.sessions || []).filter(
                 (ses: any) => !hideEnglishForStudent || !isEnglishMapel(ses?.mapel)
               );
-              const activeSummaryMapel =
-                hideEnglishForStudent && selectedAchievementMapel === 'Bahasa Inggris'
-                  ? null
-                  : selectedAchievementMapel;
 
               const achievementItems: Array<{
                 mapel: 'Bahasa Indonesia' | 'Matematika' | 'Bahasa Inggris';
@@ -1124,30 +1118,6 @@ export function App() {
                 ? getStudentRankMeta(chosenHistorySession.determined_level)
                 : null;
 
-              const activeMapelItem = activeSummaryMapel
-                ? achievementItems.find((item) => item.mapel === activeSummaryMapel) || null
-                : null;
-              const activeMapelLatestSession = activeSummaryMapel
-                ? visibleStudentSessions.find((s: any) => s.mapel === activeSummaryMapel) || null
-                : null;
-              const activeMapelRank = activeMapelItem
-                ? getStudentRankMeta(
-                    activeMapelLatestSession?.determined_level || activeMapelItem.level
-                  )
-                : null;
-              const activeMapelAnalysis = activeSummaryMapel
-                ? buildCognitiveAnalysis({
-                    mapel: activeSummaryMapel,
-                    auditList: Array.isArray(activeMapelLatestSession?.answers_detail)
-                      ? activeMapelLatestSession.answers_detail
-                      : [],
-                    finalLevel:
-                      activeMapelLatestSession?.determined_level || activeMapelItem?.level || 'level_0',
-                    scorePct: activeMapelLatestSession?.score_percentage,
-                    serverAnalysis: activeMapelLatestSession?.cognitive_analysis,
-                  })
-                : null;
-
               return (
                 <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
@@ -1157,7 +1127,7 @@ export function App() {
                         <span>Rekam Pencapaian Belajar</span>
                       </h3>
                       <p className="text-[11px] text-slate-500 mt-0.5">
-                        Klik mata pelajaran untuk melihat ringkasan belajar
+                        Klik kartu mata pelajaran untuk membuka detail ringkasan belajar
                       </p>
                     </div>
 
@@ -1193,45 +1163,119 @@ export function App() {
                   <div
                     className={`grid grid-cols-1 ${
                       hideEnglishForStudent ? 'sm:grid-cols-3' : 'sm:grid-cols-2 lg:grid-cols-4'
-                    } gap-3.5 text-xs`}
+                    } gap-3.5 text-xs items-start`}
                   >
                     {achievementItems.map((item) => {
-                      const isActive = activeSummaryMapel === item.mapel;
-                      const rankMeta = getStudentRankMeta(item.level);
+                      const isActive = Boolean(expandedSummaryMapels[item.mapel]);
+                      const latestSession =
+                        visibleStudentSessions.find((s: any) => s.mapel === item.mapel) || null;
+                      const resolvedLevel =
+                        latestSession?.determined_level || item.level || 'level_0';
+                      const rankMeta = getStudentRankMeta(resolvedLevel);
+                      const cardAnalysis = buildCognitiveAnalysis({
+                        mapel: item.mapel,
+                        auditList: Array.isArray(latestSession?.answers_detail)
+                          ? latestSession.answers_detail
+                          : [],
+                        finalLevel: resolvedLevel,
+                        scorePct: latestSession?.score_percentage,
+                        serverAnalysis: latestSession?.cognitive_analysis,
+                      });
+
                       return (
-                        <button
+                        <div
                           key={item.mapel}
-                          type="button"
-                          onClick={() =>
-                            setSelectedAchievementMapel(isActive ? null : item.mapel)
-                          }
-                          aria-expanded={isActive}
-                          className={`p-4 rounded-2xl border text-left transition flex flex-col justify-between gap-2 cursor-pointer ${
+                          className={`rounded-2xl border transition overflow-hidden ${
                             isActive
-                              ? 'bg-blue-50/50 border-[#1868DB] ring-2 ring-[#1868DB]/15 shadow-2xs'
+                              ? 'bg-blue-50/40 border-[#1868DB] ring-2 ring-[#1868DB]/15 shadow-2xs'
                               : 'bg-slate-50 border-slate-200 hover:border-blue-300 hover:bg-blue-50/20'
                           }`}
                         >
-                          <div className="space-y-2 w-full">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="font-bold text-slate-700 flex items-center gap-1.5">
-                                {item.icon} {item.mapel}
-                              </span>
-                              <StudentRankBadge level={item.level} size="sm" />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExpandedSummaryMapels((prev) => ({
+                                ...prev,
+                                [item.mapel]: !prev[item.mapel],
+                              }))
+                            }
+                            aria-expanded={isActive}
+                            className="w-full p-4 text-left flex flex-col justify-between gap-2 cursor-pointer"
+                          >
+                            <div className="space-y-2 w-full">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-bold text-slate-700 flex items-center gap-1.5">
+                                  {item.icon} {item.mapel}
+                                </span>
+                                <StudentRankBadge level={item.level} size="sm" />
+                              </div>
+                              <p className="text-[11px] text-slate-500 leading-relaxed">
+                                {rankMeta.studentDesc}
+                              </p>
                             </div>
-                            <p className="text-[11px] text-slate-500 leading-relaxed">
-                              {rankMeta.studentDesc}
-                            </p>
-                          </div>
-                          <div className="flex items-center justify-between pt-1 border-t border-slate-200/70 text-[10px] font-bold text-[#1868DB]">
-                            <span>{isActive ? 'Ringkasan belajar terbuka' : 'Klik untuk ringkasan belajar'}</span>
-                            <ChevronDown
-                              className={`w-3.5 h-3.5 transition-transform ${
-                                isActive ? 'rotate-180' : ''
-                              }`}
-                            />
-                          </div>
-                        </button>
+                            <div className="flex items-center justify-between pt-1 border-t border-slate-200/70 text-[10px] font-bold text-[#1868DB]">
+                              <span>
+                                {isActive ? 'Tutup ringkasan belajar' : 'Lihat ringkasan belajar'}
+                              </span>
+                              <ChevronDown
+                                className={`w-3.5 h-3.5 transition-transform ${
+                                  isActive ? 'rotate-180' : ''
+                                }`}
+                              />
+                            </div>
+                          </button>
+
+                          {isActive && (
+                            <div className="px-4 pb-4 pt-3 border-t border-blue-200/80 bg-white/85 space-y-2.5 text-[11px]">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-extrabold text-[#1868DB]">
+                                  Ringkasan Belajar • {item.mapel}
+                                </span>
+                                {latestSession && (
+                                  <span className="text-[10px] font-bold text-slate-500">
+                                    {new Date(latestSession.created_at).toLocaleDateString('id-ID')} •{' '}
+                                    {latestSession.score_percentage}%
+                                  </span>
+                                )}
+                              </div>
+
+                              <p className="text-slate-700 leading-relaxed">
+                                {maskLevelTermsForStudent(cardAnalysis.studentSimple.message)}
+                              </p>
+
+                              {latestSession ? (
+                                <div className="space-y-2">
+                                  <div className="p-2.5 rounded-xl bg-emerald-50/90 border border-emerald-200 text-emerald-950">
+                                    <span className="font-extrabold block mb-0.5">
+                                      Yang Sudah Bagus:
+                                    </span>
+                                    <span>
+                                      {maskLevelTermsForStudent(
+                                        cardAnalysis.studentSimple.strengthText
+                                      )}
+                                    </span>
+                                  </div>
+                                  <div className="p-2.5 rounded-xl bg-amber-50/90 border border-amber-200 text-amber-950">
+                                    <span className="font-extrabold block mb-0.5">
+                                      Yuk Dilatih Lagi:
+                                    </span>
+                                    <span>
+                                      {maskLevelTermsForStudent(
+                                        cardAnalysis.studentSimple.nextFocusText
+                                      )}
+                                    </span>
+                                  </div>
+                                </div>
+                              ) : (
+                                <p className="text-slate-600">
+                                  Belum ada riwayat Tes Resmi untuk {item.mapel}. Peringkat saat ini
+                                  berada di <strong>{rankMeta.rankName}</strong>; kamu bisa berlatih
+                                  di menu <strong>Drill</strong> atau <strong>Materi Fokus</strong>.
+                                </p>
+                              )}
+                            </div>
+                          )}
+                        </div>
                       );
                     })}
 
@@ -1250,59 +1294,6 @@ export function App() {
                       </p>
                     </div>
                   </div>
-
-                  {activeSummaryMapel && activeMapelAnalysis && activeMapelRank && (
-                    <div className="p-4 rounded-2xl bg-blue-50/70 border border-blue-200 text-xs space-y-2">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <p className="font-extrabold text-[#1868DB] text-xs">
-                            Ringkasan Belajar • {activeSummaryMapel}
-                          </p>
-                          <StudentRankBadge
-                            level={activeMapelLatestSession?.determined_level || activeMapelItem?.level}
-                            size="xs"
-                          />
-                          {activeMapelLatestSession && (
-                            <span className="text-[11px] font-semibold text-slate-600">
-                              • Tes terakhir {new Date(activeMapelLatestSession.created_at).toLocaleDateString('id-ID')} (Ketepatan{' '}
-                              {activeMapelLatestSession.score_percentage}%)
-                            </span>
-                          )}
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setSelectedAchievementMapel(null)}
-                          className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-white/80 shrink-0"
-                          aria-label="Tutup ringkasan belajar"
-                        >
-                          <X className="w-4 h-4" />
-                        </button>
-                      </div>
-
-                      <p className="text-slate-800 leading-relaxed font-medium">
-                        {maskLevelTermsForStudent(activeMapelAnalysis.studentSimple.message)}
-                      </p>
-
-                      {activeMapelLatestSession ? (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
-                          <div className="p-2.5 rounded-xl bg-emerald-50/90 border border-emerald-200 text-emerald-950">
-                            <span className="font-extrabold block mb-0.5">Yang Sudah Bagus:</span>
-                            <span>{maskLevelTermsForStudent(activeMapelAnalysis.studentSimple.strengthText)}</span>
-                          </div>
-                          <div className="p-2.5 rounded-xl bg-amber-50/90 border border-amber-200 text-amber-950">
-                            <span className="font-extrabold block mb-0.5">Yuk Dilatih Lagi:</span>
-                            <span>{maskLevelTermsForStudent(activeMapelAnalysis.studentSimple.nextFocusText)}</span>
-                          </div>
-                        </div>
-                      ) : (
-                        <p className="text-[11px] text-slate-600">
-                          Belum ada riwayat Tes Resmi untuk {activeSummaryMapel}. Peringkat saat ini berada di{' '}
-                          <strong>{activeMapelRank.rankName}</strong>; kamu bisa berlatih lewat menu{' '}
-                          <strong>Drill</strong> atau membaca <strong>Materi Fokus</strong>.
-                        </p>
-                      )}
-                    </div>
-                  )}
 
                   {showTestHistory && visibleStudentSessions.length > 0 && (
                     <div className="pt-2 border-t border-slate-100 space-y-2.5">
