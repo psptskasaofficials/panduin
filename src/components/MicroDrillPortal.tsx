@@ -23,6 +23,8 @@ import {
 } from '../lib/questionPackage';
 import { saveLatestDrillResult, type FocusMapel } from '../lib/focusMaterials';
 import { MathText } from './MathText';
+import { StudentRankBadge } from './StudentRankBadge';
+import { isEnglishHiddenForStudent, maskLevelTermsForStudent } from '../lib/studentRank';
 
 interface MicroDrillPortalProps {
   student: any;
@@ -142,15 +144,28 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
   schoolJenjang,
   initialMapel,
 }) => {
+  const hideEnglish = isEnglishHiddenForStudent(schoolJenjang, student?.jenjang);
+  const safeInitialMapel: 'Bahasa Indonesia' | 'Matematika' | 'Bahasa Inggris' =
+    hideEnglish && initialMapel === 'Bahasa Inggris'
+      ? 'Bahasa Indonesia'
+      : initialMapel || 'Bahasa Indonesia';
+
   const [mapel, setMapel] = useState<'Bahasa Indonesia' | 'Matematika' | 'Bahasa Inggris'>(
-    initialMapel || 'Bahasa Indonesia'
+    safeInitialMapel
   );
 
   useEffect(() => {
     if (initialMapel) {
-      setMapel(initialMapel);
+      if (hideEnglish && initialMapel === 'Bahasa Inggris') {
+        setMapel('Bahasa Indonesia');
+      } else {
+        setMapel(initialMapel);
+      }
     }
-  }, [initialMapel]);
+  }, [initialMapel, hideEnglish]);
+
+  const effectiveMapel: 'Bahasa Indonesia' | 'Matematika' | 'Bahasa Inggris' =
+    hideEnglish && mapel === 'Bahasa Inggris' ? 'Bahasa Indonesia' : mapel;
   const [questions, setQuestions] = useState<NormalizedQuestion[]>([]);
   const [targetLevel, setTargetLevel] = useState<string>('level_0');
   const [sessionNonce, setSessionNonce] = useState<number>(1);
@@ -186,23 +201,23 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
     resetQuestionState();
 
     const studentDefaultLevel =
-      mapel === 'Bahasa Indonesia'
+      effectiveMapel === 'Bahasa Indonesia'
         ? student.active_level_bindo || 'level_0'
-        : mapel === 'Bahasa Inggris'
+        : effectiveMapel === 'Bahasa Inggris'
         ? student.active_level_bing || 'level_0'
         : student.active_level_mtk || 'level_0';
 
     try {
       const { data, error } = await supabase.rpc('student_get_drill_questions', {
         p_nisn: student.nisn,
-        p_mapel: mapel,
+        p_mapel: effectiveMapel,
       });
       if (error) throw error;
       const resolvedLevel = data?.target_level || studentDefaultLevel;
       const rawList = data?.success && Array.isArray(data.questions) ? data.questions : [];
       const packaged = buildDrillPackage(rawList, {
         nisn: student.nisn,
-        mapel,
+        mapel: effectiveMapel,
         targetLevel: resolvedLevel,
         sessionNonce: activeNonce,
         targetCount: 10,
@@ -214,7 +229,7 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
       console.error(err);
       const packaged = buildDrillPackage([], {
         nisn: student.nisn,
-        mapel,
+        mapel: effectiveMapel,
         targetLevel: studentDefaultLevel,
         sessionNonce: activeNonce,
         targetCount: 10,
@@ -228,7 +243,7 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
 
   useEffect(() => {
     loadDrill();
-  }, [student?.nisn, mapel]);
+  }, [student?.nisn, effectiveMapel]);
 
   const currentQ = questions[currentIndex];
 
@@ -267,7 +282,7 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
       await supabase.rpc('student_submit_drill_attempt', {
         p_nisn: student.nisn,
         p_question_id: currentQ.db_question_id,
-        p_mapel: mapel,
+        p_mapel: effectiveMapel,
         p_level_code: currentQ.level_code,
         p_is_correct: correct,
       });
@@ -281,8 +296,9 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
           <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase bg-cyan-50 text-cyan-800 px-2.5 py-0.5 rounded-full">
             <Sparkles className="w-3 h-3" /> Menu Drill Adaptif • 10 Soal Bertahap
           </span>
-          <h3 className="font-extrabold text-sm text-slate-900 mt-1">
-            Penguatan Kompetensi • Target Level: {targetLevel.toUpperCase()}
+          <h3 className="font-extrabold text-sm text-slate-900 mt-1 flex flex-wrap items-center gap-2">
+            <span>Penguatan Kompetensi • Target Rank:</span>
+            <StudentRankBadge level={targetLevel} size="sm" />
           </h3>
         </div>
 
@@ -292,7 +308,7 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
               type="button"
               onClick={() => setMapel('Bahasa Indonesia')}
               className={`px-3 py-1.5 rounded-lg ${
-                mapel === 'Bahasa Indonesia' ? 'bg-white text-[#1D63DC] shadow-2xs' : 'text-slate-600'
+                effectiveMapel === 'Bahasa Indonesia' ? 'bg-white text-[#1D63DC] shadow-2xs' : 'text-slate-600'
               }`}
             >
               B. Indonesia
@@ -301,20 +317,22 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
               type="button"
               onClick={() => setMapel('Matematika')}
               className={`px-3 py-1.5 rounded-lg ${
-                mapel === 'Matematika' ? 'bg-white text-[#1D63DC] shadow-2xs' : 'text-slate-600'
+                effectiveMapel === 'Matematika' ? 'bg-white text-[#1D63DC] shadow-2xs' : 'text-slate-600'
               }`}
             >
               Matematika
             </button>
-            <button
-              type="button"
-              onClick={() => setMapel('Bahasa Inggris')}
-              className={`px-3 py-1.5 rounded-lg ${
-                mapel === 'Bahasa Inggris' ? 'bg-white text-[#1D63DC] shadow-2xs' : 'text-slate-600'
-              }`}
-            >
-              B. Inggris
-            </button>
+            {!hideEnglish && (
+              <button
+                type="button"
+                onClick={() => setMapel('Bahasa Inggris')}
+                className={`px-3 py-1.5 rounded-lg ${
+                  effectiveMapel === 'Bahasa Inggris' ? 'bg-white text-[#1D63DC] shadow-2xs' : 'text-slate-600'
+                }`}
+              >
+                B. Inggris
+              </button>
+            )}
           </div>
 
           <div className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 font-extrabold text-xs">
@@ -329,7 +347,7 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
       ) : drillCompleted ? (
         (() => {
           const drillAnalysis = buildCognitiveAnalysis({
-            mapel,
+            mapel: effectiveMapel,
             auditList: drillAudit,
           });
           return (
@@ -348,9 +366,7 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
                     </p>
                   </div>
                 </div>
-                <span className="px-3 py-1 rounded-full bg-blue-100 text-[#1D63DC] font-extrabold text-[11px]">
-                  {drillAnalysis.levelLabel}
-                </span>
+                <StudentRankBadge level={drillAnalysis.finalLevel} size="sm" />
               </div>
 
               <div className="p-3.5 rounded-xl bg-white border border-blue-200 space-y-2 text-xs">
@@ -358,15 +374,17 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>Analisis Belajar Sederhana:</span>
                 </p>
-                <p className="text-slate-800 leading-relaxed">{drillAnalysis.studentSimple.message}</p>
+                <p className="text-slate-800 leading-relaxed">
+                  {maskLevelTermsForStudent(drillAnalysis.studentSimple.message)}
+                </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
                   <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-950">
                     <span className="font-extrabold block mb-0.5">Yang Sudah Bagus:</span>
-                    <span>{drillAnalysis.studentSimple.strengthText}</span>
+                    <span>{maskLevelTermsForStudent(drillAnalysis.studentSimple.strengthText)}</span>
                   </div>
                   <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950">
                     <span className="font-extrabold block mb-0.5">Fokus Latihan Berikutnya:</span>
-                    <span>{drillAnalysis.studentSimple.nextFocusText}</span>
+                    <span>{maskLevelTermsForStudent(drillAnalysis.studentSimple.nextFocusText)}</span>
                   </div>
                 </div>
               </div>
@@ -544,7 +562,7 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
                 type="button"
                 onClick={() => {
                   saveLatestDrillResult(student?.nisn, {
-                    mapel,
+                    mapel: effectiveMapel,
                     targetLevel,
                     auditList: drillAudit,
                   });

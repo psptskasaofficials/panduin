@@ -1,4 +1,5 @@
 import { type AuditAnswerItem, buildCognitiveAnalysis } from './cognitiveAnalysis';
+import { getStudentRankMeta } from './studentRank';
 
 export type FocusMapel = 'Bahasa Indonesia' | 'Matematika' | 'Bahasa Inggris';
 export type FocusLevelBand = 'intervensi' | 'level_0' | 'level_1_2' | 'cakap' | 'mahir';
@@ -370,13 +371,16 @@ export function buildStudentFocusPlan(params: {
   student: any;
   sessions: any[];
   drillHistory: Record<string, StoredDrillSummary>;
+  includeEnglish?: boolean;
 }): StudentFocusPlan {
-  const { student, sessions, drillHistory } = params;
+  const { student, sessions, drillHistory, includeEnglish = true } = params;
   const areaPerbaikan: FocusRecommendation[] = [];
   const areaPeningkatan: FocusRecommendation[] = [];
   const usedIds = new Set<string>();
 
-  const mapels: FocusMapel[] = ['Bahasa Indonesia', 'Matematika', 'Bahasa Inggris'];
+  const mapels: FocusMapel[] = includeEnglish
+    ? ['Bahasa Indonesia', 'Matematika', 'Bahasa Inggris']
+    : ['Bahasa Indonesia', 'Matematika'];
 
   for (const mapel of mapels) {
     const latestOfficial = (sessions || []).find(
@@ -442,6 +446,8 @@ export function buildStudentFocusPlan(params: {
       .filter((d) => d.persen >= 70)
       .sort((a, b) => b.persen - a.persen);
 
+    const resolvedRankName = getStudentRankMeta(resolvedLevel).rankName;
+
     // 1. Area Perbaikan: domain terlemah (<70%) atau level fondasi/menengah
     if (weakDomains.length > 0) {
       for (const wd of weakDomains.slice(0, 2)) {
@@ -477,13 +483,13 @@ export function buildStudentFocusPlan(params: {
           bucket: 'perbaikan',
           reason:
             latestOfficial || latestDrill
-              ? `Posisi saat ini di tahap ${resolvedLevel.toUpperCase()}. Materi prasyarat ini membantu mengunci konsep inti ${mapel}.`
+              ? `Posisi saat ini di Rank ${resolvedRankName}. Materi prasyarat ini membantu mengunci konsep inti ${mapel}.`
               : `Belum ada riwayat tes ${mapel}. Mulai dari penguatan prasyarat inti agar siap menghadapi Tes Resmi maupun Drill.`,
           sourceBadge: latestOfficial
             ? `Tes Resmi (${latestOfficial.score_percentage ?? 0}%)`
             : latestDrill
             ? `Latihan Drill (${latestDrill.scorePct}%)`
-            : `Level Aktif: ${resolvedLevel.toUpperCase()}`,
+            : `Rank Aktif: ${resolvedRankName}`,
         });
       }
     }
@@ -501,14 +507,15 @@ export function buildStudentFocusPlan(params: {
     if (nextMaterial) {
       usedIds.add(nextMaterial.id);
       const topStrong = strongDomains[0];
+      const nextRankName = getStudentRankMeta(nextMaterial.levelBand).rankName;
       areaPeningkatan.push({
         material: nextMaterial,
         bucket: 'peningkatan',
         reason: topStrong
-          ? `Kamu sudah menguasai "${topStrong.elemen}" (${topStrong.persen}%). Tingkatkan ketelitian menuju level ${nextMaterial.levelBand.toUpperCase()} lewat materi pengayaan ini.`
-          : `Materi target naik kelas untuk menguasai tipe soal penalaran dan PGK pada ${mapel}.`,
+          ? `Kamu sudah menguasai "${topStrong.elemen}" (${topStrong.persen}%). Tingkatkan ketelitian menuju Rank ${nextRankName} lewat materi pengayaan ini.`
+          : `Materi target naik rank untuk menguasai tipe soal penalaran dan PGK pada ${mapel}.`,
         sourceBadge: latestOfficial
-          ? `Target Naik Level • ${resolvedLevel.toUpperCase()}`
+          ? `Target Naik Rank • ${resolvedRankName}`
           : latestDrill
           ? `Dari Drill Terakhir (${latestDrill.scorePct}%)`
           : `Jalur Pengayaan ${mapel}`,
@@ -525,6 +532,8 @@ export function buildStudentFocusPlan(params: {
     areaPeningkatan,
     summaryNote: hasHistory
       ? 'Daftar di bawah otomatis disusun dari kombinasi hasil Tes Resmi dan Latihan Drill terakhirmu (tersimpan ringan di perangkat ini).'
-      : 'Kamu belum memiliki riwayat tes. Kami menampilkan peta materi awal Bahasa Indonesia, Matematika, & Bahasa Inggris agar kamu bisa bersiap sebelum tes.',
+      : includeEnglish
+      ? 'Kamu belum memiliki riwayat tes. Kami menampilkan peta materi awal Bahasa Indonesia, Matematika, & Bahasa Inggris agar kamu bisa bersiap sebelum tes.'
+      : 'Kamu belum memiliki riwayat tes. Kami menampilkan peta materi awal Bahasa Indonesia & Matematika agar kamu bisa bersiap sebelum tes.',
   };
 }

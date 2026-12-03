@@ -22,6 +22,7 @@ import {
 } from '../lib/questionPackage';
 import { StimulusRenderer } from './StimulusRenderer';
 import { MathText } from './MathText';
+import { isEnglishHiddenForStudent, isEnglishMapel } from '../lib/studentRank';
 
 interface StudentIndependentPracticeProps {
   student: any;
@@ -36,6 +37,7 @@ export const StudentIndependentPractice: React.FC<StudentIndependentPracticeProp
   student,
   school,
 }) => {
+  const hideEnglish = isEnglishHiddenForStudent(school?.jenjang, student?.jenjang);
   const [loading, setLoading] = useState(true);
   const [disabledMessage, setDisabledMessage] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -438,17 +440,24 @@ export const StudentIndependentPractice: React.FC<StudentIndependentPracticeProp
             Anda tetap dapat mengerjakan <strong>Menu Test</strong> (bertoken), <strong>Drill</strong> (10 soal adaptif), dan membaca <strong>Materi Fokus</strong>.
           </p>
         </div>
-      ) : schedules.length === 0 ? (
-        <div className="p-6 rounded-2xl bg-slate-50 border border-dashed border-slate-200 text-center space-y-1.5">
-          <Sparkles className="w-6 h-6 text-slate-400 mx-auto" />
-          <p className="font-bold text-slate-700">Belum Ada Jadwal Latihan Mandiri Aktif</p>
-          <p className="text-[11px] text-slate-500">
-            Sekolah Anda belum menerbitkan jadwal latihan mandiri (10–30 soal) untuk hari ini. Anda dapat berlatih lewat menu <strong>Drill</strong>.
-          </p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {schedules.map((sch) => {
+      ) : (() => {
+        const visibleSchedules = hideEnglish
+          ? schedules.filter((sch) => !isEnglishMapel(sch?.mapel))
+          : schedules;
+        if (visibleSchedules.length === 0) {
+          return (
+            <div className="p-6 rounded-2xl bg-slate-50 border border-dashed border-slate-200 text-center space-y-1.5">
+              <Sparkles className="w-6 h-6 text-slate-400 mx-auto" />
+              <p className="font-bold text-slate-700">Belum Ada Jadwal Latihan Mandiri Aktif</p>
+              <p className="text-[11px] text-slate-500">
+                Sekolah Anda belum menerbitkan jadwal latihan mandiri (10–30 soal) untuk hari ini. Anda dapat berlatih lewat menu <strong>Drill</strong>.
+              </p>
+            </div>
+          );
+        }
+        return (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {visibleSchedules.map((sch) => {
             const done = myAttempts.find((a) => a.schedule_id === sch.id);
             return (
               <div
@@ -499,8 +508,9 @@ export const StudentIndependentPractice: React.FC<StudentIndependentPracticeProp
               </div>
             );
           })}
-        </div>
-      )}
+          </div>
+        );
+      })()}
     </div>
   );
 };

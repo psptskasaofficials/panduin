@@ -34,7 +34,14 @@ import { buildCognitiveAnalysis } from './lib/cognitiveAnalysis';
 import { getBannerTheme } from './lib/bannerThemes';
 import { isValidImageSrc } from './lib/imageUpload';
 import { type FocusMapel } from './lib/focusMaterials';
+import {
+  getStudentRankMeta,
+  isEnglishHiddenForStudent,
+  isEnglishMapel,
+  maskLevelTermsForStudent,
+} from './lib/studentRank';
 import { PanduLogo } from './components/PanduLogo';
+import { StudentRankBadge } from './components/StudentRankBadge';
 import { StaffHierarchyDashboard } from './components/StaffHierarchyDashboard';
 import { StudentExamPortal } from './components/StudentExamPortal';
 import { MicroDrillPortal } from './components/MicroDrillPortal';
@@ -81,34 +88,6 @@ function writeStoredAuth(payload: StoredAuthPayload | null) {
     // ignore storage errors
   }
 }
-
-const LEVEL_INFO: Record<string, { label: string; desc: string; badge: string }> = {
-  intervensi: {
-    label: 'Intervensi',
-    desc: 'Penguatan prasyarat dasar & pendampingan intensif',
-    badge: 'bg-rose-100 text-rose-700',
-  },
-  level_0: {
-    label: 'Level 0',
-    desc: 'Penguasaan konsep inti bertahap',
-    badge: 'bg-orange-100 text-orange-700',
-  },
-  level_1_2: {
-    label: 'Level 1–2',
-    desc: 'Pemahaman inferensial & pembacaan data sederhana',
-    badge: 'bg-amber-100 text-amber-800',
-  },
-  cakap: {
-    label: 'Cakap',
-    desc: 'Penalaran terstandar kompetensi TKA',
-    badge: 'bg-emerald-100 text-emerald-700',
-  },
-  mahir: {
-    label: 'Mahir',
-    desc: 'Evaluasi mendalam & pemecahan masalah kompleks',
-    badge: 'bg-blue-100 text-blue-700',
-  },
-};
 
 export function App() {
   const [announcements, setAnnouncements] = useState<any[]>([]);
@@ -190,7 +169,15 @@ export function App() {
     setCuratorInitialNpsn(npsn);
     setCuratorPortalOpen(true);
   };
+  const hideEnglishForStudent = isEnglishHiddenForStudent(
+    studentData?.school?.jenjang,
+    studentData?.student?.jenjang
+  );
   const [selectedMapel, setSelectedMapel] = useState<'Bahasa Indonesia' | 'Matematika' | 'Bahasa Inggris'>('Bahasa Indonesia');
+  const effectiveSelectedMapel: 'Bahasa Indonesia' | 'Matematika' | 'Bahasa Inggris' =
+    hideEnglishForStudent && selectedMapel === 'Bahasa Inggris'
+      ? 'Bahasa Indonesia'
+      : selectedMapel;
   const [tokenInput, setTokenInput] = useState('');
   const [verifyingToken, setVerifyingToken] = useState(false);
   const [activeOfficialExam, setActiveOfficialExam] = useState<{
@@ -438,19 +425,19 @@ export function App() {
         return;
       }
 
-      const periodKey = `${studentData.student.nisn}|${selectedMapel}|${cleanToken}`;
+      const periodKey = `${studentData.student.nisn}|${effectiveSelectedMapel}|${cleanToken}`;
       const alreadyUsedTokenLocal =
         completedPeriodKeys.includes(periodKey) ||
         studentData.sessions.some(
           (s: any) =>
-            s.mapel === selectedMapel &&
+            s.mapel === effectiveSelectedMapel &&
             s.token_code &&
             String(s.token_code).toUpperCase() === cleanToken
         );
 
       if (alreadyUsedTokenLocal) {
         setErrorMsg(
-          `Token ${cleanToken} untuk mata uji ${selectedMapel} sudah Anda gunakan. Penggunaan token dibatasi 1 kali dalam periode jadwal aktif.`
+          `Token ${cleanToken} untuk mata uji ${effectiveSelectedMapel} sudah Anda gunakan. Penggunaan token dibatasi 1 kali dalam periode jadwal aktif.`
         );
         setVerifyingToken(false);
         return;
@@ -459,7 +446,7 @@ export function App() {
       const { data, error } = await supabase.rpc('student_verify_exam_token', {
         p_nisn: studentData.student.nisn,
         p_token_code: cleanToken,
-        p_mapel: selectedMapel,
+        p_mapel: effectiveSelectedMapel,
       });
 
       if (error) throw error;
@@ -475,17 +462,17 @@ export function App() {
       if (
         data?.schedule_id &&
         studentData.sessions.some(
-          (s: any) => s.mapel === selectedMapel && s.schedule_id === data.schedule_id
+          (s: any) => s.mapel === effectiveSelectedMapel && s.schedule_id === data.schedule_id
         )
       ) {
         setErrorMsg(
-          `Anda sudah mengikuti Tes Resmi ${selectedMapel} pada periode jadwal ini (maksimal 1 kali per jadwal dari KS / Guru).`
+          `Anda sudah mengikuti Tes Resmi ${effectiveSelectedMapel} pada periode jadwal ini (maksimal 1 kali per jadwal dari KS / Guru).`
         );
         return;
       }
 
       setActiveOfficialExam({
-        mapel: selectedMapel,
+        mapel: effectiveSelectedMapel,
         tokenCode: cleanToken,
       });
     } catch (err: any) {
@@ -1090,63 +1077,47 @@ export function App() {
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 text-xs">
-                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-slate-600 flex items-center gap-1.5">
+              <div className={`grid grid-cols-1 ${hideEnglishForStudent ? 'sm:grid-cols-3' : 'sm:grid-cols-2 lg:grid-cols-4'} gap-3.5 text-xs`}>
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-slate-700 flex items-center gap-1.5">
                       <BookOpen className="w-3.5 h-3.5 text-[#1868DB]" /> Bahasa Indonesia
                     </span>
-                    <span
-                      className={`px-2.5 py-0.5 rounded-full font-extrabold text-[11px] ${
-                        (LEVEL_INFO[studentData.student.active_level_bindo] || LEVEL_INFO.level_0).badge
-                      }`}
-                    >
-                      {(LEVEL_INFO[studentData.student.active_level_bindo] || LEVEL_INFO.level_0).label}
-                    </span>
+                    <StudentRankBadge level={studentData.student.active_level_bindo} size="sm" />
                   </div>
-                  <p className="text-[11px] text-slate-500">
-                    {(LEVEL_INFO[studentData.student.active_level_bindo] || LEVEL_INFO.level_0).desc}
+                  <p className="text-[11px] text-slate-500 leading-relaxed">
+                    {getStudentRankMeta(studentData.student.active_level_bindo).studentDesc}
                   </p>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-slate-600 flex items-center gap-1.5">
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-slate-700 flex items-center gap-1.5">
                       <Calculator className="w-3.5 h-3.5 text-[#1868DB]" /> Matematika
                     </span>
-                    <span
-                      className={`px-2.5 py-0.5 rounded-full font-extrabold text-[11px] ${
-                        (LEVEL_INFO[studentData.student.active_level_mtk] || LEVEL_INFO.level_0).badge
-                      }`}
-                    >
-                      {(LEVEL_INFO[studentData.student.active_level_mtk] || LEVEL_INFO.level_0).label}
-                    </span>
+                    <StudentRankBadge level={studentData.student.active_level_mtk} size="sm" />
                   </div>
-                  <p className="text-[11px] text-slate-500">
-                    {(LEVEL_INFO[studentData.student.active_level_mtk] || LEVEL_INFO.level_0).desc}
+                  <p className="text-[11px] text-slate-500 leading-relaxed">
+                    {getStudentRankMeta(studentData.student.active_level_mtk).studentDesc}
                   </p>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-slate-600 flex items-center gap-1.5">
-                      <Languages className="w-3.5 h-3.5 text-[#1868DB]" /> Bahasa Inggris
-                    </span>
-                    <span
-                      className={`px-2.5 py-0.5 rounded-full font-extrabold text-[11px] ${
-                        (LEVEL_INFO[studentData.student.active_level_bing] || LEVEL_INFO.level_0).badge
-                      }`}
-                    >
-                      {(LEVEL_INFO[studentData.student.active_level_bing] || LEVEL_INFO.level_0).label}
-                    </span>
+                {!hideEnglishForStudent && (
+                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-slate-700 flex items-center gap-1.5">
+                        <Languages className="w-3.5 h-3.5 text-[#1868DB]" /> Bahasa Inggris
+                      </span>
+                      <StudentRankBadge level={studentData.student.active_level_bing} size="sm" />
+                    </div>
+                    <p className="text-[11px] text-slate-500 leading-relaxed">
+                      {getStudentRankMeta(studentData.student.active_level_bing).studentDesc}
+                    </p>
                   </div>
-                  <p className="text-[11px] text-slate-500">
-                    {(LEVEL_INFO[studentData.student.active_level_bing] || LEVEL_INFO.level_0).desc}
-                  </p>
-                </div>
+                )}
 
-                <div className="p-4 rounded-2xl bg-amber-50/60 border border-amber-200 space-y-1.5">
-                  <div className="flex items-center justify-between">
+                <div className="p-4 rounded-2xl bg-amber-50/60 border border-amber-200 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="font-bold text-amber-900 flex items-center gap-1.5">
                       <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" /> Bintang Latihan Drill
                     </span>
@@ -1154,77 +1125,86 @@ export function App() {
                       ★ {studentData.drill_summary?.total_stars || 0}
                     </span>
                   </div>
-                  <p className="text-[11px] text-amber-800">
+                  <p className="text-[11px] text-amber-800 leading-relaxed">
                     Menjawab tepat <strong>{studentData.drill_summary?.correct_attempts || 0}</strong> dari{' '}
                     <strong>{studentData.drill_summary?.total_attempts || 0}</strong> soal latihan mandiri.
                   </p>
                 </div>
               </div>
 
-              {studentData.sessions.length > 0 && (
-                <div className="pt-1 space-y-2.5">
-                  <p className="text-[11px] font-bold text-slate-600 flex items-center gap-1.5">
-                    <History className="w-3.5 h-3.5 text-slate-400" />
-                    <span>Riwayat Tes Diagnosis Resmi Terakhir (Klik untuk ringkasan belajar):</span>
-                  </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
-                    {studentData.sessions.slice(0, 6).map((ses) => {
-                      const info = LEVEL_INFO[ses.determined_level] || LEVEL_INFO.level_0;
-                      const isSelected = selectedHistorySessionId === ses.id;
-                      return (
-                        <button
-                          key={ses.id}
-                          type="button"
-                          onClick={() =>
-                            setSelectedHistorySessionId(isSelected ? null : ses.id)
-                          }
-                          className={`p-3 rounded-xl border text-left flex items-center justify-between transition ${
-                            isSelected
-                              ? 'border-[#1868DB] bg-blue-50/60'
-                              : 'border-slate-200 bg-white hover:bg-slate-50'
-                          }`}
-                        >
-                          <div>
-                            <p className="font-bold text-slate-800">{ses.mapel}</p>
-                            <p className="text-[10px] text-slate-500">
-                              {new Date(ses.created_at).toLocaleDateString('id-ID')} • Ketepatan{' '}
-                              {ses.score_percentage}%
-                            </p>
-                          </div>
-                          <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${info.badge}`}>
-                            {info.label}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {(() => {
-                    const chosen =
-                      studentData.sessions.find((s) => s.id === selectedHistorySessionId) ||
-                      studentData.sessions[0];
-                    if (!chosen) return null;
-                    const simple = buildCognitiveAnalysis({
+              {(() => {
+                const visibleStudentSessions = (studentData.sessions || []).filter(
+                  (ses: any) => !hideEnglishForStudent || !isEnglishMapel(ses?.mapel)
+                );
+                if (visibleStudentSessions.length === 0) return null;
+                const chosen =
+                  visibleStudentSessions.find((s: any) => s.id === selectedHistorySessionId) ||
+                  visibleStudentSessions[0];
+                const simple = chosen
+                  ? buildCognitiveAnalysis({
                       mapel: chosen.mapel,
                       auditList: Array.isArray(chosen.answers_detail) ? chosen.answers_detail : [],
                       finalLevel: chosen.determined_level,
                       scorePct: chosen.score_percentage,
                       serverAnalysis: chosen.cognitive_analysis,
-                    });
-                    return (
+                    })
+                  : null;
+                const chosenRank = chosen ? getStudentRankMeta(chosen.determined_level) : null;
+
+                return (
+                  <div className="pt-1 space-y-2.5">
+                    <p className="text-[11px] font-bold text-slate-600 flex items-center gap-1.5">
+                      <History className="w-3.5 h-3.5 text-slate-400" />
+                      <span>Riwayat Tes Diagnosis Resmi Terakhir (Klik untuk ringkasan belajar):</span>
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+                      {visibleStudentSessions.slice(0, 6).map((ses: any) => {
+                        const isSelected = selectedHistorySessionId === ses.id;
+                        return (
+                          <button
+                            key={ses.id}
+                            type="button"
+                            onClick={() =>
+                              setSelectedHistorySessionId(isSelected ? null : ses.id)
+                            }
+                            className={`p-3 rounded-xl border text-left flex items-center justify-between gap-2 transition ${
+                              isSelected
+                                ? 'border-[#1868DB] bg-blue-50/60'
+                                : 'border-slate-200 bg-white hover:bg-slate-50'
+                            }`}
+                          >
+                            <div>
+                              <p className="font-bold text-slate-800">{ses.mapel}</p>
+                              <p className="text-[10px] text-slate-500">
+                                {new Date(ses.created_at).toLocaleDateString('id-ID')} • Ketepatan{' '}
+                                {ses.score_percentage}%
+                              </p>
+                            </div>
+                            <StudentRankBadge level={ses.determined_level} size="xs" />
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {chosen && simple && chosenRank && (
                       <div className="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200 text-xs space-y-1">
-                        <p className="font-extrabold text-[#1868DB] text-[11px]">
-                          Ringkasan Belajar Sederhana ({chosen.mapel} • {simple.levelLabel}):
+                        <p className="font-extrabold text-[#1868DB] text-[11px] flex items-center gap-1.5 flex-wrap">
+                          <span>
+                            Ringkasan Belajar Sederhana ({chosen.mapel} • Rank {chosenRank.rankName}):
+                          </span>
                         </p>
-                        <p className="text-slate-800">{simple.studentSimple.message}</p>
+                        <p className="text-slate-800">
+                          {maskLevelTermsForStudent(simple.studentSimple.message)}
+                        </p>
                         <p className="text-[11px] text-slate-600">
-                          {simple.studentSimple.strengthText} {simple.studentSimple.nextFocusText}
+                          {maskLevelTermsForStudent(simple.studentSimple.strengthText)}{' '}
+                          {maskLevelTermsForStudent(simple.studentSimple.nextFocusText)}
                         </p>
                       </div>
-                    );
-                  })()}
-                </div>
-              )}
+                    )}
+                  </div>
+                );
+              })()}
             </div>
 
             {!activeOfficialExam && (
@@ -1332,12 +1312,12 @@ export function App() {
                         <label className="block font-bold text-slate-700 mb-2">
                           1. Pilih Mata Uji TKA *
                         </label>
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div className={`grid grid-cols-1 ${hideEnglishForStudent ? 'sm:grid-cols-2' : 'sm:grid-cols-3'} gap-3`}>
                           <button
                             type="button"
                             onClick={() => setSelectedMapel('Bahasa Indonesia')}
                             className={`p-3.5 rounded-xl border text-left transition flex items-center gap-2.5 ${
-                              selectedMapel === 'Bahasa Indonesia'
+                              effectiveSelectedMapel === 'Bahasa Indonesia'
                                 ? 'border-[#1868DB] bg-blue-50/70 text-[#1868DB] font-extrabold'
                                 : 'border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold'
                             }`}
@@ -1350,7 +1330,7 @@ export function App() {
                             type="button"
                             onClick={() => setSelectedMapel('Matematika')}
                             className={`p-3.5 rounded-xl border text-left transition flex items-center gap-2.5 ${
-                              selectedMapel === 'Matematika'
+                              effectiveSelectedMapel === 'Matematika'
                                 ? 'border-[#1868DB] bg-blue-50/70 text-[#1868DB] font-extrabold'
                                 : 'border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold'
                             }`}
@@ -1359,18 +1339,20 @@ export function App() {
                             <span>Matematika</span>
                           </button>
 
-                          <button
-                            type="button"
-                            onClick={() => setSelectedMapel('Bahasa Inggris')}
-                            className={`p-3.5 rounded-xl border text-left transition flex items-center gap-2.5 ${
-                              selectedMapel === 'Bahasa Inggris'
-                                ? 'border-[#1868DB] bg-blue-50/70 text-[#1868DB] font-extrabold'
-                                : 'border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold'
-                            }`}
-                          >
-                            <Languages className="w-4 h-4 shrink-0" />
-                            <span>Bahasa Inggris</span>
-                          </button>
+                          {!hideEnglishForStudent && (
+                            <button
+                              type="button"
+                              onClick={() => setSelectedMapel('Bahasa Inggris')}
+                              className={`p-3.5 rounded-xl border text-left transition flex items-center gap-2.5 ${
+                                effectiveSelectedMapel === 'Bahasa Inggris'
+                                  ? 'border-[#1868DB] bg-blue-50/70 text-[#1868DB] font-extrabold'
+                                  : 'border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold'
+                              }`}
+                            >
+                              <Languages className="w-4 h-4 shrink-0" />
+                              <span>Bahasa Inggris</span>
+                            </button>
+                          )}
                         </div>
                       </div>
 
@@ -1445,8 +1427,13 @@ export function App() {
                 <FocusMaterialView
                   student={studentData.student}
                   sessions={studentData.sessions || []}
+                  schoolJenjang={studentData.school?.jenjang}
                   onGoToDrill={(targetMapel) => {
-                    setDrillInitialMapel(targetMapel);
+                    const safeMapel =
+                      hideEnglishForStudent && targetMapel === 'Bahasa Inggris'
+                        ? 'Bahasa Indonesia'
+                        : targetMapel;
+                    setDrillInitialMapel(safeMapel);
                     setStudentMenu('drill');
                     setActiveOfficialExam(null);
                   }}

@@ -18,32 +18,32 @@ import {
   type FocusMapel,
   type FocusRecommendation,
 } from '../lib/focusMaterials';
+import { isEnglishHiddenForStudent, maskLevelTermsForStudent } from '../lib/studentRank';
+import { StudentRankBadge } from './StudentRankBadge';
 
 interface FocusMaterialViewProps {
   student: any;
   sessions: any[];
+  schoolJenjang?: string;
   onGoToDrill: (mapel: FocusMapel) => void;
 }
-
-const LEVEL_BADGE_MAP: Record<string, { label: string; cls: string }> = {
-  intervensi: { label: 'Intervensi (Prasyarat)', cls: 'bg-rose-100 text-rose-700' },
-  level_0: { label: 'Level 0 (Dasar)', cls: 'bg-orange-100 text-orange-700' },
-  level_1_2: { label: 'Level 1–2 (Aplikasi)', cls: 'bg-amber-100 text-amber-800' },
-  cakap: { label: 'Cakap (Standar TKA)', cls: 'bg-emerald-100 text-emerald-700' },
-  mahir: { label: 'Mahir (HOTS)', cls: 'bg-blue-100 text-blue-700' },
-};
 
 export const FocusMaterialView: React.FC<FocusMaterialViewProps> = ({
   student,
   sessions,
+  schoolJenjang,
   onGoToDrill,
 }) => {
+  const hideEnglish = isEnglishHiddenForStudent(schoolJenjang, student?.jenjang);
   const nisn: string = student?.nisn || '';
   const [mapelFilter, setMapelFilter] = useState<'ALL' | FocusMapel>('ALL');
   const [readProgress, setReadProgress] = useState<Record<string, boolean>>(() =>
     loadFocusReadProgress(nisn)
   );
   const [expandedId, setExpandedId] = useState<string | null>(null);
+
+  const activeMapelFilter: 'ALL' | FocusMapel =
+    hideEnglish && mapelFilter === 'Bahasa Inggris' ? 'ALL' : mapelFilter;
 
   const drillHistory = useMemo(() => loadLatestDrillResults(nisn), [nisn]);
   const plan = useMemo(
@@ -52,8 +52,9 @@ export const FocusMaterialView: React.FC<FocusMaterialViewProps> = ({
         student,
         sessions: sessions || [],
         drillHistory,
+        includeEnglish: !hideEnglish,
       }),
-    [student, sessions, drillHistory]
+    [student, sessions, drillHistory, hideEnglish]
   );
 
   const handleToggleRead = (itemId: string) => {
@@ -62,9 +63,9 @@ export const FocusMaterialView: React.FC<FocusMaterialViewProps> = ({
   };
 
   const filterList = (list: FocusRecommendation[]) =>
-    mapelFilter === 'ALL'
+    activeMapelFilter === 'ALL'
       ? list
-      : list.filter((rec) => rec.material.mapel === mapelFilter);
+      : list.filter((rec) => rec.material.mapel === activeMapelFilter);
 
   const perbaikanFiltered = filterList(plan.areaPerbaikan);
   const peningkatanFiltered = filterList(plan.areaPeningkatan);
@@ -77,7 +78,6 @@ export const FocusMaterialView: React.FC<FocusMaterialViewProps> = ({
     const { material } = rec;
     const isRead = Boolean(readProgress[material.id]);
     const isExpanded = expandedId === material.id;
-    const levelInfo = LEVEL_BADGE_MAP[material.levelBand] || LEVEL_BADGE_MAP.level_0;
     const isPerbaikan = rec.bucket === 'perbaikan';
 
     return (
@@ -100,15 +100,15 @@ export const FocusMaterialView: React.FC<FocusMaterialViewProps> = ({
               <span className="px-2 py-0.5 rounded-full bg-blue-50 text-[#1868DB] border border-blue-200 font-bold text-[10px]">
                 {material.elemen}
               </span>
-              <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${levelInfo.cls}`}>
-                {levelInfo.label}
-              </span>
+              <StudentRankBadge level={material.levelBand} size="xs" />
               <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-semibold text-[10px]">
-                {rec.sourceBadge}
+                {maskLevelTermsForStudent(rec.sourceBadge)}
               </span>
             </div>
             <h4 className="font-extrabold text-sm text-slate-900">{material.judul}</h4>
-            <p className="text-xs text-slate-600 leading-relaxed">{rec.reason}</p>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              {maskLevelTermsForStudent(rec.reason)}
+            </p>
           </div>
 
           <button
@@ -226,13 +226,16 @@ export const FocusMaterialView: React.FC<FocusMaterialViewProps> = ({
 
       {/* FILTER MATA PELAJARAN */}
       <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold">
-        {(['ALL', 'Bahasa Indonesia', 'Matematika', 'Bahasa Inggris'] as const).map((mp) => (
+        {(hideEnglish
+          ? (['ALL', 'Bahasa Indonesia', 'Matematika'] as const)
+          : (['ALL', 'Bahasa Indonesia', 'Matematika', 'Bahasa Inggris'] as const)
+        ).map((mp) => (
           <button
             key={mp}
             type="button"
             onClick={() => setMapelFilter(mp)}
             className={`px-3.5 py-1.5 rounded-xl border transition ${
-              mapelFilter === mp
+              activeMapelFilter === mp
                 ? 'bg-[#1868DB] text-white border-[#1868DB]'
                 : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
             }`}

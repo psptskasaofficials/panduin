@@ -26,6 +26,8 @@ import {
   type NormalizedQuestion,
 } from '../lib/questionPackage';
 import { MathText } from './MathText';
+import { StudentRankBadge } from './StudentRankBadge';
+import { maskLevelTermsForStudent } from '../lib/studentRank';
 
 interface StudentExamPortalProps {
   student: any;
@@ -37,14 +39,6 @@ interface StudentExamPortalProps {
 }
 
 type FontScale = 'sm' | 'md' | 'lg';
-
-const LEVEL_LABELS: Record<string, string> = {
-  intervensi: 'Intervensi',
-  level_0: 'Level 0',
-  level_1_2: 'Level 1–2',
-  cakap: 'Cakap',
-  mahir: 'Mahir',
-};
 
 const FONT_CONFIG: Record<
   FontScale,
@@ -412,13 +406,11 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
 
         <div className="grid grid-cols-2 gap-3 text-left bg-slate-50 p-4 rounded-2xl border border-slate-200 text-xs">
           <div>
-            <span className="text-slate-500 block">Tingkat Kesiapanmu</span>
-            <strong className="text-sm text-[#1868DB]">
-              {LEVEL_LABELS[analysis.finalLevel] || analysis.levelLabel}
-            </strong>
+            <span className="text-slate-500 block mb-1">Peringkat Belajarmu</span>
+            <StudentRankBadge level={analysis.finalLevel} size="md" />
           </div>
           <div>
-            <span className="text-slate-500 block">Ketepatan Jawaban</span>
+            <span className="text-slate-500 block mb-1">Ketepatan Jawaban</span>
             <strong className="text-sm text-slate-900">
               {analysis.correctCount} / {analysis.totalCount} Butir ({analysis.scorePct}%)
             </strong>
@@ -432,16 +424,16 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
             <span>Analisis Belajar Sederhana Untukmu:</span>
           </p>
           <p className="text-xs text-slate-800 leading-relaxed font-medium">
-            {analysis.studentSimple.message}
+            {maskLevelTermsForStudent(analysis.studentSimple.message)}
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
             <div className="p-2.5 rounded-xl bg-emerald-50/90 border border-emerald-200 text-emerald-950">
               <span className="font-extrabold block mb-0.5">Yang Sudah Bagus:</span>
-              <span>{analysis.studentSimple.strengthText}</span>
+              <span>{maskLevelTermsForStudent(analysis.studentSimple.strengthText)}</span>
             </div>
             <div className="p-2.5 rounded-xl bg-amber-50/90 border border-amber-200 text-amber-950">
               <span className="font-extrabold block mb-0.5">Yuk Dilatih Lagi:</span>
-              <span>{analysis.studentSimple.nextFocusText}</span>
+              <span>{maskLevelTermsForStudent(analysis.studentSimple.nextFocusText)}</span>
             </div>
           </div>
           <p className="text-[11px] text-slate-500 pt-0.5">
