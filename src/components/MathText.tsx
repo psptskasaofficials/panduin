@@ -6,6 +6,13 @@ interface MathTextProps {
 }
 
 const LATEX_SYMBOLS: Array<[RegExp, string]> = [
+  [/\\dfrac\b/g, '\\frac'],
+  [/\\text\{([^}]*)\}/g, '$1'],
+  [/\\color\{[^}]*\}\{([^}]*)\}/g, '$1'],
+  [/\\cdots\b/g, '⋯'],
+  [/\\ldots\b/g, '…'],
+  [/\\%/g, '%'],
+  [/\\ /g, ' '],
   [/\\times\b/g, '×'],
   [/\\div\b/g, '÷'],
   [/\\pm\b/g, '±'],
