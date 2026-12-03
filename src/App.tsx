@@ -1253,7 +1253,7 @@ export function App() {
 
                   {activeSummaryMapel && activeMapelAnalysis && activeMapelRank && (
                     <div className="p-4 rounded-2xl bg-blue-50/70 border border-blue-200 text-xs space-y-2">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-start justify-between gap-2">
                         <div className="flex items-center gap-2 flex-wrap">
                           <p className="font-extrabold text-[#1868DB] text-xs">
                             Ringkasan Belajar • {activeSummaryMapel}
@@ -1272,7 +1272,7 @@ export function App() {
                         <button
                           type="button"
                           onClick={() => setSelectedAchievementMapel(null)}
-                          className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-white/80"
+                          className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-white/80 shrink-0"
                           aria-label="Tutup ringkasan belajar"
                         >
                           <X className="w-4 h-4" />
