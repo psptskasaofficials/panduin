@@ -1768,6 +1768,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                                 type="button"
                                 onClick={() => {
                                   setReportFilterSupervisor(sp.id);
+                                  setReportPage(1);
+                                  setAdminReportTab('reports');
                                   setActiveTab('laporan');
                                 }}
                                 className="px-2.5 py-0.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold"
