@@ -264,6 +264,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [reportFollowUp, setReportFollowUp] = useState('');
   const [adminReplyDrafts, setAdminReplyDrafts] = useState<Record<string, string>>({});
   const [adminStatusDrafts, setAdminStatusDrafts] = useState<Record<string, string>>({});
+  const [reportPage, setReportPage] = useState(1);
+  const [adminReportTab, setAdminReportTab] = useState<'summary' | 'reports'>('reports');
 
   const fetchAllData = async () => {
     if (!staff?.id) return;
@@ -1320,6 +1322,9 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     }
     return true;
   });
+  const reportPageSize = 20;
+  const reportPageCount = Math.max(1, Math.ceil(filteredReports.length / reportPageSize));
+  const paginatedReports = filteredReports.slice((reportPage - 1) * reportPageSize, reportPage * reportPageSize);
   const filteredCheckins = checkinsList.filter((ci) => {
     const matchStatus =
       journalFilterStatus === 'all'
@@ -1763,6 +1768,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                                 type="button"
                                 onClick={() => {
                                   setReportFilterSupervisor(sp.id);
+                                  setReportPage(1);
+                                  setAdminReportTab('reports');
                                   setActiveTab('laporan');
                                 }}
                                 className="px-2.5 py-0.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold"
@@ -2433,7 +2440,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
 
       {/* TAB 2: MONITORING CHART & LAPORAN DIAGNOSTIK PER MURID */}
       {activeTab === 'monitoring' && (
-        <MonitoringAnalyticsView staffSession={staffSession} />
+        <MonitoringAnalyticsView staffSession={staffSession} schedules={schedulesList.filter((schedule) => schedule.is_active !== false)} />
       )}
 
       {/* TAB ADMIN: DATA SEKOLAH (NPSN) & CHECKBOX AKSES KURATOR + JADWAL MANDIRI */}
@@ -3268,41 +3275,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
 
           {role === 'supervisor' && (
             <>
-              <div className="space-y-4 pb-5 border-b border-slate-200">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h3 className="font-bold text-sm text-slate-900">
-                      Menu Report Siklus Pengawasan
-                    </h3>
-                    <p className="text-xs text-slate-500">
-                      Pilih periode siklus untuk melihat rekap agregat sekolah binaan per siklus secara ringan.
-                    </p>
-                  </div>
-                  <select
-                    value={reportSelectedCycleId}
-                    onChange={(e) => setReportSelectedCycleId(e.target.value)}
-                    className="border border-slate-300 rounded-xl px-3.5 py-2 text-xs bg-white font-semibold text-slate-800"
-                  >
-                    {cyclesList.length === 0 ? (
-                      <option value="">Belum Ada Siklus</option>
-                    ) : (
-                      cyclesList.map((cy) => (
-                        <option key={cy.id} value={cy.id}>
-                          {cy.cycle_name} ({cy.start_date} s.d. {cy.end_date}) {cy.status === 'active' ? '• Aktif' : '• Ditutup'}
-                        </option>
-                      ))
-                    )}
-                  </select>
-                </div>
-
-                <ScopedReportPanel
-                  staffId={staff.id}
-                  role="supervisor"
-                  cycleId={reportSelectedCycleId || null}
-                  title="Laporan Agregat Sekolah Binaan pada Siklus Terpilih"
-                />
-              </div>
-
               <div>
                 <h3 className="font-bold text-sm text-slate-900">
                   Kirim Laporan Pengawasan ke Admin Dinas
@@ -3400,82 +3372,72 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
                 <div>
-                  <h3 className="font-bold text-sm text-slate-900">
-                    Menu Report Berjenjang &amp; Laporan dari Pengawas ({filteredReports.length})
-                  </h3>
-                  <p className="text-xs text-slate-500">
-                    Filter laporan berdasarkan siklus, pengawas sekolah, atau sekolah binaan serta berikan arahan resmi Dinas Pendidikan.
-                  </p>
+                  <h3 className="font-bold text-sm text-slate-900">Report Pengawas</h3>
+                  <p className="text-xs text-slate-500">Ringkasan pemetaan dan laporan masuk dari seluruh pengawas.</p>
                 </div>
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <select
-                    value={adminReportCycleId}
-                    onChange={(e) => setAdminReportCycleId(e.target.value)}
-                    className="border border-slate-300 rounded-xl px-3 py-2 bg-white font-semibold text-slate-700"
-                  >
-                    <option value="">Siklus Aktif Pengawas</option>
-                    {cyclesList
-                      .filter(
-                        (c) =>
-                          reportFilterSupervisor === 'ALL' ||
-                          c.supervisor_id === reportFilterSupervisor
-                      )
-                      .map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.cycle_name} ({c.supervisor_nama || 'Pengawas'})
-                        </option>
-                      ))}
-                  </select>
-
-                  <select
-                    value={reportFilterSupervisor}
-                    onChange={(e) => {
-                      setReportFilterSupervisor(e.target.value);
-                      setAdminReportSchoolId('ALL');
-                    }}
-                    className="border border-slate-300 rounded-xl px-3 py-2 bg-white font-semibold text-slate-700"
-                  >
-                    <option value="ALL">Semua Pengawas ({reportsList.length} Laporan)</option>
-                    {supervisorsList.map((sp) => (
-                      <option key={sp.id} value={sp.id}>
-                        {sp.nama_lengkap} ({sp.report_count || 0})
-                      </option>
-                    ))}
-                  </select>
-
-                  <select
-                    value={adminReportSchoolId}
-                    onChange={(e) => setAdminReportSchoolId(e.target.value)}
-                    className="border border-slate-300 rounded-xl px-3 py-2 bg-white font-semibold text-slate-700"
-                  >
-                    <option value="ALL">Semua Sekolah Binaan</option>
-                    {schoolsList
-                      .filter(
-                        (sc) =>
-                          reportFilterSupervisor === 'ALL' ||
-                          sc.supervisor_id === reportFilterSupervisor
-                      )
-                      .map((sc) => (
-                        <option key={sc.id} value={sc.id}>
-                          {sc.nama_sekolah} ({sc.npsn})
-                        </option>
-                      ))}
-                  </select>
-                </div>
+                <span className="px-3 py-1.5 rounded-lg bg-blue-50 text-[#1868DB] text-xs font-bold">
+                  {filteredReports.length} laporan ditemukan
+                </span>
               </div>
 
-              <ScopedReportPanel
-                staffId={staff.id}
-                role="super_admin"
-                cycleId={adminReportCycleId || null}
-                supervisorId={reportFilterSupervisor}
-                schoolId={adminReportSchoolId}
-                title="Rekap Laporan Lintas Pengawas & Sekolah Binaan"
-              />
+              <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
+                <button type="button" onClick={() => setAdminReportTab('summary')}
+                  className={`px-3.5 py-2 rounded-lg text-xs font-bold transition ${adminReportTab === 'summary' ? 'bg-[#1868DB] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>
+                  Ringkasan
+                </button>
+                <button type="button" onClick={() => { setAdminReportTab('reports'); setReportPage(1); }}
+                  className={`px-3.5 py-2 rounded-lg text-xs font-bold transition ${adminReportTab === 'reports' ? 'bg-[#1868DB] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>
+                  Laporan Pengawas
+                </button>
+              </div>
+
+              {adminReportTab === 'summary' && (
+                <ScopedReportPanel
+                  staffId={staff.id}
+                  role="super_admin"
+                  cycleId={adminReportCycleId || null}
+                  supervisorId={reportFilterSupervisor}
+                  schoolId={adminReportSchoolId}
+                  title="Ringkasan Pemetaan"
+                />
+              )}
+
+              {adminReportTab === 'reports' && (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                  <label className="space-y-1">
+                    <span className="font-bold text-slate-600">Siklus</span>
+                    <select value={adminReportCycleId} onChange={(e) => { setAdminReportCycleId(e.target.value); setReportPage(1); }}
+                      className="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white font-semibold text-slate-700">
+                      <option value="">Semua / Siklus Aktif</option>
+                      {cyclesList.filter((c) => reportFilterSupervisor === 'ALL' || c.supervisor_id === reportFilterSupervisor).map((c) => (
+                        <option key={c.id} value={c.id}>{c.cycle_name} ({c.supervisor_nama || 'Pengawas'})</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-bold text-slate-600">Pengawas</span>
+                    <select value={reportFilterSupervisor} onChange={(e) => { setReportFilterSupervisor(e.target.value); setAdminReportSchoolId('ALL'); setReportPage(1); }}
+                      className="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white font-semibold text-slate-700">
+                      <option value="ALL">Semua Pengawas</option>
+                      {supervisorsList.map((sp) => <option key={sp.id} value={sp.id}>{sp.nama_lengkap}</option>)}
+                    </select>
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-bold text-slate-600">Sekolah</span>
+                    <select value={adminReportSchoolId} onChange={(e) => { setAdminReportSchoolId(e.target.value); setReportPage(1); }}
+                      className="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white font-semibold text-slate-700">
+                      <option value="ALL">Semua Sekolah</option>
+                      {schoolsList.filter((sc) => reportFilterSupervisor === 'ALL' || sc.supervisor_id === reportFilterSupervisor).map((sc) => (
+                        <option key={sc.id} value={sc.id}>{sc.nama_sekolah} ({sc.npsn})</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+              )}
             </div>
           )}
 
-          {role !== 'headmaster' && (
+          {role !== 'headmaster' && (role !== 'super_admin' || adminReportTab === 'reports') && (
           <div className="space-y-3">
             {filteredReports.length === 0 ? (
               <p className="text-xs text-slate-400 py-8 text-center">
@@ -3484,7 +3446,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                   : 'Belum ada laporan yang masuk dari Pengawas.'}
               </p>
             ) : (
-              filteredReports.map((rp) => {
+              paginatedReports.map((rp) => {
                 const statusBadge =
                   rp.status === 'selesai'
                     ? 'bg-emerald-100 text-emerald-700'
@@ -3568,6 +3530,16 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                   </div>
                 );
               })
+            )}
+            {filteredReports.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs">
+                <span className="text-slate-500">Menampilkan {(reportPage - 1) * reportPageSize + 1}–{Math.min(reportPage * reportPageSize, filteredReports.length)} dari {filteredReports.length} laporan</span>
+                <div className="flex items-center gap-1.5">
+                  <button type="button" disabled={reportPage <= 1} onClick={() => setReportPage((p) => Math.max(1, p - 1))} className="px-3 py-1.5 rounded-lg border border-slate-200 font-bold disabled:opacity-40">Sebelumnya</button>
+                  <span className="px-2 font-bold text-slate-700">Halaman {reportPage} / {reportPageCount}</span>
+                  <button type="button" disabled={reportPage >= reportPageCount} onClick={() => setReportPage((p) => Math.min(reportPageCount, p + 1))} className="px-3 py-1.5 rounded-lg border border-slate-200 font-bold disabled:opacity-40">Berikutnya</button>
+                </div>
+              </div>
             )}
           </div>
           )}
