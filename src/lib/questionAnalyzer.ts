@@ -136,10 +136,10 @@ function inferMathElement(question: any): string | null {
 
   // Transactions and money calculations are assessed under number operations,
   // even when the context also mentions mass or volume units.
-  if (/uang|membayar|kembalian|harga|\\brp\\b/.test(content)) return 'Bilangan';
+  if (/uang|membayar|kembalian|harga|\brp\b/.test(content)) return 'Bilangan';
 
   // Strong measurement/geometry cues take precedence over dates or schedule words.
-  if (/trapesium|layang-layang|sudut|kubus|balok|jaring-jaring|jaring jaring|keliling|luas|volume|pukul|jam|menit|detik|liter|jerigen|berat|massa|panjang|kecepatan|skala peta|akuarium|tiang lampu|\\bcm\\b|\\bkm\\b/.test(content)) {
+  if (/trapesium|layang-layang|sudut|kubus|balok|jaring-jaring|jaring jaring|keliling|luas|volume|pukul|jam|menit|detik|liter|jerigen|berat|massa|panjang|kecepatan|skala peta|akuarium|tiang lampu|\bcm\b|\bkm\b/.test(content)) {
     return 'Geometri dan Pengukuran';
   }
   if (/diagram|grafik|piktogram|tabel frekuensi|frekuensi|rata-rata|rata rata|median|modus|hasil panen|jumlah siswa|data tanaman|pemungutan suara|hasil penghitungan suara|nilai ulangan|sumatif|ukuran sepatu|jadwal|tanggal|kursus/.test(content)) {
@@ -162,7 +162,7 @@ export function auditQuestionBank(questions: any[]): QuestionAuditIssue[] {
     const combined = [questionText, stimulus.body, stimulus.text, ...(Array.isArray(q.options_json) ? q.options_json : [])]
       .filter(Boolean).join(' ');
 
-    if (/defantri|model\\s+[a-z0-9]+\\s+no\\.?\\s*\\d+/i.test(indicator)) {
+    if (/defantri|model\s+[a-z0-9]+\s+no\.?\s*\d+/i.test(indicator)) {
       issues.push({ questionId: q.id, questionIndex, severity: 'warning', message: 'Indikator masih memuat nama sumber atau nomor paket.', suggestion: 'Ganti dengan kompetensi yang benar-benar diukur oleh butir.' });
     }
 
@@ -189,11 +189,11 @@ export function auditQuestionBank(questions: any[]): QuestionAuditIssue[] {
     if (q.correct_answer === null || q.correct_answer === undefined || (Array.isArray(q.correct_answer) && q.correct_answer.length === 0)) {
       issues.push({ questionId: q.id, questionIndex, severity: 'warning', message: 'Kunci jawaban belum tersedia.', suggestion: 'Verifikasi kunci sebelum butir digunakan.' });
     }
-    if ((combined.match(/\\$/g) || []).length % 2 === 1) {
+    if ((combined.match(/\$/g) || []).length % 2 === 1) {
       issues.push({ questionId: q.id, questionIndex, severity: 'warning', message: 'Notasi matematika memiliki pembatas $ yang tidak berpasangan.', suggestion: 'Periksa kembali pasangan pembatas notasi matematika.' });
     }
 
-    const hasImageMarker = /\\[IMG:https?:\\/\\//i.test(combined);
+    const hasImageMarker = /\[IMG:https?:\/\//i.test(combined);
     const imageSource = stimulus.url || stimulus.gambar_url || stimulus.image_url;
     if (q.stimulus_type === 'gambar_url' && !imageSource) {
       issues.push({ questionId: q.id, questionIndex, severity: 'warning', message: 'Tipe stimulus gambar tidak memiliki URL gambar.', suggestion: 'Unggah ulang gambar atau ubah tipe stimulus jika tidak diperlukan.' });
