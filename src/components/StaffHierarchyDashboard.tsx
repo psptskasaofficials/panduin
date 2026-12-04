@@ -3600,7 +3600,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       )}
 
       {/* TAB 6: JURNAL PENDAMPINGAN MURID & ORANG TUA */}
-      {activeTab === 'checkin' && (role === 'teacher' || role === 'headmaster') && (
+      {activeTab === 'checkin' && role === 'teacher' && (
         <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
             <div>
