@@ -342,6 +342,30 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
     resultSummary,
   ]);
 
+  // Heartbeat hanya mencatat kehadiran, tidak mengirim jawaban atau isi ujian.
+  useEffect(() => {
+    if (loading || resultSummary || questions.length === 0) return;
+
+    const sendHeartbeat = () => {
+      void supabase.rpc('student_exam_heartbeat', {
+        p_nisn: student.nisn,
+        p_token_code: tokenCode,
+        p_mapel: mapel,
+        p_is_visible: document.visibilityState === 'visible',
+      });
+    };
+
+    sendHeartbeat();
+    const heartbeatTimer = window.setInterval(sendHeartbeat, 30000);
+    const onVisibilityChange = () => sendHeartbeat();
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    return () => {
+      window.clearInterval(heartbeatTimer);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [loading, resultSummary, questions.length, student.nisn, tokenCode, mapel]);
+
   useEffect(() => {
     if (loading || resultSummary || questions.length === 0) return;
     const timer = window.setInterval(() => {
