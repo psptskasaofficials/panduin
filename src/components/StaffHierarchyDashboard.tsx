@@ -255,6 +255,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [reportFilterSupervisor, setReportFilterSupervisor] = useState<string>('ALL');
   const [adminReportCycleId, setAdminReportCycleId] = useState<string>('');
   const [adminReportSchoolId, setAdminReportSchoolId] = useState<string>('ALL');
+  const [reportPage, setReportPage] = useState(1);
+  const reportPageSize = 10;
   const [reportSelectedCycleId, setReportSelectedCycleId] = useState<string>('');
   const [reportSelectedScheduleId, setReportSelectedScheduleId] = useState<string>('');
   const [reportTitle, setReportTitle] = useState('');
@@ -1321,6 +1323,9 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     }
     return true;
   });
+  const reportPageCount = Math.max(1, Math.ceil(filteredReports.length / reportPageSize));
+  const currentReportPage = Math.min(reportPage, reportPageCount);
+  const pagedReports = filteredReports.slice((currentReportPage - 1) * reportPageSize, currentReportPage * reportPageSize);
   const filteredCheckins = checkinsList.filter((ci) => {
     const matchStatus =
       journalFilterStatus === 'all'
@@ -3412,7 +3417,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                   : 'Belum ada laporan yang masuk dari Pengawas.'}
               </p>
             ) : (
-              filteredReports.map((rp) => {
+              pagedReports.map((rp) => {
                 const statusBadge =
                   rp.status === 'selesai'
                     ? 'bg-emerald-100 text-emerald-700'
@@ -3496,6 +3501,15 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                   </div>
                 );
               })
+            )}
+            {filteredReports.length > reportPageSize && (
+              <div className="flex items-center justify-between gap-3 pt-2 text-xs">
+                <span className="text-slate-500">Halaman {currentReportPage} dari {reportPageCount} • {filteredReports.length} laporan</span>
+                <div className="flex gap-2">
+                  <button type="button" disabled={currentReportPage <= 1} onClick={() => setReportPage((p) => Math.max(1, p - 1))} className="px-3 py-1.5 rounded-lg border disabled:opacity-40">Sebelumnya</button>
+                  <button type="button" disabled={currentReportPage >= reportPageCount} onClick={() => setReportPage((p) => Math.min(reportPageCount, p + 1))} className="px-3 py-1.5 rounded-lg border disabled:opacity-40">Berikutnya</button>
+                </div>
+              </div>
             )}
           </div>
           )}
