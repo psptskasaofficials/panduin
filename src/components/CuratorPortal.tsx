@@ -1562,7 +1562,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                       </h4>
                       <button
                         type="button"
-                        onClick={() => loadWorkspace(schoolInfo.npsn)}
+                        onClick={() => curatorSessionToken && loadWorkspace(curatorSessionToken)}
                         className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
                       >
                         <RefreshCw className="w-3.5 h-3.5" />
