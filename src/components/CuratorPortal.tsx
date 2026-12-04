@@ -446,7 +446,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
       setOptions([...nextOptions, ...Array(Math.max(0, 4 - nextOptions.length)).fill('')]);
       if (questionType === 'pg_tunggal') setSingleCorrect(Number(draft.correctAnswer) || 0);
       if (questionType === 'pgk_mcma') setMcmaCorrect(Array.isArray(draft.correctAnswer) ? draft.correctAnswer.map(Number) : [0]);
-      if (questionType === 'pgk_kategori') setCatCorrect(Array.isArray(draft.correctAnswer) ? draft.correctAnswer : nextOptions.map((_, i) => i === 0));
+      if (questionType === 'pgk_kategori') setCatCorrect(Array.isArray(draft.correctAnswer) ? draft.correctAnswer : nextOptions.map((_option: string, i: number) => i === 0));
       setHintText(draft.hintText || '');
       setExplanationText(draft.explanationText || '');
       setLastEvaluation(null);
