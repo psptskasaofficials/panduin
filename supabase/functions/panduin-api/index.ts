@@ -72,7 +72,32 @@ function questionInput(raw: any, jenjang: string) {
     linkedGroupId: typeof raw?.linkedGroupId === "string" ? raw.linkedGroupId : null,
     linkedOrder: Number.isInteger(raw?.linkedOrder) ? Math.max(1, Math.min(100, raw.linkedOrder)) : 1,
   };
-  if (!q.mapel || !q.questionText || q.options.length < 2) throw new Error("Mata uji, pertanyaan, dan minimal dua opsi wajib diisi.");
+  if (!q.mapel || !q.questionText) throw new Error("Mata uji dan pertanyaan wajib diisi.");
+  const minimumOptions = q.questionType === "pgk_kategori" ? 2 : 3;
+  if (q.options.length < minimumOptions) throw new Error("Jumlah opsi belum memenuhi ketentuan untuk bentuk soal ini.");
+
+  if (q.questionType === "pg_tunggal") {
+    const answerIndex = Number(q.correctAnswer);
+    if (!Number.isInteger(answerIndex) || answerIndex < 0 || answerIndex >= q.options.length) {
+      throw new Error("Kunci jawaban pilihan ganda tunggal tidak valid.");
+    }
+    q.correctAnswer = answerIndex;
+  } else if (q.questionType === "pgk_mcma") {
+    if (!Array.isArray(q.correctAnswer) || q.correctAnswer.length < 1 ||
+        !q.correctAnswer.every((value: unknown) => Number.isInteger(Number(value)) && Number(value) >= 0 && Number(value) < q.options.length)) {
+      throw new Error("Kunci jawaban PG kompleks tidak valid.");
+    }
+    q.correctAnswer = [...new Set(q.correctAnswer.map(Number))];
+  } else if (q.questionType === "pgk_kategori") {
+    if (!Array.isArray(q.correctAnswer) || q.correctAnswer.length !== q.options.length ||
+        !q.correctAnswer.every((value: unknown) => typeof value === "boolean")) {
+      throw new Error("Kunci kategori Benar/Salah harus berisi boolean untuk setiap pernyataan.");
+    }
+  }
+
+  if (q.linkedGroupId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(q.linkedGroupId)) {
+    throw new Error("ID rantai soal tidak valid.");
+  }
   if (JSON.stringify(q.stimulusData || {}).length > 100000) throw new Error("Data stimulus terlalu besar.");
   return q;
 }
