@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Activity, Clock3, RefreshCw, Wifi, WifiOff, CheckCircle2, Circle } from 'lucide-react';
+import { Activity, RefreshCw } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
 interface Props { staffSession: any }
