@@ -2496,7 +2496,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                   <th className="p-3 font-bold">NPSN &amp; Satuan Pendidikan</th>
                   <th className="p-3 font-bold text-center">Jenjang</th>
                   <th className="p-3 font-bold">Pengawas &amp; Kepsek</th>
-                  <th className="p-3 font-bold text-center">Status Sekolah</th>
+                  <th className="p-3 font-bold text-center">Akses Panduin TKA</th>
                   <th className="p-3 font-bold text-center">Akses Kurator</th>
                   <th className="p-3 font-bold text-right">Aksi</th>
                 </tr>
