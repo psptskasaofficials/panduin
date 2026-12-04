@@ -2497,7 +2497,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                   <th className="p-3 font-bold text-center">Jenjang</th>
                   <th className="p-3 font-bold">Pengawas &amp; Kepsek</th>
                   <th className="p-3 font-bold text-center">Status Sekolah</th>
-                  <th className="p-3 font-bold text-center">Checkbox Aktif Kurator &amp; Latihan Mandiri</th>
+                  <th className="p-3 font-bold text-center">Akses Kurator</th>
                   <th className="p-3 font-bold text-right">Aksi</th>
                 </tr>
               </thead>
@@ -2540,22 +2540,22 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                           <p className="font-semibold text-slate-800">{sc.supervisor_nama || 'Belum ditautkan'}</p>
                           <p className="text-[10px] text-slate-500">KS: {sc.nama_kepsek || '-'}</p>
                         </td>
-                        <td className="p-3 text-center">
-                          <button
-                            type="button"
-                            disabled={submitting}
-                            onClick={() => handleToggleSchoolActive(sc)}
-                            className={`px-2.5 py-1 rounded-full font-bold text-[10px] transition ${
-                              isSchoolActive
-                                ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200'
-                                : 'bg-rose-100 text-rose-700 hover:bg-rose-200'
-                            }`}
-                          >
-                            {isSchoolActive ? 'Aktif' : 'Nonaktif'}
-                          </button>
-                        </td>
                         <td className="p-3">
                           <label className="inline-flex items-center justify-center gap-2 cursor-pointer select-none px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-blue-50/50 w-full">
+                            <input
+                              type="checkbox"
+                              checked={isSchoolActive}
+                              disabled={submitting}
+                              onChange={() => handleToggleSchoolActive(sc)}
+                              className="w-4 h-4 accent-[#1868DB]"
+                            />
+                            <span className={`text-[11px] font-extrabold ${isSchoolActive ? 'text-emerald-700' : 'text-slate-500'}`}>
+                              {isSchoolActive ? 'Aktif — Login Panduin TKA' : 'Nonaktif — Login TKA terkunci'}
+                            </span>
+                          </label>
+                        </td>
+                        <td className="p-3">
+                          <label className="inline-flex items-center justify-center gap-2 cursor-pointer select-none px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-indigo-50/50 w-full">
                             <input
                               type="checkbox"
                               checked={isCuratorActive}
@@ -2563,12 +2563,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                               onChange={() => handleToggleSchoolCuratorAccess(sc)}
                               className="w-4 h-4 accent-[#1868DB]"
                             />
-                            <span
-                              className={`text-[11px] font-extrabold ${
-                                isCuratorActive ? 'text-emerald-700' : 'text-slate-500'
-                              }`}
-                            >
-                              {isCuratorActive ? 'Aktif (Boleh Login & Buat Jadwal)' : 'Nonaktif (Terkunci)'}
+                            <span className={`text-[11px] font-extrabold ${isCuratorActive ? 'text-indigo-700' : 'text-slate-500'}`}>
+                              {isCuratorActive ? 'Kurator — Login sistem kurasi aktif' : 'Kurator — Login sistem kurasi terkunci'}
                             </span>
                           </label>
                         </td>
