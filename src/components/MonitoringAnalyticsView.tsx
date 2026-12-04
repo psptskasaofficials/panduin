@@ -286,7 +286,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
             <span className="inline-block px-2 py-0.5 rounded-full bg-blue-100 text-[#1D63DC] font-extrabold text-[10px] uppercase mb-1">
               {scopeInfo.scope_mode === 'active_schedule'
                 ? 'Monitoring Jadwal Uji Aktif'
-                : 'Monitoring Siklus Aktif'}
+                : 'Laporan Tes'}
             </span>
             <p className="font-extrabold text-slate-900 text-sm">
               {String(scopeInfo.scope_label || 'Pemantauan Aktif').replace(/\s*\(Fallback[^)]*\)/gi, '')}
@@ -505,7 +505,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
         <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
           <div>
             <h3 className="font-extrabold text-sm text-slate-900">
-              Rincian Capaian &amp; Laporan Diagnostik Individu Murid ({filteredStudents.length})
+              Laporan Tes — Rincian Capaian &amp; Diagnostik Individu Murid ({filteredStudents.length})
             </h3>
             <p className="text-xs text-slate-500">
               Klik "Laporan Detail" untuk melihat audit jawaban per butir, bukti mastery gate, dan rekomendasi
