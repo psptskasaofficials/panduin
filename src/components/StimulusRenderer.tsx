@@ -1,6 +1,7 @@
 import React from 'react';
 import { isValidImageSrc } from '../lib/imageUpload';
 import { MathText } from './MathText';
+import { QuestionImage } from './QuestionImage';
 
 interface StimulusRendererProps {
   type: 'teks' | 'tabel_json' | 'chart_json' | 'gambar_url' | 'text' | 'table' | 'chart' | 'none';
@@ -30,11 +31,11 @@ export const StimulusRenderer: React.FC<StimulusRendererProps> = ({ type, payloa
         {allImgs.length > 0 && (
           <div className="flex flex-col items-center gap-2">
             {allImgs.map((src, i) => (
-              <img
+              <QuestionImage
                 key={i}
                 src={src}
                 alt={title ? `${title} (${i + 1})` : `Ilustrasi bacaan ${i + 1}`}
-                className="max-h-56 rounded-xl object-contain border border-gray-200 bg-white p-1"
+                className="max-h-56 max-w-full rounded-xl object-contain border border-gray-200 bg-white p-1"
               />
             ))}
             {payload.caption && (
@@ -63,10 +64,10 @@ export const StimulusRenderer: React.FC<StimulusRendererProps> = ({ type, payloa
           </h4>
         )}
         {isValidImageSrc(imgSrc) && (
-          <img
+          <QuestionImage
             src={imgSrc}
             alt={title || 'Ilustrasi tabel'}
-            className="max-h-56 mx-auto rounded-xl object-contain border border-gray-200 bg-white p-1"
+            className="max-h-56 max-w-full mx-auto rounded-xl object-contain border border-gray-200 bg-white p-1"
           />
         )}
         <div className="overflow-x-auto rounded-xl border border-gray-300 bg-white">
@@ -118,10 +119,10 @@ export const StimulusRenderer: React.FC<StimulusRendererProps> = ({ type, payloa
           </h4>
         )}
         {isValidImageSrc(imgSrc) && (
-          <img
+          <QuestionImage
             src={imgSrc}
             alt={title || 'Ilustrasi grafik'}
-            className="max-h-56 mx-auto rounded-xl object-contain border border-gray-200 bg-white p-1"
+            className="max-h-56 max-w-full mx-auto rounded-xl object-contain border border-gray-200 bg-white p-1"
           />
         )}
         <div className="bg-white border border-gray-200 rounded-xl p-4">
@@ -166,10 +167,10 @@ export const StimulusRenderer: React.FC<StimulusRendererProps> = ({ type, payloa
     return (
       <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex flex-col items-center space-y-2">
         {title && <h4 className="font-bold text-center text-gray-800 text-sm">{title}</h4>}
-        <img
+        <QuestionImage
           src={imgSrc}
           alt={payload.caption || title || 'Stimulus Gambar'}
-          className="max-h-64 rounded-xl object-contain bg-white border border-gray-200 p-2"
+          className="max-h-64 max-w-full rounded-xl object-contain bg-white border border-gray-200 p-2"
         />
         {payload.caption && (
           <p className="text-xs text-gray-600 text-center">{payload.caption}</p>
