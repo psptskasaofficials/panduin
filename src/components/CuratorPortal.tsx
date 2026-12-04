@@ -421,20 +421,20 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
           : catCorrect.slice(0, cleanOpts.length);
       const stimPayload = buildStimPayload();
 
-      const rubricEval = evaluateQuestionWithTkaRubric({
-        mapel,
-        jenjang,
-        elemen,
-        targetLevel,
-        questionType,
-        competencyIndicator: competency,
-        stimulusType,
-        stimulusData: stimPayload,
-        questionText,
-        options: cleanOpts,
-        correctAnswer: correctPayload,
-        explanationText,
+      const { data: aiResult, error: aiError } = await supabase.functions.invoke('panduin-api', {
+        body: {
+          action: 'evaluate',
+          sessionToken: curatorSessionToken,
+          question: {
+            mapel, jenjang: schoolInfo?.jenjang || jenjang, elemen, targetLevel, questionType,
+            competencyIndicator: competency, stimulusType, stimulusData: stimPayload,
+            questionText, options: cleanOpts, correctAnswer: correctPayload, explanationText,
+          },
+        },
       });
+      if (aiError) throw aiError;
+      if (!aiResult?.success || !aiResult?.evaluation) throw new Error(aiResult?.message || 'Analisis Gemini gagal.');
+      const rubricEval: TkaRubricEvaluation = aiResult.evaluation;
 
       const { data, error } = await supabase.rpc('curator_submit_draft', {
         p_session_token: curatorSessionToken,
