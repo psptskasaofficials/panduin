@@ -580,7 +580,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-700"
               >
                 <LogOut className="w-3.5 h-3.5" />
-                <span>Ganti NPSN</span>
+                <span>Keluar Kurator</span>
               </button>
             )}
             <button
@@ -611,7 +611,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
           )}
         </div>
 
-        {/* GERBANG LOGIN NPSN */}
+        {/* GERBANG LOGIN KURATOR: NPSN + PASSWORD SEKOLAH */}
         {!schoolInfo ? (
           <div className="max-w-lg mx-auto bg-white rounded-3xl border border-slate-200 shadow-lg overflow-hidden">
             <div className="bg-slate-900 px-6 py-5 text-white space-y-1.5">
@@ -660,7 +660,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                 </div>
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Password Kepala Sekolah *</label>
-                  <input type="password" required autoComplete="current-password" value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} placeholder="Password awal: NIP Kepala Sekolah" className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-indigo-600" />
+                  <input type="password" required autoComplete="current-password" value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} placeholder="Password awal menggunakan NIP Kepala Sekolah" className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-indigo-600" />
                 </div>
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Nama Pendidik / Penyusun Soal</label>
