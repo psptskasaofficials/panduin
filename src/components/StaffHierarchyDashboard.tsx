@@ -2439,7 +2439,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
 
       {/* TAB 2: MONITORING CHART & LAPORAN DIAGNOSTIK PER MURID */}
       {activeTab === 'monitoring' && (
-        <MonitoringAnalyticsView staffSession={staffSession} />
+        <MonitoringAnalyticsView staffSession={staffSession} schedules={schedulesList.filter((schedule) => schedule.is_active !== false)} />
       )}
 
       {/* TAB ADMIN: DATA SEKOLAH (NPSN) & CHECKBOX AKSES KURATOR + JADWAL MANDIRI */}
