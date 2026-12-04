@@ -62,10 +62,6 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
   const [authorNameInput, setAuthorNameInput] = useState(initialAuthorName);
   const [loginPassword, setLoginPassword] = useState('');
   const [curatorSessionToken, setCuratorSessionToken] = useState<string | null>(null);
-  const [mustChangePassword, setMustChangePassword] = useState(false);
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
@@ -202,7 +198,6 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
       } else {
         setCuratorSessionToken(data.session_token);
         setAuthorNameInput(data.author_name || authorNameInput);
-        setCurrentPassword(loginPassword);
         setLoginPassword('');
         if (data.must_change_password) {
           setMustChangePassword(true);
@@ -213,39 +208,6 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
       }
     } catch (err: any) {
       setAuthError(err.message || 'Gagal memverifikasi login kurator.');
-    } finally {
-      setAuthLoading(false);
-    }
-  };
-
-  const handleCuratorPasswordChange = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!curatorSessionToken) return;
-    if (newPassword.length < 10) {
-      setAuthError('Password baru minimal 10 karakter.');
-      return;
-    }
-    if (newPassword !== confirmNewPassword) {
-      setAuthError('Konfirmasi password baru tidak sama.');
-      return;
-    }
-    setAuthLoading(true);
-    setAuthError(null);
-    try {
-      const { data, error } = await supabase.rpc('curator_change_password', {
-        p_session_token: curatorSessionToken,
-        p_current_password: currentPassword,
-        p_new_password: newPassword,
-      });
-      if (error) throw error;
-      if (!data?.success) throw new Error(data?.message || 'Gagal memperbarui password.');
-      setMustChangePassword(false);
-      setCurrentPassword('');
-      setNewPassword('');
-      setConfirmNewPassword('');
-      await loadWorkspace(curatorSessionToken);
-    } catch (err: any) {
-      setAuthError(err.message || 'Gagal memperbarui password.');
     } finally {
       setAuthLoading(false);
     }
@@ -591,10 +553,6 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                   }
                   setCuratorSessionToken(null);
                   setSchoolInfo(null);
-                  setMustChangePassword(false);
-                  setCurrentPassword('');
-                  setNewPassword('');
-                  setConfirmNewPassword('');
                   setLastEvaluation(null);
                 }}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-700"
@@ -643,54 +601,29 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
               </h2>
             </div>
 
-            {mustChangePassword ? (
-              <form onSubmit={handleCuratorPasswordChange} className="p-6 space-y-4 text-xs">
-                <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-amber-900">
-                  <strong>Ganti password awal.</strong>
-                  Untuk keamanan, password awal berupa NIP Kepala Sekolah atau kredensial lama harus diganti sebelum masuk workspace kurasi.
+            <form onSubmit={(e) => handleCuratorNpsnLogin(e)} className="p-6 space-y-4 text-xs">
+              {authError && (
+                <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 flex items-start gap-2 font-medium">
+                  <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                  <span>{authError}</span>
                 </div>
-                {authError && <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800">{authError}</div>}
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Password awal saat ini *</label>
-                  <input type="password" required autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm" />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Password baru (minimal 10 karakter) *</label>
-                  <input type="password" required minLength={10} autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm" />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Ulangi password baru *</label>
-                  <input type="password" required minLength={10} autoComplete="new-password" value={confirmNewPassword} onChange={(e) => setConfirmNewPassword(e.target.value)} className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm" />
-                </div>
-                <button type="submit" disabled={authLoading} className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm">
-                  {authLoading ? 'Menyimpan password...' : 'Simpan Password dan Masuk'}
-                </button>
-              </form>
-            ) : (
-              <form onSubmit={(e) => handleCuratorNpsnLogin(e)} className="p-6 space-y-4 text-xs">
-                {authError && (
-                  <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 flex items-start gap-2 font-medium">
-                    <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                    <span>{authError}</span>
-                  </div>
-                )}
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">NPSN Sekolah *</label>
-                  <input type="text" required value={npsnInput} onChange={(e) => setNpsnInput(e.target.value)} placeholder="Contoh: 20511257" className="w-full border border-slate-300 rounded-xl px-4 py-2.5 font-mono font-bold text-sm focus:outline-none focus:border-indigo-600" />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">NIP Kepala Sekolah *</label>
-                  <input type="password" required autoComplete="current-password" value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} placeholder="Masukkan NIP Kepala Sekolah yang terdaftar" className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-indigo-600" />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Nama Pendidik / Penyusun Soal</label>
-                  <input type="text" value={authorNameInput} onChange={(e) => setAuthorNameInput(e.target.value)} placeholder="Contoh: Ibu Rina, S.Pd." className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-indigo-600" />
-                </div>
-                <button type="submit" disabled={authLoading} className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm transition">
-                  {authLoading ? 'Memverifikasi NPSN dan NIP...' : 'Masuk'}
-                </button>
-              </form>
-            )}
+              )}
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">NPSN Sekolah *</label>
+                <input type="text" required value={npsnInput} onChange={(e) => setNpsnInput(e.target.value)} placeholder="Contoh: 20511257" className="w-full border border-slate-300 rounded-xl px-4 py-2.5 font-mono font-bold text-sm focus:outline-none focus:border-indigo-600" />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">NIP Kepala Sekolah *</label>
+                <input type="password" required autoComplete="current-password" value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} placeholder="Masukkan NIP Kepala Sekolah yang terdaftar" className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-indigo-600" />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Nama Pendidik / Penyusun Soal</label>
+                <input type="text" value={authorNameInput} onChange={(e) => setAuthorNameInput(e.target.value)} placeholder="Contoh: Ibu Rina, S.Pd." className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-indigo-600" />
+              </div>
+              <button type="submit" disabled={authLoading} className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm transition">
+                {authLoading ? 'Memverifikasi NPSN dan NIP...' : 'Masuk'}
+              </button>
+            </form>
           </div>
         ) : (
           <div className="space-y-5">
