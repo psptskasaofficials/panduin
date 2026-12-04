@@ -11,6 +11,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { StimulusRenderer } from './StimulusRenderer';
+import { QuestionImage } from './QuestionImage';
 import { MathText } from './MathText';
 import { extractKategoriLabels, parseOptionContent } from '../lib/questionPackage';
 
@@ -307,11 +308,11 @@ export const StudentQuestionPreview: React.FC<StudentQuestionPreviewProps> = ({
                             </span>
                           )}
                           {parsedOpt.images?.map((imgSrc, imgIdx) => (
-                            <img
+                            <QuestionImage
                               key={imgIdx}
                               src={imgSrc}
                               alt={`Opsi ${OPTION_LETTERS[idx] || idx + 1}`}
-                              className="max-h-28 rounded-lg border border-slate-200 bg-white p-1 object-contain"
+                              className="max-h-28 max-w-full rounded-lg border border-slate-200 bg-white p-1 object-contain"
                             />
                           ))}
                         </div>
