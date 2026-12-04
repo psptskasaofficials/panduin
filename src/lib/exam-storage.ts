@@ -14,11 +14,28 @@ export interface StoredExamSession extends ExamSessionIdentity {
 
 const STORAGE_PREFIX = 'panduin:official-exam:v1:';
 
+// Keep student identifiers and token codes out of readable localStorage keys.
+function hashIdentity(value: string): string {
+  let hashA = 0x811c9dc5;
+  let hashB = 0x9e3779b9;
+
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    hashA = Math.imul(hashA ^ code, 0x01000193);
+    hashB = Math.imul(hashB ^ code, 0x85ebca6b);
+  }
+
+  return `${(hashA >>> 0).toString(36)}${(hashB >>> 0).toString(36)}`;
+}
+
 function getStorageKey(identity: ExamSessionIdentity): string {
-  const identityKey = [identity.nisn.trim(), identity.tokenCode.trim(), identity.mapel]
-    .map((part) => encodeURIComponent(part))
-    .join(':');
-  return `${STORAGE_PREFIX}${identityKey}`;
+  const identityValue = [
+    identity.nisn.trim(),
+    identity.tokenCode.trim(),
+    identity.mapel,
+  ].join('|');
+
+  return `${STORAGE_PREFIX}${hashIdentity(identityValue)}`;
 }
 
 function getLocalStorage(): Storage | null {
@@ -36,7 +53,11 @@ export function saveExamSession(session: StoredExamSession): boolean {
   try {
     storage.setItem(getStorageKey(session), JSON.stringify({
       version: 1,
-      ...session,
+      questionIds: session.questionIds,
+      answers: session.answers,
+      raguMap: session.raguMap,
+      currentIndex: session.currentIndex,
+      updatedAt: session.updatedAt,
     }));
     return true;
   } catch {
@@ -51,33 +72,31 @@ export function loadExamSession(
   const storage = getLocalStorage();
   if (!storage) return null;
 
+  const storageKey = getStorageKey(identity);
   try {
-    const raw = storage.getItem(getStorageKey(identity));
+    const raw = storage.getItem(storageKey);
     if (!raw) return null;
 
     const parsed = JSON.parse(raw);
     if (
       parsed?.version !== 1 ||
-      parsed.nisn !== identity.nisn ||
-      parsed.tokenCode !== identity.tokenCode ||
-      parsed.mapel !== identity.mapel ||
       !Array.isArray(parsed.questionIds) ||
       parsed.questionIds.length !== identity.questionIds.length ||
       parsed.questionIds.some((id: unknown, index: number) => id !== identity.questionIds[index]) ||
       !parsed.answers ||
       typeof parsed.answers !== 'object' ||
+      Array.isArray(parsed.answers) ||
       !parsed.raguMap ||
       typeof parsed.raguMap !== 'object' ||
+      Array.isArray(parsed.raguMap) ||
       !Number.isInteger(parsed.currentIndex)
     ) {
-      storage.removeItem(getStorageKey(identity));
+      storage.removeItem(storageKey);
       return null;
     }
 
     return {
-      nisn: parsed.nisn,
-      tokenCode: parsed.tokenCode,
-      mapel: parsed.mapel,
+      ...identity,
       questionIds: parsed.questionIds,
       answers: parsed.answers,
       raguMap: parsed.raguMap,
