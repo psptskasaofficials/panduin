@@ -346,8 +346,8 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                 const nextId = e.target.value;
                 setSelectedActiveScheduleId(nextId);
                 const nextSchedule = activeSchedules.find((schedule) => schedule.id === nextId);
-                if (nextSchedule && (role === 'supervisor' || role === 'super_admin')) {
-                  setSelectedSchoolId(nextSchedule.school_id || 'ALL');
+                if (role === 'supervisor' || role === 'super_admin') {
+                  setSelectedSchoolId(nextSchedule?.school_id || 'ALL');
                   setSelectedKelas('ALL');
                 }
               }}
