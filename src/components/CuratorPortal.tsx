@@ -613,7 +613,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                   autoComplete="current-password"
                   maxLength={loginMethod === 'pin' ? 6 : undefined}
                   value={credentialInput}
-                  onChange={(e) => setCredentialInput(loginMethod === 'pin' ? e.target.value.replace(/\\D/g, '').slice(0, 6) : e.target.value)}
+                  onChange={(e) => setCredentialInput(loginMethod === 'pin' ? e.target.value.replace(/\D/g, '').slice(0, 6) : e.target.value)}
                   placeholder={loginMethod === 'nip' ? 'Masukkan NIP Kepala Sekolah' : 'Masukkan PIN 6 digit dari Admin'}
                   className="w-full border border-slate-300 rounded-xl px-4 py-2.5 font-mono text-sm focus:outline-none focus:border-indigo-600"
                 />
