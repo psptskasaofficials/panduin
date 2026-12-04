@@ -34,6 +34,20 @@ interface CuratorPortalProps {
 
 type CuratorTab = 'compose' | 'drafts' | 'schedules';
 
+const createLinkedGroupId = () => {
+  if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
+  const bytes = new Uint8Array(16);
+  if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i += 1) bytes[i] = Math.floor(Math.random() * 256);
+  }
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (value) => value.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+};
+
 const ELEMEN_MAP: Record<string, string[]> = {
   'Bahasa Indonesia': ['Teks Informasi', 'Teks Fiksi', 'Teks Sastra'],
   Matematika: ['Bilangan', 'Aljabar & Perbandingan', 'Geometri dan Pengukuran', 'Data dan Ketidakpastian'],
@@ -294,10 +308,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
   };
 
   const handleStartNewLinkedChain = () => {
-    const newGrp =
-      typeof crypto !== 'undefined' && crypto.randomUUID
-        ? crypto.randomUUID()
-        : `grp-${Date.now()}`;
+    const newGrp = createLinkedGroupId();
     setLinkedGroupId(newGrp);
     setLinkedOrder(1);
     setShowLinkPicker(false);
@@ -1233,11 +1244,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                         <button
                           type="button"
                           onClick={() => {
-                            const grp =
-                              linkedGroupId ||
-                              (typeof crypto !== 'undefined' && crypto.randomUUID
-                                ? crypto.randomUUID()
-                                : `grp-${Date.now()}`);
+                            const grp = linkedGroupId || createLinkedGroupId();
                             setLinkedGroupId(grp);
                             resetComposer(true, linkedGroupId ? linkedOrder + 1 : 2);
                           }}
