@@ -134,11 +134,16 @@ function inferMathElement(question: any): string | null {
     ...(Array.isArray(question.options_json) ? question.options_json : []),
   ].filter(Boolean).join(' ').toLowerCase();
 
-  if (/diagram|grafik|piktogram|tabel frekuensi|rata-rata|rata rata|median|modus|frekuensi|hasil panen|jumlah siswa|data tanaman/.test(content)) {
-    return 'Data dan Ketidakpastian';
-  }
-  if (/trapesium|layang-layang|sudut|kubus|balok|jaring-jaring|jaring jaring|keliling|luas|volume|pukul|jam|menit|detik|liter|jerigen|berat|massa|panjang|kecepatan|skala peta|meter|\\bcm\\b|\\bkm\\b/.test(content)) {
+  // Transactions and money calculations are assessed under number operations,
+  // even when the context also mentions mass or volume units.
+  if (/uang|membayar|kembalian|harga|\\brp\\b/.test(content)) return 'Bilangan';
+
+  // Strong measurement/geometry cues take precedence over dates or schedule words.
+  if (/trapesium|layang-layang|sudut|kubus|balok|jaring-jaring|jaring jaring|keliling|luas|volume|pukul|jam|menit|detik|liter|jerigen|berat|massa|panjang|kecepatan|skala peta|akuarium|tiang lampu|\\bcm\\b|\\bkm\\b/.test(content)) {
     return 'Geometri dan Pengukuran';
+  }
+  if (/diagram|grafik|piktogram|tabel frekuensi|frekuensi|rata-rata|rata rata|median|modus|hasil panen|jumlah siswa|data tanaman|pemungutan suara|hasil penghitungan suara|nilai ulangan|sumatif|ukuran sepatu|jadwal|tanggal|kursus/.test(content)) {
+    return 'Data dan Ketidakpastian';
   }
   if (/rasio|perbandingan/.test(content)) return 'Aljabar & Perbandingan';
   if (/pecahan|persen|persentase|desimal|operasi hitung|hasil dari|perkalian|pembagian|penjumlahan|pengurangan|bilangan/.test(content)) {
@@ -190,7 +195,7 @@ export function auditQuestionBank(questions: any[]): QuestionAuditIssue[] {
 
     const hasImageMarker = /\\[IMG:https?:\\/\\//i.test(combined);
     const imageSource = stimulus.url || stimulus.gambar_url || stimulus.image_url;
-    if ((q.stimulus_type === 'gambar_url' || hasImageMarker) && !imageSource && !hasImageMarker) {
+    if (q.stimulus_type === 'gambar_url' && !imageSource) {
       issues.push({ questionId: q.id, questionIndex, severity: 'warning', message: 'Tipe stimulus gambar tidak memiliki URL gambar.', suggestion: 'Unggah ulang gambar atau ubah tipe stimulus jika tidak diperlukan.' });
     }
   });
