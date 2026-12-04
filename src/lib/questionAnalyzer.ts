@@ -197,7 +197,7 @@ export function auditQuestionBank(questions: any[]): QuestionAuditIssue[] {
       }
     } else if (questionType === 'pgk_mcma') {
       const answerIndices = Array.isArray(q.correct_answer) ? q.correct_answer.map((value: unknown) => Number(value)) : [];
-      if (answerIndices.length === 0 || answerIndices.some((value) => !Number.isInteger(value) || value < 0 || value >= optionCount)) {
+      if (answerIndices.length === 0 || answerIndices.some((value: number) => !Number.isInteger(value) || value < 0 || value >= optionCount)) {
         issues.push({ questionId: q.id, questionIndex, severity: 'warning', message: 'Kunci PG kompleks tidak sesuai dengan indeks opsi.', suggestion: 'Periksa kembali seluruh opsi yang menjadi kunci.' });
       }
     } else if (questionType === 'pgk_kategori') {
