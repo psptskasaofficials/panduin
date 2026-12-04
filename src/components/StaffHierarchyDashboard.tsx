@@ -347,7 +347,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       return;
     }
     const timer = window.setInterval(async () => {
-      const { data } = await supabase.rpc('staff_get_governance_data', { p_staff_id: staff.id });
+      const { data } = await supabase.rpc('staff_get_governance_data', { p_session_token: staffSession?.session_token });
       if (data?.success) {
         setCyclesList(data.cycles || []);
         setSchedulesList(data.schedules || []);
