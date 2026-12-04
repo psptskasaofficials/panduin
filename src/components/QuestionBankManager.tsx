@@ -22,6 +22,8 @@ import {
   type StandardJenjang,
 } from '../lib/questionAnalyzer';
 import { StudentQuestionPreview } from './StudentQuestionPreview';
+import { QuestionImage } from './QuestionImage';
+import { MathText } from './MathText';
 
 interface QuestionBankManagerProps {
   staffSession: any;
@@ -68,10 +70,10 @@ const StimulusPreviewBox: React.FC<{ type: string; data: any }> = ({ type, data 
     return (
       <div className="p-3 rounded-xl bg-white border border-slate-200 text-xs space-y-2 text-center">
         {data.title && <p className="font-extrabold text-slate-900">{data.title}</p>}
-        <img
+        <QuestionImage
           src={attachedImg}
           alt={data.title || 'Ilustrasi Soal'}
-          className="max-h-56 rounded-xl mx-auto border border-slate-200 object-contain"
+          className="max-h-56 max-w-full rounded-xl mx-auto border border-slate-200 object-contain"
         />
       </div>
     );
@@ -82,10 +84,10 @@ const StimulusPreviewBox: React.FC<{ type: string; data: any }> = ({ type, data 
       <div className="p-3 rounded-xl bg-white border border-slate-200 text-xs space-y-2">
         {data.title && <p className="font-extrabold text-slate-900">{data.title}</p>}
         {isValidImageSrc(attachedImg) && (
-          <img
+          <QuestionImage
             src={attachedImg}
             alt={data.title || 'Gambar Pendukung'}
-            className="max-h-44 rounded-lg mx-auto border border-slate-200 object-contain"
+            className="max-h-44 max-w-full rounded-lg mx-auto border border-slate-200 object-contain"
           />
         )}
         <p className="text-slate-700 leading-relaxed whitespace-pre-line">{data.body || data.text}</p>
@@ -670,9 +672,12 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
               </div>
 
               <p className="text-[11px] font-semibold text-slate-500">
-                Indikator: {q.competency_indicator}
+                <span className="text-slate-700">Indikator:</span>{' '}
+                <MathText text={q.competency_indicator} />
               </p>
-              <p className="text-xs font-bold text-slate-900">{q.question_text}</p>
+              <p className="text-xs font-bold text-slate-900">
+                <MathText text={q.question_text || q.pertanyaan} />
+              </p>
             </div>
           ))}
         </div>
