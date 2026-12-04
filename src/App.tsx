@@ -184,6 +184,7 @@ export function App() {
   const [activeOfficialExam, setActiveOfficialExam] = useState<{
     mapel: 'Bahasa Indonesia' | 'Matematika' | 'Bahasa Inggris';
     tokenCode: string;
+    sessionToken: string;
   } | null>(null);
   const [completedPeriodKeys, setCompletedPeriodKeys] = useState<string[]>([]);
   const [selectedHistorySessionId, setSelectedHistorySessionId] = useState<string | null>(null);
@@ -458,7 +459,7 @@ export function App() {
         return;
       }
 
-      const { data, error } = await supabase.rpc('student_verify_exam_token', {
+      const { data, error } = await supabase.rpc('student_start_exam_monitoring_session', {
         p_nisn: studentData.student.nisn,
         p_token_code: cleanToken,
         p_mapel: effectiveSelectedMapel,
@@ -489,6 +490,7 @@ export function App() {
       setActiveOfficialExam({
         mapel: effectiveSelectedMapel,
         tokenCode: cleanToken,
+        sessionToken: data.exam_session_token,
       });
     } catch (err: any) {
       setErrorMsg(err.message || 'Gagal memverifikasi token ujian.');
@@ -1557,6 +1559,7 @@ export function App() {
                       student={studentData.student}
                       mapel={activeOfficialExam.mapel}
                       tokenCode={activeOfficialExam.tokenCode}
+                      sessionToken={activeOfficialExam.sessionToken}
                       schoolJenjang={studentData.school?.jenjang}
                       onComplete={refreshStudentDashboard}
                       onCancel={() => setActiveOfficialExam(null)}
