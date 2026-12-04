@@ -132,7 +132,7 @@ export function App() {
   });
   const [staffSession, setStaffSession] = useState<any | null>(() => {
     const stored = readStoredAuth();
-    return stored?.role === 'staff' ? stored.staffSession || null : null;
+    return null; // Wait for a fresh server-issued monitoring token before mounting staff data views.
   });
 
   // Navigasi Menu Murid (Menu Test, Latihan Mandiri, Drill, Materi Fokus, Exit)
@@ -299,7 +299,7 @@ export function App() {
         })
         .then(({ data }) => {
           if (data?.success) {
-            const refreshed = { staff: data.staff, school: data.school || null };
+            const refreshed = { staff: data.staff, school: data.school || null, session_token: data.session_token, session_expires_at: data.session_expires_at };
             setStaffSession(refreshed);
             writeStoredAuth({
               role: 'staff',
@@ -544,6 +544,8 @@ export function App() {
       const nextStaff = {
         staff: data.staff,
         school: data.school || null,
+        session_token: data.session_token,
+        session_expires_at: data.session_expires_at,
       };
       setStaffSession(nextStaff);
       writeStoredAuth({
