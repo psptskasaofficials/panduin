@@ -361,6 +361,12 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     return () => window.clearInterval(timer);
   }, [staff?.id, role, activeTab]);
 
+  const generateLoginPin = () => {
+    const values = new Uint32Array(1);
+    window.crypto.getRandomValues(values);
+    return String(values[0] % 1_000_000).padStart(6, '0');
+  };
+
   const handleCopy = (text: string) => {
     navigator.clipboard.writeText(text);
     setCopiedCode(text);
@@ -3882,13 +3888,18 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                   </div>
                   <div>
                     <label className="block font-bold text-slate-700 mb-1">PIN Login *</label>
-                    <input
-                      type="text"
-                      required
-                      value={supPin}
-                      onChange={(e) => setSupPin(e.target.value)}
-                      className="w-full border border-slate-300 rounded-xl px-3 py-2 font-mono"
-                    />
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        required
+                        readOnly
+                        value={supPin}
+                        className="min-w-0 flex-1 border border-slate-300 rounded-xl px-3 py-2 font-mono bg-slate-50"
+                      />
+                      <button type="button" onClick={() => setSupPin(generateLoginPin())} className="shrink-0 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 font-bold hover:bg-amber-100">
+                        Generate PIN
+                      </button>
+                    </div>
                   </div>
                 </div>
                 <div className="pt-2 flex justify-end gap-2">
@@ -3977,13 +3988,18 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                   </div>
                   <div>
                     <label className="block font-bold text-slate-700 mb-1">PIN Login KS *</label>
-                    <input
-                      type="text"
-                      required
-                      value={pinKs}
-                      onChange={(e) => setPinKs(e.target.value)}
-                      className="w-full border border-slate-300 rounded-xl px-3 py-2 font-mono"
-                    />
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        required
+                        readOnly
+                        value={pinKs}
+                        className="min-w-0 flex-1 border border-slate-300 rounded-xl px-3 py-2 font-mono bg-slate-50"
+                      />
+                      <button type="button" onClick={() => setPinKs(generateLoginPin())} className="shrink-0 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 font-bold hover:bg-amber-100">
+                        Generate PIN
+                      </button>
+                    </div>
                   </div>
                 </div>
                 <div className="pt-2 flex justify-end gap-2">
@@ -4041,13 +4057,18 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                   </div>
                   <div>
                     <label className="block font-bold text-slate-700 mb-1">PIN Login *</label>
-                    <input
-                      type="text"
-                      required
-                      value={pinGuru}
-                      onChange={(e) => setPinGuru(e.target.value)}
-                      className="w-full border border-slate-300 rounded-xl px-3 py-2 font-mono"
-                    />
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        required
+                        readOnly
+                        value={pinGuru}
+                        className="min-w-0 flex-1 border border-slate-300 rounded-xl px-3 py-2 font-mono bg-slate-50"
+                      />
+                      <button type="button" onClick={() => setPinGuru(generateLoginPin())} className="shrink-0 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 font-bold hover:bg-amber-100">
+                        Generate PIN
+                      </button>
+                    </div>
                   </div>
                 </div>
                 <div className="pt-2 flex justify-end gap-2">
