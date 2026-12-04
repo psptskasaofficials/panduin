@@ -215,6 +215,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
   const [raguMap, setRaguMap] = useState<Record<string, boolean>>({});
   const [sessionRestored, setSessionRestored] = useState(false);
   const [showExitDialog, setShowExitDialog] = useState(false);
+  const [exitConfirmed, setExitConfirmed] = useState(false);
   const [submissionConfirmed, setSubmissionConfirmed] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
 
@@ -649,8 +650,8 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
 
           <button
             type="button"
-            onClick={() => setShowExitDialog(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 hover:bg-rose-100 text-xs font-extrabold text-rose-700"
+            onClick={() => { setExitConfirmed(false); setShowExitDialog(true); }}
+            className="ml-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border-2 border-rose-300 hover:bg-rose-50 text-xs font-extrabold text-rose-700"
           >
             <X className="w-3.5 h-3.5" />
             <span>Keluar</span>
@@ -942,9 +943,13 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
                 <p className="text-xs leading-relaxed text-slate-600">Jawaban yang tersimpan di perangkat akan tetap tersedia jika Anda kembali menggunakan identitas dan token yang sama. Pastikan perangkat ini tidak digunakan orang lain.</p>
               </div>
             </div>
+            <label className="flex items-start gap-2.5 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-950 cursor-pointer">
+              <input type="checkbox" checked={exitConfirmed} onChange={(event) => setExitConfirmed(event.target.checked)} className="mt-0.5 h-4 w-4 accent-rose-600" />
+              <span>Saya memahami bahwa keluar akan menghentikan sesi ujian saat ini. Jawaban lokal dapat dipulihkan jika saya masuk kembali dengan identitas dan token yang sama.</span>
+            </label>
             <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
               <button type="button" onClick={() => setShowExitDialog(false)} className="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50">Lanjut mengerjakan</button>
-              <button type="button" onClick={() => { setShowExitDialog(false); if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}); onCancel(); }} className="px-4 py-2.5 rounded-xl bg-rose-600 text-white text-xs font-bold hover:bg-rose-700">Ya, keluar</button>
+              <button type="button" disabled={!exitConfirmed} onClick={() => { setShowExitDialog(false); if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}); onCancel(); }} className="px-4 py-2.5 rounded-xl bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 disabled:opacity-40 disabled:cursor-not-allowed">Ya, keluar</button>
             </div>
           </div>
         </div>
