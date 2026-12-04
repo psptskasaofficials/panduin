@@ -3372,7 +3372,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                 <p className="text-xs text-slate-500">
                   Laporkan hasil pendampingan sekolah binaan, kendala asesmen, serta rencana tindak lanjut agar terbaca oleh Admin Dinas Pendidikan.
                 </p>
-              </div>
 
               <form
                 onSubmit={handleSubmitSupervisorReport}
