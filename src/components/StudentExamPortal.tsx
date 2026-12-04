@@ -34,6 +34,7 @@ interface StudentExamPortalProps {
   student: any;
   mapel: 'Bahasa Indonesia' | 'Matematika' | 'Bahasa Inggris';
   tokenCode: string;
+  sessionToken: string;
   schoolJenjang?: string;
   onComplete: () => void;
   onCancel: () => void;
@@ -199,6 +200,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
   student,
   mapel,
   tokenCode,
+  sessionToken,
   schoolJenjang,
   onComplete,
   onCancel,
@@ -348,9 +350,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
 
     const sendHeartbeat = () => {
       void supabase.rpc('student_exam_heartbeat', {
-        p_nisn: student.nisn,
-        p_token_code: tokenCode,
-        p_mapel: mapel,
+        p_session_token: sessionToken,
         p_is_visible: document.visibilityState === 'visible',
       });
     };
@@ -364,7 +364,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
       window.clearInterval(heartbeatTimer);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [loading, resultSummary, questions.length, student.nisn, tokenCode, mapel]);
+  }, [loading, resultSummary, questions.length, student.nisn, tokenCode, mapel, sessionToken]);
 
   useEffect(() => {
     if (loading || resultSummary || questions.length === 0) return;
