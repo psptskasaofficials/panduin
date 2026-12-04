@@ -490,7 +490,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     setFeedback(null);
     try {
       const { data, error } = await supabase.rpc('admin_generate_curator_pin', {
-        p_admin_id: staff.id,
+        p_admin_session_token: staffSession.session_token,
         p_school_id: sc.id,
       });
       if (error) throw error;
