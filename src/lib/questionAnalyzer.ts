@@ -189,6 +189,23 @@ export function auditQuestionBank(questions: any[]): QuestionAuditIssue[] {
     if (q.correct_answer === null || q.correct_answer === undefined || (Array.isArray(q.correct_answer) && q.correct_answer.length === 0)) {
       issues.push({ questionId: q.id, questionIndex, severity: 'warning', message: 'Kunci jawaban belum tersedia.', suggestion: 'Verifikasi kunci sebelum butir digunakan.' });
     }
+    const questionType = q.question_type || 'pg_tunggal';
+    if (questionType === 'pg_tunggal') {
+      const answerIndex = Number(q.correct_answer);
+      if (!Number.isInteger(answerIndex) || answerIndex < 0 || answerIndex >= optionCount) {
+        issues.push({ questionId: q.id, questionIndex, severity: 'warning', message: 'Indeks kunci pilihan ganda berada di luar daftar opsi.', suggestion: 'Sesuaikan kunci dengan nomor opsi yang tersedia.' });
+      }
+    } else if (questionType === 'pgk_mcma') {
+      const answerIndices = Array.isArray(q.correct_answer) ? q.correct_answer.map(Number) : [];
+      if (answerIndices.length === 0 || answerIndices.some((value) => !Number.isInteger(value) || value < 0 || value >= optionCount)) {
+        issues.push({ questionId: q.id, questionIndex, severity: 'warning', message: 'Kunci PG kompleks tidak sesuai dengan indeks opsi.', suggestion: 'Periksa kembali seluruh opsi yang menjadi kunci.' });
+      }
+    } else if (questionType === 'pgk_kategori') {
+      const categoryAnswers = Array.isArray(q.correct_answer) ? q.correct_answer : [];
+      if (categoryAnswers.length !== optionCount || categoryAnswers.some((value) => typeof value !== 'boolean')) {
+        issues.push({ questionId: q.id, questionIndex, severity: 'warning', message: 'Jumlah atau format kunci kategori tidak sesuai dengan opsi.', suggestion: 'Pastikan setiap pernyataan memiliki satu kunci boolean.' });
+      }
+    }
     if ((combined.match(/\$/g) || []).length % 2 === 1) {
       issues.push({ questionId: q.id, questionIndex, severity: 'warning', message: 'Notasi matematika memiliki pembatas $ yang tidak berpasangan.', suggestion: 'Periksa kembali pasangan pembatas notasi matematika.' });
     }
