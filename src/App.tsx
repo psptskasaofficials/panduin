@@ -130,10 +130,7 @@ export function App() {
     const stored = readStoredAuth();
     return stored?.role === 'parent' ? stored.parentSession || null : null;
   });
-  const [staffSession, setStaffSession] = useState<any | null>(() => {
-    const stored = readStoredAuth();
-    return null; // Wait for a fresh server-issued monitoring token before mounting staff data views.
-  });
+  const [staffSession, setStaffSession] = useState<any | null>(null); // Wait for a fresh server-issued token before mounting staff data views.
 
   // Navigasi Menu Murid (Menu Test, Latihan Mandiri, Drill, Materi Fokus, Exit)
   const [studentMenu, setStudentMenuState] = useState<StudentMenuTab>(() => {
