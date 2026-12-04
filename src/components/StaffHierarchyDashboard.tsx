@@ -260,6 +260,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [reportPage, setReportPage] = useState(1);
   const reportPageSize = 10;
   const [reportSelectedCycleId, setReportSelectedCycleId] = useState<string>('');
+  const [supervisorReportTab, setSupervisorReportTab] = useState<'tes' | 'siklus'>('tes');
+  const [schoolMonitoringTab, setSchoolMonitoringTab] = useState<'live' | 'tes' | 'riwayat'>('live');
   const [reportSelectedScheduleId, setReportSelectedScheduleId] = useState<string>('');
   const [reportTitle, setReportTitle] = useState('');
   const [reportPeriod, setReportPeriod] = useState('Minggu 1 • Pemetaan TKA');
@@ -2422,7 +2424,34 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       {/* TAB 2: MONITORING CHART & LAPORAN DIAGNOSTIK PER MURID */}
       {activeTab === 'monitoring' && (
         <div className="space-y-5">
-          <LiveExamMonitoringView staffSession={staffSession} />
+          {(role === 'teacher' || role === 'headmaster') && (
+            <div className="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-white p-2">
+              <button type="button" onClick={() => setSchoolMonitoringTab('live')} className={`rounded-lg px-4 py-2 text-xs font-bold ${schoolMonitoringTab === 'live' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Monitoring Langsung</button>
+              <button type="button" onClick={() => setSchoolMonitoringTab('tes')} className={`rounded-lg px-4 py-2 text-xs font-bold ${schoolMonitoringTab === 'tes' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Laporan Tes</button>
+              {role === 'headmaster' && <button type="button" onClick={() => setSchoolMonitoringTab('riwayat')} className={`rounded-lg px-4 py-2 text-xs font-bold ${schoolMonitoringTab === 'riwayat' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Riwayat Test</button>}
+            </div>
+          )}
+          {schoolMonitoringTab === 'live' && <LiveExamMonitoringView staffSession={staffSession} />}
+          {schoolMonitoringTab === 'tes' && (
+            <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
+              <h3 className="font-bold text-sm text-slate-900">Laporan Tes</h3>
+              <MonitoringAnalyticsView staffSession={staffSession} />
+              {role === 'teacher' && <ScopedReportPanel staffId={staff.id} role="teacher" schoolJenjang={school?.jenjang} title="Laporan Hasil Ujian Murid dan Kelas Binaan" />}
+            </div>
+          )}
+          {schoolMonitoringTab === 'riwayat' && role === 'headmaster' && (
+            <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
+              <h3 className="font-bold text-sm text-slate-900">Riwayat Test</h3>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs text-slate-500">Pilih jadwal ujian untuk meninjau partisipasi, rata-rata skor, dan sebaran level kognitif per kelas.</p>
+                <select value={reportSelectedScheduleId} onChange={(e) => setReportSelectedScheduleId(e.target.value)} className="border border-slate-300 rounded-xl px-3.5 py-2 text-xs bg-white font-semibold text-slate-800">
+                  {schedulesList.length === 0 ? <option value="">Belum Ada Jadwal Uji</option> : schedulesList.map((sch) => <option key={sch.id} value={sch.id}>{sch.session_label} ({sch.exam_date}){sch.is_active === false ? ' • Nonaktif' : ' • Aktif'}</option>)}
+                </select>
+              </div>
+              <ScopedReportPanel staffId={staff.id} role="headmaster" scheduleId={reportSelectedScheduleId || null} schoolJenjang={school?.jenjang} title="Riwayat Hasil Ujian Satuan Pendidikan" />
+            </div>
+          )}
+          {(role !== 'teacher' && role !== 'headmaster') && <LiveExamMonitoringView staffSession={staffSession} />}
         </div>
       )}
 
@@ -3255,7 +3284,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
               <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
                 <div>
                   <h3 className="font-bold text-sm text-slate-900">
-                    Menu Report Jadwal Ujian Satuan Pendidikan
+                    Riwayat Test
                   </h3>
                   <p className="text-xs text-slate-500">
                     Pilih jadwal ujian untuk meninjau partisipasi, rata-rata skor, dan sebaran level kognitif per kelas.
@@ -3290,11 +3319,21 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
 
           {role === 'supervisor' && (
             <>
+              <div className="flex flex-wrap gap-2 rounded-xl bg-slate-50 p-2 border border-slate-200">
+                <button type="button" onClick={() => setSupervisorReportTab('tes')} className={`rounded-lg px-4 py-2 text-xs font-bold ${supervisorReportTab === 'tes' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-white'}`}>Laporan Tes</button>
+                <button type="button" onClick={() => setSupervisorReportTab('siklus')} className={`rounded-lg px-4 py-2 text-xs font-bold ${supervisorReportTab === 'siklus' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-white'}`}>Laporan Siklus</button>
+              </div>
+              {supervisorReportTab === 'tes' && (
+                <div className="space-y-4 pb-5 border-b border-slate-200">
+                  <MonitoringAnalyticsView staffSession={staffSession} />
+                </div>
+              )}
+              {supervisorReportTab === 'siklus' && (
               <div className="space-y-4 pb-5 border-b border-slate-200">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h3 className="font-bold text-sm text-slate-900">
-                      Menu Report Siklus Pengawasan
+                      Laporan Siklus
                     </h3>
                     <p className="text-xs text-slate-500">
                       Pilih periode siklus untuk melihat rekap agregat sekolah binaan per siklus secara ringan.
@@ -3415,6 +3454,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                   </button>
                 </div>
               </form>
+              </div>
+              )}
             </>
           )}
 
