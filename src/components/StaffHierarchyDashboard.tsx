@@ -1502,135 +1502,39 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       {/* NAVIGASI SUB-TAB PENGAWAS / KS / GURU */}
       {role !== 'super_admin' && (
         <div className="flex bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs flex-wrap gap-1.5">
-          <button
-            type="button"
-            onClick={() => setActiveTab('master')}
-            className={`flex-1 min-w-[125px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
-              activeTab === 'master'
-                ? 'bg-[#1868DB] text-white shadow-2xs'
-                : 'text-slate-600 hover:bg-slate-50'
-            }`}
-          >
+          <button type="button" onClick={() => setActiveTab('master')} className={`flex-1 min-w-[125px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${activeTab === 'master' ? 'bg-[#1868DB] text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-50'}`}>
             <Users className="w-4 h-4" />
-            <span>
-              {role === 'supervisor'
-                ? `Sekolah (${schoolsList.length})`
-                : role === 'headmaster'
-                ? `Guru (${teachersList.length})`
-                : `Murid (${studentsList.length})`}
-            </span>
+            <span>{role === 'supervisor' ? `Sekolah (${schoolsList.length})` : role === 'headmaster' ? `Guru (${teachersList.length})` : `Murid (${studentsList.length})`}</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('monitoring')}
-            className={`flex-1 min-w-[140px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
-              activeTab === 'monitoring'
-                ? 'bg-[#1868DB] text-white shadow-2xs'
-                : 'text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            <BarChart3 className="w-4 h-4" />
-            <span>Monitoring</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('jadwal_token')}
-            className={`flex-1 min-w-[140px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
-              activeTab === 'jadwal_token'
-                ? 'bg-[#1868DB] text-white shadow-2xs'
-                : 'text-slate-600 hover:bg-slate-50'
-            }`}
-          >
+          <button type="button" onClick={() => setActiveTab('jadwal_token')} className={`flex-1 min-w-[125px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${activeTab === 'jadwal_token' ? 'bg-[#1868DB] text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-50'}`}>
             <CalendarClock className="w-4 h-4" />
-            <span>
-              {role === 'supervisor'
-                ? 'Siklus'
-                : role === 'headmaster'
-                ? 'Jadwal Uji'
-                : `Token (${tokensList.length})`}
-            </span>
+            <span>{role === 'supervisor' ? 'Siklus' : role === 'headmaster' ? 'Jadwal Tes' : `Token (${tokensList.length})`}</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('bank_soal')}
-            className={`flex-1 min-w-[130px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
-              activeTab === 'bank_soal'
-                ? 'bg-[#1868DB] text-white shadow-2xs'
-                : 'text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            <BookOpen className="w-4 h-4" />
-            <span>Bank Soal</span>
+          <button type="button" onClick={() => setActiveTab('monitoring')} className={`flex-1 min-w-[125px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${activeTab === 'monitoring' ? 'bg-[#1868DB] text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-50'}`}>
+            <BarChart3 className="w-4 h-4" /><span>Monitoring</span>
           </button>
 
-          {(role === 'supervisor' || role === 'headmaster') && (
-            <button
-              type="button"
-              onClick={() => setActiveTab('laporan')}
-              className={`flex-1 min-w-[140px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
-                activeTab === 'laporan'
-                  ? 'bg-[#1868DB] text-white shadow-2xs'
-                  : 'text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              <FileText className="w-4 h-4" />
-              <span>
-                {role === 'supervisor'
-                  ? `Menu Report (${reportsList.length})`
-                  : 'Menu Report'}
-              </span>
+          <button type="button" onClick={() => setActiveTab('laporan')} className={`flex-1 min-w-[125px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${activeTab === 'laporan' ? 'bg-[#1868DB] text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-50'}`}>
+            <FileText className="w-4 h-4" /><span>Report{role === 'supervisor' ? ` (${reportsList.length})` : ''}</span>
+          </button>
+
+          {(role === 'headmaster' || role === 'teacher') && (
+            <button type="button" onClick={() => setActiveTab('kelompok')} className={`flex-1 min-w-[125px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${activeTab === 'kelompok' ? 'bg-[#1868DB] text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-50'}`}>
+              <Layers className="w-4 h-4" /><span>Mapping</span>
             </button>
           )}
 
+          <button type="button" onClick={() => setActiveTab('bank_soal')} className={`flex-1 min-w-[125px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${activeTab === 'bank_soal' ? 'bg-[#1868DB] text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-50'}`}>
+            <BookOpen className="w-4 h-4" /><span>Bank Soal</span>
+          </button>
+
           {role === 'teacher' && (
-            <button
-              type="button"
-              onClick={() => setActiveTab('laporan')}
-              className={`flex-1 min-w-[140px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
-                activeTab === 'laporan' ? 'bg-[#1868DB] text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              <FileText className="w-4 h-4" />
-              <span>Report</span>
+            <button type="button" onClick={() => setActiveTab('checkin')} className={`flex-1 min-w-[145px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${activeTab === 'checkin' ? 'bg-[#1868DB] text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-50'}`}>
+              <MessageSquareHeart className="w-4 h-4" /><span>Jurnal Pendampingan</span>
+              {unansweredCheckinsCount > 0 && <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-amber-400 text-slate-900 font-extrabold">{unansweredCheckinsCount}</span>}
             </button>
-          )}
-
-          {role === 'teacher' && (
-            <>
-              <button
-                type="button"
-                onClick={() => setActiveTab('kelompok')}
-                className={`flex-1 min-w-[130px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
-                  activeTab === 'kelompok'
-                    ? 'bg-[#1868DB] text-white shadow-2xs'
-                    : 'text-slate-600 hover:bg-slate-50'
-                }`}
-              >
-                <Layers className="w-4 h-4" />
-                <span>3 Kelompok</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveTab('checkin')}
-                className={`flex-1 min-w-[165px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
-                  activeTab === 'checkin'
-                    ? 'bg-[#1868DB] text-white shadow-2xs'
-                    : 'text-slate-600 hover:bg-slate-50'
-                }`}
-              >
-                <MessageSquareHeart className="w-4 h-4" />
-                <span>Jurnal Pendampingan</span>
-                {unansweredCheckinsCount > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-amber-400 text-slate-900 font-extrabold">
-                    {unansweredCheckinsCount}
-                  </span>
-                )}
-              </button>
-            </>
           )}
         </div>
       )}
