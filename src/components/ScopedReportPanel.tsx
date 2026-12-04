@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { BarChart3, RefreshCw, School, Users, Layers, PieChart } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { isEnglishHiddenForJenjang } from '../lib/studentRank';
@@ -72,6 +72,9 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [report, setReport] = useState<any | null>(null);
   const [barScope, setBarScope] = useState<'school' | 'supervisor'>('school');
+  const [schoolSearch, setSchoolSearch] = useState('');
+  const [schoolPage, setSchoolPage] = useState(1);
+  const schoolPageSize = 10;
 
   const loadReport = async () => {
     if (!staffId) return;
@@ -106,6 +109,14 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
   const supervisorRows: any[] = report?.supervisor_summaries || [];
   const schoolRows: any[] = report?.school_summaries || [];
   const classRows: any[] = report?.class_summaries || [];
+  const filteredSchoolRows = useMemo(() => {
+    const q = schoolSearch.trim().toLowerCase();
+    return schoolRows.filter((sc) => !q || [sc.nama_sekolah, sc.npsn, sc.jenjang, sc.kecamatan]
+      .some((value) => String(value || '').toLowerCase().includes(q)));
+  }, [schoolRows, schoolSearch]);
+  const schoolPageCount = Math.max(1, Math.ceil(filteredSchoolRows.length / schoolPageSize));
+  const currentSchoolPage = Math.min(schoolPage, schoolPageCount);
+  const pagedSchoolRows = filteredSchoolRows.slice((currentSchoolPage - 1) * schoolPageSize, currentSchoolPage * schoolPageSize);
 
   const totalStudents =
     role === 'headmaster' || role === 'teacher'
@@ -452,6 +463,10 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
             <School className="w-3.5 h-3.5 text-[#1868DB]" />
             <span>Rincian per Sekolah Binaan ({schoolRows.length})</span>
           </p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <input value={schoolSearch} onChange={(e) => { setSchoolSearch(e.target.value); setSchoolPage(1); }} placeholder="Cari nama sekolah, NPSN, jenjang..." className="w-full sm:max-w-xs rounded-xl border border-slate-200 px-3 py-2 text-xs" />
+            <span className="text-[11px] text-slate-500">{filteredSchoolRows.length} sekolah</span>
+          </div>
           <div className="overflow-x-auto border border-slate-200 rounded-xl">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
@@ -472,7 +487,7 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
                     </td>
                   </tr>
                 ) : (
-                  schoolRows.map((sc) => (
+                  pagedSchoolRows.map((sc) => (
                     <tr key={sc.school_id} className="hover:bg-slate-50">
                       <td className="p-2.5">
                         <p className="font-bold text-slate-900">{sc.nama_sekolah}</p>
@@ -500,6 +515,15 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
               </tbody>
             </table>
           </div>
+          {filteredSchoolRows.length > 0 && (
+            <div className="flex items-center justify-between gap-3 text-[11px]">
+              <span className="text-slate-500">Halaman {currentSchoolPage}/{schoolPageCount}</span>
+              <div className="flex gap-2">
+                <button type="button" disabled={currentSchoolPage <= 1} onClick={() => setSchoolPage((p) => Math.max(1, p - 1))} className="px-3 py-1.5 rounded-lg border disabled:opacity-40">Sebelumnya</button>
+                <button type="button" disabled={currentSchoolPage >= schoolPageCount} onClick={() => setSchoolPage((p) => Math.min(schoolPageCount, p + 1))} className="px-3 py-1.5 rounded-lg border disabled:opacity-40">Berikutnya</button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
