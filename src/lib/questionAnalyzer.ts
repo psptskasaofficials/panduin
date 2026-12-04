@@ -129,10 +129,10 @@ function inferMathElement(question: any): string | null {
   // payloads often contain incidental terms (dates, prices, units, areas).
   const indicator = String(question.competency_indicator || '').toLowerCase();
 
-  if (/piktogram|diagram batang|diagram lingkaran|grafik|tabel data|rata-rata|rata rata|median|modus|frekuensi|peluang|probabilitas|statistik|membaca data|menafsirkan data|menghitung nilai batang/.test(indicator)) {
+  if (/piktogram|diagram batang|diagram lingkaran|grafik|tabel data|rata-rata|rata rata|median|modus|frekuensi|peluang|probabilitas|statistik|membaca data|menafsirkan data|menghitung nilai batang|data multi-kriteria/.test(indicator)) {
     return 'Data dan Ketidakpastian';
   }
-  if (/kpk|fpb|pecahan|desimal|persen|persentase|operasi hitung|faktor|kelipatan|bilangan prima|bilangan bulat|bilangan ganjil|bilangan genap|aritmetika|pembagian bilangan|perkalian bilangan|sisa hasil pembagian|uang kembalian|total belanja/.test(indicator)) {
+  if (/kpk|fpb|pecahan|desimal|persen|persentase|operasi hitung|faktor|kelipatan|bilangan prima|bilangan bulat|bilangan ganjil|bilangan genap|aritmetika|pembagian bilangan|perkalian bilangan|sisa hasil pembagian|pembagian|kelipatan|uang kembalian|total belanja|harga|paket paling hemat/.test(indicator)) {
     return 'Bilangan';
   }
   if (/luas|keliling|volume bangun|bangun datar|bangun ruang|sudut|pengukuran|konversi satuan|panjang|massa|berat|kapasitas|jarak|kecepatan|skala peta/.test(indicator)) {
