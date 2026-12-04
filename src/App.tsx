@@ -192,12 +192,8 @@ export function App() {
   const [expandedSummaryMapels, setExpandedSummaryMapels] = useState<Record<string, boolean>>({});
   const [showTestHistory, setShowTestHistory] = useState(false);
 
-  // Modal Ubah Password Murid & Konfirmasi Logout
-  const [showPassModal, setShowPassModal] = useState(false);
+  // Modal konfirmasi logout
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
-  const [oldPass, setOldPass] = useState('');
-  const [newPass, setNewPass] = useState('');
-  const [passFeedback, setPassFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const loadAnnouncements = async () => {
     try {
@@ -397,35 +393,6 @@ export function App() {
     }
     setActiveOfficialExam(null);
     setTokenInput('');
-  };
-
-  const handleChangeStudentPassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!studentData) return;
-    setPassFeedback(null);
-    const { data, error } = await supabase.rpc('student_change_password', {
-      p_nisn: studentData.student.nisn,
-      p_old_password: oldPass,
-      p_new_password: newPass,
-    });
-    if (error) {
-      setPassFeedback({ type: 'err', text: error.message });
-      return;
-    }
-    if (!data?.success) {
-      setPassFeedback({ type: 'err', text: data.message });
-      return;
-    }
-    const updatedStudent = { ...studentData, activePassword: newPass.trim() };
-    setStudentData(updatedStudent);
-    writeStoredAuth({ role: 'student', studentData: updatedStudent });
-    setPassFeedback({ type: 'ok', text: data.message });
-    setOldPass('');
-    setNewPass('');
-    setTimeout(() => {
-      setShowPassModal(false);
-      setPassFeedback(null);
-    }, 1200);
   };
 
   const handleStartOfficialExam = async (e: React.FormEvent) => {
@@ -837,18 +804,6 @@ export function App() {
                     </div>
                   ) : (
                     <div className="p-2 space-y-1 text-xs">
-                      {studentData && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setProfileMenuOpen(false);
-                            setShowPassModal(true);
-                          }}
-                          className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-50 font-semibold text-slate-700"
-                        >
-                          Ubah Password Murid
-                        </button>
-                      )}
                       <button
                         type="button"
                         onClick={requestLogout}
@@ -1078,17 +1033,6 @@ export function App() {
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setPassFeedback(null);
-                  setShowPassModal(true);
-                }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-700"
-              >
-                <KeyRound className="w-3.5 h-3.5 text-slate-500" />
-                <span>Ubah Password</span>
-              </button>
             </div>
 
             {(() => {
@@ -1739,14 +1683,6 @@ export function App() {
               <Compass className="w-4 h-4" />
               <span className="truncate max-w-full px-0.5">Fokus</span>
             </button>
-            <button
-              type="button"
-              onClick={requestLogout}
-              className="flex flex-col items-center justify-center gap-1 text-rose-600"
-            >
-              <LogOut className="w-4 h-4" />
-              <span>Exit</span>
-            </button>
           </div>
         ) : (
           <div className="grid grid-cols-2 h-16 text-[11px] font-bold">
@@ -1948,72 +1884,6 @@ export function App() {
                 </form>
               )}
             </div>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL UBAH PASSWORD MURID */}
-      {showPassModal && studentData && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-2xs flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-sm rounded-2xl border border-slate-200 shadow-xl overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-100 bg-slate-50 flex items-center justify-between">
-              <h3 className="font-extrabold text-sm text-slate-900">Ubah Password Murid</h3>
-              <button
-                type="button"
-                onClick={() => setShowPassModal(false)}
-                className="text-slate-400 hover:text-slate-700 text-xs font-bold"
-              >
-                Tutup
-              </button>
-            </div>
-            <form onSubmit={handleChangeStudentPassword} className="p-5 space-y-3 text-xs">
-              {passFeedback && (
-                <div
-                  className={`p-3 rounded-xl font-medium ${
-                    passFeedback.type === 'ok'
-                      ? 'bg-emerald-50 text-emerald-800'
-                      : 'bg-rose-50 text-rose-800'
-                  }`}
-                >
-                  {passFeedback.text}
-                </div>
-              )}
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Password Lama (Default NISN) *</label>
-                <input
-                  type="password"
-                  required
-                  value={oldPass}
-                  onChange={(e) => setOldPass(e.target.value)}
-                  className="w-full border border-slate-300 rounded-xl px-3 py-2 font-mono"
-                />
-              </div>
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Password Baru (Min. 4 karakter) *</label>
-                <input
-                  type="password"
-                  required
-                  value={newPass}
-                  onChange={(e) => setNewPass(e.target.value)}
-                  className="w-full border border-slate-300 rounded-xl px-3 py-2 font-mono"
-                />
-              </div>
-              <div className="pt-2 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowPassModal(false)}
-                  className="px-4 py-2 rounded-xl border border-slate-200 font-bold text-slate-600"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-xl bg-[#1868DB] text-white font-bold"
-                >
-                  Simpan Password
-                </button>
-              </div>
-            </form>
           </div>
         </div>
       )}
