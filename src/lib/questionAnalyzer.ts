@@ -155,64 +155,112 @@ function inferMathElement(question: any): string | null {
 /** Non-destructive quality checks for source labels, metadata mapping, answers, math and image payloads. */
 export function auditQuestionBank(questions: any[]): QuestionAuditIssue[] {
   const issues: QuestionAuditIssue[] = [];
+  const exactContent = new Map<string, number>();
+  const normalizeText = (value: unknown) => String(value ?? '').normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
+  const validHttpUrl = (value: unknown) => {
+    try { const url = new URL(String(value || '').trim()); return url.protocol === 'https:' || url.protocol === 'http:'; }
+    catch { return false; }
+  };
+  const add = (q: any, questionIndex: number, severity: 'warning' | 'review', message: string, suggestion: string) =>
+    issues.push({ questionId: q.id, questionIndex, severity, message, suggestion });
+
   questions.forEach((q, questionIndex) => {
     const indicator = String(q.competency_indicator || '');
     const questionText = String(q.question_text || q.pertanyaan || '');
     const stimulus = q.stimulus_content || q.stimulus_data || q.stimulus_payload || {};
-    const combined = [questionText, stimulus.body, stimulus.text, ...(Array.isArray(q.options_json) ? q.options_json : [])]
-      .filter(Boolean).join(' ');
+    const options: string[] = Array.isArray(q.options_json) ? q.options_json.map((v: unknown) => String(v ?? '')) : [];
+    const stimulusText = [stimulus.title, stimulus.body, stimulus.text, stimulus.teks].filter((v) => typeof v === 'string').join(' ');
+    const combined = [questionText, stimulusText, ...options].join(' ');
+    const questionType = q.question_type || 'pg_tunggal';
+    const optionCount = options.length;
 
-    if (/defantri|model\s+[a-z0-9]+\s+no\.?\s*\d+/i.test(indicator)) {
-      issues.push({ questionId: q.id, questionIndex, severity: 'warning', message: 'Indikator masih memuat nama sumber atau nomor paket.', suggestion: 'Ganti dengan kompetensi yang benar-benar diukur oleh butir.' });
-    }
-
+    if (/defantri|pusmendik|model\s+[a-z0-9]+\s+no\.?\s*\d+/i.test(indicator))
+      add(q, questionIndex, 'warning', 'Indikator masih memuat nama sumber atau nomor paket.', 'Ganti dengan kompetensi yang benar-benar diukur oleh butir.');
     if (q.mapel === 'Matematika') {
       const inferred = inferMathElement(q);
-      if (inferred && q.elemen !== inferred) {
-        issues.push({ questionId: q.id, questionIndex, severity: 'review', message: `Elemen saat ini “${q.elemen || 'belum diisi'}” tidak selaras dengan topik butir.`, suggestion: `Tinjau pemetaan ke “${inferred}”.` });
-      }
+      if (inferred && q.elemen !== inferred)
+        add(q, questionIndex, 'review', 'Elemen saat ini "' + (q.elemen || 'belum diisi') + '" tidak selaras dengan topik butir.', 'Tinjau pemetaan ke "' + inferred + '" sebelum mengubah metadata.');
     }
-
-    if (String(q.sub_elemen || '').toLowerCase().includes('defantri sd') && q.jenjang !== 'SD') {
-      issues.push({ questionId: q.id, questionIndex, severity: 'review', message: 'Butir dari paket SD tersimpan pada jenjang berbeda.', suggestion: 'Periksa kembali kesesuaian jenjang; sumber paket ini ditujukan untuk SD.' });
-    }
+    if (String(q.sub_elemen || '').toLowerCase().includes('defantri sd') && q.jenjang !== 'SD')
+      add(q, questionIndex, 'review', 'Butir dari paket SD tersimpan pada jenjang berbeda.', 'Periksa kembali kesesuaian jenjang; sumber paket ini ditujukan untuk SD.');
 
     const level = normalizeLevelCode(q.level_code);
-    if (!COGNITIVE_LEVELS.some((item) => item.key === level)) {
-      issues.push({ questionId: q.id, questionIndex, severity: 'warning', message: 'Kode level kognitif tidak dikenali.', suggestion: 'Gunakan salah satu level standar: Intervensi, Level 0, Level 1–2, Cakap, atau Mahir.' });
+    if (!COGNITIVE_LEVELS.some((item) => item.key === level))
+      add(q, questionIndex, 'warning', 'Kode level kognitif tidak dikenali.', 'Gunakan level Intervensi, Level 0, Level 1–2, Cakap, atau Mahir.');
+    if (!questionText.trim())
+      add(q, questionIndex, 'warning', 'Pokok soal kosong.', 'Lengkapi pertanyaan sebelum butir digunakan.');
+    else if (questionText.trim().length < 12)
+      add(q, questionIndex, 'review', 'Pokok soal sangat singkat dan perlu ditinjau dalam konteks stimulus.', 'Pastikan pertanyaan jelas dan dapat dipahami tanpa menebak maksud penulis.');
+
+    const optionTexts = options.map((raw) => raw.replace(/\[IMG:https?:\/\/[^\]]+\]/gi, '').replace(/\s+/g, ' ').trim().toLowerCase());
+    if (optionCount < (questionType === 'pgk_kategori' ? 2 : 3))
+      add(q, questionIndex, 'warning', 'Jumlah opsi/pernyataan terlalu sedikit untuk tipe soal ini.', 'Lengkapi opsi atau pernyataan dan periksa kembali kuncinya.');
+    if (new Set(optionTexts.filter(Boolean)).size !== optionTexts.filter(Boolean).length)
+      add(q, questionIndex, 'warning', 'Ditemukan opsi atau pernyataan yang sama dalam satu butir.', 'Periksa opsi duplikat; setiap opsi harus memiliki fungsi yang berbeda.');
+
+    if (q.correct_answer === null || q.correct_answer === undefined || (Array.isArray(q.correct_answer) && q.correct_answer.length === 0)) {
+      add(q, questionIndex, 'warning', 'Kunci jawaban belum tersedia.', 'Verifikasi kunci sebelum butir digunakan.');
+    } else if (questionType === 'pg_tunggal') {
+      const idx = Number(q.correct_answer);
+      if (!Number.isInteger(idx) || idx < 0 || idx >= optionCount)
+        add(q, questionIndex, 'warning', 'Indeks kunci pilihan ganda berada di luar daftar opsi.', 'Sesuaikan kunci dengan nomor opsi yang tersedia.');
+    } else if (questionType === 'pgk_mcma') {
+      const indices = Array.isArray(q.correct_answer) ? q.correct_answer.map((v: unknown) => Number(v)) : [];
+      if (!indices.length || indices.some((v: number) => !Number.isInteger(v) || v < 0 || v >= optionCount))
+        add(q, questionIndex, 'warning', 'Kunci PG kompleks tidak sesuai dengan indeks opsi.', 'Periksa kembali seluruh opsi yang menjadi kunci.');
+      else if (new Set(indices).size !== indices.length)
+        add(q, questionIndex, 'warning', 'Kunci PG kompleks memuat indeks jawaban ganda.', 'Hapus indeks yang berulang pada kunci jawaban.');
+    } else if (questionType === 'pgk_kategori') {
+      const answers: unknown[] = Array.isArray(q.correct_answer) ? q.correct_answer : [];
+      if (answers.length !== optionCount || answers.some((v) => typeof v !== 'boolean'))
+        add(q, questionIndex, 'warning', 'Jumlah atau format kunci kategori tidak sesuai dengan opsi.', 'Pastikan setiap pernyataan memiliki tepat satu nilai boolean.');
+    } else {
+      add(q, questionIndex, 'warning', 'Tipe soal tidak dikenali oleh pemeriksa.', 'Gunakan PG Tunggal, PGK MCMA, atau PGK Kategori.');
     }
 
-    const optionCount = Array.isArray(q.options_json) ? q.options_json.length : 0;
-    if (optionCount < 2) {
-      issues.push({ questionId: q.id, questionIndex, severity: 'warning', message: 'Opsi jawaban kurang dari dua.', suggestion: 'Lengkapi opsi dan pastikan kunci jawaban tetap sesuai.' });
-    }
-    if (q.correct_answer === null || q.correct_answer === undefined || (Array.isArray(q.correct_answer) && q.correct_answer.length === 0)) {
-      issues.push({ questionId: q.id, questionIndex, severity: 'warning', message: 'Kunci jawaban belum tersedia.', suggestion: 'Verifikasi kunci sebelum butir digunakan.' });
-    }
-    const questionType = q.question_type || 'pg_tunggal';
-    if (questionType === 'pg_tunggal') {
-      const answerIndex = Number(q.correct_answer);
-      if (!Number.isInteger(answerIndex) || answerIndex < 0 || answerIndex >= optionCount) {
-        issues.push({ questionId: q.id, questionIndex, severity: 'warning', message: 'Indeks kunci pilihan ganda berada di luar daftar opsi.', suggestion: 'Sesuaikan kunci dengan nomor opsi yang tersedia.' });
-      }
-    } else if (questionType === 'pgk_mcma') {
-      const answerIndices = Array.isArray(q.correct_answer) ? q.correct_answer.map((value: unknown) => Number(value)) : [];
-      if (answerIndices.length === 0 || answerIndices.some((value: number) => !Number.isInteger(value) || value < 0 || value >= optionCount)) {
-        issues.push({ questionId: q.id, questionIndex, severity: 'warning', message: 'Kunci PG kompleks tidak sesuai dengan indeks opsi.', suggestion: 'Periksa kembali seluruh opsi yang menjadi kunci.' });
-      }
-    } else if (questionType === 'pgk_kategori') {
-      const categoryAnswers: unknown[] = Array.isArray(q.correct_answer) ? q.correct_answer : [];
-      if (categoryAnswers.length !== optionCount || categoryAnswers.some((value) => typeof value !== 'boolean')) {
-        issues.push({ questionId: q.id, questionIndex, severity: 'warning', message: 'Jumlah atau format kunci kategori tidak sesuai dengan opsi.', suggestion: 'Pastikan setiap pernyataan memiliki satu kunci boolean.' });
-      }
-    }
-    if ((combined.match(/\$/g) || []).length % 2 === 1) {
-      issues.push({ questionId: q.id, questionIndex, severity: 'warning', message: 'Notasi matematika memiliki pembatas $ yang tidak berpasangan.', suggestion: 'Periksa kembali pasangan pembatas notasi matematika.' });
-    }
+    const referencesStimulus = /\b(teks|bacaan|stimulus|gambar|tabel|grafik|ilustrasi)\s+(tersebut|di atas|di bawah|berikut)/i.test(questionText);
+    const hasStimulus = Boolean(stimulusText.trim() || stimulus.url || stimulus.gambar_url || stimulus.image_url ||
+      (Array.isArray(stimulus.rows) && stimulus.rows.length) || (Array.isArray(stimulus.bars) && stimulus.bars.length));
+    if (referencesStimulus && !hasStimulus)
+      add(q, questionIndex, 'warning', 'Pertanyaan merujuk stimulus yang tidak ditemukan pada data butir.', 'Pulihkan bacaan/gambar/tabel/grafik atau revisi rujukan pada pertanyaan.');
 
     const imageSource = stimulus.url || stimulus.gambar_url || stimulus.image_url;
-    if (q.stimulus_type === 'gambar_url' && !imageSource) {
-      issues.push({ questionId: q.id, questionIndex, severity: 'warning', message: 'Tipe stimulus gambar tidak memiliki URL gambar.', suggestion: 'Unggah ulang gambar atau ubah tipe stimulus jika tidak diperlukan.' });
+    if (q.stimulus_type === 'gambar_url' && !imageSource)
+      add(q, questionIndex, 'warning', 'Tipe stimulus gambar tidak memiliki URL gambar.', 'Unggah ulang gambar atau ubah tipe stimulus jika tidak diperlukan.');
+    if (imageSource && !validHttpUrl(imageSource))
+      add(q, questionIndex, 'warning', 'Alamat gambar stimulus tidak valid.', 'Gunakan URL HTTP/HTTPS yang dapat diakses atau unggah ulang gambar.');
+
+    options.forEach((raw, optionIndex) => {
+      const tokens = [...raw.matchAll(/\[IMG:([^\]]+)\]/gi)];
+      tokens.forEach((match) => {
+        if (!validHttpUrl(match[1]))
+          add(q, questionIndex, 'warning', 'URL gambar pada opsi ' + (optionIndex + 1) + ' tidak valid.', 'Perbaiki tautan gambar atau unggah ulang gambar tersebut.');
+      });
+      if (raw.includes('[IMG:') && tokens.length === 0)
+        add(q, questionIndex, 'warning', 'Format gambar pada opsi ' + (optionIndex + 1) + ' rusak.', 'Gunakan format [IMG:https://alamat-gambar] atau hapus token gambar yang tidak lengkap.');
+    });
+
+    if ((combined.match(/\$/g) || []).length % 2 === 1)
+      add(q, questionIndex, 'warning', 'Notasi matematika memiliki pembatas $ yang tidak berpasangan.', 'Periksa pasangan pembatas notasi matematika.');
+    if ((combined.match(/\\\(/g) || []).length !== (combined.match(/\\\)/g) || []).length ||
+        (combined.match(/\\\[/g) || []).length !== (combined.match(/\\\]/g) || []).length)
+      add(q, questionIndex, 'warning', 'Pembatas notasi matematika LaTeX tidak berpasangan.', 'Lengkapi pasangan \\( ... \\) atau \\[ ... \\].');
+
+    const placeholderText = combined.replace(/\[IMG:https?:\/\/[^\]]+\]/gi, '');
+    if (/\b(lorem ipsum|asdf|qwerty|xxx|isi di sini|teks contoh)\b/i.test(placeholderText))
+      add(q, questionIndex, 'warning', 'Terdeteksi teks placeholder pada butir.', 'Ganti teks sementara dengan stimulus, pertanyaan, atau opsi final.');
+    if (!String(q.explanation_text || '').trim())
+      add(q, questionIndex, 'review', 'Pembahasan belum tersedia.', 'Tambahkan alasan kunci benar dan, bila perlu, alasan opsi lain tidak tepat.');
+
+    // Compare complete item data, not a generic stem that may validly recur across different stimuli.
+    const fingerprint = [normalizeText(questionText), normalizeText(stimulusText),
+      normalizeText(JSON.stringify(stimulus.rows || [])), normalizeText(JSON.stringify(stimulus.bars || [])),
+      ...optionTexts, normalizeText(JSON.stringify(q.correct_answer))].join('|');
+    if (fingerprint.replace(/\|/g, '').length > 40) {
+      const previousIndex = exactContent.get(fingerprint);
+      if (previousIndex !== undefined)
+        add(q, questionIndex, 'review', 'Isi butir sama persis dengan soal #' + (previousIndex + 1) + '.', 'Bandingkan stimulus dan kunci; jangan menonaktifkan butir tanpa verifikasi.');
+      else exactContent.set(fingerprint, questionIndex);
     }
   });
   return issues;
