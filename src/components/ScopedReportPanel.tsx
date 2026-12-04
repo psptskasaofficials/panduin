@@ -480,10 +480,10 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {schoolRows.length === 0 ? (
+                {filteredSchoolRows.length === 0 ? (
                   <tr>
                     <td colSpan={role === 'super_admin' ? 6 : 5} className="p-5 text-center text-slate-400">
-                      Belum ada sekolah pada cakupan filter ini.
+                      Tidak ada sekolah yang cocok dengan pencarian atau filter ini.
                     </td>
                   </tr>
                 ) : (
