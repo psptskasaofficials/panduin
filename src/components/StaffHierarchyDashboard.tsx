@@ -268,15 +268,15 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [adminReportTab, setAdminReportTab] = useState<'summary' | 'reports'>('reports');
 
   const fetchAllData = async () => {
-    if (!staff?.id) return;
+    if (!staff?.id || !staffSession?.session_token) return;
     setLoadingList(true);
     try {
       const [hierRes, govRes, annRes, repRes] = await Promise.all([
-        supabase.rpc('staff_get_hierarchy_data', { p_staff_id: staff.id }),
-        supabase.rpc('staff_get_governance_data', { p_staff_id: staff.id }),
+        supabase.rpc('staff_get_hierarchy_data', { p_session_token: staffSession?.session_token }),
+        supabase.rpc('staff_get_governance_data', { p_session_token: staffSession?.session_token }),
         supabase.rpc('public_get_hero_announcements'),
         role === 'super_admin' || role === 'supervisor'
-          ? supabase.rpc('staff_get_supervisor_reports', { p_staff_id: staff.id })
+          ? supabase.rpc('staff_get_supervisor_reports', { p_session_token: staffSession?.session_token })
           : Promise.resolve({ data: null }),
       ]);
 
@@ -339,11 +339,11 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
 
   useEffect(() => {
     fetchAllData();
-  }, [staff?.id, role]);
+  }, [staff?.id, staffSession?.session_token, role]);
 
   // Sinkronisasi berkala pada tab Jadwal & Token agar token di luar jadwal otomatis hilang di layar
   useEffect(() => {
-    if (!staff?.id || activeTab !== 'jadwal_token' || (role !== 'teacher' && role !== 'headmaster')) {
+    if (!staff?.id || !staffSession?.session_token || activeTab !== 'jadwal_token' || (role !== 'teacher' && role !== 'headmaster')) {
       return;
     }
     const timer = window.setInterval(async () => {
@@ -356,7 +356,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       }
     }, 60000);
     return () => window.clearInterval(timer);
-  }, [staff?.id, role, activeTab]);
+  }, [staff?.id, staffSession?.session_token, role, activeTab]);
 
   const handleCopy = (text: string) => {
     navigator.clipboard.writeText(text);
