@@ -63,6 +63,7 @@ interface StoredAuthPayload {
   parentCreds?: { nisn: string; accessCode: string };
   staffSession?: any;
   staffCreds?: { loginId: string; pin: string };
+  staffSessionToken?: string;
 }
 
 function readStoredAuth(): StoredAuthPayload | null {
@@ -291,26 +292,38 @@ export function App() {
             setParentSession(null);
           }
         }, () => undefined);
-    } else if (stored.role === 'staff' && stored.staffCreds?.loginId && stored.staffCreds?.pin) {
-      supabase
-        .rpc('staff_login_with_pin', {
-          p_login_id: stored.staffCreds.loginId,
-          p_pin: stored.staffCreds.pin,
-        })
-        .then(({ data }) => {
+    } else if (stored.role === 'staff' && (stored.staffSessionToken || stored.staffCreds?.loginId)) {
+      const restoreStaffSession = async () => {
+        try {
+          const { data } = stored.staffSessionToken
+            ? await supabase.rpc('staff_validate_monitoring_session', {
+                p_session_token: stored.staffSessionToken,
+              })
+            : await supabase.rpc('staff_login_with_pin', {
+                p_login_id: stored.staffCreds!.loginId,
+                p_pin: stored.staffCreds!.pin,
+              });
+
           if (data?.success) {
-            const refreshed = { staff: data.staff, school: data.school || null };
+            const sessionToken = stored.staffSessionToken || data.session_token;
+            const refreshed = {
+              staff: data.staff,
+              school: data.school || null,
+              sessionToken,
+              sessionExpiresAt: data.session_expires_at || null,
+            };
             setStaffSession(refreshed);
-            writeStoredAuth({
-              role: 'staff',
-              staffSession: refreshed,
-              staffCreds: stored.staffCreds,
-            });
-          } else if (data && data.success === false) {
+            writeStoredAuth({ role: 'staff', staffSession: refreshed, staffSessionToken: sessionToken });
+          } else {
             writeStoredAuth(null);
             setStaffSession(null);
           }
-        }, () => undefined);
+        } catch {
+          writeStoredAuth(null);
+          setStaffSession(null);
+        }
+      };
+      restoreStaffSession();
     }
   }, []);
 
@@ -544,12 +557,14 @@ export function App() {
       const nextStaff = {
         staff: data.staff,
         school: data.school || null,
+        sessionToken: data.session_token,
+        sessionExpiresAt: data.session_expires_at || null,
       };
       setStaffSession(nextStaff);
       writeStoredAuth({
         role: 'staff',
         staffSession: nextStaff,
-        staffCreds: { loginId: cleanLoginId, pin: cleanPin },
+        staffSessionToken: data.session_token,
       });
       setLoginModalOpen(false);
     } catch (err: any) {
