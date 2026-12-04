@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { compressImageFileToDataUrl, estimateDataUrlKb, isValidImageSrc } from '../lib/imageUpload';
-import { evaluateQuestionWithTkaRubric, type TkaRubricEvaluation } from '../lib/tkaRubricCurator';
+import type { TkaRubricEvaluation } from '../lib/tkaRubricCurator';
 import { StudentQuestionPreview } from './StudentQuestionPreview';
 import { MathNotationToolbar } from './MathNotationToolbar';
 import { MathText } from './MathText';
@@ -39,6 +39,8 @@ const ELEMEN_MAP: Record<string, string[]> = {
   Matematika: ['Bilangan', 'Aljabar & Perbandingan', 'Geometri dan Pengukuran', 'Data dan Ketidakpastian'],
   'Bahasa Inggris': ['Reading Comprehension', 'Vocabulary & Grammar', 'Functional & Multimodal Text'],
 };
+
+const CURATOR_SESSION_KEY = 'panduin_curator_session_token';
 
 const LEVEL_CHOICES = [
   { value: 'intervensi', label: 'Intervensi (Prasyarat Dasar)' },
@@ -59,7 +61,11 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
   onBackToMain,
 }) => {
   const [npsnInput, setNpsnInput] = useState(initialNpsn);
+  const [nipInput, setNipInput] = useState('');
   const [authorNameInput, setAuthorNameInput] = useState(initialAuthorName);
+  const [sessionToken, setSessionToken] = useState<string>(() => {
+    try { return sessionStorage.getItem(CURATOR_SESSION_KEY) || ''; } catch { return ''; }
+  });
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
@@ -149,11 +155,12 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
     });
   };
 
-  const loadWorkspace = async (targetNpsn: string) => {
+  const loadWorkspace = async (token: string) => {
+    if (!token) return;
     setWorkspaceLoading(true);
     try {
       const { data, error } = await supabase.rpc('curator_get_workspace', {
-        p_npsn: targetNpsn.trim(),
+        p_session_token: token,
       });
       if (error) throw error;
       if (!data?.success) {
@@ -178,13 +185,18 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
   const handleCuratorNpsnLogin = async (e?: React.FormEvent, overrideNpsn?: string) => {
     if (e) e.preventDefault();
     const target = (overrideNpsn ?? npsnInput).trim();
-    if (!target) return;
+    const nip = nipInput.trim();
+    if (!target || !nip) {
+      setAuthError('NPSN dan NIP Kepala Sekolah wajib diisi.');
+      return;
+    }
 
     setAuthLoading(true);
     setAuthError(null);
     try {
       const { data, error } = await supabase.rpc('curator_login_by_npsn', {
         p_npsn: target,
+        p_password: nip,
         p_author_name: authorNameInput.trim() || 'Pendidik Sekolah',
       });
       if (error) throw error;
@@ -193,23 +205,26 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
           data?.message || 'Akses Di Tolak : Silahkan hubungi Admin untuk membuka akses'
         );
         setSchoolInfo(null);
+      } else if (!data.session_token) {
+        throw new Error('Server tidak mengembalikan token sesi kurator. Silakan coba kembali.');
       } else {
+        setSessionToken(data.session_token);
+        try { sessionStorage.setItem(CURATOR_SESSION_KEY, data.session_token); } catch { /* session remains in memory */ }
         setSchoolInfo(data.school);
-        setAuthorNameInput(data.author_name || authorNameInput);
-        await loadWorkspace(target);
+        await loadWorkspace(data.session_token);
       }
     } catch (err: any) {
-      setAuthError(err.message || 'Gagal memverifikasi akses NPSN.');
+      setAuthError(err.message?.includes('permission denied')
+        ? 'Izin login kurator belum sinkron. Muat ulang halaman setelah pembaruan sistem.'
+        : err.message || 'Gagal memverifikasi NPSN dan NIP.');
     } finally {
       setAuthLoading(false);
     }
   };
 
   useEffect(() => {
-    if (initialNpsn) {
-      handleCuratorNpsnLogin(undefined, initialNpsn);
-    }
-  }, [initialNpsn]);
+    if (sessionToken) loadWorkspace(sessionToken);
+  }, []);
 
   const buildStimPayload = () => {
     if (stimulusType === 'none') return null;
@@ -365,7 +380,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
 
   const handleSubmitDraftWithRubric = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!schoolInfo?.npsn) return;
+    if (!schoolInfo?.npsn || !sessionToken) return;
     setSubmittingDraft(true);
     setFeedback(null);
     try {
@@ -378,62 +393,33 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
           : catCorrect.slice(0, cleanOpts.length);
       const stimPayload = buildStimPayload();
 
-      const rubricEval = evaluateQuestionWithTkaRubric({
-        mapel,
-        jenjang,
-        elemen,
-        targetLevel,
-        questionType,
-        competencyIndicator: competency,
-        stimulusType,
-        stimulusData: stimPayload,
-        questionText,
-        options: cleanOpts,
-        correctAnswer: correctPayload,
-        explanationText,
-      });
-
-      const { data, error } = await supabase.rpc('curator_submit_draft', {
-        p_npsn: schoolInfo.npsn,
-        p_draft_id: editingDraftId,
-        p_author_name: authorNameInput.trim() || 'Pendidik Sekolah',
-        p_author_role: 'teacher',
-        p_mapel: mapel,
-        p_jenjang: jenjang,
-        p_elemen: elemen,
-        p_sub_elemen: competency.slice(0, 120),
-        p_target_level: targetLevel,
-        p_suggested_level: rubricEval.suggestedLevel,
-        p_question_type: questionType,
-        p_competency_indicator: competency,
-        p_stimulus_type: stimulusType,
-        p_stimulus_data: stimPayload,
-        p_question_text: questionText,
-        p_options_json: cleanOpts,
-        p_correct_answer: correctPayload,
-        p_hint_text: hintText,
-        p_explanation_text: explanationText,
-        p_linked_group_id: linkedGroupId,
-        p_linked_order: linkedOrder,
-        p_rubric_scores_json: rubricEval.scoresMap,
-        p_rubric_total_score: rubricEval.totalScore,
-        p_curation_status: rubricEval.status,
-        p_ai_feedback_json: {
-          headline: rubricEval.summaryHeadline,
-          dimensions: rubricEval.dimensions,
-          level_reason: rubricEval.levelReason,
-          suggestions: rubricEval.revisionSuggestions,
+      const { data, error } = await supabase.functions.invoke('panduin-api', {
+        body: {
+          action: 'save',
+          sessionToken,
+          draftId: editingDraftId,
+          authorName: authorNameInput.trim() || 'Pendidik Sekolah',
+          question: {
+            mapel, jenjang, elemen, targetLevel, questionType,
+            competencyIndicator: competency,
+            stimulusType, stimulusData: stimPayload,
+            questionText, options: cleanOpts, correctAnswer: correctPayload,
+            hintText, explanationText, linkedGroupId, linkedOrder,
+          },
         },
       });
-
       if (error) throw error;
       if (!data?.success) {
         setFeedback({ type: 'err', text: data?.message || 'Gagal menyimpan draf kurasi.' });
       } else {
-        setEditingDraftId(data.draft_id || editingDraftId);
+        const rubricEval = data.evaluation as TkaRubricEvaluation;
+        setEditingDraftId(data.saved?.draft_id || editingDraftId);
         setLastEvaluation(rubricEval);
-        setFeedback({ type: rubricEval.isEligibleForBank ? 'ok' : 'err', text: data.message });
-        await loadWorkspace(schoolInfo.npsn);
+        setFeedback({
+          type: rubricEval?.isEligibleForBank ? 'ok' : 'err',
+          text: data.saved?.message || 'Analisis kurasi selesai.',
+        });
+        await loadWorkspace(sessionToken);
       }
     } catch (err: any) {
       setFeedback({ type: 'err', text: err.message || 'Terjadi kesalahan saat analisis kurasi.' });
@@ -450,7 +436,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
     try {
       const clampedCount = Math.max(10, Math.min(30, Number(schedCount) || 15));
       const { data, error } = await supabase.rpc('curator_manage_practice_schedule', {
-        p_npsn: schoolInfo.npsn,
+        p_session_token: sessionToken,
         p_action: 'create',
         p_title: schedTitle,
         p_mapel: schedMapel,
@@ -463,7 +449,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
       });
       if (error) throw error;
       setFeedback({ type: data?.success ? 'ok' : 'err', text: data?.message || 'Status jadwal.' });
-      if (data?.success) await loadWorkspace(schoolInfo.npsn);
+      if (data?.success) await loadWorkspace(sessionToken);
     } catch (err: any) {
       setFeedback({ type: 'err', text: err.message });
     } finally {
@@ -474,14 +460,14 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
   const handleTogglePracticeSchedule = async (sch: any) => {
     if (!schoolInfo?.npsn) return;
     const { data, error } = await supabase.rpc('curator_manage_practice_schedule', {
-      p_npsn: schoolInfo.npsn,
+      p_session_token: sessionToken,
       p_action: 'toggle',
       p_schedule_id: sch.id,
       p_is_active: !sch.is_active,
     });
     if (!error && data?.success) {
       setFeedback({ type: 'ok', text: data.message });
-      loadWorkspace(schoolInfo.npsn);
+      loadWorkspace(sessionToken);
     }
   };
 
@@ -522,9 +508,16 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
             {schoolInfo && (
               <button
                 type="button"
-                onClick={() => {
+                onClick={async () => {
+                  if (sessionToken) await supabase.rpc('curator_logout', { p_session_token: sessionToken });
+                  setSessionToken('');
+                  try { sessionStorage.removeItem(CURATOR_SESSION_KEY); } catch { /* ignore unavailable storage */ }
                   setSchoolInfo(null);
+                  setDrafts([]);
+                  setPracticeSchedules([]);
+                  setPracticeAttempts([]);
                   setLastEvaluation(null);
+                  setNipInput('');
                 }}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-700"
               >
@@ -593,15 +586,16 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 mb-1">
-                  Nama Pendidik / Penyusun Soal
-                </label>
+                <label className="block font-bold text-slate-700 mb-1">NIP Kepala Sekolah *</label>
                 <input
-                  type="text"
-                  value={authorNameInput}
-                  onChange={(e) => setAuthorNameInput(e.target.value)}
-                  placeholder="Contoh: Ibu Rina, S.Pd."
-                  className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-indigo-600"
+                  type="password"
+                  required
+                  inputMode="numeric"
+                  autoComplete="current-password"
+                  value={nipInput}
+                  onChange={(e) => setNipInput(e.target.value)}
+                  placeholder="Masukkan NIP Kepala Sekolah"
+                  className="w-full border border-slate-300 rounded-xl px-4 py-2.5 font-mono text-sm focus:outline-none focus:border-indigo-600"
                 />
               </div>
 
@@ -610,7 +604,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                 disabled={authLoading}
                 className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm transition"
               >
-                {authLoading ? 'Memeriksa Status Aktif NPSN...' : 'Masuk'}
+                {authLoading ? 'Memverifikasi NPSN dan NIP...' : 'Masuk'}
               </button>
             </form>
           </div>
@@ -717,6 +711,17 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                         </button>
                       )}
                     </div>
+                  </div>
+
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Nama Pendidik / Penyusun Soal</label>
+                    <input
+                      type="text"
+                      value={authorNameInput}
+                      onChange={(e) => setAuthorNameInput(e.target.value)}
+                      placeholder="Contoh: Ibu Rina, S.Pd."
+                      className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-indigo-600"
+                    />
                   </div>
 
                   {/* PANEL KAITKAN SOAL */}
@@ -1504,7 +1509,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                       </h4>
                       <button
                         type="button"
-                        onClick={() => loadWorkspace(schoolInfo.npsn)}
+                        onClick={() => loadWorkspace(sessionToken)}
                         className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
                       >
                         <RefreshCw className="w-3.5 h-3.5" />
