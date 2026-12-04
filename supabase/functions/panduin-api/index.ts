@@ -1,0 +1,186 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const dimensions = [
+  ["kesesuaian_kompetensi", "Kesesuaian Kompetensi & Elemen"],
+  ["kualitas_stimulus", "Kualitas Stimulus & Konteks"],
+  ["konstruksi_opsi_kunci", "Konstruksi Soal, Opsi & Kunci"],
+  ["kedalaman_penalaran", "Kedalaman Penalaran & Level"],
+  ["kebersihan_bahasa", "Kebersihan Bahasa & Pembahasan"],
+];
+const response = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
+  status, headers: { ...cors, "Content-Type": "application/json" },
+});
+const str = (v: unknown, max: number) => typeof v === "string" ? v.trim().slice(0, max) : "";
+
+function geminiKeys(): string[] {
+  const raw = Deno.env.get("GEMINI_API_KEYS") || "";
+  if (!raw.trim()) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) return parsed.filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim());
+  } catch { /* delimited key list */ }
+  return raw.split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean);
+}
+
+async function generate(prompt: string, keys: string[]) {
+  let last = "Layanan Gemini tidak tersedia.";
+  for (const key of keys) {
+    try {
+      const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(key), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          generationConfig: { temperature: 0.2, responseMimeType: "application/json" },
+        }),
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) { last = "Gemini menolak permintaan (HTTP " + res.status + ")."; continue; }
+      const output = payload?.candidates?.[0]?.content?.parts?.map((p: any) => p.text || "").join("") || "";
+      if (!output) { last = "Gemini tidak menghasilkan jawaban."; continue; }
+      return JSON.parse(output.replace(/^\`\`\`json\s*/i, "").replace(/\s*\`\`\`$/, ""));
+    } catch (e) {
+      last = e instanceof Error ? e.message : "Gagal menghubungi Gemini.";
+    }
+  }
+  throw new Error(last);
+}
+
+function questionInput(raw: any, jenjang: string) {
+  const types = ["pg_tunggal", "pgk_mcma", "pgk_kategori"];
+  const stimulusTypes = ["none", "text", "table", "chart", "gambar_url"];
+  const q = {
+    mapel: str(raw?.mapel, 80),
+    jenjang: jenjang || "SD",
+    elemen: str(raw?.elemen, 120),
+    targetLevel: str(raw?.targetLevel, 40) || "level_0",
+    questionType: types.includes(raw?.questionType) ? raw.questionType : "pg_tunggal",
+    competencyIndicator: str(raw?.competencyIndicator, 500),
+    stimulusType: stimulusTypes.includes(raw?.stimulusType) ? raw.stimulusType : "none",
+    stimulusData: raw?.stimulusData && typeof raw.stimulusData === "object" ? raw.stimulusData : null,
+    questionText: str(raw?.questionText, 4000),
+    options: Array.isArray(raw?.options) ? raw.options.slice(0, 5).map((x: unknown) => str(x, 700)).filter(Boolean) : [],
+    correctAnswer: raw?.correctAnswer ?? 0,
+    hintText: str(raw?.hintText, 500),
+    explanationText: str(raw?.explanationText, 1500),
+    linkedGroupId: typeof raw?.linkedGroupId === "string" ? raw.linkedGroupId : null,
+    linkedOrder: Number.isInteger(raw?.linkedOrder) ? Math.max(1, Math.min(100, raw.linkedOrder)) : 1,
+  };
+  if (!q.mapel || !q.questionText || q.options.length < 2) throw new Error("Mata uji, pertanyaan, dan minimal dua opsi wajib diisi.");
+  if (JSON.stringify(q.stimulusData || {}).length > 100000) throw new Error("Data stimulus terlalu besar.");
+  return q;
+}
+
+function evaluatePrompt(q: any) {
+  return "Anda asesor ahli penyusunan butir TKA Indonesia. Nilai lima dimensi, skor integer 1-4 secara konservatif. " +
+    "Nilai kesesuaian kompetensi, stimulus, konstruksi opsi/kunci, penalaran, bahasa/pembahasan. " +
+    "Keluarkan JSON saja dengan bentuk {\"dimensions\":[{\"key\":\"kesesuaian_kompetensi\",\"score\":1,\"feedback\":\"...\"}," +
+    "{\"key\":\"kualitas_stimulus\",\"score\":1,\"feedback\":\"...\"}," +
+    "{\"key\":\"konstruksi_opsi_kunci\",\"score\":1,\"feedback\":\"...\"}," +
+    "{\"key\":\"kedalaman_penalaran\",\"score\":1,\"feedback\":\"...\"}," +
+    "{\"key\":\"kebersihan_bahasa\",\"score\":1,\"feedback\":\"...\"}]," +
+    "\"suggestedLevel\":\"intervensi|level_0|level_1_2|cakap|mahir\",\"levelReason\":\"...\"," +
+    "\"revisionSuggestions\":[\"...\"],\"summaryHeadline\":\"...\"}. " +
+    "Jangan kirim total atau status; server menghitungnya. Semua feedback Bahasa Indonesia. Data soal: " + JSON.stringify(q);
+}
+
+function draftPrompt(ctx: any) {
+  return "Susun satu butir soal TKA bermutu, kontekstual, tidak ambigu, dengan opsi homogen, kunci benar, dan pembahasan verifikatif. " +
+    "Ikuti jenjang, mapel, elemen, target level, dan questionType. Keluarkan JSON saja: " +
+    "{\"competencyIndicator\":\"...\",\"stimulusType\":\"text|table|chart|gambar_url|none\"," +
+    "\"stimulusData\":{\"title\":\"...\",\"body\":\"...\"},\"questionText\":\"...\"," +
+    "\"options\":[\"A...\",\"B...\",\"C...\",\"D...\"],\"correctAnswer\":0," +
+    "\"hintText\":\"...\",\"explanationText\":\"...\"}. " +
+    "correctAnswer berupa indeks 0-based untuk pg_tunggal, array indeks untuk pgk_mcma, array boolean untuk pgk_kategori. Konteks: " + JSON.stringify(ctx);
+}
+
+function normalizeEvaluation(raw: any) {
+  const input = Array.isArray(raw?.dimensions) ? raw.dimensions : [];
+  if (input.length !== 5) throw new Error("Gemini tidak mengembalikan lima dimensi rubrik.");
+  const dims = dimensions.map(([key, label]) => {
+    const item = input.find((x: any) => x?.key === key);
+    const score = Number(item?.score);
+    if (!Number.isInteger(score) || score < 1 || score > 4) throw new Error("Skor rubrik AI tidak valid; draf tidak disimpan.");
+    return { key, label, score, feedback: str(item?.feedback, 1200) };
+  });
+  const totalScore = dims.reduce((sum, d) => sum + d.score, 0);
+  const minScore = Math.min(...dims.map((d) => d.score));
+  const status = totalScore >= 16 && minScore >= 3 ? "LAYAK" : totalScore <= 10 || minScore <= 1 ? "TIDAK LAYAK" : "PERLU REVISI";
+  const scoresMap: Record<string, number> = {};
+  for (const d of dims) scoresMap[d.key] = d.score;
+  const levels = ["intervensi", "level_0", "level_1_2", "cakap", "mahir"];
+  return {
+    dimensions: dims, scoresMap, totalScore, status, isEligibleForBank: status === "LAYAK",
+    suggestedLevel: levels.includes(raw?.suggestedLevel) ? raw.suggestedLevel : "level_0",
+    levelReason: str(raw?.levelReason, 1000),
+    revisionSuggestions: Array.isArray(raw?.revisionSuggestions) ? raw.revisionSuggestions.slice(0, 8).map((x: unknown) => str(x, 500)).filter(Boolean) : [],
+    summaryHeadline: str(raw?.summaryHeadline, 300) || "Skor Kurasi " + totalScore + "/20 • " + status,
+  };
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return response({ success: false, message: "Method tidak didukung." }, 405);
+  try {
+    const body = await req.json();
+    const action = body?.action;
+    const token = str(body?.sessionToken, 256);
+    if (!token) return response({ success: false, message: "Sesi kurator wajib ada." }, 401);
+    const url = Deno.env.get("SUPABASE_URL");
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!url || !serviceKey) return response({ success: false, message: "Konfigurasi backend belum lengkap." }, 500);
+    const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: workspace, error: authError } = await admin.rpc("curator_get_workspace", { p_session_token: token });
+    if (authError || !workspace?.success || !workspace?.school?.npsn) return response({ success: false, message: "Sesi kurator tidak valid atau akses sekolah dinonaktifkan." }, 401);
+    const school = workspace.school;
+    const keys = geminiKeys();
+    if (!keys.length) return response({ success: false, message: "Kunci Gemini belum dikonfigurasi." }, 503);
+
+    if (action === "draft") {
+      const q = body?.question || {};
+      const generated = await generate(draftPrompt({
+        mapel: str(q.mapel, 80), jenjang: school.jenjang || "SD", elemen: str(q.elemen, 120),
+        targetLevel: str(q.targetLevel, 40), questionType: str(q.questionType, 40),
+        competencyHint: str(q.competencyIndicator, 500),
+      }), keys);
+      if (!generated?.questionText || !Array.isArray(generated?.options) || generated.options.length < 2) return response({ success: false, message: "Format draf AI tidak lengkap." }, 502);
+      return response({ success: true, draft: generated });
+    }
+
+    if (action !== "evaluate" && action !== "save") return response({ success: false, message: "Aksi tidak dikenal." }, 400);
+    const q = questionInput(body?.question, school.jenjang || "SD");
+    const evaluation = normalizeEvaluation(await generate(evaluatePrompt(q), keys));
+    if (action === "evaluate") return response({ success: true, evaluation });
+
+    const { data: saved, error: saveError } = await admin.rpc("curator_submit_draft", {
+      p_npsn: school.npsn,
+      p_draft_id: typeof body?.draftId === "string" ? body.draftId : null,
+      p_author_name: str(body?.authorName, 120) || "Pendidik Sekolah",
+      p_author_role: "teacher",
+      p_mapel: q.mapel, p_jenjang: school.jenjang || "SD", p_elemen: q.elemen,
+      p_sub_elemen: q.competencyIndicator.slice(0, 120), p_target_level: q.targetLevel,
+      p_suggested_level: evaluation.suggestedLevel, p_question_type: q.questionType,
+      p_competency_indicator: q.competencyIndicator, p_stimulus_type: q.stimulusType,
+      p_stimulus_data: q.stimulusData, p_question_text: q.questionText,
+      p_options_json: q.options, p_correct_answer: q.correctAnswer, p_hint_text: q.hintText,
+      p_explanation_text: q.explanationText, p_linked_group_id: q.linkedGroupId,
+      p_linked_order: q.linkedOrder, p_rubric_scores_json: evaluation.scoresMap,
+      p_rubric_total_score: evaluation.totalScore, p_curation_status: evaluation.status,
+      p_ai_feedback_json: {
+        headline: evaluation.summaryHeadline, dimensions: evaluation.dimensions,
+        level_reason: evaluation.levelReason, suggestions: evaluation.revisionSuggestions,
+      },
+    });
+    if (saveError || !saved?.success) return response({ success: false, message: saved?.message || "Gagal menyimpan draf kurasi." }, 400);
+    return response({ success: true, evaluation, saved });
+  } catch (e) {
+    const message = e instanceof Error ? e.message : "Terjadi kesalahan layanan.";
+    return response({ success: false, message: message.slice(0, 500) }, 400);
+  }
+});
