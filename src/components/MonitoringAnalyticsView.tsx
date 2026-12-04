@@ -201,7 +201,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
   const filteredStudents = students.filter((st) => {
     const stJenjang =
       st.jenjang || schools.find((sc) => sc.id === st.school_id)?.jenjang || 'SD';
-    if (selectedActiveScheduleId !== 'ALL' && selectedActiveSchedule && st.school_id !== selectedActiveSchedule.school_id) return false;
+    if (selectedActiveScheduleId !== 'ALL' && selectedActiveSchedule?.school_id && st.school_id !== selectedActiveSchedule.school_id) return false;
     if (selectedJenjang !== 'ALL' && stJenjang !== selectedJenjang) {
       return false;
     }
