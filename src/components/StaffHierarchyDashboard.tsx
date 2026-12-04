@@ -389,7 +389,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       setSupNip('');
       setSupNama('');
       setSupJabatan('Pengawas Sekolah');
-      setSupPin('123456');
+      setSupPin(generateLoginPin());
     }
     setModalType('supervisor');
   };
@@ -645,7 +645,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       setKecamatan('Pacitan');
       setNamaKs('');
       setNipKs('');
-      setPinKs('123456');
+      setPinKs(generateLoginPin());
     }
     setModalType('school');
   };
@@ -721,7 +721,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       setNuptk('');
       setNamaGuru('');
       setKelasBinaan('');
-      setPinGuru('123456');
+      setPinGuru(generateLoginPin());
     }
     setModalType('teacher');
   };
