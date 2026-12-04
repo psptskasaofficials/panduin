@@ -115,6 +115,88 @@ export interface AnalystGeneratedDraft {
   analystNote: string;
 }
 
+export interface QuestionAuditIssue {
+  questionId?: string;
+  questionIndex: number;
+  severity: 'warning' | 'review';
+  message: string;
+  suggestion?: string;
+}
+
+function inferMathElement(question: any): string | null {
+  const stimulus = question.stimulus_content || question.stimulus_data || question.stimulus_payload || {};
+  const content = [
+    question.question_text,
+    question.pertanyaan,
+    stimulus.title,
+    stimulus.body,
+    stimulus.text,
+    ...(Array.isArray(question.options_json) ? question.options_json : []),
+  ].filter(Boolean).join(' ').toLowerCase();
+
+  if (/diagram|grafik|piktogram|tabel frekuensi|rata-rata|rata rata|median|modus|frekuensi|hasil panen|jumlah siswa|data tanaman/.test(content)) {
+    return 'Data dan Ketidakpastian';
+  }
+  if (/trapesium|layang-layang|sudut|kubus|balok|jaring-jaring|jaring jaring|keliling|luas|volume|pukul|jam|menit|detik|liter|jerigen|berat|massa|panjang|kecepatan|skala peta|meter|\\bcm\\b|\\bkm\\b/.test(content)) {
+    return 'Geometri dan Pengukuran';
+  }
+  if (/rasio|perbandingan/.test(content)) return 'Aljabar & Perbandingan';
+  if (/pecahan|persen|persentase|desimal|operasi hitung|hasil dari|perkalian|pembagian|penjumlahan|pengurangan|bilangan/.test(content)) {
+    return 'Bilangan';
+  }
+  return null;
+}
+
+/** Non-destructive quality checks for source labels, metadata mapping, answers, math and image payloads. */
+export function auditQuestionBank(questions: any[]): QuestionAuditIssue[] {
+  const issues: QuestionAuditIssue[] = [];
+  questions.forEach((q, questionIndex) => {
+    const indicator = String(q.competency_indicator || '');
+    const questionText = String(q.question_text || q.pertanyaan || '');
+    const stimulus = q.stimulus_content || q.stimulus_data || q.stimulus_payload || {};
+    const combined = [questionText, stimulus.body, stimulus.text, ...(Array.isArray(q.options_json) ? q.options_json : [])]
+      .filter(Boolean).join(' ');
+
+    if (/defantri|model\\s+[a-z0-9]+\\s+no\\.?\\s*\\d+/i.test(indicator)) {
+      issues.push({ questionId: q.id, questionIndex, severity: 'warning', message: 'Indikator masih memuat nama sumber atau nomor paket.', suggestion: 'Ganti dengan kompetensi yang benar-benar diukur oleh butir.' });
+    }
+
+    if (q.mapel === 'Matematika') {
+      const inferred = inferMathElement(q);
+      if (inferred && q.elemen !== inferred) {
+        issues.push({ questionId: q.id, questionIndex, severity: 'review', message: `Elemen saat ini “${q.elemen || 'belum diisi'}” tidak selaras dengan topik butir.`, suggestion: `Tinjau pemetaan ke “${inferred}”.` });
+      }
+    }
+
+    if (String(q.sub_elemen || '').toLowerCase().includes('defantri sd') && q.jenjang !== 'SD') {
+      issues.push({ questionId: q.id, questionIndex, severity: 'review', message: 'Butir dari paket SD tersimpan pada jenjang berbeda.', suggestion: 'Periksa kembali kesesuaian jenjang; sumber paket ini ditujukan untuk SD.' });
+    }
+
+    const level = normalizeLevelCode(q.level_code);
+    if (!COGNITIVE_LEVELS.some((item) => item.key === level)) {
+      issues.push({ questionId: q.id, questionIndex, severity: 'warning', message: 'Kode level kognitif tidak dikenali.', suggestion: 'Gunakan salah satu level standar: Intervensi, Level 0, Level 1–2, Cakap, atau Mahir.' });
+    }
+
+    const optionCount = Array.isArray(q.options_json) ? q.options_json.length : 0;
+    if (optionCount < 2) {
+      issues.push({ questionId: q.id, questionIndex, severity: 'warning', message: 'Opsi jawaban kurang dari dua.', suggestion: 'Lengkapi opsi dan pastikan kunci jawaban tetap sesuai.' });
+    }
+    if (q.correct_answer === null || q.correct_answer === undefined || (Array.isArray(q.correct_answer) && q.correct_answer.length === 0)) {
+      issues.push({ questionId: q.id, questionIndex, severity: 'warning', message: 'Kunci jawaban belum tersedia.', suggestion: 'Verifikasi kunci sebelum butir digunakan.' });
+    }
+    if ((combined.match(/\\$/g) || []).length % 2 === 1) {
+      issues.push({ questionId: q.id, questionIndex, severity: 'warning', message: 'Notasi matematika memiliki pembatas $ yang tidak berpasangan.', suggestion: 'Periksa kembali pasangan pembatas notasi matematika.' });
+    }
+
+    const hasImageMarker = /\\[IMG:https?:\\/\\//i.test(combined);
+    const imageSource = stimulus.url || stimulus.gambar_url || stimulus.image_url;
+    if ((q.stimulus_type === 'gambar_url' || hasImageMarker) && !imageSource && !hasImageMarker) {
+      issues.push({ questionId: q.id, questionIndex, severity: 'warning', message: 'Tipe stimulus gambar tidak memiliki URL gambar.', suggestion: 'Unggah ulang gambar atau ubah tipe stimulus jika tidak diperlukan.' });
+    }
+  });
+  return issues;
+}
+
 const TARGET_PER_LEVEL = 6;
 
 const EXPECTED_ELEMENTS: Record<StandardMapel, string[]> = {
