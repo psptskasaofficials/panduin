@@ -28,6 +28,7 @@ import {
 import { MathText } from './MathText';
 import { StudentRankBadge } from './StudentRankBadge';
 import { maskLevelTermsForStudent } from '../lib/studentRank';
+import { loadExamSession, removeExamSession, saveExamSession } from '../lib/exam-storage';
 
 interface StudentExamPortalProps {
   student: any;
@@ -210,6 +211,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
 
   const [answersMap, setAnswersMap] = useState<Record<string, any>>({});
   const [raguMap, setRaguMap] = useState<Record<string, boolean>>({});
+  const [sessionRestored, setSessionRestored] = useState(false);
 
   const [fontScale, setFontScale] = useState<FontScale>('md');
   const [showNavDrawer, setShowNavDrawer] = useState(false);
@@ -245,7 +247,21 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
           jenjang: schoolJenjang || student?.jenjang,
         });
         setQuestions(packaged);
-        setCurrentIndex(0);
+        const questionIds = packaged.map((question) => question.id);
+        const savedSession = loadExamSession({
+          nisn: student.nisn,
+          tokenCode,
+          mapel,
+          questionIds,
+        });
+        if (savedSession) {
+          setAnswersMap(savedSession.answers);
+          setRaguMap(savedSession.raguMap);
+          setCurrentIndex(savedSession.currentIndex);
+        } else {
+          setCurrentIndex(0);
+        }
+        setSessionRestored(true);
       } catch (err: any) {
         setErrorMsg(err.message || 'Terjadi kesalahan saat mengambil soal.');
       } finally {
@@ -255,6 +271,41 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
 
     loadExamQuestions();
   }, [student?.nisn, mapel, tokenCode, schoolJenjang, student?.jenjang]);
+
+  useEffect(() => {
+    if (loading || !sessionRestored || questions.length === 0 || resultSummary) return;
+
+    const session = {
+      nisn: student.nisn,
+      tokenCode,
+      mapel,
+      questionIds: questions.map((question) => question.id),
+      answers: answersMap,
+      raguMap,
+      currentIndex,
+      updatedAt: new Date().toISOString(),
+    };
+
+    const timeoutId = window.setTimeout(() => saveExamSession(session), 400);
+    const saveOnPageHide = () => saveExamSession(session);
+    window.addEventListener('pagehide', saveOnPageHide);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+      window.removeEventListener('pagehide', saveOnPageHide);
+    };
+  }, [
+    loading,
+    sessionRestored,
+    questions,
+    answersMap,
+    raguMap,
+    currentIndex,
+    student.nisn,
+    tokenCode,
+    mapel,
+    resultSummary,
+  ]);
 
   useEffect(() => {
     if (loading || resultSummary || questions.length === 0) return;
@@ -337,6 +388,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
         serverAnalysis: data?.cognitive_analysis,
       });
 
+      removeExamSession({ nisn: student.nisn, tokenCode, mapel });
       setResultSummary({ analysis });
     } catch (err: any) {
       setErrorMsg(err.message || 'Gagal menyelesaikan ujian resmi.');
