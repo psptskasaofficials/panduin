@@ -638,7 +638,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       setKecamatan(sc.kecamatan || 'Pacitan');
       setNamaKs(sc.nama_kepsek || '');
       setNipKs(sc.nip_kepsek || '');
-      setPinKs(sc.pin_kepsek || '123456');
+      setPinKs('');
     } else {
       setEditingSchoolId(null);
       setNpsn('');
