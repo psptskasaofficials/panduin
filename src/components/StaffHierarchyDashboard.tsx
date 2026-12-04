@@ -33,6 +33,7 @@ import { compressImageFileToDataUrl, isValidImageSrc } from '../lib/imageUpload'
 import { isEnglishHiddenForJenjang, isEnglishMapel } from '../lib/studentRank';
 import { QuestionBankManager } from './QuestionBankManager';
 import { MonitoringAnalyticsView } from './MonitoringAnalyticsView';
+import { LiveExamMonitoringView } from './LiveExamMonitoringView';
 import { ScopedReportPanel } from './ScopedReportPanel';
 
 interface StaffHierarchyDashboardProps {
@@ -2433,7 +2434,10 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
 
       {/* TAB 2: MONITORING CHART & LAPORAN DIAGNOSTIK PER MURID */}
       {activeTab === 'monitoring' && (
-        <MonitoringAnalyticsView staffSession={staffSession} />
+        <div className="space-y-5">
+          <LiveExamMonitoringView staffSession={staffSession} />
+          <MonitoringAnalyticsView staffSession={staffSession} />
+        </div>
       )}
 
       {/* TAB ADMIN: DATA SEKOLAH (NPSN) & CHECKBOX AKSES KURATOR + JADWAL MANDIRI */}
