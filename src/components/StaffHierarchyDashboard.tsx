@@ -3394,15 +3394,17 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
           )}
 
           {role === 'super_admin' && (
-            <div className="space-y-4">
+            <div className="flex flex-wrap gap-2 rounded-xl bg-slate-100 p-1 text-xs font-bold">
+              <button type="button" onClick={() => setAdminReportView('summary')} className={`rounded-lg px-3 py-2 ${adminReportView === 'summary' ? 'bg-white text-[#1868DB] shadow-2xs' : 'text-slate-600'}`}>Rekap Capaian</button>
+              <button type="button" onClick={() => setAdminReportView('incoming')} className={`rounded-lg px-3 py-2 ${adminReportView === 'incoming' ? 'bg-white text-[#1868DB] shadow-2xs' : 'text-slate-600'}`}>Laporan Pengawas ({filteredReports.length})</button>
+            </div>
+          )}
+          {role === 'super_admin' && (
+            <div className={`space-y-4 ${adminReportView === 'summary' ? '' : 'hidden'}`}>
               <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
                 <div>
-                  <h3 className="font-bold text-sm text-slate-900">
-                    Menu Report Berjenjang &amp; Laporan dari Pengawas ({filteredReports.length})
-                  </h3>
-                  <p className="text-xs text-slate-500">
-                    Filter laporan berdasarkan siklus, pengawas sekolah, atau sekolah binaan serta berikan arahan resmi Dinas Pendidikan.
-                  </p>
+                  <h3 className="font-bold text-sm text-slate-900">Ringkasan Data Laporan</h3>
+                  <p className="text-xs text-slate-500">Pilih cakupan data yang ingin ditinjau.</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   <select
@@ -3473,7 +3475,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
           )}
 
           {role !== 'headmaster' && (
-          <div className="space-y-3">
+          <div className={`space-y-3 ${role === 'super_admin' && adminReportView !== 'incoming' ? 'hidden' : ''}`}>
             {filteredReports.length === 0 ? (
               <p className="text-xs text-slate-400 py-8 text-center">
                 {role === 'supervisor'
