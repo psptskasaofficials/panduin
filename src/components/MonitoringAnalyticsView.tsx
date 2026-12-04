@@ -48,6 +48,9 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
   const [selectedJenjang, setSelectedJenjang] = useState<string>('ALL');
   const [selectedKelas, setSelectedKelas] = useState<string>('ALL');
   const [chartMapel, setChartMapel] = useState<'bindo' | 'mtk' | 'bing'>('bindo');
+  const [monitoringSearch, setMonitoringSearch] = useState('');
+  const [activeTestFilter, setActiveTestFilter] = useState<'ALL' | 'bindo' | 'mtk' | 'bing'>('ALL');
+  const [studentPage, setStudentPage] = useState(1);
 
   // State Modal Laporan Diagnostik Mendetail per Murid
   const [reportModalOpen, setReportModalOpen] = useState(false);
@@ -205,6 +208,15 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
     return true;
   });
 
+  const searchedStudents = filteredStudents.filter((st) => {
+    const q = monitoringSearch.trim().toLowerCase();
+    const matchesSearch = !q || [st.nama_siswa, st.nisn, st.nama_sekolah, st.kelas].some((v) => String(v || '').toLowerCase().includes(q));
+    const testField = activeTestFilter === 'bindo' ? 'active_level_bindo' : activeTestFilter === 'mtk' ? 'active_level_mtk' : activeTestFilter === 'bing' ? 'active_level_bing' : null;
+    return matchesSearch && (!testField || Boolean(st[testField]));
+  });
+  const studentPageSize = 20;
+  const studentPageCount = Math.max(1, Math.ceil(searchedStudents.length / studentPageSize));
+  const pagedStudents = searchedStudents.slice((studentPage - 1) * studentPageSize, studentPage * studentPageSize);
   const availableClasses = Array.from(new Set(filteredStudents.map((s) => s.kelas).filter(Boolean))).sort();
   const activeSchoolObj =
     schools.find((sc) => sc.id === selectedSchoolId) || schools[0] || school || null;
@@ -503,9 +515,15 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
       {/* TABEL DETAIL CAPAIAN PER MURID + TOMBOL LAPORAN DIAGNOSTIK */}
       <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
+          <div className="flex flex-wrap items-center gap-2">
+            <input type="search" value={monitoringSearch} onChange={(e) => { setMonitoringSearch(e.target.value); setStudentPage(1); }} placeholder="Cari nama murid / NISN / sekolah..." className="w-full sm:w-64 border border-slate-300 rounded-xl px-3 py-2 text-xs" />
+            <select value={activeTestFilter} onChange={(e) => { setActiveTestFilter(e.target.value as any); setStudentPage(1); }} className="border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold bg-white">
+              <option value="ALL">Semua Tes Aktif</option><option value="bindo">Bahasa Indonesia</option><option value="mtk">Matematika</option>{!hideEnglishInMonitoring && <option value="bing">Bahasa Inggris</option>}
+            </select>
+          </div>
           <div>
             <h3 className="font-extrabold text-sm text-slate-900">
-              Rincian Capaian &amp; Laporan Diagnostik Individu Murid ({filteredStudents.length})
+              Rincian Capaian &amp; Laporan Diagnostik Individu Murid ({searchedStudents.length})
             </h3>
             <p className="text-xs text-slate-500">
               Klik "Laporan Detail" untuk melihat audit jawaban per butir, bukti mastery gate, dan rekomendasi
@@ -515,7 +533,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
 
         {loading ? (
           <p className="text-xs text-slate-400 py-8 text-center">Memuat data pemantauan murid...</p>
-        ) : filteredStudents.length === 0 ? (
+        ) : searchedStudents.length === 0 ? (
           <p className="text-xs text-slate-400 py-8 text-center">
             Belum ada data murid pada filter sekolah/kelas ini.
           </p>
@@ -534,7 +552,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filteredStudents.map((st) => {
+                {pagedStudents.map((st) => {
                   const bInfo = LEVELS_META.find((l) => l.key === st.active_level_bindo) || LEVELS_META[1];
                   const mInfo = LEVELS_META.find((l) => l.key === st.active_level_mtk) || LEVELS_META[1];
                   const eInfo = LEVELS_META.find((l) => l.key === st.active_level_bing) || LEVELS_META[1];
