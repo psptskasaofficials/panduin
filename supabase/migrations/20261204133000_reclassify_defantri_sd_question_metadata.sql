@@ -30,7 +30,7 @@ mapped AS (
     question_text,
     pertanyaan,
     CASE
-      WHEN mapel = 'Matematika' AND search_text ~ '(diagram|grafik|piktogram|tabel frekuensi|frekuensi|rata.?rata|median|modus|hasil panen|jumlah siswa|data tanaman|pemungutan suara|hasil penghitungan suara|nilai ulangan|jumlah pembeli)' THEN 'Data dan Ketidakpastian'
+      WHEN mapel = 'Matematika' AND search_text ~ '(diagram|grafik|piktogram|tabel frekuensi|frekuensi|rata.?rata|median|modus|hasil panen|jumlah siswa|data tanaman|pemungutan suara|hasil penghitungan suara|nilai ulangan|nilai.*siswa|sumatif|jumlah pembeli|jadwal|tanggal|kursus)' THEN 'Data dan Ketidakpastian'
       WHEN mapel = 'Matematika' AND search_text ~ '(trapesium|layang|sudut|kubus|balok|jaring.?jaring|keliling|luas|volume|pukul|jam|menit|detik|liter|jerigen|berat|massa|panjang|kecepatan|skala peta|meter|cm|km|akuarium|tiang lampu|peta)' THEN 'Geometri dan Pengukuran'
       WHEN mapel = 'Matematika' AND search_text ~ '(rasio|perbandingan)' THEN 'Aljabar & Perbandingan'
       WHEN mapel = 'Matematika' THEN 'Bilangan'
