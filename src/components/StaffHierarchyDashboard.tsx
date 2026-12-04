@@ -1947,7 +1947,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                   compact
                 />
               </div>
-              )}
             </div>
           )}
 
