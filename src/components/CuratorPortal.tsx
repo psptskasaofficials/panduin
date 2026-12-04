@@ -60,6 +60,12 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
 }) => {
   const [npsnInput, setNpsnInput] = useState(initialNpsn);
   const [authorNameInput, setAuthorNameInput] = useState(initialAuthorName);
+  const [loginPassword, setLoginPassword] = useState('');
+  const [curatorSessionToken, setCuratorSessionToken] = useState<string | null>(null);
+  const [mustChangePassword, setMustChangePassword] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
@@ -149,11 +155,11 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
     });
   };
 
-  const loadWorkspace = async (targetNpsn: string) => {
+  const loadWorkspace = async (sessionToken: string) => {
     setWorkspaceLoading(true);
     try {
       const { data, error } = await supabase.rpc('curator_get_workspace', {
-        p_npsn: targetNpsn.trim(),
+        p_session_token: sessionToken,
       });
       if (error) throw error;
       if (!data?.success) {
@@ -175,40 +181,77 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
     }
   };
 
-  const handleCuratorNpsnLogin = async (e?: React.FormEvent, overrideNpsn?: string) => {
+  const handleCuratorNpsnLogin = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    const target = (overrideNpsn ?? npsnInput).trim();
-    if (!target) return;
+    const target = npsnInput.trim();
+    if (!target || !loginPassword) return;
 
     setAuthLoading(true);
     setAuthError(null);
     try {
       const { data, error } = await supabase.rpc('curator_login_by_npsn', {
         p_npsn: target,
+        p_password: loginPassword,
         p_author_name: authorNameInput.trim() || 'Pendidik Sekolah',
       });
       if (error) throw error;
       if (!data?.success) {
-        setAuthError(
-          data?.message || 'Akses Di Tolak : Silahkan hubungi Admin untuk membuka akses'
-        );
+        setAuthError(data?.message || 'NPSN atau password tidak sesuai.');
         setSchoolInfo(null);
       } else {
-        setSchoolInfo(data.school);
+        setCuratorSessionToken(data.session_token);
         setAuthorNameInput(data.author_name || authorNameInput);
-        await loadWorkspace(target);
+        setCurrentPassword(loginPassword);
+        setLoginPassword('');
+        if (data.must_change_password) {
+          setMustChangePassword(true);
+          setAuthError(null);
+        } else {
+          await loadWorkspace(data.session_token);
+        }
       }
     } catch (err: any) {
-      setAuthError(err.message || 'Gagal memverifikasi akses NPSN.');
+      setAuthError(err.message || 'Gagal memverifikasi login kurator.');
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleCuratorPasswordChange = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!curatorSessionToken) return;
+    if (newPassword.length < 10) {
+      setAuthError('Password baru minimal 10 karakter.');
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      setAuthError('Konfirmasi password baru tidak sama.');
+      return;
+    }
+    setAuthLoading(true);
+    setAuthError(null);
+    try {
+      const { data, error } = await supabase.rpc('curator_change_password', {
+        p_session_token: curatorSessionToken,
+        p_current_password: currentPassword,
+        p_new_password: newPassword,
+      });
+      if (error) throw error;
+      if (!data?.success) throw new Error(data?.message || 'Gagal memperbarui password.');
+      setMustChangePassword(false);
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmNewPassword('');
+      await loadWorkspace(curatorSessionToken);
+    } catch (err: any) {
+      setAuthError(err.message || 'Gagal memperbarui password.');
     } finally {
       setAuthLoading(false);
     }
   };
 
   useEffect(() => {
-    if (initialNpsn) {
-      handleCuratorNpsnLogin(undefined, initialNpsn);
-    }
+    if (initialNpsn) setNpsnInput(initialNpsn);
   }, [initialNpsn]);
 
   const buildStimPayload = () => {
@@ -394,7 +437,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
       });
 
       const { data, error } = await supabase.rpc('curator_submit_draft', {
-        p_npsn: schoolInfo.npsn,
+        p_session_token: curatorSessionToken,
         p_draft_id: editingDraftId,
         p_author_name: authorNameInput.trim() || 'Pendidik Sekolah',
         p_author_role: 'teacher',
@@ -433,7 +476,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
         setEditingDraftId(data.draft_id || editingDraftId);
         setLastEvaluation(rubricEval);
         setFeedback({ type: rubricEval.isEligibleForBank ? 'ok' : 'err', text: data.message });
-        await loadWorkspace(schoolInfo.npsn);
+        if (curatorSessionToken) await loadWorkspace(curatorSessionToken);
       }
     } catch (err: any) {
       setFeedback({ type: 'err', text: err.message || 'Terjadi kesalahan saat analisis kurasi.' });
@@ -450,7 +493,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
     try {
       const clampedCount = Math.max(10, Math.min(30, Number(schedCount) || 15));
       const { data, error } = await supabase.rpc('curator_manage_practice_schedule', {
-        p_npsn: schoolInfo.npsn,
+        p_session_token: curatorSessionToken,
         p_action: 'create',
         p_title: schedTitle,
         p_mapel: schedMapel,
@@ -463,7 +506,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
       });
       if (error) throw error;
       setFeedback({ type: data?.success ? 'ok' : 'err', text: data?.message || 'Status jadwal.' });
-      if (data?.success) await loadWorkspace(schoolInfo.npsn);
+      if (data?.success && curatorSessionToken) await loadWorkspace(curatorSessionToken);
     } catch (err: any) {
       setFeedback({ type: 'err', text: err.message });
     } finally {
@@ -474,14 +517,14 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
   const handleTogglePracticeSchedule = async (sch: any) => {
     if (!schoolInfo?.npsn) return;
     const { data, error } = await supabase.rpc('curator_manage_practice_schedule', {
-      p_npsn: schoolInfo.npsn,
+      p_session_token: curatorSessionToken,
       p_action: 'toggle',
       p_schedule_id: sch.id,
       p_is_active: !sch.is_active,
     });
     if (!error && data?.success) {
       setFeedback({ type: 'ok', text: data.message });
-      loadWorkspace(schoolInfo.npsn);
+      if (curatorSessionToken) loadWorkspace(curatorSessionToken);
     }
   };
 
@@ -522,8 +565,16 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
             {schoolInfo && (
               <button
                 type="button"
-                onClick={() => {
+                onClick={async () => {
+                  if (curatorSessionToken) {
+                    await supabase.rpc('curator_logout', { p_session_token: curatorSessionToken });
+                  }
+                  setCuratorSessionToken(null);
                   setSchoolInfo(null);
+                  setMustChangePassword(false);
+                  setCurrentPassword('');
+                  setNewPassword('');
+                  setConfirmNewPassword('');
                   setLastEvaluation(null);
                 }}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-700"
@@ -572,47 +623,54 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
               </h2>
             </div>
 
-            <form onSubmit={(e) => handleCuratorNpsnLogin(e)} className="p-6 space-y-4 text-xs">
-              {authError && (
-                <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 flex items-start gap-2 font-medium">
-                  <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                  <span>{authError}</span>
+            {mustChangePassword ? (
+              <form onSubmit={handleCuratorPasswordChange} className="p-6 space-y-4 text-xs">
+                <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-amber-900">
+                  <strong>Ganti password awal.</strong>
+                  Untuk keamanan, password awal berupa NIP Kepala Sekolah atau kredensial lama harus diganti sebelum masuk workspace kurasi.
                 </div>
-              )}
-
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">NPSN Sekolah *</label>
-                <input
-                  type="text"
-                  required
-                  value={npsnInput}
-                  onChange={(e) => setNpsnInput(e.target.value)}
-                  placeholder="Contoh: 20511257"
-                  className="w-full border border-slate-300 rounded-xl px-4 py-2.5 font-mono font-bold text-sm focus:outline-none focus:border-indigo-600"
-                />
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">
-                  Nama Pendidik / Penyusun Soal
-                </label>
-                <input
-                  type="text"
-                  value={authorNameInput}
-                  onChange={(e) => setAuthorNameInput(e.target.value)}
-                  placeholder="Contoh: Ibu Rina, S.Pd."
-                  className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-indigo-600"
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={authLoading}
-                className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm transition"
-              >
-                {authLoading ? 'Memeriksa Status Aktif NPSN...' : 'Masuk'}
-              </button>
-            </form>
+                {authError && <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800">{authError}</div>}
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Password awal saat ini *</label>
+                  <input type="password" required autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm" />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Password baru (minimal 10 karakter) *</label>
+                  <input type="password" required minLength={10} autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm" />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Ulangi password baru *</label>
+                  <input type="password" required minLength={10} autoComplete="new-password" value={confirmNewPassword} onChange={(e) => setConfirmNewPassword(e.target.value)} className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm" />
+                </div>
+                <button type="submit" disabled={authLoading} className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm">
+                  {authLoading ? 'Menyimpan password...' : 'Simpan Password dan Masuk'}
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={(e) => handleCuratorNpsnLogin(e)} className="p-6 space-y-4 text-xs">
+                {authError && (
+                  <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 flex items-start gap-2 font-medium">
+                    <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                    <span>{authError}</span>
+                  </div>
+                )}
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">NPSN Sekolah *</label>
+                  <input type="text" required value={npsnInput} onChange={(e) => setNpsnInput(e.target.value)} placeholder="Contoh: 20511257" className="w-full border border-slate-300 rounded-xl px-4 py-2.5 font-mono font-bold text-sm focus:outline-none focus:border-indigo-600" />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Password Kepala Sekolah *</label>
+                  <input type="password" required autoComplete="current-password" value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} placeholder="Password awal: NIP Kepala Sekolah" className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-indigo-600" />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Nama Pendidik / Penyusun Soal</label>
+                  <input type="text" value={authorNameInput} onChange={(e) => setAuthorNameInput(e.target.value)} placeholder="Contoh: Ibu Rina, S.Pd." className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-indigo-600" />
+                </div>
+                <button type="submit" disabled={authLoading} className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm transition">
+                  {authLoading ? 'Memverifikasi NPSN dan password...' : 'Masuk'}
+                </button>
+              </form>
+            )}
           </div>
         ) : (
           <div className="space-y-5">
