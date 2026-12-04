@@ -181,6 +181,7 @@ export function App() {
       : selectedMapel;
   const [tokenInput, setTokenInput] = useState('');
   const [verifyingToken, setVerifyingToken] = useState(false);
+  const [activePractice, setActivePractice] = useState(false);
   const [activeOfficialExam, setActiveOfficialExam] = useState<{
     mapel: 'Bahasa Indonesia' | 'Matematika' | 'Bahasa Inggris';
     tokenCode: string;
@@ -1372,7 +1373,7 @@ export function App() {
               );
             })()}
 
-            {!activeOfficialExam && (
+            {!activeOfficialExam && !activePractice && (
               <div className="hidden md:grid bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs grid-cols-5 gap-1.5">
                 <button
                   type="button"
@@ -1574,6 +1575,7 @@ export function App() {
                 <StudentIndependentPractice
                   student={studentData.student}
                   school={studentData.school}
+                  onActiveChange={setActivePractice}
                 />
               </div>
             )}
@@ -1646,6 +1648,7 @@ export function App() {
       </main>
 
       {/* MOBILE BOTTOM NAVIGATION BAR */}
+      {!activeOfficialExam && !activePractice && (
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 shadow-[0_-2px_10px_rgba(0,0,0,0.05)]">
         {!isAuthenticated ? (
           <div className="grid grid-cols-4 h-16 text-[10px] font-bold">
@@ -1766,6 +1769,7 @@ export function App() {
           </div>
         )}
       </nav>
+      )}
 
       {/* MODAL POP-UP LOGIN TERPADU */}
       {loginModalOpen && !isAuthenticated && (
