@@ -3329,6 +3329,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                 </div>
               )}
               {supervisorReportTab === 'siklus' && (
+              <>
               <div className="space-y-4 pb-5 border-b border-slate-200">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
@@ -3455,6 +3456,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                 </div>
               </form>
               </div>
+              </>
               )}
             </>
           )}
