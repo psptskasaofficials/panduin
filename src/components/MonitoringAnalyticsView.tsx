@@ -616,6 +616,15 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
       </div>
 
       {/* ===================================================================== */}
+      {searchedStudents.length > studentPageSize && (
+        <div className="flex items-center justify-between gap-3 pt-2 text-xs">
+          <span className="text-slate-500">Halaman {studentPage} dari {studentPageCount} • {searchedStudents.length} murid</span>
+          <div className="flex gap-2">
+            <button type="button" disabled={studentPage <= 1} onClick={() => setStudentPage((p) => Math.max(1, p - 1))} className="px-3 py-1.5 rounded-lg border border-slate-300 disabled:opacity-40">Sebelumnya</button>
+            <button type="button" disabled={studentPage >= studentPageCount} onClick={() => setStudentPage((p) => Math.min(studentPageCount, p + 1))} className="px-3 py-1.5 rounded-lg border border-slate-300 disabled:opacity-40">Berikutnya</button>
+          </div>
+        </div>
+      )}
       {/* MODAL POP-UP LAPORAN DIAGNOSTIK MENDETAIL PER MURID                   */}
       {/* ===================================================================== */}
       {reportModalOpen && (
