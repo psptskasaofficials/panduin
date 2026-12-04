@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { compressImageFileToDataUrl, estimateDataUrlKb, isValidImageSrc } from '../lib/imageUpload';
-import { evaluateQuestionWithTkaRubric, type TkaRubricEvaluation } from '../lib/tkaRubricCurator';
+import type { TkaRubricEvaluation } from '../lib/tkaRubricCurator';
 import { StudentQuestionPreview } from './StudentQuestionPreview';
 import { MathNotationToolbar } from './MathNotationToolbar';
 import { MathText } from './MathText';
@@ -107,6 +107,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
   const [showLinkPicker, setShowLinkPicker] = useState(false);
 
   const [submittingDraft, setSubmittingDraft] = useState(false);
+  const [aiDraftLoading, setAiDraftLoading] = useState(false);
   const [lastEvaluation, setLastEvaluation] = useState<TkaRubricEvaluation | null>(null);
 
   // Filter & Preview state untuk Daftar Draf
@@ -406,9 +407,60 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
     }
   };
 
+  const handleGenerateAiDraft = async () => {
+    if (!curatorSessionToken) return;
+    setAiDraftLoading(true);
+    setFeedback(null);
+    try {
+      const { data, error } = await supabase.functions.invoke('panduin-api', {
+        body: {
+          action: 'draft',
+          sessionToken: curatorSessionToken,
+          question: {
+            mapel,
+            jenjang: schoolInfo?.jenjang || jenjang,
+            elemen,
+            targetLevel,
+            questionType,
+            competencyIndicator: competency,
+          },
+        },
+      });
+      if (error) throw error;
+      if (!data?.success || !data?.draft) throw new Error(data?.message || 'AI belum berhasil menyusun draf.');
+      const draft = data.draft;
+      setCompetency(draft.competencyIndicator || competency);
+      const nextStimulusType = ['none', 'text', 'table', 'chart', 'gambar_url'].includes(draft.stimulusType)
+        ? draft.stimulusType : 'text';
+      const stimulus = draft.stimulusData || {};
+      setStimulusType(nextStimulusType);
+      setStimTitle(stimulus.title || '');
+      setStimBody(stimulus.body || stimulus.text || '');
+      if (Array.isArray(stimulus.headers)) setTableHeadersText(stimulus.headers.join(', '));
+      if (Array.isArray(stimulus.rows)) setTableRowsText(stimulus.rows.map((r: any[]) => r.join(', ')).join('\n'));
+      if (Array.isArray(stimulus.bars)) setChartBarsText(stimulus.bars.map((b: any) => `${b.label}:${b.value}`).join('\n'));
+      if (stimulus.unit) setChartUnit(stimulus.unit);
+      setStimImageUrl(stimulus.image_url || stimulus.url || '');
+      setQuestionText(draft.questionText || '');
+      const nextOptions = Array.isArray(draft.options) ? draft.options.slice(0, 5) : [];
+      setOptions([...nextOptions, ...Array(Math.max(0, 4 - nextOptions.length)).fill('')]);
+      if (questionType === 'pg_tunggal') setSingleCorrect(Number(draft.correctAnswer) || 0);
+      if (questionType === 'pgk_mcma') setMcmaCorrect(Array.isArray(draft.correctAnswer) ? draft.correctAnswer.map(Number) : [0]);
+      if (questionType === 'pgk_kategori') setCatCorrect(Array.isArray(draft.correctAnswer) ? draft.correctAnswer : nextOptions.map((_, i) => i === 0));
+      setHintText(draft.hintText || '');
+      setExplanationText(draft.explanationText || '');
+      setLastEvaluation(null);
+      setFeedback({ type: 'ok', text: 'Draf AI berhasil dibuat. Periksa dan sunting seluruh isi serta kunci jawaban sebelum menyimpan dan mengkurasi.' });
+    } catch (err: any) {
+      setFeedback({ type: 'err', text: err.message || 'Gagal menyusun draf dengan AI.' });
+    } finally {
+      setAiDraftLoading(false);
+    }
+  };
+
   const handleSubmitDraftWithRubric = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!schoolInfo?.npsn) return;
+    if (!schoolInfo?.npsn || !curatorSessionToken) return;
     setSubmittingDraft(true);
     setFeedback(null);
     try {
@@ -421,63 +473,31 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
           : catCorrect.slice(0, cleanOpts.length);
       const stimPayload = buildStimPayload();
 
-      const { data: aiResult, error: aiError } = await supabase.functions.invoke('panduin-api', {
+      const { data: saveResult, error: saveError } = await supabase.functions.invoke('panduin-api', {
         body: {
-          action: 'evaluate',
+          action: 'save',
           sessionToken: curatorSessionToken,
+          draftId: editingDraftId,
+          authorName: authorNameInput.trim() || 'Pendidik Sekolah',
           question: {
             mapel, jenjang: schoolInfo?.jenjang || jenjang, elemen, targetLevel, questionType,
             competencyIndicator: competency, stimulusType, stimulusData: stimPayload,
-            questionText, options: cleanOpts, correctAnswer: correctPayload, explanationText,
+            questionText, options: cleanOpts, correctAnswer: correctPayload,
+            hintText, explanationText, linkedGroupId, linkedOrder,
           },
         },
       });
-      if (aiError) throw aiError;
-      if (!aiResult?.success || !aiResult?.evaluation) throw new Error(aiResult?.message || 'Analisis Gemini gagal.');
-      const rubricEval: TkaRubricEvaluation = aiResult.evaluation;
-
-      const { data, error } = await supabase.rpc('curator_submit_draft', {
-        p_session_token: curatorSessionToken,
-        p_draft_id: editingDraftId,
-        p_author_name: authorNameInput.trim() || 'Pendidik Sekolah',
-        p_author_role: 'teacher',
-        p_mapel: mapel,
-        p_jenjang: jenjang,
-        p_elemen: elemen,
-        p_sub_elemen: competency.slice(0, 120),
-        p_target_level: targetLevel,
-        p_suggested_level: rubricEval.suggestedLevel,
-        p_question_type: questionType,
-        p_competency_indicator: competency,
-        p_stimulus_type: stimulusType,
-        p_stimulus_data: stimPayload,
-        p_question_text: questionText,
-        p_options_json: cleanOpts,
-        p_correct_answer: correctPayload,
-        p_hint_text: hintText,
-        p_explanation_text: explanationText,
-        p_linked_group_id: linkedGroupId,
-        p_linked_order: linkedOrder,
-        p_rubric_scores_json: rubricEval.scoresMap,
-        p_rubric_total_score: rubricEval.totalScore,
-        p_curation_status: rubricEval.status,
-        p_ai_feedback_json: {
-          headline: rubricEval.summaryHeadline,
-          dimensions: rubricEval.dimensions,
-          level_reason: rubricEval.levelReason,
-          suggestions: rubricEval.revisionSuggestions,
-        },
-      });
-
-      if (error) throw error;
-      if (!data?.success) {
-        setFeedback({ type: 'err', text: data?.message || 'Gagal menyimpan draf kurasi.' });
-      } else {
-        setEditingDraftId(data.draft_id || editingDraftId);
-        setLastEvaluation(rubricEval);
-        setFeedback({ type: rubricEval.isEligibleForBank ? 'ok' : 'err', text: data.message });
-        if (curatorSessionToken) await loadWorkspace(curatorSessionToken);
+      if (saveError) throw saveError;
+      if (!saveResult?.success || !saveResult?.evaluation || !saveResult?.saved) {
+        throw new Error(saveResult?.message || 'Analisis dan penyimpanan kurasi gagal.');
       }
+
+      const rubricEval: TkaRubricEvaluation = saveResult.evaluation;
+      const saved = saveResult.saved;
+      setEditingDraftId(saved.draft_id || editingDraftId);
+      setLastEvaluation(rubricEval);
+      setFeedback({ type: rubricEval.isEligibleForBank ? 'ok' : 'err', text: saved.message || 'Draf kurasi tersimpan.' });
+      await loadWorkspace(curatorSessionToken);
     } catch (err: any) {
       setFeedback({ type: 'err', text: err.message || 'Terjadi kesalahan saat analisis kurasi.' });
     } finally {
@@ -659,15 +679,15 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                   <input type="text" required value={npsnInput} onChange={(e) => setNpsnInput(e.target.value)} placeholder="Contoh: 20511257" className="w-full border border-slate-300 rounded-xl px-4 py-2.5 font-mono font-bold text-sm focus:outline-none focus:border-indigo-600" />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Password Kepala Sekolah *</label>
-                  <input type="password" required autoComplete="current-password" value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} placeholder="Password awal menggunakan NIP Kepala Sekolah" className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-indigo-600" />
+                  <label className="block font-bold text-slate-700 mb-1">NIP Kepala Sekolah *</label>
+                  <input type="password" required autoComplete="current-password" value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} placeholder="Masukkan NIP Kepala Sekolah yang terdaftar" className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-indigo-600" />
                 </div>
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Nama Pendidik / Penyusun Soal</label>
                   <input type="text" value={authorNameInput} onChange={(e) => setAuthorNameInput(e.target.value)} placeholder="Contoh: Ibu Rina, S.Pd." className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-indigo-600" />
                 </div>
                 <button type="submit" disabled={authLoading} className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm transition">
-                  {authLoading ? 'Memverifikasi NPSN dan password...' : 'Masuk'}
+                  {authLoading ? 'Memverifikasi NPSN dan NIP...' : 'Masuk'}
                 </button>
               </form>
             )}
@@ -1181,7 +1201,16 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                     </div>
                   </div>
 
-                  <div className="flex justify-end pt-2 border-t border-slate-100">
+                  <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={handleGenerateAiDraft}
+                      disabled={aiDraftLoading || submittingDraft}
+                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 font-extrabold text-xs"
+                    >
+                      <Sparkles className="w-4 h-4" />
+                      <span>{aiDraftLoading ? 'AI sedang menyusun...' : 'Bantu Susun Draft dengan AI'}</span>
+                    </button>
                     <button
                       type="submit"
                       disabled={submittingDraft}
