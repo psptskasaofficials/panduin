@@ -193,7 +193,6 @@ export function auditQuestionBank(questions: any[]): QuestionAuditIssue[] {
       issues.push({ questionId: q.id, questionIndex, severity: 'warning', message: 'Notasi matematika memiliki pembatas $ yang tidak berpasangan.', suggestion: 'Periksa kembali pasangan pembatas notasi matematika.' });
     }
 
-    const hasImageMarker = /\[IMG:https?:\/\//i.test(combined);
     const imageSource = stimulus.url || stimulus.gambar_url || stimulus.image_url;
     if (q.stimulus_type === 'gambar_url' && !imageSource) {
       issues.push({ questionId: q.id, questionIndex, severity: 'warning', message: 'Tipe stimulus gambar tidak memiliki URL gambar.', suggestion: 'Unggah ulang gambar atau ubah tipe stimulus jika tidak diperlukan.' });
