@@ -34,7 +34,7 @@ const LEVELS_META = [
 ];
 
 export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = ({ staffSession }) => {
-  const { staff, school } = staffSession;
+  const { staff, school, sessionToken } = staffSession;
   const role: string = staff?.role || 'teacher';
 
   const [schools, setSchools] = useState<any[]>([]);
@@ -59,11 +59,11 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
   const [loadingPreview, setLoadingPreview] = useState(false);
 
   const fetchMonitoringData = async () => {
-    if (!staff?.id) return;
+    if (!sessionToken) return;
     setLoading(true);
     try {
       const { data, error } = await supabase.rpc('staff_get_monitoring_overview', {
-        p_staff_id: staff.id,
+        p_session_token: sessionToken,
       });
       if (error) throw error;
       if (data?.success) {
@@ -83,7 +83,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
 
   useEffect(() => {
     fetchMonitoringData();
-  }, [staff?.id, role]);
+  }, [sessionToken, role]);
 
   const openStudentReport = async (studentId: string) => {
     setReportModalOpen(true);
@@ -92,7 +92,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
     setReviewItemIndex(null);
     try {
       const { data, error } = await supabase.rpc('staff_get_student_diagnostic_report', {
-        p_staff_id: staff.id,
+        p_session_token: sessionToken,
         p_student_id: studentId,
       });
       if (error) throw error;
@@ -108,7 +108,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
 
   const handleOpenItemReview = async (targetIndex: number, items: any[]) => {
     setReviewItemIndex(targetIndex);
-    if (!staff?.id || !Array.isArray(items) || items.length === 0) return;
+    if (!sessionToken || !Array.isArray(items) || items.length === 0) return;
 
     const rawIds = Array.from(
       new Set(
@@ -144,7 +144,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
     setLoadingPreview(true);
     try {
       const { data, error } = await supabase.rpc('staff_get_question_preview', {
-        p_staff_id: staff.id,
+        p_session_token: sessionToken,
         p_question_ids: uniqueUuids,
       });
       if (!error && data?.success && Array.isArray(data.questions)) {
