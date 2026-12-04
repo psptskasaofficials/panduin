@@ -196,12 +196,12 @@ export function auditQuestionBank(questions: any[]): QuestionAuditIssue[] {
         issues.push({ questionId: q.id, questionIndex, severity: 'warning', message: 'Indeks kunci pilihan ganda berada di luar daftar opsi.', suggestion: 'Sesuaikan kunci dengan nomor opsi yang tersedia.' });
       }
     } else if (questionType === 'pgk_mcma') {
-      const answerIndices = Array.isArray(q.correct_answer) ? q.correct_answer.map(Number) : [];
+      const answerIndices = Array.isArray(q.correct_answer) ? q.correct_answer.map((value: unknown) => Number(value)) : [];
       if (answerIndices.length === 0 || answerIndices.some((value) => !Number.isInteger(value) || value < 0 || value >= optionCount)) {
         issues.push({ questionId: q.id, questionIndex, severity: 'warning', message: 'Kunci PG kompleks tidak sesuai dengan indeks opsi.', suggestion: 'Periksa kembali seluruh opsi yang menjadi kunci.' });
       }
     } else if (questionType === 'pgk_kategori') {
-      const categoryAnswers = Array.isArray(q.correct_answer) ? q.correct_answer : [];
+      const categoryAnswers: unknown[] = Array.isArray(q.correct_answer) ? q.correct_answer : [];
       if (categoryAnswers.length !== optionCount || categoryAnswers.some((value) => typeof value !== 'boolean')) {
         issues.push({ questionId: q.id, questionIndex, severity: 'warning', message: 'Jumlah atau format kunci kategori tidak sesuai dengan opsi.', suggestion: 'Pastikan setiap pernyataan memiliki satu kunci boolean.' });
       }
