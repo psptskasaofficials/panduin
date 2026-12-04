@@ -19,6 +19,7 @@ import { supabase } from '../lib/supabase';
 import { compressImageFileToDataUrl, isValidImageSrc } from '../lib/imageUpload';
 import {
   analyzeQuestionBank,
+  auditQuestionBank,
   type StandardJenjang,
 } from '../lib/questionAnalyzer';
 import { StudentQuestionPreview } from './StudentQuestionPreview';
@@ -415,6 +416,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
       : 'Semua',
     (filterJenjang as StandardJenjang) || 'SEMUA'
   );
+  const bankAuditIssues = auditQuestionBank(questions);
 
   return (
     <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
@@ -558,6 +560,41 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
               </span>
             </div>
           </div>
+        </div>
+      )}
+
+      {!loading && questions.length > 0 && (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 space-y-2 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <strong className="text-slate-900">Audit Kualitas Butir</strong>
+            <span className="rounded-full bg-white px-2.5 py-1 font-bold text-amber-800 border border-amber-200">
+              {bankAuditIssues.length} temuan perlu ditinjau
+            </span>
+          </div>
+          <p className="text-[11px] leading-relaxed text-slate-600">
+            Pemeriksaan otomatis menandai metadata indikator, elemen, jenjang, level, kunci, opsi, notasi matematika, dan lampiran. Saran pemetaan tidak mengubah soal secara otomatis.
+          </p>
+          {bankAuditIssues.length === 0 ? (
+            <p className="rounded-xl bg-white p-3 text-emerald-800 font-semibold">Tidak ditemukan masalah metadata dasar pada butir yang sedang dimuat.</p>
+          ) : (
+            <div className="space-y-1.5">
+              {bankAuditIssues.slice(0, 8).map((issue, index) => (
+                <button
+                  key={`${issue.questionId || issue.questionIndex}-${index}`}
+                  type="button"
+                  onClick={() => setPreviewIndex(issue.questionIndex)}
+                  className="w-full rounded-xl border border-amber-100 bg-white p-2.5 text-left hover:border-amber-300"
+                >
+                  <span className="font-bold text-slate-800">Soal #{issue.questionIndex + 1}:</span>{' '}
+                  <span className="text-slate-700">{issue.message}</span>
+                  {issue.suggestion && <span className="mt-1 block text-[10px] text-slate-500">Saran: {issue.suggestion}</span>}
+                </button>
+              ))}
+              {bankAuditIssues.length > 8 && (
+                <p className="px-1 text-[10px] text-slate-500">Menampilkan 8 dari {bankAuditIssues.length} temuan. Gunakan filter mata uji/jenjang untuk meninjau kelompok lainnya.</p>
+              )}
+            </div>
+          )}
         </div>
       )}
 
