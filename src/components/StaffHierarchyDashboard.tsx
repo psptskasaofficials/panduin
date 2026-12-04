@@ -407,7 +407,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         p_nip: supNip,
         p_nama_lengkap: supNama,
         p_jabatan: supJabatan,
-        p_pin: supPin || '123456',
+        p_pin: supPin,
       });
       if (error) throw error;
       if (!data.success) {
@@ -666,7 +666,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         p_kecamatan: kecamatan,
         p_nama_ks: namaKs,
         p_nip_ks: nipKs,
-        p_pin_ks: pinKs || '123456',
+        p_pin_ks: pinKs,
       });
       if (error) throw error;
       if (!data.success) {
@@ -739,7 +739,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         p_nuptk: nuptk,
         p_nama_guru: namaGuru,
         p_kelas_binaan: kelasBinaan,
-        p_pin_guru: pinGuru || '123456',
+        p_pin_guru: pinGuru,
       });
       if (error) throw error;
       if (!data.success) {
