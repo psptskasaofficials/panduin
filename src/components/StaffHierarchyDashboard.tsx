@@ -385,7 +385,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       setSupNip(sp.login_id);
       setSupNama(sp.nama_lengkap);
       setSupJabatan(sp.jabatan || 'Pengawas Sekolah');
-      setSupPin(sp.pin_code || '123456');
+      setSupPin('');
     } else {
       setEditingSupervisorId(null);
       setSupNip('');
@@ -717,7 +717,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       setNuptk(tc.login_id);
       setNamaGuru(tc.nama_lengkap);
       setKelasBinaan(tc.kelas_binaan || '');
-      setPinGuru(tc.pin_code || '123456');
+      setPinGuru('');
     } else {
       setEditingTeacherId(null);
       setNuptk('');
@@ -1668,7 +1668,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                           >
                             <td className="p-3">
                               <p className="font-mono font-bold text-blue-700">{sp.login_id}</p>
-                              <p className="text-[11px] font-mono text-slate-500">PIN: {sp.pin_code}</p>
+                              <p className="text-[11px] text-slate-500">PIN dikelola secara rahasia</p>
                             </td>
                             <td className="p-3">
                               <p className="font-bold text-slate-800">{sp.nama_lengkap}</p>
@@ -2015,7 +2015,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                       <tr className="hover:bg-slate-50">
                         <td className="p-3">
                           <p className="font-mono font-bold text-indigo-700">{tc.login_id}</p>
-                          <p className="text-[11px] font-mono text-slate-500">PIN: {tc.pin_code}</p>
+                          <p className="text-[11px] text-slate-500">PIN dikelola secara rahasia</p>
                         </td>
                         <td className="p-3 font-semibold text-slate-800">{tc.nama_lengkap}</td>
                         <td className="p-3 text-slate-600">{tc.kelas_binaan || '-'}</td>
@@ -4025,6 +4025,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                       type="text"
                       value={nipKs}
                       onChange={(e) => setNipKs(e.target.value)}
+                      placeholder="Kosongkan jika NIP tidak diubah"
                       className="w-full border border-slate-300 rounded-xl px-3 py-2"
                     />
                   </div>
