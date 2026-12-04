@@ -23,6 +23,7 @@ import { StudentQuestionPreview, type PreviewQuestionData } from './StudentQuest
 
 interface MonitoringAnalyticsViewProps {
   staffSession: any;
+  schedules?: any[];
 }
 
 const LEVELS_META = [
@@ -33,7 +34,7 @@ const LEVELS_META = [
   { key: 'mahir', label: 'Mahir', barCls: 'bg-blue-600', badgeCls: 'bg-blue-100 text-blue-700' },
 ];
 
-export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = ({ staffSession }) => {
+export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = ({ staffSession, schedules = [] }) => {
   const { staff, school } = staffSession;
   const role: string = staff?.role || 'teacher';
 
@@ -48,6 +49,8 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
   const [selectedJenjang, setSelectedJenjang] = useState<string>('ALL');
   const [selectedKelas, setSelectedKelas] = useState<string>('ALL');
   const [chartMapel, setChartMapel] = useState<'bindo' | 'mtk' | 'bing'>('bindo');
+  const [selectedActiveScheduleId, setSelectedActiveScheduleId] = useState('ALL');
+  const [scheduleSearch, setScheduleSearch] = useState('');
 
   // State Modal Laporan Diagnostik Mendetail per Murid
   const [reportModalOpen, setReportModalOpen] = useState(false);
@@ -187,9 +190,18 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
   });
 
   // Terapkan filter pengawas, jenjang, sekolah, dan kelas
+  const activeSchedules = schedules.filter((schedule) => schedule.is_active !== false);
+  const matchingSchedules = activeSchedules.filter((schedule) => {
+    const q = scheduleSearch.trim().toLowerCase();
+    return !q || [schedule.session_label, schedule.exam_date, schedule.nama_sekolah, schedule.npsn]
+      .some((value) => String(value || '').toLowerCase().includes(q));
+  });
+  const selectedActiveSchedule = activeSchedules.find((schedule) => schedule.id === selectedActiveScheduleId) || null;
+
   const filteredStudents = students.filter((st) => {
     const stJenjang =
       st.jenjang || schools.find((sc) => sc.id === st.school_id)?.jenjang || 'SD';
+    if (selectedActiveScheduleId !== 'ALL' && selectedActiveSchedule && st.school_id !== selectedActiveSchedule.school_id) return false;
     if (selectedJenjang !== 'ALL' && stJenjang !== selectedJenjang) {
       return false;
     }
@@ -318,6 +330,38 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <label htmlFor="monitoring-active-test-search" className="font-bold text-slate-600">Tes aktif</label>
+            <input
+              id="monitoring-active-test-search"
+              type="search"
+              value={scheduleSearch}
+              onChange={(e) => setScheduleSearch(e.target.value)}
+              placeholder="Cari nama / tanggal tes..."
+              className="w-44 border border-slate-300 rounded-xl px-3 py-2 bg-white text-slate-800"
+            />
+            <select
+              value={selectedActiveScheduleId}
+              onChange={(e) => {
+                const nextId = e.target.value;
+                setSelectedActiveScheduleId(nextId);
+                const nextSchedule = activeSchedules.find((schedule) => schedule.id === nextId);
+                if (nextSchedule && (role === 'supervisor' || role === 'super_admin')) {
+                  setSelectedSchoolId(nextSchedule.school_id || 'ALL');
+                  setSelectedKelas('ALL');
+                }
+              }}
+              className="min-w-[220px] max-w-full border border-slate-300 rounded-xl px-3 py-2 font-bold bg-slate-50 text-slate-800"
+            >
+              <option value="ALL">Semua tes aktif ({activeSchedules.length})</option>
+              {matchingSchedules.map((schedule) => (
+                <option key={schedule.id} value={schedule.id}>
+                  {schedule.session_label} • {schedule.exam_date}
+                </option>
+              ))}
+            </select>
+          </div>
+
           {role === 'super_admin' && (
             <select
               value={selectedSupervisorId}
