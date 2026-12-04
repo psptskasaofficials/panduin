@@ -57,6 +57,10 @@ export const StudentIndependentPractice: React.FC<StudentIndependentPracticeProp
     scorePct: number;
     message?: string;
   } | null>(null);
+  const [showExitDialog, setShowExitDialog] = useState(false);
+  const [exitConfirmed, setExitConfirmed] = useState(false);
+  const [showFinishDialog, setShowFinishDialog] = useState(false);
+  const [finishConfirmed, setFinishConfirmed] = useState(false);
 
   const loadPracticeSchedules = async () => {
     const npsn = String(school?.npsn || '').trim();
@@ -243,15 +247,8 @@ export const StudentIndependentPractice: React.FC<StudentIndependentPracticeProp
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setActiveSchedule(null);
-              setQuestions([]);
-            }}
-            className="text-rose-700 font-bold hover:underline"
-          >
-            Batalkan Latihan
+          <button type="button" onClick={() => { setExitConfirmed(false); setShowExitDialog(true); }} className="ml-3 px-3 py-1.5 rounded-lg border-2 border-rose-300 text-rose-700 font-extrabold hover:bg-rose-50">
+            Keluar Latihan
           </button>
         </div>
 
@@ -385,7 +382,7 @@ export const StudentIndependentPractice: React.FC<StudentIndependentPracticeProp
             <button
               type="button"
               disabled={submitting}
-              onClick={handleSubmitPractice}
+              onClick={() => { setFinishConfirmed(false); setShowFinishDialog(true); }}
               className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold disabled:opacity-50"
             >
               <CheckCircle2 className="w-4 h-4" />
@@ -393,6 +390,38 @@ export const StudentIndependentPractice: React.FC<StudentIndependentPracticeProp
             </button>
           )}
         </div>
+        {showExitDialog && (
+          <div className="fixed inset-0 z-[110] bg-slate-950/60 flex items-center justify-center p-4" role="dialog" aria-modal="true">
+            <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl space-y-4">
+              <div className="flex items-center gap-2 text-rose-700 font-extrabold"><ShieldAlert className="w-5 h-5" /> Keluar dari latihan?</div>
+              <p className="text-xs text-slate-600">Latihan yang sedang dikerjakan akan dihentikan. Jawaban yang belum dikirim tidak akan masuk ke laporan hasil.</p>
+              <label className="flex items-start gap-2 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-950 cursor-pointer">
+                <input type="checkbox" checked={exitConfirmed} onChange={(e) => setExitConfirmed(e.target.checked)} className="mt-0.5 h-4 w-4 accent-rose-600" />
+                <span>Saya memahami bahwa keluar akan menghentikan latihan dan jawaban yang belum dikirim tidak dinilai.</span>
+              </label>
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setShowExitDialog(false)} className="px-4 py-2 rounded-xl border text-xs font-bold">Lanjut latihan</button>
+                <button type="button" disabled={!exitConfirmed} onClick={() => { setShowExitDialog(false); setActiveSchedule(null); setQuestions([]); setAnswers({}); setCurrentIndex(0); }} className="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold disabled:opacity-40">Ya, keluar</button>
+              </div>
+            </div>
+          </div>
+        )}
+        {showFinishDialog && (
+          <div className="fixed inset-0 z-[110] bg-slate-950/60 flex items-center justify-center p-4" role="dialog" aria-modal="true">
+            <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl space-y-4">
+              <div className="flex items-center gap-2 text-emerald-700 font-extrabold"><CheckCircle2 className="w-5 h-5" /> Selesaikan latihan?</div>
+              <p className="text-xs text-slate-600">Pastikan seluruh jawaban sudah diperiksa. Setelah dikirim, hasil latihan akan direkam.</p>
+              <label className="flex items-start gap-2 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-950 cursor-pointer">
+                <input type="checkbox" checked={finishConfirmed} onChange={(e) => setFinishConfirmed(e.target.checked)} className="mt-0.5 h-4 w-4 accent-emerald-600" />
+                <span>Saya sudah memeriksa jawaban dan yakin ingin menyelesaikan latihan mandiri.</span>
+              </label>
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setShowFinishDialog(false)} className="px-4 py-2 rounded-xl border text-xs font-bold">Periksa lagi</button>
+                <button type="button" disabled={!finishConfirmed || submitting} onClick={() => { setShowFinishDialog(false); void handleSubmitPractice(); }} className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold disabled:opacity-40">{submitting ? 'Menyimpan...' : 'Ya, selesaikan'}</button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
