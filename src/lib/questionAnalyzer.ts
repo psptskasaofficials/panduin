@@ -124,44 +124,26 @@ export interface QuestionAuditIssue {
 }
 
 function inferMathElement(question: any): string | null {
-  const stimulus = question.stimulus_content || question.stimulus_data || question.stimulus_payload || {};
+  // Only recommend a remapping when the competency indicator itself names a
+  // sufficiently specific mathematical competency. Story text and image
+  // payloads often contain incidental terms (dates, prices, units, areas).
   const indicator = String(question.competency_indicator || '').toLowerCase();
-  const content = [
-    question.question_text,
-    question.pertanyaan,
-    stimulus.title,
-    stimulus.body,
-    stimulus.text,
-    ...(Array.isArray(question.options_json) ? question.options_json : []),
-  ].filter(Boolean).join(' ').toLowerCase();
 
-  // Prefer the competency being assessed over incidental words in the story.
-  if (/piktogram|diagram batang|diagram lingkaran|grafik|tabel data|rata-rata|rata rata|median|modus|frekuensi|peluang|probabilitas|statistik|membaca data|menafsirkan data/.test(indicator)) {
+  if (/piktogram|diagram batang|diagram lingkaran|grafik|tabel data|rata-rata|rata rata|median|modus|frekuensi|peluang|probabilitas|statistik|membaca data|menafsirkan data|menghitung nilai batang/.test(indicator)) {
     return 'Data dan Ketidakpastian';
   }
-  if (/luas|keliling|volume bangun|bangun datar|bangun ruang|sudut|pengukuran|konversi satuan|panjang|massa|berat|kapasitas|waktu|jarak|kecepatan|skala peta/.test(indicator)) {
-    return 'Geometri dan Pengukuran';
-  }
-  if (/pecahan|desimal|persen|persentase|operasi hitung|kpk|fpb|faktor|kelipatan|bilangan prima|bilangan bulat|bilangan ganjil|bilangan genap|aritmetika|pembagian bilangan|perkalian bilangan/.test(indicator)) {
+  if (/kpk|fpb|pecahan|desimal|persen|persentase|operasi hitung|faktor|kelipatan|bilangan prima|bilangan bulat|bilangan ganjil|bilangan genap|aritmetika|pembagian bilangan|perkalian bilangan|sisa hasil pembagian|uang kembalian|total belanja/.test(indicator)) {
     return 'Bilangan';
+  }
+  if (/luas|keliling|volume bangun|bangun datar|bangun ruang|sudut|pengukuran|konversi satuan|panjang|massa|berat|kapasitas|jarak|kecepatan|skala peta/.test(indicator)) {
+    return 'Geometri dan Pengukuran';
   }
   if (/fungsi|pola bilangan|barisan|persamaan|pertidaksamaan|bentuk aljabar|sistem persamaan|rasio|perbandingan senilai|perbandingan berbalik|proporsi/.test(indicator)) {
     return 'Aljabar & Perbandingan';
   }
 
-  // Fall back to content only when the competency indicator is inconclusive.
-  if (/trapesium|layang-layang|sudut|kubus|balok|jaring-jaring|jaring jaring|keliling|luas|volume|liter|jerigen|skala peta|akuarium|tiang lampu|\bcm\b|\bkm\b/.test(content)) {
-    return 'Geometri dan Pengukuran';
-  }
-  if (/piktogram|diagram batang|diagram lingkaran|grafik|tabel frekuensi|frekuensi|rata-rata|rata rata|median|modus|hasil panen|jumlah siswa|data tanaman|pemungutan suara|hasil penghitungan suara|nilai ulangan|sumatif|ukuran sepatu/.test(content)) {
-    return 'Data dan Ketidakpastian';
-  }
-  if (/kpk|fpb|pecahan|persen|persentase|desimal|operasi hitung|hasil dari|perkalian|pembagian|penjumlahan|pengurangan|bilangan|uang|membayar|kembalian|harga|\brp\b/.test(content)) {
-    return 'Bilangan';
-  }
-  if (/fungsi|pola bilangan|barisan|persamaan|pertidaksamaan|bentuk aljabar|sistem persamaan|rasio|perbandingan|proporsi/.test(content)) {
-    return 'Aljabar & Perbandingan';
-  }
+  // Generic source-generated labels such as "Penalaran Data ... TKA SMP"
+  // do not identify the actual topic; leave them for a human reviewer.
   return null;
 }
 
