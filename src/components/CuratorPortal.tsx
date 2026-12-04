@@ -164,10 +164,10 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
       });
       if (error) throw error;
       if (!data?.success) {
-        setAuthError(
-          data?.message || 'Akses Di Tolak : Silahkan hubungi Admin untuk membuka akses'
-        );
+        setAuthError(data?.message || 'Sesi kurator tidak valid. Silakan masuk kembali menggunakan NPSN dan NIP.');
         setSchoolInfo(null);
+        setSessionToken('');
+        try { sessionStorage.removeItem(CURATOR_SESSION_KEY); } catch { /* ignore unavailable storage */ }
         return;
       }
       setSchoolInfo(data.school);
