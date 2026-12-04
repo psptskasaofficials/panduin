@@ -27,6 +27,7 @@ import { isEnglishHiddenForStudent, isEnglishMapel } from '../lib/studentRank';
 interface StudentIndependentPracticeProps {
   student: any;
   school: any;
+  onActiveChange?: (active: boolean) => void;
 }
 
 /**
@@ -36,6 +37,7 @@ interface StudentIndependentPracticeProps {
 export const StudentIndependentPractice: React.FC<StudentIndependentPracticeProps> = ({
   student,
   school,
+  onActiveChange,
 }) => {
   const hideEnglish = isEnglishHiddenForStudent(school?.jenjang, student?.jenjang);
   const [loading, setLoading] = useState(true);
@@ -127,6 +129,7 @@ export const StudentIndependentPractice: React.FC<StudentIndependentPracticeProp
         return;
       }
       setActiveSchedule(sched);
+      onActiveChange?.(true);
       setQuestions(rawList.map((r, i) => normalizeQuestion(r, i)));
     } catch (err: any) {
       setErrorMsg(err.message || 'Terjadi kesalahan saat memulai latihan mandiri.');
@@ -169,6 +172,7 @@ export const StudentIndependentPractice: React.FC<StudentIndependentPracticeProp
         scorePct,
         message: data?.message,
       });
+      onActiveChange?.(false);
       await loadPracticeSchedules();
     } catch (err: any) {
       setErrorMsg(err.message || 'Gagal menyimpan hasil latihan mandiri.');
@@ -210,6 +214,7 @@ export const StudentIndependentPractice: React.FC<StudentIndependentPracticeProp
               setActiveSchedule(null);
               setQuestions([]);
               setResultSummary(null);
+              onActiveChange?.(false);
             }}
             className="px-5 py-2.5 rounded-xl bg-[#1868DB] hover:bg-blue-700 text-white font-bold text-xs"
           >
@@ -401,7 +406,7 @@ export const StudentIndependentPractice: React.FC<StudentIndependentPracticeProp
               </label>
               <div className="flex justify-end gap-2">
                 <button type="button" onClick={() => setShowExitDialog(false)} className="px-4 py-2 rounded-xl border text-xs font-bold">Lanjut latihan</button>
-                <button type="button" disabled={!exitConfirmed} onClick={() => { setShowExitDialog(false); setActiveSchedule(null); setQuestions([]); setAnswers({}); setCurrentIndex(0); }} className="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold disabled:opacity-40">Ya, keluar</button>
+                <button type="button" disabled={!exitConfirmed} onClick={() => { setShowExitDialog(false); setActiveSchedule(null); setQuestions([]); setAnswers({}); setCurrentIndex(0); onActiveChange?.(false); }} className="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold disabled:opacity-40">Ya, keluar</button>
               </div>
             </div>
           </div>
