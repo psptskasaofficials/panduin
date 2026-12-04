@@ -199,12 +199,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
         setCuratorSessionToken(data.session_token);
         setAuthorNameInput(data.author_name || authorNameInput);
         setLoginPassword('');
-        if (data.must_change_password) {
-          setMustChangePassword(true);
-          setAuthError(null);
-        } else {
-          await loadWorkspace(data.session_token);
-        }
+        await loadWorkspace(data.session_token);
       }
     } catch (err: any) {
       setAuthError(err.message || 'Gagal memverifikasi login kurator.');
