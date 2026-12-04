@@ -273,15 +273,15 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [adminStatusDrafts, setAdminStatusDrafts] = useState<Record<string, string>>({});
 
   const fetchAllData = async () => {
-    if (!staff?.id) return;
+    if (!staff?.id || !staffSession?.sessionToken) return;
     setLoadingList(true);
     try {
       const [hierRes, govRes, annRes, repRes] = await Promise.all([
-        supabase.rpc('staff_get_hierarchy_data', { p_staff_id: staff.id }),
-        supabase.rpc('staff_get_governance_data', { p_staff_id: staff.id }),
+        supabase.rpc('staff_get_hierarchy_data', { p_session_token: staffSession.sessionToken }),
+        supabase.rpc('staff_get_governance_data', { p_session_token: staffSession.sessionToken }),
         supabase.rpc('public_get_hero_announcements'),
         role === 'super_admin' || role === 'supervisor'
-          ? supabase.rpc('staff_get_supervisor_reports', { p_staff_id: staff.id })
+          ? supabase.rpc('staff_get_supervisor_reports', { p_session_token: staffSession.sessionToken })
           : Promise.resolve({ data: null }),
       ]);
 
