@@ -1585,7 +1585,20 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             </button>
           )}
 
-          {(role === 'teacher' || role === 'headmaster') && (
+          {role === 'teacher' && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('laporan')}
+              className={`flex-1 min-w-[140px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
+                activeTab === 'laporan' ? 'bg-[#1868DB] text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              <FileText className="w-4 h-4" />
+              <span>Report</span>
+            </button>
+          )}
+
+          {role === 'teacher' && (
             <>
               <button
                 type="button"
@@ -2436,7 +2449,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       {activeTab === 'monitoring' && (
         <div className="space-y-5">
           <LiveExamMonitoringView staffSession={staffSession} />
-          <MonitoringAnalyticsView staffSession={staffSession} />
         </div>
       )}
 
@@ -3226,8 +3238,20 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
 
       {/* TAB BARU: MENU REPORT BERJENJANG (ADMIN DINAS, PENGAWAS, & KEPALA SEKOLAH) */}
       {activeTab === 'laporan' &&
-        (role === 'super_admin' || role === 'supervisor' || role === 'headmaster') && (
+        (role === 'super_admin' || role === 'supervisor' || role === 'headmaster' || role === 'teacher') && (
         <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-5">
+          <MonitoringAnalyticsView staffSession={staffSession} />
+          {role === 'teacher' && (
+            <div className="pt-4 border-t border-slate-100">
+              <h3 className="font-bold text-sm text-slate-900 mb-3">Riwayat Ujian & Hasil Murid</h3>
+              <ScopedReportPanel
+                staffId={staff.id}
+                role="teacher"
+                schoolJenjang={school?.jenjang}
+                title="Laporan Hasil Ujian Murid dan Kelas Binaan"
+              />
+            </div>
+          )}
           {role === 'headmaster' && (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
