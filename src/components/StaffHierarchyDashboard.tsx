@@ -142,6 +142,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [schoolsList, setSchoolsList] = useState<any[]>([]);
   const [teachersList, setTeachersList] = useState<any[]>([]);
   const [selectedTeacherDetailId, setSelectedTeacherDetailId] = useState<string | null>(null);
+  const [selectedSchoolTeacherDetailId, setSelectedSchoolTeacherDetailId] = useState<string | null>(null);
   const [studentsList, setStudentsList] = useState<any[]>([]);
   const [checkinsList, setCheckinsList] = useState<any[]>([]);
   const [cyclesList, setCyclesList] = useState<any[]>([]);
@@ -1915,7 +1916,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                           schoolFilterJenjang === 'ALL' ? true : (sc.jenjang || 'SD') === schoolFilterJenjang
                         )
                         .map((sc) => (
-                          <tr key={sc.id} className="hover:bg-slate-50">
+                          <React.Fragment key={sc.id}>
+                          <tr className="hover:bg-slate-50">
                             <td className="p-3 font-mono font-bold text-blue-700">{sc.npsn}</td>
                             <td className="p-3">
                               <p className="font-bold text-slate-800">{sc.nama_sekolah}</p>
@@ -1931,6 +1933,14 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                             </td>
                             <td className="p-3 text-right">
                               <div className="inline-flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedSchoolTeacherDetailId((current) => current === sc.id ? null : sc.id)}
+                                  className="px-2 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-bold text-[10px]"
+                                  title="Lihat daftar guru sekolah"
+                                >
+                                  {selectedSchoolTeacherDetailId === sc.id ? 'Tutup Guru' : 'Detail Guru'}
+                                </button>
                                 <button
                                   type="button"
                                   onClick={() => openSchoolModal(sc)}
@@ -1950,6 +1960,21 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                               </div>
                             </td>
                           </tr>
+                          {selectedSchoolTeacherDetailId === sc.id && (
+                            <tr className="bg-blue-50/50">
+                              <td colSpan={4} className="p-3">
+                                <div className="rounded-xl border border-blue-100 bg-white p-3 space-y-2">
+                                  <p className="font-extrabold text-slate-800">Guru di {sc.nama_sekolah}</p>
+                                  {(sc.teachers || []).length === 0 ? <p className="text-[11px] text-slate-500">Belum ada data guru.</p> : (
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                      {(sc.teachers || []).map((tc: any) => <div key={tc.id} className="rounded-lg border border-slate-100 px-3 py-2 text-[11px]"><p className="font-bold text-slate-800">{tc.nama_lengkap}</p><p className="text-slate-500">NUPTK {tc.login_id} • {tc.kelas_binaan || 'Belum ada rombel'} • {tc.is_active ? 'Aktif' : 'Nonaktif'}</p></div>)}
+                                    </div>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                          </React.Fragment>
                         ))
                     )}
                   </tbody>
@@ -2476,7 +2501,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                     const isSchoolActive = sc.is_active !== false;
                     const isCuratorActive = Boolean(sc.curator_access_active);
                     return (
-                      <tr key={sc.id} className="hover:bg-slate-50">
+                      <React.Fragment key={sc.id}>
+                      <tr className="hover:bg-slate-50">
                         <td className="p-3">
                           <p className="font-bold text-slate-900">{sc.nama_sekolah}</p>
                           <p className="font-mono text-[11px] text-blue-700 font-bold">
@@ -2527,6 +2553,14 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                           <div className="inline-flex items-center gap-1.5">
                             <button
                               type="button"
+                              onClick={() => setSelectedSchoolTeacherDetailId((current) => current === sc.id ? null : sc.id)}
+                              className="px-2 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-bold text-[10px]"
+                              title="Lihat detail guru sekolah"
+                            >
+                              {selectedSchoolTeacherDetailId === sc.id ? 'Tutup Guru' : 'Detail Guru'}
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => openAdminSchoolModal(sc)}
                               className="p-1.5 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100"
                               title="Ubah Data Sekolah NPSN"
@@ -2545,6 +2579,21 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                           </div>
                         </td>
                       </tr>
+                      {selectedSchoolTeacherDetailId === sc.id && (
+                        <tr className="bg-blue-50/50">
+                          <td colSpan={6} className="p-3">
+                            <div className="rounded-xl border border-blue-100 bg-white p-3 space-y-2">
+                              <p className="font-extrabold text-slate-800">Detail Guru — {sc.nama_sekolah}</p>
+                              {(sc.teachers || []).length === 0 ? <p className="text-[11px] text-slate-500">Belum ada data guru.</p> : (
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                  {(sc.teachers || []).map((tc: any) => <div key={tc.id} className="rounded-lg border border-slate-100 px-3 py-2 text-[11px]"><p className="font-bold text-slate-800">{tc.nama_lengkap}</p><p className="text-slate-500">NUPTK {tc.login_id} • {tc.kelas_binaan || 'Belum ada rombel'} • {tc.is_active ? 'Aktif' : 'Nonaktif'}</p></div>)}
+                                </div>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                      </React.Fragment>
                     );
                   })}
               </tbody>
