@@ -212,6 +212,9 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
   const [answersMap, setAnswersMap] = useState<Record<string, any>>({});
   const [raguMap, setRaguMap] = useState<Record<string, boolean>>({});
   const [sessionRestored, setSessionRestored] = useState(false);
+  const [showExitDialog, setShowExitDialog] = useState(false);
+  const [submissionConfirmed, setSubmissionConfirmed] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
 
   const [fontScale, setFontScale] = useState<FontScale>('md');
   const [showNavDrawer, setShowNavDrawer] = useState(false);
@@ -271,6 +274,38 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
 
     loadExamQuestions();
   }, [student?.nisn, mapel, tokenCode, schoolJenjang, student?.jenjang]);
+
+  useEffect(() => {
+    if (loading || questions.length === 0 || resultSummary) return;
+    const protectExit = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', protectExit);
+    return () => window.removeEventListener('beforeunload', protectExit);
+  }, [loading, questions.length, resultSummary]);
+
+  useEffect(() => {
+    const syncFocusMode = () => setFocusMode(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', syncFocusMode);
+    return () => document.removeEventListener('fullscreenchange', syncFocusMode);
+  }, []);
+
+  useEffect(() => {
+    if (submissionConfirmed) setSubmissionConfirmed(false);
+  }, [answersMap]);
+
+  const toggleFocusMode = async () => {
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else {
+        await document.documentElement.requestFullscreen();
+      }
+    } catch {
+      setErrorMsg('Mode layar penuh tidak tersedia pada browser atau perangkat ini.');
+    }
+  };
 
   useEffect(() => {
     if (loading || !sessionRestored || questions.length === 0 || resultSummary) return;
@@ -581,6 +616,24 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
 
           <button
             type="button"
+            onClick={toggleFocusMode}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-xs font-extrabold text-slate-800 shadow-2xs"
+            title="Aktifkan atau keluar dari mode layar penuh"
+          >
+            <span>{focusMode ? 'Keluar Fokus' : 'Mode Fokus'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowExitDialog(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 hover:bg-rose-100 text-xs font-extrabold text-rose-700"
+          >
+            <X className="w-3.5 h-3.5" />
+            <span>Keluar</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setShowNavDrawer((v) => !v)}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-xs font-extrabold text-slate-800 shadow-2xs"
           >
@@ -789,6 +842,18 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
         </div>
       </div>
 
+      {currentIndex === questions.length - 1 && (
+        <label className="flex items-start gap-2.5 px-4 sm:px-6 py-3 bg-emerald-50 border-t border-emerald-200 text-xs text-emerald-950 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={submissionConfirmed}
+            onChange={(event) => setSubmissionConfirmed(event.target.checked)}
+            className="mt-0.5 h-4 w-4 accent-emerald-600"
+          />
+          <span className="font-semibold">Saya telah memeriksa jawaban dan yakin ingin mengumpulkan hasil pemetaan ini. Setelah dikumpulkan, token resmi tidak dapat digunakan kembali.</span>
+        </label>
+      )}
+
       <div className="bg-slate-50 border-t border-slate-200 px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
@@ -831,15 +896,35 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
         ) : (
           <button
             type="button"
-            disabled={submitting}
+            disabled={submitting || !submissionConfirmed}
             onClick={handleSubmitExam}
-            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-2xs transition"
+            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-extrabold shadow-2xs transition"
           >
             <Send className="w-3.5 h-3.5" />
             <span>{submitting ? 'Menyimpan...' : 'Selesai & Kumpulkan'}</span>
           </button>
         )}
       </div>
+
+      {showExitDialog && (
+        <div className="fixed inset-0 z-[100] bg-slate-950/60 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="exam-exit-title">
+          <div className="w-full max-w-md rounded-2xl bg-white p-5 sm:p-6 shadow-2xl space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                <ShieldAlert className="w-5 h-5" />
+              </div>
+              <div className="space-y-1">
+                <h3 id="exam-exit-title" className="font-extrabold text-slate-900">Keluar dari ujian?</h3>
+                <p className="text-xs leading-relaxed text-slate-600">Jawaban yang tersimpan di perangkat akan tetap tersedia jika Anda kembali menggunakan identitas dan token yang sama. Pastikan perangkat ini tidak digunakan orang lain.</p>
+              </div>
+            </div>
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+              <button type="button" onClick={() => setShowExitDialog(false)} className="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50">Lanjut mengerjakan</button>
+              <button type="button" onClick={() => { setShowExitDialog(false); if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}); onCancel(); }} className="px-4 py-2.5 rounded-xl bg-rose-600 text-white text-xs font-bold hover:bg-rose-700">Ya, keluar</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
