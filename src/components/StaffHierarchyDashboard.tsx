@@ -264,6 +264,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [reportFollowUp, setReportFollowUp] = useState('');
   const [adminReplyDrafts, setAdminReplyDrafts] = useState<Record<string, string>>({});
   const [adminStatusDrafts, setAdminStatusDrafts] = useState<Record<string, string>>({});
+  const [reportPage, setReportPage] = useState(1);
+  const [adminReportView, setAdminReportView] = useState<'summary' | 'incoming'>('summary');
 
   const fetchAllData = async () => {
     if (!staff?.id) return;
@@ -1320,6 +1322,9 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     }
     return true;
   });
+  const reportPageSize = 20;
+  const reportPageCount = Math.max(1, Math.ceil(filteredReports.length / reportPageSize));
+  const pagedReports = filteredReports.slice((reportPage - 1) * reportPageSize, reportPage * reportPageSize);
   const filteredCheckins = checkinsList.filter((ci) => {
     const matchStatus =
       journalFilterStatus === 'all'
@@ -3269,15 +3274,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
           {role === 'supervisor' && (
             <>
               <div className="space-y-4 pb-5 border-b border-slate-200">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h3 className="font-bold text-sm text-slate-900">
-                      Menu Report Siklus Pengawasan
-                    </h3>
-                    <p className="text-xs text-slate-500">
-                      Pilih periode siklus untuk melihat rekap agregat sekolah binaan per siklus secara ringan.
-                    </p>
-                  </div>
+                <div className="flex flex-wrap items-center justify-end gap-3">
                   <select
                     value={reportSelectedCycleId}
                     onChange={(e) => setReportSelectedCycleId(e.target.value)}
@@ -3484,7 +3481,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                   : 'Belum ada laporan yang masuk dari Pengawas.'}
               </p>
             ) : (
-              filteredReports.map((rp) => {
+              pagedReports.map((rp) => {
                 const statusBadge =
                   rp.status === 'selesai'
                     ? 'bg-emerald-100 text-emerald-700'
@@ -3568,6 +3565,15 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                   </div>
                 );
               })
+            )}
+            {filteredReports.length > reportPageSize && (
+              <div className="flex items-center justify-between gap-3 pt-2 text-xs">
+                <span className="text-slate-500">Halaman {reportPage} dari {reportPageCount} • {filteredReports.length} laporan</span>
+                <div className="flex gap-2">
+                  <button type="button" disabled={reportPage <= 1} onClick={() => setReportPage((p) => Math.max(1, p - 1))} className="px-3 py-1.5 rounded-lg border border-slate-300 disabled:opacity-40">Sebelumnya</button>
+                  <button type="button" disabled={reportPage >= reportPageCount} onClick={() => setReportPage((p) => Math.min(reportPageCount, p + 1))} className="px-3 py-1.5 rounded-lg border border-slate-300 disabled:opacity-40">Berikutnya</button>
+                </div>
+              </div>
             )}
           </div>
           )}
