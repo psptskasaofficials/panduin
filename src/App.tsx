@@ -1383,14 +1383,6 @@ export function App() {
                   <span>Materi Fokus</span>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={requestLogout}
-                  className="py-3 px-3 rounded-xl text-xs lg:text-sm font-extrabold flex items-center justify-center gap-2 text-rose-600 hover:bg-rose-50 transition"
-                >
-                  <LogOut className="w-4 h-4 shrink-0" />
-                  <span>Exit</span>
-                </button>
               </div>
             )}
 
