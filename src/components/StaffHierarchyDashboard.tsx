@@ -141,6 +141,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [supervisorsList, setSupervisorsList] = useState<any[]>([]);
   const [schoolsList, setSchoolsList] = useState<any[]>([]);
   const [teachersList, setTeachersList] = useState<any[]>([]);
+  const [selectedTeacherDetailId, setSelectedTeacherDetailId] = useState<string | null>(null);
   const [studentsList, setStudentsList] = useState<any[]>([]);
   const [checkinsList, setCheckinsList] = useState<any[]>([]);
   const [cyclesList, setCyclesList] = useState<any[]>([]);
@@ -1977,7 +1978,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                     </tr>
                   ) : (
                     teachersList.map((tc) => (
-                      <tr key={tc.id} className="hover:bg-slate-50">
+                      <React.Fragment key={tc.id}>
+                      <tr className="hover:bg-slate-50">
                         <td className="p-3">
                           <p className="font-mono font-bold text-indigo-700">{tc.login_id}</p>
                           <p className="text-[11px] font-mono text-slate-500">PIN: {tc.pin_code}</p>
@@ -1986,6 +1988,16 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                         <td className="p-3 text-slate-600">{tc.kelas_binaan || '-'}</td>
                         <td className="p-3 text-right">
                           <div className="inline-flex items-center gap-1.5">
+                            {tc.is_active !== false && (
+                              <button
+                                type="button"
+                                onClick={() => setSelectedTeacherDetailId((current) => current === tc.id ? null : tc.id)}
+                                className="px-2 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-bold text-[10px]"
+                                title="Lihat siswa guru aktif"
+                              >
+                                {selectedTeacherDetailId === tc.id ? 'Tutup Siswa' : 'Detail Siswa'}
+                              </button>
+                            )}
                             <button
                               type="button"
                               onClick={() => openTeacherModal(tc)}
@@ -2005,6 +2017,28 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                           </div>
                         </td>
                       </tr>
+                      {selectedTeacherDetailId === tc.id && (
+                        <tr className="bg-blue-50/50">
+                          <td colSpan={4} className="p-3">
+                            <div className="rounded-xl border border-blue-100 bg-white p-3 space-y-2">
+                              <p className="font-extrabold text-slate-800">Daftar siswa binaan {tc.nama_lengkap}</p>
+                              {studentsList.filter((st) => st.teacher_id === tc.id).length === 0 ? (
+                                <p className="text-[11px] text-slate-500">Belum ada siswa yang ditautkan langsung ke guru ini.</p>
+                              ) : (
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                  {studentsList.filter((st) => st.teacher_id === tc.id).map((st) => (
+                                    <div key={st.id} className="flex items-center justify-between gap-2 rounded-lg border border-slate-100 px-3 py-2 text-[11px]">
+                                      <span className="font-semibold text-slate-800">{st.nama_siswa}</span>
+                                      <span className="text-slate-500">NISN {st.nisn} • Kelas {st.kelas}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                      </React.Fragment>
                     ))
                   )}
                 </tbody>
