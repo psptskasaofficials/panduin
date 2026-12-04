@@ -489,9 +489,12 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     setSubmitting(true);
     setFeedback(null);
     try {
-      const { data, error } = await supabase.rpc('admin_generate_curator_pin', {
-        p_admin_session_token: staffSession.session_token,
-        p_school_id: sc.id,
+      const { data, error } = await supabase.functions.invoke('panduin-api', {
+        body: {
+          action: 'admin_generate_curator_pin',
+          adminSessionToken: staffSession.session_token,
+          schoolId: sc.id,
+        },
       });
       if (error) throw error;
       if (!data?.success || !data?.pin) {
