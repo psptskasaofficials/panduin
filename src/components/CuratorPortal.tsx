@@ -203,7 +203,6 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
       const { data, error } = await supabase.rpc('curator_login_by_npsn', {
         p_npsn: target,
         p_password: loginPassword,
-        p_author_name: authorNameInput.trim() || 'Pendidik Sekolah',
       });
       if (error) throw error;
       if (!data?.success) {
@@ -622,10 +621,6 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                 <label className="block font-bold text-slate-700 mb-1">NIP Kepala Sekolah *</label>
                 <input type="password" required autoComplete="current-password" value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} placeholder="Masukkan NIP Kepala Sekolah yang terdaftar" className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-indigo-600" />
               </div>
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Nama Pendidik / Penyusun Soal</label>
-                <input type="text" value={authorNameInput} onChange={(e) => setAuthorNameInput(e.target.value)} placeholder="Contoh: Ibu Rina, S.Pd." className="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-indigo-600" />
-              </div>
               <button type="submit" disabled={authLoading} className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm transition">
                 {authLoading ? 'Memverifikasi NPSN dan NIP...' : 'Masuk'}
               </button>
@@ -734,6 +729,19 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                         </button>
                       )}
                     </div>
+                  </div>
+
+                  <div className="rounded-xl border border-indigo-100 bg-indigo-50/50 p-3 space-y-1.5">
+                    <label className="block font-bold text-slate-700">Nama Pendidik / Penyusun Soal</label>
+                    <input
+                      type="text"
+                      value={authorNameInput}
+                      onChange={(e) => setAuthorNameInput(e.target.value)}
+                      placeholder="Masukkan nama pendidik atau penyusun soal"
+                      maxLength={120}
+                      className="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-indigo-600"
+                    />
+                    <p className="text-[10px] text-slate-500">Nama ini dicatat sebagai penyusun untuk butir soal yang disimpan.</p>
                   </div>
 
                   {/* PANEL KAITKAN SOAL */}
