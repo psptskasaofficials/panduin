@@ -23,6 +23,7 @@ test("only verified framework and approved mappings contribute", () => {
     unverifiedFramework: 1,
     unapprovedMapping: 1,
     unmapped: 1,
+    invalidResponse: 0,
   });
   assert.equal(result.competencies.length, 0);
 });
@@ -68,4 +69,29 @@ test("keeps separate official competency nodes separate", () => {
   ]);
   assert.equal(result.competencies.length, 2);
   assert.deepEqual(result.competencies.map((x) => x.evidenceStatus), ["needs_support", "strength"]);
+});
+
+test("ignores malformed correctness flags instead of counting them as wrong", () => {
+  const result = buildV11Diagnostic([
+    row("q1", true),
+    row("q2", "false"),
+    row("q3", false),
+  ], { minimumEvidence: 2 });
+  assert.equal(result.eligibleEvidence, 2);
+  assert.equal(result.excluded.invalidResponse, 1);
+  assert.equal(result.competencies[0].accuracyPct, 50);
+  assert.equal(result.competencies[0].evidenceStatus, "developing");
+});
+
+test("global evidence sufficiency requires every reported competency to meet threshold", () => {
+  const result = buildV11Diagnostic([
+    row("q1", false),
+    row("q2", false),
+    row("q3", true),
+    row("q4", true, { competencyNodeId: "node-b", competencyLabel: "Geometri" }),
+  ]);
+  assert.equal(result.competencies.length, 2);
+  assert.equal(result.competencies[0].evidenceStatus, "needs_support");
+  assert.equal(result.competencies[1].evidenceStatus, "insufficient_evidence");
+  assert.equal(result.hasSufficientEvidence, false);
 });
