@@ -60,6 +60,12 @@ Tes PostgreSQL 17 untuk migrasi, backfill, audit event, hak akses, fail-closed, 
 - PR #11 tetap Draft; tidak ada merge atau deployment.
 - Advisor Supabase menandai tabel gate sebagai RLS-enabled tanpa policy. Ini disengaja karena akses klien langsung ditutup; akses hanya melalui backend service role.
 
+## Status framework dan mapping terbaru
+
+- Keempat framework SD/SMP kini berstatus `verified` setelah rekonsiliasi 54 node terhadap Perkaban 047/H/AN/2025 dan portal Pusmendik. Detail: `docs/v1.1/official-framework-structural-validation.md`.
+- Untuk 304 soal aktif dalam scope, latest primary mapping: 298 `proposed`, 2 `rejected`, 4 `unmapped`, dan 0 `approved`.
+- Gate konten tetap 304 `pending_review`; 0 soal dapat dilepas. Status framework yang verified tidak mengubah status konten atau menyetujui mapping.
+
 ## Langkah berikutnya
 
-Rekonsiliasi manifest 304 ID dari laporan batch ke status gate, dengan validasi bahwa total akhirnya tepat 149 content-pass, 49 revised-pending-recheck, dan 106 hold. Setelah itu, tinjau framework dan mapping secara terpisah. Status konten `content_pass` tidak dengan sendirinya menyetujui mapping atau mengaktifkan diagnosis.
+Rekonsiliasi manifest 304 ID dari laporan batch ke status gate, dengan validasi total 149 `content_pass`, 49 `revised_pending_recheck`, dan 106 hold. Setelah itu, review mapping satu per satu dan hanya setujui jika ada bukti yang mendukung kecocokan kompetensi. Status konten `content_pass` tidak dengan sendirinya menyetujui mapping atau mengaktifkan diagnosis.
