@@ -102,10 +102,6 @@ begin
         and node_type = 'level_kognitif'
     ) then raise exception 'Node level kognitif tidak valid'; end if;
 
-    insert into public.tka_ai_question_draft_events
-      (draft_id, school_id, actor_session_id, event_type, previous_status, new_status, note)
-    values (new.id, new.school_id, new.created_by_session_id, 'generated', null,
-      'generated_unreviewed', 'Draf AI disimpan; belum ditinjau manusia.');
     return new;
   elsif tg_op = 'UPDATE' then
     if new.id <> old.id or new.school_id <> old.school_id
@@ -158,6 +154,26 @@ drop trigger if exists trg_tka_ai_draft_guard_and_audit on public.tka_ai_questio
 create trigger trg_tka_ai_draft_guard_and_audit
 before insert or update on public.tka_ai_question_drafts
 for each row execute function public.tka_ai_draft_guard_and_audit();
+
+create or replace function public.tka_ai_draft_created_event()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $
+begin
+  insert into public.tka_ai_question_draft_events
+    (draft_id, school_id, actor_session_id, event_type, previous_status, new_status, note)
+  values (new.id, new.school_id, new.created_by_session_id, 'generated', null,
+    'generated_unreviewed', 'Draf AI disimpan; belum ditinjau manusia.');
+  return new;
+end;
+$;
+
+drop trigger if exists trg_tka_ai_draft_created_event on public.tka_ai_question_drafts;
+create trigger trg_tka_ai_draft_created_event
+after insert on public.tka_ai_question_drafts
+for each row execute function public.tka_ai_draft_created_event();
 
 create or replace function public.tka_ai_draft_events_immutable()
 returns trigger
