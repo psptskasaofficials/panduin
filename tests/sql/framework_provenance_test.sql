@@ -132,7 +132,7 @@ end
 $$;
 
 
-do $
+do $verify$
 declare mismatches integer;
 begin
   with expected(jenjang,mapel,code,source_page) as (
@@ -208,6 +208,6 @@ begin
   select count(*) into mismatches from diff;
   if mismatches<>0 then raise exception 'Official provenance page crosswalk mismatch: % rows',mismatches; end if;
 end
-$;
+$verify$;
 
 select 'PASS: 54 exact provenance page assignments, 3 SD Math cognitive levels, idempotency, and scope isolation' as test_result;
