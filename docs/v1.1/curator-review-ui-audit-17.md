@@ -22,6 +22,9 @@ Tanggal: 2026-12-06
 
 ## Verifikasi
 
-- CI untuk perubahan API/UI sedang menunggu GitHub Actions pada saat audit ditulis.
-- Hasil build/lint/Deno type-check wajib diperiksa sebelum status implementasi dinaikkan.
+- GitHub Actions run `47550817492` untuk commit `72c17211b93ddd5debfdabedd20a03c935937b27` lulus seluruh tahap: `npm ci`, production build, lint, Deno install, Deno type-check, dan integration test migration pada PostgreSQL 17 sementara.
+- Pemeriksaan kode tambahan mencocokkan tombol review UI dengan transisi yang diizinkan trigger database. Format kunci jawaban UI juga sesuai normalisasi API untuk `pg_tunggal`, `pgk_mcma`, dan `pgk_kategori`.
+- Ini belum menggantikan uji browser end-to-end maupun uji integrasi dengan Supabase non-produksi.
+- Pemeriksaan workflow deployment menemukan GitHub Pages hanya deploy dari branch `main`. Mengarahkan branch V1.1 ke workflow/site yang sama berisiko menimpa situs V1. Karena itu preview tidak diterbitkan melalui GitHub Pages yang sama.
+- Preview yang aman memerlukan project/lingkungan preview terpisah dan backend terisolasi. Migration V1.1 belum diterapkan, Edge Function belum di-deploy, dan kerangka resmi masih berstatus draft; menghubungkan preview ke backend produksi sekarang tidak aman dan tidak akan dilakukan.
 - PR #11 tetap draft, tidak digabung, dan tidak ada deployment.
