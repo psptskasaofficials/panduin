@@ -121,7 +121,6 @@ export function App() {
     school: any;
     sessions: any[];
     drill_summary: { total_attempts?: number; correct_attempts?: number; total_stars?: number };
-    activePassword: string;
     studentSessionToken: string;
   } | null>(() => {
     const stored = readStoredAuth();
@@ -249,29 +248,37 @@ export function App() {
     const stored = readStoredAuth();
     if (!stored) return;
 
-    if (stored.role === 'student' && stored.studentData?.student?.nisn && stored.studentData?.activePassword) {
-      supabase
-        .rpc('student_login_and_profile', {
-          p_nisn: stored.studentData.student.nisn,
-          p_password: stored.studentData.activePassword,
-        })
-        .then(({ data }) => {
-          if (data?.success) {
-            const refreshed = {
-              student: data.student,
-              school: data.school,
-              sessions: data.sessions || [],
-              drill_summary: data.drill_summary || { total_attempts: 0, correct_attempts: 0, total_stars: 0 },
-              activePassword: stored.studentData.activePassword,
-              studentSessionToken: data.student_session_token,
-            };
-            setStudentData(refreshed);
-            writeStoredAuth({ role: 'student', studentData: refreshed });
-          } else if (data && data.success === false) {
-            writeStoredAuth(null);
-            setStudentData(null);
-          }
-        }, () => undefined);
+    if (stored.role === 'student' && stored.studentData?.student?.nisn) {
+      const hasSessionToken = Boolean(stored.studentData?.studentSessionToken);
+      const refreshRequest = hasSessionToken
+        ? supabase.rpc('student_get_profile_secure', {
+            p_student_session_token: stored.studentData.studentSessionToken,
+          })
+        : stored.studentData?.activePassword
+        ? supabase.rpc('student_login_and_profile', {
+            p_nisn: stored.studentData.student.nisn,
+            p_password: stored.studentData.activePassword,
+          })
+        : Promise.resolve({ data: null, error: null });
+      refreshRequest.then(({ data }) => {
+        if (data?.success) {
+          const refreshed = {
+            student: data.student,
+            school: data.school,
+            sessions: data.sessions || [],
+            drill_summary: data.drill_summary || { total_attempts: 0, correct_attempts: 0, total_stars: 0 },
+            studentSessionToken: data.student_session_token || stored.studentData.studentSessionToken,
+          };
+          setStudentData(refreshed);
+          writeStoredAuth({ role: 'student', studentData: refreshed });
+        } else if (data && data.success === false) {
+          writeStoredAuth(null);
+          setStudentData(null);
+        } else {
+          writeStoredAuth(null);
+          setStudentData(null);
+        }
+      }, () => undefined);
     } else if (stored.role === 'parent' && stored.parentCreds?.nisn && stored.parentCreds?.accessCode) {
       supabase
         .rpc('parent_get_dashboard', {
@@ -346,7 +353,6 @@ export function App() {
         school: data.school,
         sessions: data.sessions || [],
         drill_summary: data.drill_summary || { total_attempts: 0, correct_attempts: 0, total_stars: 0 },
-        activePassword: cleanPass,
         studentSessionToken: data.student_session_token,
       };
       setStudentData(nextStudentData);
@@ -366,9 +372,8 @@ export function App() {
       const doneKey = `${studentData.student.nisn}|${activeOfficialExam.mapel}|${activeOfficialExam.tokenCode}`;
       setCompletedPeriodKeys((prev) => (prev.includes(doneKey) ? prev : [...prev, doneKey]));
     }
-    const { data } = await supabase.rpc('student_login_and_profile', {
-      p_nisn: studentData.student.nisn,
-      p_password: studentData.activePassword,
+    const { data } = await supabase.rpc('student_get_profile_secure', {
+      p_student_session_token: studentData.studentSessionToken,
     });
     if (data?.success) {
       const updated = {
@@ -377,7 +382,7 @@ export function App() {
         school: data.school,
         sessions: data.sessions || [],
         drill_summary: data.drill_summary || studentData.drill_summary,
-        studentSessionToken: data.student_session_token,
+        studentSessionToken: studentData.studentSessionToken,
       };
       setStudentData(updated);
       writeStoredAuth({ role: 'student', studentData: updated });
@@ -417,7 +422,6 @@ export function App() {
       school: refreshed.school,
       sessions: refreshed.sessions || [],
       drill_summary: refreshed.drill_summary || studentData.drill_summary,
-      activePassword: newPass.trim(),
       studentSessionToken: refreshed.student_session_token,
     };
     setStudentData(updatedStudent);
