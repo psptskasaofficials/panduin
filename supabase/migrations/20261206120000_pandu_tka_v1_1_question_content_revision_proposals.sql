@@ -82,6 +82,21 @@ values
  'Petunjuk lama membahas diskon, tidak berkaitan dengan bangun ruang. Opsi volume memakai satuan luas cm²; diusulkan menjadi cm³. Kunci dan uraian lengkap belum diubah karena harus dicocokkan dengan gambar dan seluruh perhitungan.',
  'Stimulus menyatakan kotak berbentuk kubus dengan ketebalan; pernyataan volume harus menggunakan satuan kubik. Gambar sumber tetap perlu diverifikasi sebelum persetujuan.'
 )
+
+(
+ '033cc80b-6f2e-43d6-ba04-8213a922bc06',
+ 'audit25-explanation-evidence-v1',
+ '{"explanation_text":"Pernyataan 1 benar. Teks menjelaskan istilah khusus, misalnya navigasi otonom sebagai kemampuan bergerak mandiri dan LiDAR sebagai sistem pemindaian laser atau pendeteksi rintangan. Pernyataan 2 tidak tepat karena teks memuat istilah teknis seperti navigasi otonom, LiDAR, dan Fleet Management System yang tidak semuanya merupakan istilah sehari-hari. Pernyataan 3 benar karena istilah khusus diberi penjelasan di dalam teks dan glosarium menjelaskan arti kompartemen."}'::jsonb,
+ 'Penjelasan lama hanya mengulang urutan benar/salah. Usulan baru mengaitkan setiap penilaian dengan bukti tekstual.',
+ 'Stimulus robot pengantar makanan memuat definisi navigasi otonom, LiDAR, Fleet Management System, dan glosarium kompartemen; kunci [true,false,true].'
+),
+(
+ '2ab93a12-2964-452d-8826-d4769680ef2c',
+ 'audit25-explanation-evidence-v1',
+ '{"explanation_text":"Jawaban yang benar adalah (A) dan (C). Pada teks, sensor LiDAR dijelaskan sebagai sistem pemindaian laser yang mendeteksi rintangan di sekitar robot. Pilihan (B) keliru karena pemantauan dari jarak jauh dilakukan oleh Fleet Management System. Pilihan (D) keliru karena kemampuan bergerak mandiri disebut navigasi otonom, bukan LiDAR."}'::jsonb,
+ 'Penjelasan lama hanya mencantumkan huruf jawaban. Usulan baru membedakan fungsi LiDAR, Fleet Management System, dan navigasi otonom.',
+ 'Stimulus robot pengantar makanan secara eksplisit mendefinisikan ketiga istilah; kunci MCMA [0,2].'
+)
 on conflict (question_id, revision_label) do nothing;
 
 commit;
