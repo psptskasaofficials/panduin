@@ -145,3 +145,10 @@ The following follow-up work supersedes the earlier open findings where noted.
 - PR #17 merged. Student/session security workflow and question-bank build succeeded; Pages deployment run `47576607759` completed successfully.
 
 **Remaining parent credential risk:** `students.parent_access_code` is still stored in plaintext and older/default codes may be predictable. Parent sessions and login throttling reduce exposure, but access-code hashing and stronger code issuance are still required as a separate compatibility-safe migration.
+
+
+### Parent access-code residual finding
+
+A production-only aggregate check after the parent-session migration found that 95 of 96 existing parent access codes still follow the legacy `WALI####` pattern. They remain stored in plaintext so current printed/distributed access cards and teacher workflows are not silently invalidated. The new per-NISN rate limit reduces online guessing, but it does not make those legacy codes strong. A separate teacher-facing code-rotation and one-time-distribution workflow is required before replacing these codes or hashing them at rest.
+
+The catalog also reports 64 anon-executable SECURITY DEFINER functions in total; this count includes intentional session-bound endpoints and public/login RPCs, not only unsafe legacy functions. The remaining audit must classify each function by purpose and verify that any public execution is intentional. The 17 RLS-disabled public tables remain a separate policy review item.
