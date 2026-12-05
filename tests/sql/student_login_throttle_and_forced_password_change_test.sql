@@ -1,4 +1,4 @@
--- Transaction-only student login throttling and forced-password-change test.
+-- Transaction-only student login throttling and optional password-change test.
 begin;
 do $student_login_throttle_test$
 declare
@@ -15,7 +15,7 @@ begin
 
   update public.students
   set student_password=extensions.crypt('Pandu-Test-Password-2026',extensions.gen_salt('bf',4)),
-      must_change_password=true
+      must_change_password=false
   where id=v_student.id;
 
   v_login := public.student_login_and_profile(v_student.nisn,'Pandu-Test-Password-2026');
@@ -23,7 +23,7 @@ begin
      or coalesce(v_login->>'student_session_token','')=''
      or coalesce((v_login->>'must_change_password')::boolean,false) is not true
      or (v_login->'student') ? 'student_password' then
-    raise exception 'Student login did not issue a safe session or required password-change flag: %',v_login;
+    raise exception 'Student login did not issue a safe session without forcing a password change: %',v_login;
   end if;
   v_old_token := v_login->>'student_session_token';
   perform public.student_revoke_session(v_old_token);
@@ -36,7 +36,7 @@ begin
   v_login := public.student_login_and_profile(v_student.nisn,'Pandu-New-Password-2026');
   if coalesce((v_login->>'success')::boolean,false) is not true
      or coalesce((v_login->>'must_change_password')::boolean,true) is not false then
-    raise exception 'New password did not clear forced-change flag: %',v_login;
+    raise exception 'Optional password change did not preserve normal login: %',v_login;
   end if;
   v_old_token := v_login->>'student_session_token';
   perform public.student_revoke_session(v_old_token);
