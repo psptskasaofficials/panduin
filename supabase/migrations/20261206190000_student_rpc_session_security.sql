@@ -100,12 +100,6 @@ begin
     v_expires
   );
 
-  update public.student_auth_sessions
-  set revoked_at = now()
-  where student_id = v_student_id
-    and revoked_at is null
-    and token_hash <> extensions.digest(convert_to(v_token, 'UTF8'), 'sha256');
-
   return v_result || jsonb_build_object(
     'student', (v_result->'student') - 'student_password',
     'student_session_token', v_token,
