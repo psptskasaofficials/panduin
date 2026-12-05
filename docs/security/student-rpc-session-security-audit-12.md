@@ -67,7 +67,8 @@ A new run is in progress for the latest head after the session revocation refine
 
 ## Production impact and release result
 
-- Migration applied successfully to Supabase production and recorded as `20261205190516_student_rpc_session_security`.
+- Student RPC migration applied successfully to Supabase production and recorded as `20261205190516_student_rpc_session_security`.
+- Follow-up table privilege migration applied as `20261205190707_revoke_unsafe_noncrud_table_grants`; post-migration catalog query returned zero direct table grants for anon/authenticated across all 17 audited RLS-disabled tables.
 - Post-apply SQL regression suite was run again against production and completed successfully inside a transaction followed by `ROLLBACK`; temporary student sessions, exam token, and assessment result did not persist.
 - Production verification: session table exists with RLS + FORCE RLS; anon/authenticated direct SELECT denied; legacy drill RPC execute denied; secure drill/exam RPCs exist; active student/exam test sessions = 0.
 - PR #12 merged into `main` with merge commit `116fc925af8c2d18dae102bb562e967ded83786b`.
