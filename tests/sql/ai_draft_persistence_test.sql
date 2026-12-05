@@ -90,6 +90,19 @@ begin
     raise exception 'FAIL: anon/authenticated unexpectedly have table access';
   end if;
 
+  if not has_table_privilege('service_role','public.curator_auth_sessions','SELECT')
+     or has_table_privilege('anon','public.curator_auth_sessions','SELECT')
+     or has_table_privilege('authenticated','public.curator_auth_sessions','SELECT') then
+    raise exception 'FAIL: curator session lookup grants are not least-privilege';
+  end if;
+
+  if has_function_privilege('anon','public.tka_ai_draft_guard_and_audit()','EXECUTE')
+     or has_function_privilege('authenticated','public.tka_ai_draft_guard_and_audit()','EXECUTE')
+     or has_function_privilege('anon','public.tka_ai_draft_created_event()','EXECUTE')
+     or has_function_privilege('authenticated','public.tka_ai_draft_created_event()','EXECUTE') then
+    raise exception 'FAIL: trigger functions are publicly executable';
+  end if;
+
   if not has_table_privilege('service_role','public.tka_ai_question_drafts','SELECT')
      or not has_table_privilege('service_role','public.tka_ai_question_drafts','INSERT')
      or not has_table_privilege('service_role','public.tka_ai_question_drafts','UPDATE')
