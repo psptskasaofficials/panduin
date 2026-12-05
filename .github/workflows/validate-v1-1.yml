@@ -87,3 +87,11 @@ jobs:
           createdb -h localhost -U postgres question_release_gate_test
           psql -h localhost -U postgres -d question_release_gate_test -v ON_ERROR_STOP=1 -f tests/sql/question_release_gate_test.sql
           dropdb -h localhost -U postgres question_release_gate_test
+
+      - name: Test official SD/SMP framework verification migrations
+        env:
+          PGPASSWORD: postgres
+        run: |
+          createdb -h localhost -U postgres framework_verification_test
+          psql -h localhost -U postgres -d framework_verification_test -v ON_ERROR_STOP=1 -f tests/sql/framework_verification_test.sql
+          dropdb -h localhost -U postgres framework_verification_test
