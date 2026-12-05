@@ -31,7 +31,7 @@ SMA dan SMK dipisahkan pada kamus resmi. Namun, bank soal lama Bahasa Inggris ma
 
 ## 3. Node kerangka yang tersimpan
 
-Total 57 node:
+Total 79 node:
 - Bahasa Indonesia SD: 3 kompetensi dan 10 subkompetensi.
 - Bahasa Indonesia SMP: 3 kompetensi dan 11 subkompetensi sesuai matriks resmi SMP (dikoreksi setelah pemeriksaan langsung halaman kerangka SMP).
 - Matematika SD: 3 elemen dan 4 subelemen.
@@ -43,17 +43,17 @@ Kamus Bahasa Inggris masih belum memuat seluruh subkompetensi resmi. Kamus SMA/S
 
 ## 4. Batch usulan pemetaan pertama
 
-Total 213 usulan, semuanya berstatus `proposed`:
+Total 347 soal unik memiliki usulan pemetaan (392 record pemetaan karena Bahasa Inggris dipetakan ke versi SMA dan SMK); seluruhnya berstatus `proposed`:
 | Kelompok | Total soal | Ada usulan | Belum dipetakan |
 |---|---:|---:|---:|
-| SD Bahasa Indonesia | 89 | 0 | 89 |
+| SD Bahasa Indonesia | 89 | 89 | 0 |
 | SD Matematika | 90 | 90 | 0 |
 | SEMUA Bahasa Indonesia | 4 | 0 | 4 |
 | SEMUA Matematika | 35 | 0 | 35 |
 | SMP Bahasa Indonesia | 67 | 67 | 0 |
 | SMP Matematika | 60 | 56 | 4 |
-| SMA/SMK Bahasa Inggris | 45 | 0 | 45 |
-| **Total** | **390** | **213** | **177** |
+| SMA/SMK Bahasa Inggris | 45 | 45 | 0 |
+| **Total** | **390** | **347** | **43** |
 
 ### Cara membaca status usulan
 
@@ -62,7 +62,7 @@ Total 213 usulan, semuanya berstatus `proposed`:
 - 67 soal SMP Bahasa Indonesia: seluruh butir sudah memiliki usulan subkompetensi resmi setelah telaah manual #03–#06. Tujuh usulan memiliki confidence di bawah 0,60, terutama butir yang memerlukan pemeriksaan gambar/puisi atau pemeriksaan ulang relevansi evaluatif.
 - 89 soal SD Bahasa Indonesia belum dipetakan karena label teks fiksi/informasi/sastra bukan bukti kompetensi yang diukur oleh masing-masing butir.
 - 39 soal berlabel `SEMUA` belum dipetakan karena jenjang harus dibuktikan dari isi, tuntutan kognitif, dan konteks.
-- 45 soal Bahasa Inggris SMA/SMK belum dipetakan karena jenjang gabungan belum cukup untuk memilih kerangka SMA atau SMK.
+- 45 soal Bahasa Inggris SMA/SMK memiliki usulan untuk kedua versi jenjang, karena Perkaban 45/2025 berlaku untuk SMA/MA dan SMK/MAK. Tiga kandidat per versi masih berada di tingkat kompetensi umum karena subkompetensi yang tepat belum jelas.
 
 ## 5. Pengamanan dan dampak
 
@@ -76,13 +76,13 @@ Total 213 usulan, semuanya berstatus `proposed`:
 
 ## 6. Langkah audit berikutnya
 
-1. Lengkapi subkompetensi Bahasa Inggris dari Perkaban 45/2025 dan kerangka Bahasa Indonesia/Matematika SMA/SMK.
+1. Tinjau tiga kandidat Bahasa Inggris yang masih berada di tingkat kompetensi umum, lalu validasi tingkat kesulitan dan kualitas stimulus.
 2. Telaah 90 soal SD Matematika untuk memastikan subelemen, indikator, proses berpikir, stimulus, kunci, dan pembahasan.
 3. Telaah 4 soal SMP Matematika yang masih belum dipetakan, khususnya diagram alur donor darah dan peta koordinat.
 4. Telaah 47 soal SMP Bahasa Indonesia yang belum masuk sampel manual.
 5. Telaah 89 soal SD Bahasa Indonesia, khususnya label `Teks Sastra` yang bukan elemen resmi tersendiri.
 6. Audit 39 soal `SEMUA` untuk menentukan kelayakan jenjang; jangan otomatis mengaktifkan untuk semua jenjang.
-7. Tentukan jenjang asal untuk 45 soal Bahasa Inggris sebelum membuat pemetaan.
+7. Validasi apakah 45 soal Bahasa Inggris legacy benar-benar sesuai untuk SMA maupun SMK; Perkaban 45/2025 memberi kerangka bersama untuk kedua jenjang.
 8. Setelah review manual, ubah status ke `in_review` lalu `approved` hanya dengan alasan dan catatan reviewer yang dapat ditelusuri.
 
 **Peringatan:** 148 record di database adalah usulan awal, bukan pernyataan bahwa soal telah sesuai atau telah disahkan sebagai soal TKA resmi. PANDU TKA tetap merupakan bank soal internal yang menggunakan kerangka publik sebagai acuan.
