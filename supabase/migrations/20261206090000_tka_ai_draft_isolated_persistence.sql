@@ -59,12 +59,10 @@ alter table public.tka_ai_question_drafts force row level security;
 alter table public.tka_ai_question_draft_events enable row level security;
 alter table public.tka_ai_question_draft_events force row level security;
 
-revoke all on public.tka_ai_question_drafts from anon, authenticated;
-revoke all on public.tka_ai_question_draft_events from anon, authenticated;
-grant select on public.curator_auth_sessions to service_role;
+revoke all on public.tka_ai_question_drafts from public, anon, authenticated;
+revoke all on public.tka_ai_question_draft_events from public, anon, authenticated;
 -- The Edge Function uses service_role only to resolve the already-validated curator session ID.
-revoke all on public.tka_ai_question_drafts from anon, authenticated;
-revoke all on public.tka_ai_question_draft_events from anon, authenticated;
+grant select on public.curator_auth_sessions to service_role;
 grant select, insert, update on public.tka_ai_question_drafts to service_role;
 revoke delete, truncate on public.tka_ai_question_drafts from service_role;
 grant select, insert on public.tka_ai_question_draft_events to service_role;
@@ -184,8 +182,8 @@ for each row execute function public.tka_ai_draft_created_event();
 create or replace function public.tka_ai_draft_events_immutable()
 returns trigger
 language plpgsql
-set search_path = public, pg_temp
-as $$
+set search_path = ''
+as $
 begin
   raise exception 'Event audit draf AI bersifat append-only';
 end;
