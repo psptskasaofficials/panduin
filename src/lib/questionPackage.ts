@@ -1461,7 +1461,8 @@ function makeVariantQuestion(
  * - Equivalent difficulty across all 5 cognitive levels (target 6 items per level = 30 items).
  */
 function filterQuestionsByJenjang(questions: NormalizedQuestion[], jenjang?: string): NormalizedQuestion[] {
-  if (!jenjang || jenjang.toUpperCase() === 'SEMUA' || jenjang.toUpperCase() === 'ALL') {
+  if (!jenjang) return [];
+  if (jenjang.toUpperCase() === 'SEMUA' || jenjang.toUpperCase() === 'ALL') {
     return questions;
   }
   const requestedLevel = jenjang.trim().toUpperCase();
@@ -1485,7 +1486,8 @@ export function buildOfficialExamPackage(
   );
   const curatedPool = CURATED_BASE_BANK.filter((q) => {
     if (q.mapel !== params.mapel) return false;
-    if (!params.jenjang || ['SEMUA', 'ALL'].includes(params.jenjang.trim().toUpperCase())) return true;
+    if (!params.jenjang) return false;
+    if (['SEMUA', 'ALL'].includes(params.jenjang.trim().toUpperCase())) return true;
     const curatedLevel = String((q as any).jenjang || '').trim().toUpperCase();
     return curatedLevel === params.jenjang.trim().toUpperCase() || curatedLevel === 'SEMUA';
   }).map((q, idx) =>
@@ -1515,7 +1517,7 @@ export function buildOfficialExamPackage(
     // Fill remaining slots in this level with equivalent parametric / curated items
     if (levelBucket.length < levelQuota) {
       const mathGen =
-        params.mapel === 'Matematika' && (!params.jenjang || ['SEMUA', 'ALL'].includes(params.jenjang.trim().toUpperCase()))
+        params.mapel === 'Matematika' && (!!params.jenjang && ['SEMUA', 'ALL'].includes(params.jenjang.trim().toUpperCase()))
           ? createMathParametricTemplates(lv.key, rng, `${hashStringToSeed(seedKey)}-${lvIdx}`)
           : [];
       const curatedForLevel = sortPoolByShuffledClusters(
