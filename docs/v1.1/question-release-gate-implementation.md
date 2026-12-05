@@ -26,17 +26,24 @@ Status `pending_review`, `revised_pending_recheck`, `hold_visual`, `hold_source`
 
 Fungsi database `tka_v1_1_question_is_releasable(uuid)` memakai `SECURITY INVOKER`, dan hanya `service_role` yang diberi hak eksekusi. Tabel menggunakan RLS + FORCE RLS; `anon` dan `authenticated` tidak memiliki hak akses langsung. Tabel event hanya menerima SELECT/INSERT dari service role, tanpa UPDATE/DELETE.
 
-## Status backfill dan batasan saat ini
+## Status rekonsiliasi item-level terbaru
+
+Seluruh 304 ID aktif SD/SMP sudah direkonsiliasi dengan laporan audit item-level dan pemeriksaan ulang. Tidak ada lagi baris `pending_review`.
 
 | Status gate | Jumlah |
 |---|---:|
-| `pending_review` | 304 |
-| Status lain | 0 |
-| Layak dilepas menurut fungsi DB | 0 |
+| `content_pass` | 154 |
+| `revised_pending_recheck` | 44 |
+| `hold_visual` | 87 |
+| `hold_source` | 10 |
+| `hold_evidence` | 5 |
+| `hold_safety` | 4 |
+| **Total** | **304** |
+| Layak dilepas menurut fungsi DB | **0** |
 
-Ini sengaja lebih ketat daripada sekadar mengunci 106 butir yang berstatus hold pada laporan audit. Manifest status per soal belum diimpor secara lengkap dan direkonsiliasi untuk seluruh 304 ID. Karena itu tidak ada status `pass`/hold yang ditebak dari ringkasan agregat atau dokumen yang belum lengkap. Semua soal tetap tertahan sampai manifest item-level diverifikasi dan dimasukkan.
+Perbedaan dari ringkasan audit historis (149 pass, 49 revised, 106 hold) terjadi karena status gate adalah status pelepasan terkini setelah re-audit item-level, bukan penghitungan historis jenis perubahan. Lima butir Matematika SD pada batch pertama dinilai ulang: petunjuk/kunci yang sudah dapat diverifikasi dipisahkan dari dua butir yang masih perlu revisi dan empat butir yang tetap ditahan karena bukti visual.
 
-Ringkasan audit konten sebelumnya tetap mencatat 149 pass, 49 revised, dan 106 hold; angka tersebut tidak otomatis mengubah status gate sebelum rekonsiliasi ID per butir selesai.
+Empat ID yang salah ketik di laporan SMP Bahasa Indonesia batch 02 dicocokkan ulang melalui teks soal dan stimulus pada database sebelum status dipindahkan ke ID yang benar. Batch 06 SMP Bahasa Indonesia (8 soal) dan batch 01 Matematika SD (12 soal) kini memiliki laporan item-level tersendiri. Lihat `docs/v1.1/question-release-gate-manifest-reconciliation.md`.
 
 ## Verifikasi
 
@@ -64,7 +71,7 @@ Tes PostgreSQL 17 untuk migrasi, backfill, audit event, hak akses, fail-closed, 
 
 - Keempat framework SD/SMP kini berstatus `verified` setelah rekonsiliasi 54 node terhadap Perkaban 047/H/AN/2025 dan portal Pusmendik. Detail: `docs/v1.1/official-framework-structural-validation.md`.
 - Untuk 304 soal aktif dalam scope, latest primary mapping: 298 `proposed`, 2 `rejected`, 4 `unmapped`, dan 0 `approved`.
-- Gate konten tetap 304 `pending_review`; 0 soal dapat dilepas. Status framework yang verified tidak mengubah status konten atau menyetujui mapping.
+- Gate konten sudah memiliki status item-level untuk 304/304 soal; 0 soal dapat dilepas karena belum ada mapping utama `approved`. Status framework yang verified tidak otomatis menyetujui mapping.
 
 ## Langkah berikutnya
 
