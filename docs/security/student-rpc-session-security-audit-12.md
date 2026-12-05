@@ -152,3 +152,24 @@ The following follow-up work supersedes the earlier open findings where noted.
 A production-only aggregate check after the parent-session migration found that 95 of 96 existing parent access codes still follow the legacy `WALI####` pattern. They remain stored in plaintext so current printed/distributed access cards and teacher workflows are not silently invalidated. The new per-NISN rate limit reduces online guessing, but it does not make those legacy codes strong. A separate teacher-facing code-rotation and one-time-distribution workflow is required before replacing these codes or hashing them at rest.
 
 The catalog also reports 64 anon-executable SECURITY DEFINER functions in total; this count includes intentional session-bound endpoints and public/login RPCs, not only unsafe legacy functions. The remaining audit must classify each function by purpose and verify that any public execution is intentional. The 17 RLS-disabled public tables remain a separate policy review item.
+
+
+### Staff login and legacy endpoint hardening
+
+- Added a forced-RLS staff login-attempt table keyed by a SHA-256 login identifier.
+- `staff_login_with_pin` now allows five failed attempts per 15-minute window, then applies a 15-minute cooldown while preserving the existing 12-hour staff session token contract.
+- Revoked browser execution on unused legacy `staff_get_scoped_report`, `staff_login`, both `curator_login_by_npsn` overloads, and the trigger/maintenance functions `trg_cleanup_tokens_on_schedule_change` and `cleanup_out_of_schedule_exam_tokens`. The maintenance function remains executable by `service_role`.
+- Production transaction test passed for successful staff login, session revocation, failed-login throttling, and the old/new RPC privilege boundary. All test changes rolled back.
+- PR #18 merged; the security workflow passed.
+
+### Student login throttling and forced password change
+
+- Added a forced-RLS student login-attempt table keyed by a SHA-256 hash of NISN.
+- Student login now allows five failed attempts per 15-minute window, then applies a 15-minute cooldown.
+- Production aggregate verification found 96/96 student accounts still used NISN as their initial password (stored as bcrypt after the prior migration).
+- Added `must_change_password`; all 96 accounts were marked for a required password change. New student records default to requiring the initial change.
+- The student portal now opens a non-dismissible password-change prompt for those accounts. A successful password change clears the flag and issues a fresh session; minimum new-password length is now eight characters.
+- The pre-apply transaction regression test passed for login, forced-change flag, password change, new-password login, and five-failure lockout. Production aggregate verification after apply: 96 flagged, 0 changed yet, and 0 persisted login-attempt rows.
+- PR #19 merged. TypeScript/build, lint, security workflow, and Pages deployment run `47577461788` completed successfully.
+
+**Operational note:** students will need to sign in with their current NISN default password once, then choose a new password of at least eight characters before continuing to use PANDU TKA.
