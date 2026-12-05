@@ -18,6 +18,18 @@ concurrency:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     timeout-minutes: 20
     steps:
       - name: Checkout
@@ -48,3 +60,8 @@ jobs:
 
       - name: Type-check Supabase Edge Function
         run: deno check supabase/functions/panduin-api/index.ts
+
+      - name: Test isolated AI draft migration on disposable PostgreSQL
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f tests/sql/ai_draft_persistence_test.sql
