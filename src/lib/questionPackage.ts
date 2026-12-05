@@ -1556,7 +1556,7 @@ export function buildOfficialExamPackage(
 /**
  * Build a balanced, deterministic 10-question Micro-Drill package per student session:
  * - Centered on the student's targetLevel (6 items at targetLevel, 2 foundation, 2 challenge)
- * - Always returns 10 items when any DB or curated items exist for the mapel.
+ * - Returns only items that match the requested jenjang and mastery-level evidence; the package may be shorter than targetCount.
  */
 export function buildDrillPackage(
   rawQuestions: any[],
