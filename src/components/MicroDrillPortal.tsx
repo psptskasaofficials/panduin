@@ -343,6 +343,9 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
           const drillAnalysis = buildCognitiveAnalysis({
             mapel: effectiveMapel,
             auditList: drillAudit,
+            // A micro-drill is targeted at one selected mastery level, not a full sequential diagnostic.
+            // Keep its displayed level anchored to that target instead of inferring lower untested levels.
+            finalLevel: targetLevel,
           });
           return (
             <div className="p-5 rounded-2xl bg-slate-50 border border-emerald-200 space-y-4">
