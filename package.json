@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:v1.1": "node --test tests/unit/v1-1-diagnostic-analysis.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",

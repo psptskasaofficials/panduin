@@ -1,3 +1,4 @@
+import { isV11SupportedJenjang, V11_GENERATOR_ENABLED } from "../_shared/v1_1Flags.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -6,6 +7,10 @@ const cors = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
+const masteryLevels = ["intervensi", "level_0", "level_1_2", "cakap", "mahir"];
+const questionTypes = ["pg_tunggal", "pgk_mcma", "pgk_kategori"];
+const stimulusTypes = ["none", "text", "table", "chart", "gambar_url"];
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const dimensions = [
   ["kesesuaian_kompetensi", "Kesesuaian Kompetensi & Elemen"],
   ["kualitas_stimulus", "Kualitas Stimulus & Konteks"],
@@ -53,14 +58,15 @@ async function generate(prompt: string, keys: string[]) {
 }
 
 function questionInput(raw: any, jenjang: string) {
-  const types = ["pg_tunggal", "pgk_mcma", "pgk_kategori"];
-  const stimulusTypes = ["none", "text", "table", "chart", "gambar_url"];
+  if (raw?.questionType != null && !questionTypes.includes(raw.questionType)) throw new Error("Bentuk soal tidak didukung.");
+  if (raw?.stimulusType != null && !stimulusTypes.includes(raw.stimulusType)) throw new Error("Jenis stimulus tidak didukung.");
+  if (raw?.targetLevel != null && !masteryLevels.includes(raw.targetLevel)) throw new Error("Target level penguasaan tidak valid.");
   const q = {
     mapel: str(raw?.mapel, 80),
     jenjang: jenjang || "SD",
     elemen: str(raw?.elemen, 120),
     targetLevel: str(raw?.targetLevel, 40) || "level_0",
-    questionType: types.includes(raw?.questionType) ? raw.questionType : "pg_tunggal",
+    questionType: questionTypes.includes(raw?.questionType) ? raw.questionType : "pg_tunggal",
     competencyIndicator: str(raw?.competencyIndicator, 500),
     stimulusType: stimulusTypes.includes(raw?.stimulusType) ? raw.stimulusType : "none",
     stimulusData: raw?.stimulusData && typeof raw.stimulusData === "object" ? raw.stimulusData : null,
@@ -125,6 +131,23 @@ function draftPrompt(ctx: any) {
     "correctAnswer berupa indeks 0-based untuk pg_tunggal, array indeks untuk pgk_mcma, array boolean untuk pgk_kategori. Konteks: " + JSON.stringify(ctx);
 }
 
+function frameworkDraftPrompt(ctx: any) {
+  return "Anda menyusun SATU draf butir soal untuk proses kurasi TKA Indonesia. " +
+    "Kerangka resmi dan kompetensi di bawah adalah batas otoritatif: jangan mengganti, memperluas, atau menciptakan kompetensi/elemen lain. " +
+    "Gunakan label kompetensi persis seperti yang diberikan. " +
+    "Target penguasaan internal (masteryTargetLevel) BUKAN level kognitif resmi; jangan menyamakan keduanya. " +
+    "Jika level kognitif resmi disediakan, ukur proses berpikir sesuai label tersebut. " +
+    "Buat soal orisinal, tidak ambigu, satu jawaban/kunci yang dapat diverifikasi, distraktor masuk akal, dan pembahasan yang membuktikan kunci. " +
+    "Jangan mengarang kutipan sumber, data faktual, atau tautan gambar. Bila stimulus data diperlukan, buat stimulus mandiri yang lengkap. " +
+    "Keluarkan JSON saja dengan bentuk " + JSON.stringify({
+      questionText: "...", options: ["..."], correctAnswer: 0,
+      stimulusType: "none|text|table|chart|gambar_url", stimulusData: null,
+      hintText: "...", explanationText: "...",
+    }) + ". " +
+    "Untuk pg_tunggal, correctAnswer indeks 0-based; pgk_mcma array indeks; pgk_kategori array boolean per opsi. " +
+    "Jangan mengembalikan competencyIndicator atau taxonomy buatan. Konteks resmi: " + JSON.stringify(ctx);
+}
+
 function normalizeEvaluation(raw: any) {
   const input = Array.isArray(raw?.dimensions) ? raw.dimensions : [];
   if (input.length !== 5) throw new Error("Gemini tidak mengembalikan lima dimensi rubrik.");
@@ -185,8 +208,212 @@ Deno.serve(async (req: Request) => {
     const { data: workspace, error: authError } = await admin.rpc("curator_get_workspace", { p_session_token: token });
     if (authError || !workspace?.success || !workspace?.school?.npsn) return response({ success: false, message: "Sesi kurator tidak valid atau akses sekolah dinonaktifkan." }, 401);
     const school = workspace.school;
+    const v11Actions = ["list_drafts_v1_1", "save_draft_v1_1", "review_draft_v1_1", "draft_v1_1"];
+    if (v11Actions.includes(String(action)) && !isV11SupportedJenjang(school.jenjang)) {
+      return response({ success: false, message: "V1.1 saat ini hanya melayani SD dan SMP; SMA/SMK ditahan." }, 409);
+    }
+
+    // Resolve the authenticated curator session without ever storing the raw token.
+    const tokenDigest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+    const tokenHash = Array.from(new Uint8Array(tokenDigest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+    const { data: actorSession, error: actorSessionError } = await admin
+      .from("curator_auth_sessions").select("id,school_id")
+      .eq("token_hash", tokenHash).eq("school_id", school.id)
+      .is("revoked_at", null).gt("expires_at", new Date().toISOString()).maybeSingle();
+    if (actorSessionError || !actorSession) {
+      return response({ success: false, message: "Sesi kurator tidak dapat diverifikasi untuk tindakan ini." }, 401);
+    }
+
+    // Database-only V1.1 actions are intentionally handled before checking Gemini configuration.
+    if (action === "list_drafts_v1_1") {
+      const { data: aiDrafts, error: listError } = await admin.from("tka_ai_question_drafts")
+        .select("id,jenjang,mapel,target_mastery_level,question_type,question_payload,generator_metadata,status,review_note,created_at,updated_at,reviewed_at,framework_version_id,competency_node_id,cognitive_level_node_id")
+        .eq("school_id", school.id)
+        .order("created_at", { ascending: false })
+        .limit(100);
+      if (listError) return response({ success: false, message: "Daftar draf AI V1.1 belum dapat dimuat. Pastikan migrasi V1.1 telah diterapkan pada lingkungan uji." }, 503);
+      const draftIds = (aiDrafts || []).map((draft: any) => draft.id);
+      let events: any[] = [];
+      if (draftIds.length) {
+        const { data: auditEvents, error: eventsError } = await admin.from("tka_ai_question_draft_events")
+          .select("id,draft_id,event_type,previous_status,new_status,note,created_at")
+          .eq("school_id", school.id).in("draft_id", draftIds)
+          .order("created_at", { ascending: true });
+        if (eventsError) return response({ success: false, message: "Riwayat audit draf AI V1.1 gagal dimuat." }, 503);
+        events = auditEvents || [];
+      }
+      return response({ success: true, drafts: aiDrafts || [], events });
+    }
+
+    if (action === "save_draft_v1_1") {
+      const jenjang = str(school.jenjang, 40).toUpperCase();
+      if (!["SD", "SMP"].includes(jenjang)) {
+        return response({ success: false, message: "V1.1 saat ini hanya melayani SD dan SMP; SMA/SMK ditahan." }, 409);
+      }
+      const frameworkVersionId = str(body?.frameworkVersionId, 64);
+      const competencyNodeId = str(body?.competencyNodeId, 64);
+      const cognitiveLevelNodeId = str(body?.cognitiveLevelNodeId, 64);
+      if (!uuidPattern.test(frameworkVersionId) || !uuidPattern.test(competencyNodeId) ||
+          (cognitiveLevelNodeId && !uuidPattern.test(cognitiveLevelNodeId))) {
+        return response({ success: false, message: "Provenance kerangka atau kompetensi tidak valid." }, 400);
+      }
+      const { data: framework, error: frameworkError } = await admin.from("tka_framework_versions")
+        .select("id,jenjang,mapel,version_label,status")
+        .eq("id", frameworkVersionId).eq("jenjang", jenjang)
+        .eq("status", "verified").maybeSingle();
+      if (frameworkError || !framework) {
+        return response({ success: false, message: "Kerangka belum diverifikasi atau tidak sesuai sekolah. Draf tidak disimpan." }, 409);
+      }
+      const { data: competency, error: competencyError } = await admin.from("tka_competency_nodes")
+        .select("id,code,label,node_type,framework_version_id")
+        .eq("id", competencyNodeId).eq("framework_version_id", framework.id)
+        .in("node_type", ["subkompetensi", "subelemen"]).maybeSingle();
+      if (competencyError || !competency) {
+        return response({ success: false, message: "Node kompetensi tidak termasuk dalam kerangka terverifikasi." }, 400);
+      }
+      let cognitiveLevel = null;
+      if (cognitiveLevelNodeId) {
+        const { data } = await admin.from("tka_competency_nodes").select("id,code,label,node_type")
+          .eq("id", cognitiveLevelNodeId).eq("framework_version_id", framework.id)
+          .eq("node_type", "level_kognitif").maybeSingle();
+        if (!data) return response({ success: false, message: "Node level kognitif tidak valid." }, 400);
+        cognitiveLevel = data;
+      }
+      const q = questionInput({
+        ...body?.draft, mapel: framework.mapel, targetLevel: body?.targetLevel,
+        competencyIndicator: competency.label,
+      }, jenjang);
+      const { data: savedDraft, error: persistError } = await admin.from("tka_ai_question_drafts").insert({
+        school_id: school.id,
+        created_by_session_id: actorSession.id,
+        framework_version_id: framework.id,
+        competency_node_id: competency.id,
+        cognitive_level_node_id: cognitiveLevel?.id || null,
+        jenjang, mapel: framework.mapel,
+        target_mastery_level: q.targetLevel,
+        question_type: q.questionType,
+        question_payload: q,
+        evaluation_payload: null,
+        generator_metadata: {
+          pipeline: "pandu_tka_v1_1",
+          framework_version: framework.version_label,
+          competency_code: competency.code,
+          cognitive_level_code: cognitiveLevel?.code || null,
+          saved_at_server: new Date().toISOString(),
+          review_required: true,
+        },
+        status: "generated_unreviewed",
+      }).select("id,status,created_at").single();
+      if (persistError || !savedDraft) {
+        return response({ success: false, message: "Draf gagal disimpan ke ruang kurasi V1.1." }, 400);
+      }
+      return response({
+        success: true, draft: savedDraft,
+        message: "Draf tersimpan di ruang kurasi V1.1. Belum disetujui dan tidak masuk bank latihan maupun bank ujian.",
+      });
+    }
+
+    if (action === "review_draft_v1_1") {
+      const draftId = str(body?.draftId, 64);
+      const nextStatus = str(body?.status, 40);
+      const reviewNote = str(body?.reviewNote, 2000);
+      if (!uuidPattern.test(draftId) || !["in_review", "revision_requested", "approved", "rejected"].includes(nextStatus) || reviewNote.length < 8) {
+        return response({ success: false, message: "ID draf, status review, atau catatan reviewer tidak valid." }, 400);
+      }
+      const { data: reviewed, error: reviewError } = await admin.from("tka_ai_question_drafts")
+        .update({ status: nextStatus, reviewer_session_id: actorSession.id, review_note: reviewNote })
+        .eq("id", draftId).eq("school_id", school.id)
+        .select("id,status,review_note,reviewed_at").maybeSingle();
+      if (reviewError || !reviewed) {
+        return response({ success: false, message: "Review ditolak. Pastikan draf milik sekolah ini dan transisi status diizinkan." }, 409);
+      }
+      return response({
+        success: true, draft: reviewed,
+        message: nextStatus === "approved"
+          ? "Draf disetujui kurator, tetapi tetap berada di ruang draf V1.1 dan belum masuk bank soal."
+          : "Status review draf V1.1 berhasil diperbarui dan tercatat pada audit trail.",
+      });
+    }
+
+    if (action === "draft_v1_1" && !V11_GENERATOR_ENABLED) {
+      return response({ success: false, message: "Generator soal V1.1 sedang ditunda sesuai keputusan proyek; tidak ada permintaan AI yang dijalankan." }, 409);
+    }
+
     const keys = geminiKeys();
-    if (!keys.length) return response({ success: false, message: "Kunci Gemini belum dikonfigurasi." }, 503);
+    if (!keys.length && ["draft", "draft_v1_1", "evaluate", "save"].includes(action)) {
+      return response({ success: false, message: "Kunci Gemini belum dikonfigurasi." }, 503);
+    }
+
+    if (action === "draft_v1_1") {
+      const jenjang = str(school.jenjang, 40).toUpperCase();
+      const mapel = str(body?.mapel, 80);
+      const frameworkVersionId = str(body?.frameworkVersionId, 64);
+      const competencyNodeId = str(body?.competencyNodeId, 64);
+      const cognitiveLevelNodeId = str(body?.cognitiveLevelNodeId, 64);
+      const targetLevel = str(body?.targetLevel, 40);
+      const questionType = str(body?.questionType, 40) || "pg_tunggal";
+      if (!["SD", "SMP"].includes(jenjang)) {
+        return response({ success: false, message: "V1.1 saat ini hanya melayani SD dan SMP; SMA/SMK ditahan." }, 409);
+      }
+      if (!mapel || !uuidPattern.test(frameworkVersionId) || !uuidPattern.test(competencyNodeId) ||
+          !masteryLevels.includes(targetLevel) || !questionTypes.includes(questionType) ||
+          (cognitiveLevelNodeId && !uuidPattern.test(cognitiveLevelNodeId))) {
+        return response({ success: false, message: "Parameter kerangka, kompetensi, target level, atau bentuk soal tidak valid." }, 400);
+      }
+      const { data: framework, error: frameworkError } = await admin
+        .from("tka_framework_versions")
+        .select("id,jenjang,mapel,version_label,source_name,source_url,status")
+        .eq("id", frameworkVersionId).eq("jenjang", jenjang).eq("mapel", mapel)
+        .eq("status", "verified").maybeSingle();
+      if (frameworkError || !framework) {
+        return response({ success: false, message: "Kerangka resmi belum diverifikasi atau tidak cocok dengan jenjang dan mata uji sekolah. Draf belum dibuat." }, 409);
+      }
+      const { data: competency, error: competencyError } = await admin
+        .from("tka_competency_nodes")
+        .select("id,code,label,description,node_type,parent_id,framework_version_id")
+        .eq("id", competencyNodeId).eq("framework_version_id", framework.id).maybeSingle();
+      if (competencyError || !competency || !["subkompetensi", "subelemen"].includes(competency.node_type)) {
+        return response({ success: false, message: "Kompetensi sasaran tidak valid dalam versi kerangka yang dipilih." }, 400);
+      }
+      let parent = null;
+      if (competency.parent_id) {
+        const { data: parentNode } = await admin.from("tka_competency_nodes")
+          .select("id,code,label,node_type").eq("id", competency.parent_id)
+          .eq("framework_version_id", framework.id).maybeSingle();
+        parent = parentNode || null;
+      }
+      let cognitiveLevel = null;
+      if (cognitiveLevelNodeId) {
+        const { data: cognitiveNode } = await admin.from("tka_competency_nodes")
+          .select("id,code,label,node_type").eq("id", cognitiveLevelNodeId)
+          .eq("framework_version_id", framework.id).eq("node_type", "level_kognitif").maybeSingle();
+        if (!cognitiveNode) return response({ success: false, message: "Level kognitif resmi tidak ditemukan pada kerangka tersebut." }, 400);
+        cognitiveLevel = cognitiveNode;
+      }
+      const generated = await generate(frameworkDraftPrompt({
+        jenjang, mapel, framework: {
+          version: framework.version_label, source: framework.source_name, sourceUrl: framework.source_url,
+        },
+        parentCompetency: parent ? { code: parent.code, label: parent.label } : null,
+        targetCompetency: { code: competency.code, label: competency.label, description: competency.description },
+        officialCognitiveLevel: cognitiveLevel ? { code: cognitiveLevel.code, label: cognitiveLevel.label } : null,
+        masteryTargetLevel: targetLevel, questionType,
+      }), keys);
+      const validated = questionInput({
+        ...generated, mapel, elemen: parent?.label || competency.label, targetLevel,
+        questionType, competencyIndicator: competency.label,
+      }, jenjang);
+      return response({
+        success: true, draft: validated,
+        provenance: {
+          frameworkVersionId: framework.id, frameworkVersion: framework.version_label,
+          competencyNodeId: competency.id, competencyCode: competency.code,
+          cognitiveLevelCode: cognitiveLevel?.code || null,
+          status: "generated_unreviewed",
+        },
+        message: "Draf dibuat dan lolos validasi struktur. Draf belum dievaluasi, belum disimpan ke bank soal, dan belum dapat digunakan untuk ujian.",
+      });
+    }
 
     if (action === "draft") {
       const q = body?.question || {};

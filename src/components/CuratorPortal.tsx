@@ -32,7 +32,7 @@ interface CuratorPortalProps {
   onBackToMain: () => void;
 }
 
-type CuratorTab = 'compose' | 'drafts' | 'schedules';
+type CuratorTab = 'compose' | 'drafts' | 'ai_drafts' | 'schedules';
 
 const ELEMEN_MAP: Record<string, string[]> = {
   'Bahasa Indonesia': ['Teks Informasi', 'Teks Fiksi', 'Teks Sastra'],
@@ -76,6 +76,11 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
   const [drafts, setDrafts] = useState<any[]>([]);
   const [practiceSchedules, setPracticeSchedules] = useState<any[]>([]);
   const [practiceAttempts, setPracticeAttempts] = useState<any[]>([]);
+  const [aiDrafts, setAiDrafts] = useState<any[]>([]);
+  const [aiDraftEvents, setAiDraftEvents] = useState<any[]>([]);
+  const [aiDraftLoading, setAiDraftLoading] = useState(false);
+  const [aiReviewNotes, setAiReviewNotes] = useState<Record<string, string>>({});
+  const [aiReviewingId, setAiReviewingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   // Composer state + AI Rubric
@@ -182,6 +187,51 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
       setWorkspaceLoading(false);
     }
   };
+
+  const loadAiDrafts = async (token: string) => {
+    if (!token) return;
+    setAiDraftLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('panduin-api', {
+        body: { action: 'list_drafts_v1_1', sessionToken: token },
+      });
+      if (error) throw error;
+      if (!data?.success) throw new Error(data?.message || 'Gagal memuat draf AI V1.1.');
+      setAiDrafts(data.drafts || []);
+      setAiDraftEvents(data.events || []);
+    } catch (err: any) {
+      setFeedback({ type: 'err', text: err.message || 'Gagal memuat ruang kurasi AI V1.1.' });
+    } finally {
+      setAiDraftLoading(false);
+    }
+  };
+
+  const handleReviewAiDraft = async (draftId: string, status: string) => {
+    const reviewNote = (aiReviewNotes[draftId] || '').trim();
+    if (reviewNote.length < 8) {
+      setFeedback({ type: 'err', text: 'Catatan review minimal 8 karakter sebelum status dapat diubah.' });
+      return;
+    }
+    setAiReviewingId(draftId);
+    setFeedback(null);
+    try {
+      const { data, error } = await supabase.functions.invoke('panduin-api', {
+        body: { action: 'review_draft_v1_1', sessionToken, draftId, status, reviewNote },
+      });
+      if (error) throw error;
+      if (!data?.success) throw new Error(data?.message || 'Review draf AI gagal disimpan.');
+      setFeedback({ type: 'ok', text: data.message || 'Status review draf AI diperbarui.' });
+      await loadAiDrafts(sessionToken);
+    } catch (err: any) {
+      setFeedback({ type: 'err', text: err.message || 'Review draf AI gagal disimpan.' });
+    } finally {
+      setAiReviewingId(null);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'ai_drafts' && sessionToken) loadAiDrafts(sessionToken);
+  }, [activeTab, sessionToken]);
 
   const handleCuratorNpsnLogin = async (e?: React.FormEvent, overrideNpsn?: string) => {
     if (e) e.preventDefault();
@@ -632,7 +682,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
         ) : (
           <div className="space-y-5">
             {/* NAVIGASI TAB SUB-SISTEM KURATOR */}
-            <div className="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs grid grid-cols-1 sm:grid-cols-3 gap-1.5 text-xs font-bold">
+            <div className="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs grid grid-cols-1 sm:grid-cols-4 gap-1.5 text-xs font-bold">
               <button
                 type="button"
                 onClick={() => setActiveTab('compose')}
@@ -656,6 +706,18 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
               >
                 <Layers className="w-4 h-4" />
                 <span>Bank Terkurasi ({drafts.length})</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('ai_drafts')}
+                className={`py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition ${
+                  activeTab === 'ai_drafts'
+                    ? 'bg-indigo-600 text-white shadow-2xs'
+                    : 'text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                <ShieldAlert className="w-4 h-4" />
+                <span>Draf AI V1.1 ({aiDrafts.length})</span>
               </button>
               <button
                 type="button"
@@ -1377,6 +1439,140 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                   </div>
                 )}
               </div>
+            )}
+
+            {/* RUANG REVIEW AI V1.1 — TERPISAH DARI BANK LATIHAN V1 */}
+            {activeTab === 'ai_drafts' && (
+              <section className="bg-white rounded-2xl border border-indigo-200 p-5 space-y-4 shadow-2xs">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                  <div>
+                    <h3 className="font-extrabold text-sm text-slate-900">Ruang Review Draf AI V1.1 ({aiDrafts.length})</h3>
+                    <p className="text-xs text-slate-600 mt-1">
+                      Ruang terpisah dari bank latihan V1. Setiap soal wajib diperiksa manusia. Persetujuan tidak memindahkan soal ke bank latihan atau bank ujian.
+                    </p>
+                  </div>
+                  <button type="button" onClick={() => loadAiDrafts(sessionToken)} disabled={aiDraftLoading}
+                    className="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold hover:bg-slate-50 disabled:opacity-50">
+                    {aiDraftLoading ? 'Memuat...' : 'Muat ulang'}
+                  </button>
+                </div>
+                {aiDraftLoading ? (
+                  <p className="text-xs text-slate-500 py-8 text-center">Memuat draf AI V1.1...</p>
+                ) : aiDrafts.length === 0 ? (
+                  <div className="rounded-xl bg-slate-50 p-5 text-center">
+                    <p className="text-sm font-bold text-slate-700">Belum ada draf AI V1.1</p>
+                    <p className="text-xs text-slate-500 mt-1">Draf yang dihasilkan melalui alur V1.1 akan muncul di sini setelah tersimpan.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {aiDrafts.map((draft) => {
+                      const payload = draft.question_payload || {};
+                      const events = aiDraftEvents.filter((event) => event.draft_id === draft.id);
+                      const answerLabel = payload.questionType === 'pg_tunggal'
+                        ? `${String.fromCharCode(65 + Number(payload.correctAnswer || 0))}. ${payload.options?.[Number(payload.correctAnswer || 0)] || ''}`
+                        : payload.questionType === 'pgk_mcma'
+                        ? (Array.isArray(payload.correctAnswer) ? payload.correctAnswer : []).map((index: number) => `${String.fromCharCode(65 + index)}. ${payload.options?.[index] || ''}`).join('; ')
+                        : (Array.isArray(payload.correctAnswer) ? payload.correctAnswer : []).map((isCorrect: boolean, index: number) => `${String.fromCharCode(65 + index)}: ${isCorrect ? 'Benar' : 'Salah'}`).join('; ');
+                      const statusLabels: Record<string, string> = {
+                        generated_unreviewed: 'Belum ditinjau',
+                        in_review: 'Sedang ditinjau',
+                        revision_requested: 'Perlu revisi',
+                        approved: 'Disetujui kurator',
+                        rejected: 'Ditolak',
+                      };
+                      const terminal = ['approved', 'rejected'].includes(draft.status);
+                      return (
+                        <article key={draft.id} className="rounded-2xl border border-slate-200 p-4 space-y-3">
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <div>
+                              <p className="text-[10px] uppercase tracking-wide font-bold text-slate-500">{draft.jenjang} • {draft.mapel} • {draft.target_mastery_level}</p>
+                              <p className="text-sm font-extrabold text-slate-900 mt-1">{payload.questionText || 'Pertanyaan belum tersedia'}</p>
+                            </div>
+                            <span className="rounded-full px-2.5 py-1 text-[10px] font-extrabold bg-indigo-50 text-indigo-800">{statusLabels[draft.status] || draft.status}</span>
+                          </div>
+                          {payload.stimulusData && (
+                            <div className="rounded-xl bg-slate-50 p-3 text-xs text-slate-700">
+                              {payload.stimulusData.title && <p className="font-bold mb-1">{payload.stimulusData.title}</p>}
+                              <p>{payload.stimulusData.body || payload.stimulusData.text || payload.stimulusData.url || ''}</p>
+                            </div>
+                          )}
+                          {payload.stimulusData?.headers && payload.stimulusData?.rows && (
+                            <div className="overflow-x-auto rounded-xl border border-slate-200">
+                              <table className="w-full text-xs">
+                                <thead><tr>{payload.stimulusData.headers.map((header: string, index: number) => <th key={index} className="p-2 bg-slate-50 text-left">{header}</th>)}</tr></thead>
+                                <tbody>{payload.stimulusData.rows.map((row: string[], rowIndex: number) => <tr key={rowIndex}>{row.map((cell: string, cellIndex: number) => <td key={cellIndex} className="p-2 border-t border-slate-100">{cell}</td>)}</tr>)}</tbody>
+                              </table>
+                            </div>
+                          )}
+                          {Array.isArray(payload.stimulusData?.bars) && (
+                            <ul className="text-xs text-slate-700 list-disc pl-5">{payload.stimulusData.bars.map((bar: any, index: number) => <li key={index}>{bar.label}: {bar.value} {payload.stimulusData.unit || ''}</li>)}</ul>
+                          )}
+                          {Array.isArray(payload.options) && payload.options.length > 0 && (
+                            <ol className="list-[upper-alpha] pl-5 space-y-1 text-xs text-slate-700">
+                              {payload.options.map((option: string, index: number) => <li key={index}>{option}</li>)}
+                            </ol>
+                          )}
+                          <div className="rounded-xl bg-emerald-50 border border-emerald-100 p-3 text-xs text-emerald-900 space-y-1">
+                            <p><strong>Kunci jawaban:</strong> {answerLabel || 'Belum terdefinisi'}</p>
+                            {payload.hintText && <p><strong>Petunjuk:</strong> {payload.hintText}</p>}
+                            {payload.explanationText && <p><strong>Pembahasan:</strong> {payload.explanationText}</p>}
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-slate-500">
+                            <p>ID: <span className="font-mono">{draft.id}</span></p>
+                            <p>Dibuat: {new Date(draft.created_at).toLocaleString('id-ID')}</p>
+                            <p>Framework: <span className="font-mono">{draft.framework_version_id}</span></p>
+                            <p>Kompetensi: <span className="font-mono">{draft.competency_node_id}</span></p>
+                          </div>
+                          {events.length > 0 && (
+                            <details className="text-xs">
+                              <summary className="cursor-pointer font-bold text-slate-700">Riwayat audit ({events.length})</summary>
+                              <ol className="mt-2 space-y-1 border-l-2 border-slate-200 pl-3">
+                                {events.map((event) => (
+                                  <li key={event.id}>
+                                    <span className="font-semibold">{event.event_type === 'generated' ? 'Draf dibuat' : `${event.previous_status || '—'} → ${event.new_status}`}</span>
+                                    <span className="text-slate-500"> · {new Date(event.created_at).toLocaleString('id-ID')}</span>
+                                    {event.note && <p className="text-slate-600">{event.note}</p>}
+                                  </li>
+                                ))}
+                              </ol>
+                            </details>
+                          )}
+                          {draft.review_note && <p className="text-xs text-slate-600"><strong>Catatan review terakhir:</strong> {draft.review_note}</p>}
+                          {!terminal && (
+                            <div className="border-t border-slate-100 pt-3 space-y-2">
+                              <label className="block text-xs font-bold text-slate-700">Catatan kurator (minimal 8 karakter)</label>
+                              <textarea value={aiReviewNotes[draft.id] || ''} onChange={(e) => setAiReviewNotes((prev) => ({ ...prev, [draft.id]: e.target.value }))}
+                                rows={2} maxLength={2000} placeholder="Tuliskan alasan penilaian, koreksi, atau dasar persetujuan..."
+                                className="w-full border border-slate-300 rounded-xl p-3 text-xs" />
+                              <div className="flex flex-wrap gap-2">
+                                {draft.status === 'generated_unreviewed' && (
+                                  <button type="button" disabled={aiReviewingId === draft.id} onClick={() => handleReviewAiDraft(draft.id, 'in_review')}
+                                    className="px-3 py-2 rounded-lg bg-indigo-600 text-white text-xs font-bold disabled:opacity-50">Mulai review</button>
+                                )}
+                                {(draft.status === 'generated_unreviewed' || draft.status === 'in_review') && (
+                                  <button type="button" disabled={aiReviewingId === draft.id} onClick={() => handleReviewAiDraft(draft.id, 'revision_requested')}
+                                    className="px-3 py-2 rounded-lg bg-amber-100 text-amber-900 text-xs font-bold disabled:opacity-50">Minta revisi</button>
+                                )}
+                                {(draft.status === 'in_review' || draft.status === 'revision_requested') && (
+                                  <button type="button" disabled={aiReviewingId === draft.id} onClick={() => handleReviewAiDraft(draft.id, draft.status === 'revision_requested' ? 'in_review' : 'approved')}
+                                    className="px-3 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold disabled:opacity-50">
+                                    {draft.status === 'revision_requested' ? 'Lanjutkan review' : 'Setujui draf'}
+                                  </button>
+                                )}
+                                {draft.status !== 'rejected' && (
+                                  <button type="button" disabled={aiReviewingId === draft.id} onClick={() => handleReviewAiDraft(draft.id, 'rejected')}
+                                    className="px-3 py-2 rounded-lg border border-rose-300 text-rose-700 text-xs font-bold disabled:opacity-50">Tolak draf</button>
+                                )}
+                              </div>
+                            </div>
+                          )}
+                          {terminal && <p className="text-[11px] text-slate-500 border-t border-slate-100 pt-2">Status akhir. Draf tetap tersimpan sebagai arsip review dan tidak dipromosikan otomatis ke bank soal.</p>}
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
             )}
 
             {/* TAB 3: PENGATURAN JADWAL LATIHAN SEKOLAH (MUNCUL DI PORTAL MURID PANDU TKA) */}

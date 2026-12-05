@@ -244,6 +244,13 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
           targetCount: 30,
           jenjang: schoolJenjang || student?.jenjang,
         });
+        if (packaged.length !== 30) {
+          setQuestions([]);
+          setErrorMsg(
+            `Paket ujian belum memenuhi 30 soal yang sesuai jenjang dan level kompetensi. Saat ini tersedia ${packaged.length} soal. Ujian belum dimulai agar hasil diagnosis tidak bias. Bank soal perlu dilengkapi terlebih dahulu.`
+          );
+          return;
+        }
         setQuestions(packaged);
         setCurrentIndex(0);
       } catch (err: any) {
