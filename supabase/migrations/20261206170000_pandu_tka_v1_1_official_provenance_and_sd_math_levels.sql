@@ -81,7 +81,7 @@ cross join (values
     'SDM_KOG_2',
     'Aplikasi (Applying)',
     'Memodelkan permasalahan kontekstual terkait cakupan sub-elemen ke dalam kalimat matematika; mengaplikasikan rumus matematika untuk menyelesaikan permasalahan yang melibatkan konsep dan prosedur matematis yang familiar dan rutin; menjelaskan makna dari berbagai situasi, kejadian, pernyataan, representasi, atau masalah matematika.',
-    '11',
+    '11–12',
     2
   ),
   (
