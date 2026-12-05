@@ -31,7 +31,7 @@ The four in-scope framework versions currently exist:
 - SMP Bahasa Indonesia: `2884f73c-3fa9-4dcd-ba3f-4388781d6fc5`
 - SMP Matematika: `1a68065e-2306-4eea-b851-8aa0c49eacf3`
 
-All four currently have `status = draft` and `source_document_date = NULL`. The read-only node inventory shows the 47 SD/SMP nodes currently returned for these four versions have `source_page = NULL`.
+All four currently have `status = draft` and `source_document_date = NULL`. The read-only node inventory shows the 51 SD/SMP nodes currently returned for these four versions have `source_page = NULL`.
 
 Additional completeness observation:
 - SMP Matematika contains three `level_kognitif` nodes for Knowing and Understanding, Applying, and Reasoning.
