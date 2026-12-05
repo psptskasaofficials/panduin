@@ -7,7 +7,7 @@ Related audit: [Question Semantic Audit #22](./question-semantic-audit-22.md)
 
 ## What was prepared
 
-A new additive migration stages seven curator-reviewable correction proposals in `public.tka_question_content_revisions`:
+A new additive migration stages nine curator-reviewable correction proposals in `public.tka_question_content_revisions`:
 
 | Question ID | Level / subject | Proposed correction | Status |
 |---|---|---|---|
@@ -18,6 +18,8 @@ A new additive migration stages seven curator-reviewable correction proposals in
 | `13f9aace-e7e8-4c4c-8015-a0c0d2130b5f` | SD Matematika | Correct explanation from KPK to FPB and recalculate factorization/package contents | proposed |
 | `019a8c57-4deb-4491-b732-5aa5cb0ac469` | SD Matematika | Replace unrelated shopping hint with an isosceles-trapezoid hint | proposed; answer key held |
 | `0317891e-97a4-4781-9da8-9eccf78a562a` | SD Matematika | Replace unrelated hint and propose cm² → cm³ correction for a volume option | proposed; key/explanation held |
+| `033cc80b-6f2e-43d6-ba04-8213a922bc06` | SMP Bahasa Indonesia | Expand explanation with evidence for each truth-value judgment in the robot informational text | proposed |
+| `2ab93a12-2964-452d-8826-d4769680ef2c` | SMP Bahasa Indonesia | Explain why LiDAR corresponds to options A/C and distinguish it from Fleet Management System and autonomous navigation | proposed |
 
 ## Safety and implementation design
 
@@ -40,7 +42,7 @@ This is a syntax/constraint smoke test only. The migration has **not** been appl
 
 - The trapezoid question's statement (1), answer options, and source visual need review because the wording about “a pair of equal angles” is ambiguous.
 - The cube/box question's source image and full dimensional calculations must be checked before its key or explanation is changed. The unit correction is proposed, not approved.
-- The remaining 297 SD/SMP items still require full item-level audit; this batch is not a claim that the 304-item audit is complete.
+- The remaining SD/SMP items still require full item-level audit; this batch is not a claim that the 304-item audit is complete.
 - SMP generic indicators, all image-led items, and the four unmapped SMP Mathematics items remain in the audit queue.
 
 ## Next steps
