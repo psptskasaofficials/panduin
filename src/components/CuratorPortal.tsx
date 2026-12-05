@@ -1468,6 +1468,11 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                     {aiDrafts.map((draft) => {
                       const payload = draft.question_payload || {};
                       const events = aiDraftEvents.filter((event) => event.draft_id === draft.id);
+                      const answerLabel = payload.questionType === 'pg_tunggal'
+                        ? `${String.fromCharCode(65 + Number(payload.correctAnswer || 0))}. ${payload.options?.[Number(payload.correctAnswer || 0)] || ''}`
+                        : payload.questionType === 'pgk_mcma'
+                        ? (Array.isArray(payload.correctAnswer) ? payload.correctAnswer : []).map((index: number) => `${String.fromCharCode(65 + index)}. ${payload.options?.[index] || ''}`).join('; ')
+                        : (Array.isArray(payload.correctAnswer) ? payload.correctAnswer : []).map((isCorrect: boolean, index: number) => `${String.fromCharCode(65 + index)}: ${isCorrect ? 'Benar' : 'Salah'}`).join('; ');
                       const statusLabels: Record<string, string> = {
                         generated_unreviewed: 'Belum ditinjau',
                         in_review: 'Sedang ditinjau',
@@ -1491,11 +1496,27 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                               <p>{payload.stimulusData.body || payload.stimulusData.text || payload.stimulusData.url || ''}</p>
                             </div>
                           )}
+                          {payload.stimulusData?.headers && payload.stimulusData?.rows && (
+                            <div className="overflow-x-auto rounded-xl border border-slate-200">
+                              <table className="w-full text-xs">
+                                <thead><tr>{payload.stimulusData.headers.map((header: string, index: number) => <th key={index} className="p-2 bg-slate-50 text-left">{header}</th>)}</tr></thead>
+                                <tbody>{payload.stimulusData.rows.map((row: string[], rowIndex: number) => <tr key={rowIndex}>{row.map((cell: string, cellIndex: number) => <td key={cellIndex} className="p-2 border-t border-slate-100">{cell}</td>)}</tr>)}</tbody>
+                              </table>
+                            </div>
+                          )}
+                          {Array.isArray(payload.stimulusData?.bars) && (
+                            <ul className="text-xs text-slate-700 list-disc pl-5">{payload.stimulusData.bars.map((bar: any, index: number) => <li key={index}>{bar.label}: {bar.value} {payload.stimulusData.unit || ''}</li>)}</ul>
+                          )}
                           {Array.isArray(payload.options) && payload.options.length > 0 && (
                             <ol className="list-[upper-alpha] pl-5 space-y-1 text-xs text-slate-700">
                               {payload.options.map((option: string, index: number) => <li key={index}>{option}</li>)}
                             </ol>
                           )}
+                          <div className="rounded-xl bg-emerald-50 border border-emerald-100 p-3 text-xs text-emerald-900 space-y-1">
+                            <p><strong>Kunci jawaban:</strong> {answerLabel || 'Belum terdefinisi'}</p>
+                            {payload.hintText && <p><strong>Petunjuk:</strong> {payload.hintText}</p>}
+                            {payload.explanationText && <p><strong>Pembahasan:</strong> {payload.explanationText}</p>}
+                          </div>
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-slate-500">
                             <p>ID: <span className="font-mono">{draft.id}</span></p>
                             <p>Dibuat: {new Date(draft.created_at).toLocaleString('id-ID')}</p>
