@@ -8,6 +8,7 @@ const row = (questionId, isCorrect, overrides = {}) => ({
   competencyLabel: "Bilangan",
   frameworkStatus: "verified",
   mappingStatus: "approved",
+  reviewStatus: "content_pass",
   isCorrect,
   ...overrides,
 });
@@ -20,6 +21,7 @@ test("only verified framework and approved mappings contribute", () => {
   ]);
   assert.equal(result.eligibleEvidence, 0);
   assert.deepEqual(result.excluded, {
+    reviewGateBlocked: 0,
     unverifiedFramework: 1,
     unapprovedMapping: 1,
     unmapped: 1,
@@ -95,4 +97,20 @@ test("global evidence sufficiency requires every reported competency to meet thr
   assert.equal(result.competencies[0].evidenceStatus, "needs_support");
   assert.equal(result.competencies[1].evidenceStatus, "insufficient_evidence");
   assert.equal(result.hasSufficientEvidence, false);
+});
+
+
+test("held and unreviewed questions never contribute diagnostic evidence", () => {
+  const result = buildV11Diagnostic([
+    row("q1", true, { reviewStatus: "hold_visual" }),
+    row("q2", true, { reviewStatus: "hold_safety" }),
+    row("q3", true, { reviewStatus: "pending_review" }),
+    row("q4", true),
+    row("q5", true),
+    row("q6", true),
+  ]);
+  assert.equal(result.eligibleEvidence, 3);
+  assert.equal(result.excluded.reviewGateBlocked, 3);
+  assert.equal(result.competencies.length, 1);
+  assert.equal(result.competencies[0].total, 3);
 });
