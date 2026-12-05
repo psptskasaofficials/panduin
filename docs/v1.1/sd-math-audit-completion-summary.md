@@ -6,8 +6,9 @@ Scope: all 88 active SD Mathematics questions in the current V1.1 bank inventory
 ## Final inventory result
 
 - 88/88 active SD Mathematics items received a content/key/stimulus review across 8 audit batches.
-- 59 items were internally consistent or received a justified correction.
+- 59 items were internally consistent or received a justified correction in the historical first-pass review.
 - 29 items remain on hold because the required image/source evidence is missing, the prompt is incomplete, or the key cannot yet be independently validated.
+- The item-level release gate was subsequently reconciled: 54 `content_pass`, 5 `revised_pending_recheck`, and 29 hold. The difference from the historical 49/10 split reflects a fresh re-audit of batch 01 and the gate's current release state; see `sd-math-question-audit-batch-01.md` and `question-release-gate-manifest-reconciliation.md`.
 - Four item-level content/key/stimulus corrections were applied and verified:
   1. `13f9aace-e7e8-4c4c-8015-a0c0d2130b5f`: corrected FPB/KPK reasoning in the explanation.
   2. `6c66bf11-8c42-4dcf-bcdf-0f4e0be662e7`: added a distinguishing property so the rhombus key is no longer ambiguous with a square.
@@ -15,7 +16,7 @@ Scope: all 88 active SD Mathematics questions in the current V1.1 bank inventory
   4. `37135c63-96c3-4ee2-8eb5-1fdb1d25f4a1`: completed the split stimulus, corrected the key to 40 jerrycans, and rewrote the explanation.
 - Numerous hints were revised to match the actual skill/task. All writes were read back from Supabase.
 - No question was deleted or deactivated. No student answer history was changed.
-- No mapping was approved. All existing SD Mathematics mappings remain `proposed`; the framework version remains `draft`.
+- No mapping was approved. All existing SD Mathematics mappings remain `proposed`; the framework version is now `verified` against Perkaban 047/H/AN/2025; mappings remain `proposed`.
 
 ## Hold policy
 
