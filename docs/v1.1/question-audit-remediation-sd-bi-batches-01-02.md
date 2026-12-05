@@ -10,7 +10,7 @@ Branch kode: `feat/pandu-tka-v1-1`
 - Tidak menghapus soal dan tidak mengubah riwayat pengerjaan murid.
 - Perbaikan redaksi, opsi, dan petunjuk dilakukan hanya pada temuan yang jelas.
 - Pemetaan yang diperbaiki tetap berstatus `proposed`; tidak ada pemetaan yang dinaikkan menjadi `approved`.
-- Pemetaan yang tidak memiliki bukti kecocokan kompetensi resmi ditandai `rejected` agar tidak dianggap sebagai pemetaan valid. Namun, jalur perhitungan skor aplikasi tetap harus diverifikasi terpisah untuk memastikan hanya mapping berstatus `approved` yang dipakai.
+- Pemetaan yang tidak memiliki bukti kecocokan kompetensi resmi ditandai `rejected`. Kode analisis diagnostik V1.1 telah diperiksa: hanya mapping berstatus `approved` yang dihitung sebagai bukti kompetensi; status lain dikecualikan.
 
 ## Perubahan yang diterapkan
 
@@ -36,7 +36,7 @@ Branch kode: `feat/pandu-tka-v1-1`
 ## Belum diselesaikan / perlu verifikasi lanjutan
 
 1. Dua soal visual pada batch 01 dan satu soal visual pada batch 02 tetap ditahan sampai aset gambar dapat diperiksa secara langsung.
-2. Dua soal dengan pemetaan `rejected` harus dikecualikan dari skor diagnostik; perlu audit kode jalur scoring untuk memastikan filter status `approved` benar-benar diterapkan.
+2. Filter scoring telah diverifikasi pada `src/lib/v1_1DiagnosticAnalysis.mjs`: hanya `mappingStatus === "approved"` yang dihitung. Mapping `proposed` dan `rejected` dikecualikan dari bukti kompetensi.
 3. Opsi dan kunci jawaban pada setiap butir tetap perlu pemeriksaan konsistensi lanjutan sebelum kurasi akhir.
 4. Semua mapping kandidat tetap `proposed`; persetujuan final membutuhkan validasi kurator terhadap kerangka resmi.
 
@@ -48,5 +48,6 @@ Setelah perubahan, query verifikasi mengonfirmasi:
 - Dua mapping yang belum memiliki dukungan kompetensi ditandai `rejected`.
 - Tidak ada soal yang dihapus atau dinonaktifkan.
 - Tidak ada mapping yang disetujui otomatis.
+- Kode analisis diagnostik mengecualikan semua mapping yang statusnya bukan `approved`.
 
 Perubahan database ini dilakukan langsung pada project Supabase yang sudah digunakan. Dokumen ini mencatat tindak lanjut; belum ada merge PR atau deployment produksi.
