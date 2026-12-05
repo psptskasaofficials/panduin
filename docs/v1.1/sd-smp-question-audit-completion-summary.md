@@ -55,6 +55,8 @@ Koreksi item-level diterapkan pada `public.question_bank` di Supabase. Tidak ada
 ### SD Bahasa Indonesia
 - `docs/v1.1/question-item-audit-sd-bi-batch-01.md` sampai `question-item-audit-sd-bi-batch-08.md`
 - `docs/v1.1/sd-bi-audit-completion-summary.md`
+- `docs/v1.1/sd-bi-mapping-review-batch-01.md`
+- `docs/v1.1/sd-bi-mapping-review-batch-02.md`
 
 ### SMP Matematika
 - `docs/v1.1/question-item-audit-smp-math-batch-01.md` sampai `question-item-audit-smp-math-batch-05.md`
@@ -88,3 +90,12 @@ Lihat `docs/v1.1/question-release-gate-manifest-reconciliation.md` dan `docs/v1.
 6. Pertahankan generator soal V1.1 dalam keadaan nonaktif sampai seluruh gerbang mutu, keamanan, dan integritas data terpenuhi.
 
 **Kesimpulan:** audit konten pertama telah mencakup 304/304 soal aktif. Ini bukan persetujuan rilis atau sertifikasi diagnosis; 106 soal masih ditahan dan belum ada mapping yang disetujui.
+
+
+## Telaah kandidat mapping SD Bahasa Indonesia — pembaruan 6 Desember 2026
+
+- Batch 01 mendokumentasikan re-review lima kandidat (satu node kandidat diperbaiki, tiga dipertahankan setelah pembacaan ulang, satu borderline tetap provisional); seluruhnya masih `proposed`.
+- Batch 02 menelaah 12 kandidat tambahan dengan membaca tuntutan soal, stimulus, opsi/kunci, dan rumusan node. Seluruh 12 kandidat dipertahankan pada node semula dan tetap `proposed`; 12 event review append-only dicatat.
+- Inventaris SD BI masih 87 mapping `proposed`, 2 `rejected`, 0 `approved`. Di antara 87 kandidat proposed, 12 kini memiliki reviewer_ref batch 02; 67 baris masih tanpa reviewer_ref, sementara 5 kandidat memiliki catatan batch 01 dan 3 memakai ref audit-v1.1 sebelumnya.
+- Batch 02 mencatat tiga tindak lanjut QA konten terpisah (ketidaksamaan versi stimulus, kejelasan redaksi opsi, dan kelengkapan/konfirmasi opsi). Telaah mapping tidak mengubah status gate konten, kunci, atau isi soal.
+- Tidak ada mapping disetujui; tidak ada soal, kunci, atau riwayat jawaban dihapus/diubah dalam pekerjaan mapping batch ini.
