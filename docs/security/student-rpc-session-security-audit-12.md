@@ -80,3 +80,53 @@ A new run is in progress for the latest head after the session revocation refine
 - No question-bank rows or existing assessment results were changed by this migration.
 
 **Status: MERGED AND DEPLOYED.** Browser regression on a real school-created token and the residual risks listed above remain open.
+
+
+---
+
+## Follow-up security iterations — 6 December 2026
+
+The following follow-up work supersedes the earlier open findings where noted.
+
+### Independent-practice session security
+
+- Added session-bound schedule listing and question retrieval; browser calls must present the existing student session.
+- Added a short-lived, single-use practice session bound to the student, schedule, and exact question IDs.
+- Question payloads no longer contain answer keys.
+- Submission accepts only question IDs and student answers. Postgres validates the session and schedule, checks answers against stored question keys, computes the score, persists the result, and prevents replay.
+- Revoked browser execution on the legacy NPSN/NISN-based practice RPCs.
+- Production SQL regression test passed in a transaction and rolled back. It covered session validation, answer-key stripping, server grading, replay rejection, and old RPC privilege removal.
+- PR #13 merged; GitHub Pages deployment run `47574885694` completed successfully.
+
+### Legacy staff RPC revocation
+
+- Revoked anon/authenticated execution on seven obsolete UUID-based SECURITY DEFINER functions: `teacher_add_student_parent`, `ks_add_teacher`, `ks_create_exam_schedule`, `supervisor_add_school_ks`, `supervisor_delete_announcement`, `supervisor_upsert_announcement`, and `admin_upsert_announcement`.
+- Confirmed the current staff dashboard uses session-bound replacement RPCs for the corresponding active workflows.
+- Production privilege regression test passed; all seven legacy functions now deny browser-role execution while the active session-bound replacements retain their grants.
+- PR #14 merged. The Pages deployment workflow completed successfully after the merge.
+
+### Student password storage
+
+- Converted all 96 existing student credentials to bcrypt hashes using the existing Supabase pgcrypto extension; no paid service or external identity provider was added.
+- Login verifies bcrypt hashes. The compatibility path upgrades any remaining legacy plaintext credential on successful login.
+- Password changes now write bcrypt hashes and continue to revoke existing student and exam-monitoring sessions.
+- The browser-facing profile wrapper continues to remove the password field from returned student JSON.
+- A pre-apply transaction test passed for correct/incorrect login, password change, rejection of the old password, acceptance of the new password, and session revocation. The test transaction rolled back.
+- Production verification: 96/96 student rows have bcrypt hashes; zero plaintext or null password rows remain.
+- PR #15 merged.
+
+### Legacy student exam RPC revocation
+
+- Revoked browser execution on obsolete `student_start_exam`, `student_submit_exam`, and `student_verify_exam_token` endpoints.
+- Confirmed the current student portal does not call those obsolete functions and retains the session-bound exam monitoring, question retrieval, and completion RPCs.
+- Transaction-only SQL privilege regression test passed; current session-bound exam RPC grants remain available.
+- PR #16 merged.
+
+### Remaining security work
+
+1. Parent portal still uses the public SECURITY DEFINER `parent_get_dashboard(nisn, access_code)` endpoint. Its access code remains stored in plaintext and the endpoint has no session-bound parent token or robust rate limiting. This is now the next priority.
+2. The broader SECURITY DEFINER inventory and the 17 legacy RLS-disabled tables still require a full function-by-function and policy review. Direct anon/authenticated CRUD grants were removed from the audited RLS-disabled tables, but that does not replace proper RLS policies.
+3. Browser end-to-end testing with real school-issued staff/student/parent accounts remains outstanding. SQL tests and CI do not replace that acceptance test.
+4. Student password policy still preserves the existing four-character minimum for compatibility; raising the minimum should be a separately planned UX migration.
+
+**Updated status:** student session security, independent-practice grading, legacy staff/student-exam RPC revocations, and bcrypt password-at-rest migration are applied to production and merged to `main`. Parent portal hardening and the wider RLS/SECURITY DEFINER audit remain open.
