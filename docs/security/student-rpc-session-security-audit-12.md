@@ -65,8 +65,13 @@ A new run is in progress for the latest head after the session revocation refine
 3. **Other public SECURITY DEFINER RPCs and RLS-disabled tables:** this patch deliberately limits changes to the student login/drill/exam path. The broader 17-table / SECURITY DEFINER audit remains open; unrelated RPCs should be reviewed and patched with their own regression coverage.
 4. Browser visual/regression testing on the deployed V1 app remains outstanding.
 
-## Production impact
+## Production impact and release result
 
-No migration from this branch has been applied persistently to Supabase. The only database execution was transaction-wrapped and rolled back. No changes were made to question-bank rows or existing assessment results.
+- Migration applied successfully to Supabase production and recorded as `20261205190516_student_rpc_session_security`.
+- Post-apply SQL regression suite was run again against production and completed successfully inside a transaction followed by `ROLLBACK`; temporary student sessions, exam token, and assessment result did not persist.
+- Production verification: session table exists with RLS + FORCE RLS; anon/authenticated direct SELECT denied; legacy drill RPC execute denied; secure drill/exam RPCs exist; active student/exam test sessions = 0.
+- PR #12 merged into `main` with merge commit `116fc925af8c2d18dae102bb562e967ded83786b`.
+- GitHub Pages deployment workflow `47557556378` completed successfully. The deployment job reported success for `https://app.kitapandu.id/`.
+- No question-bank rows or existing assessment results were changed by this migration.
 
-**Status: DRAFT — not merged and not deployed.**
+**Status: MERGED AND DEPLOYED.** Browser regression on a real school-created token and the residual risks listed above remain open.
