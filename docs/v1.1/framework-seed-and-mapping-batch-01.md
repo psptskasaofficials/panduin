@@ -43,7 +43,7 @@ Kamus Bahasa Inggris masih belum memuat seluruh subkompetensi resmi. Kamus SMA/S
 
 ## 4. Batch usulan pemetaan pertama
 
-Total 148 usulan, semuanya berstatus `proposed`:
+Total 166 usulan, semuanya berstatus `proposed`:
 | Kelompok | Total soal | Ada usulan | Belum dipetakan |
 |---|---:|---:|---:|
 | SD Bahasa Indonesia | 89 | 0 | 89 |
@@ -51,14 +51,14 @@ Total 148 usulan, semuanya berstatus `proposed`:
 | SEMUA Bahasa Indonesia | 4 | 0 | 4 |
 | SEMUA Matematika | 35 | 0 | 35 |
 | SMP Bahasa Indonesia | 67 | 20 | 47 |
-| SMP Matematika | 60 | 38 | 22 |
+| SMP Matematika | 60 | 56 | 4 |
 | SMA/SMK Bahasa Inggris | 45 | 0 | 45 |
-| **Total** | **390** | **148** | **242** |
+| **Total** | **390** | **166** | **224** |
 
 ### Cara membaca status usulan
 
 - 90 soal SD Matematika: usulan tingkat elemen berdasarkan label lama. Label `Data dan Ketidakpastian` diarahkan sementara ke elemen resmi `Data`; satu label `Aljabar & Perbandingan` diarahkan sementara ke `Bilangan` karena indikator lama menyebut rasio. Seluruhnya tetap harus diperiksa isi butir dan subelemennya.
-- 38 soal SMP Matematika: usulan tingkat elemen untuk label lama Bilangan, Geometri dan Pengukuran, dan Data dan Ketidakpastian. Sebanyak 22 butir berlabel gabungan `Aljabar & Perbandingan` sengaja ditahan karena tidak dapat dipisah tanpa membaca soal satu per satu.
+- 38 soal SMP Matematika: usulan tingkat elemen untuk label lama Bilangan, Geometri dan Pengukuran, dan Data dan Ketidakpastian. Sebanyak 18 dari 22 butir berlabel gabungan `Aljabar & Perbandingan` sudah ditelaah dan diusulkan ke subelemen resmi (Bilangan Real, Bentuk Aljabar, Fungsi, Barisan dan Deret). Empat butir masih ditahan: tiga butir diagram alur donor darah dan satu butir peta koordinat yang perlu pemeriksaan visual/konsep.
 - 20 soal SMP Bahasa Indonesia: usulan kompetensi tingkat atas berdasarkan telaah manual #03. Enam usulan memiliki confidence di bawah 0,60, terutama butir yang memerlukan pemeriksaan gambar/puisi atau pemeriksaan ulang relevansi evaluatif.
 - 89 soal SD Bahasa Indonesia belum dipetakan karena label teks fiksi/informasi/sastra bukan bukti kompetensi yang diukur oleh masing-masing butir.
 - 39 soal berlabel `SEMUA` belum dipetakan karena jenjang harus dibuktikan dari isi, tuntutan kognitif, dan konteks.
