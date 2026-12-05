@@ -210,8 +210,11 @@ export function computeMasteryLevel(auditList: AuditAnswerItem[]): CognitiveLeve
     if (item.is_correct) byLevel[lv].correct += 1;
   }
 
+  // An untested level is not evidence of mastery. Require at least one answered item
+  // before a level can pass; otherwise the sequential gate stops at that level.
   const pass = (lv: CognitiveLevelKey) =>
-    byLevel[lv].total === 0 || byLevel[lv].correct >= Math.ceil(byLevel[lv].total * 0.5);
+    byLevel[lv].total > 0 &&
+    byLevel[lv].correct >= Math.ceil(byLevel[lv].total * 0.5);
 
   if (!pass('intervensi')) return 'intervensi';
   if (!pass('level_0')) return 'level_0';
