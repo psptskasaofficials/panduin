@@ -131,4 +131,83 @@ begin
 end
 $$;
 
-select 'PASS: framework provenance, 3 SD Math cognitive levels, idempotency, and scope isolation' as test_result;
+
+do $
+declare mismatches integer;
+begin
+  with expected(jenjang,mapel,code,source_page) as (
+    values
+  ('SD','Bahasa Indonesia','BI_TXT','9'),
+  ('SD','Bahasa Indonesia','BI_TXT_01','9'),
+  ('SD','Bahasa Indonesia','BI_TXT_02','9'),
+  ('SD','Bahasa Indonesia','BI_TXT_03','10'),
+  ('SD','Bahasa Indonesia','BI_TXT_04','10'),
+  ('SD','Bahasa Indonesia','BI_INF','10'),
+  ('SD','Bahasa Indonesia','BI_INF_01','10'),
+  ('SD','Bahasa Indonesia','BI_INF_02','10'),
+  ('SD','Bahasa Indonesia','BI_INF_03','10'),
+  ('SD','Bahasa Indonesia','BI_EVA','10'),
+  ('SD','Bahasa Indonesia','BI_EVA_01','10'),
+  ('SD','Bahasa Indonesia','BI_EVA_02','10'),
+  ('SD','Bahasa Indonesia','BI_EVA_03','10'),
+  ('SD','Matematika','SDM_BIL','13'),
+  ('SD','Matematika','SDM_BIL_RAS','13'),
+  ('SD','Matematika','SDM_GEO','14'),
+  ('SD','Matematika','SDM_GEO_OBJ','14'),
+  ('SD','Matematika','SDM_GEO_PEN','14'),
+  ('SD','Matematika','SDM_DAT','15'),
+  ('SD','Matematika','SDM_DAT_PEN','15'),
+  ('SD','Matematika','SDM_KOG_1','11'),
+  ('SD','Matematika','SDM_KOG_2','11–12'),
+  ('SD','Matematika','SDM_KOG_3','12'),
+  ('SMP','Bahasa Indonesia','BI_EVA','17'),
+  ('SMP','Bahasa Indonesia','BI_EVA_01','17'),
+  ('SMP','Bahasa Indonesia','BI_EVA_02','17'),
+  ('SMP','Bahasa Indonesia','BI_EVA_03','17'),
+  ('SMP','Bahasa Indonesia','BI_INF','17'),
+  ('SMP','Bahasa Indonesia','BI_INF_01','17'),
+  ('SMP','Bahasa Indonesia','BI_INF_02','17'),
+  ('SMP','Bahasa Indonesia','BI_INF_03','17'),
+  ('SMP','Bahasa Indonesia','BI_INF_04','17'),
+  ('SMP','Bahasa Indonesia','BI_TXT','17'),
+  ('SMP','Bahasa Indonesia','BI_TXT_01','17'),
+  ('SMP','Bahasa Indonesia','BI_TXT_02','17'),
+  ('SMP','Bahasa Indonesia','BI_TXT_03','17'),
+  ('SMP','Bahasa Indonesia','BI_TXT_04','17'),
+  ('SMP','Matematika','SMPM_KOG_1','19'),
+  ('SMP','Matematika','SMPM_KOG_2','19'),
+  ('SMP','Matematika','SMPM_KOG_3','20'),
+  ('SMP','Matematika','SMPM_BIL','21'),
+  ('SMP','Matematika','SMPM_BIL_REAL','21'),
+  ('SMP','Matematika','SMPM_ALJ','21'),
+  ('SMP','Matematika','SMPM_ALJ_LIN','21'),
+  ('SMP','Matematika','SMPM_ALJ_BENTUK','22'),
+  ('SMP','Matematika','SMPM_ALJ_FUNGSI','22'),
+  ('SMP','Matematika','SMPM_ALJ_BARISAN','22'),
+  ('SMP','Matematika','SMPM_GEO','23'),
+  ('SMP','Matematika','SMPM_GEO_OBJEK','23'),
+  ('SMP','Matematika','SMPM_GEO_TRANS','23'),
+  ('SMP','Matematika','SMPM_GEO_PENG','24'),
+  ('SMP','Matematika','SMPM_DAT','24'),
+  ('SMP','Matematika','SMPM_DAT_DATA','24'),
+  ('SMP','Matematika','SMPM_DAT_PEL','25')
+  ),
+  actual as (
+    select f.jenjang,f.mapel,n.code,n.source_page
+    from public.tka_competency_nodes n
+    join public.tka_framework_versions f on f.id=n.framework_version_id
+    where f.jenjang in ('SD','SMP')
+      and f.mapel in ('Bahasa Indonesia','Matematika')
+      and f.version_label='Perkaban 47/2025 — portal Pusmendik diperiksa 2026-12-05'
+  ),
+  diff as (
+    (select * from expected except select * from actual)
+    union all
+    (select * from actual except select * from expected)
+  )
+  select count(*) into mismatches from diff;
+  if mismatches<>0 then raise exception 'Official provenance page crosswalk mismatch: % rows',mismatches; end if;
+end
+$;
+
+select 'PASS: 54 exact provenance page assignments, 3 SD Math cognitive levels, idempotency, and scope isolation' as test_result;
