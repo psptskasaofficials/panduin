@@ -114,6 +114,74 @@ begin
 end;
 $$;
 
+create or replace function public.student_get_profile_secure(p_student_session_token text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_student_id uuid;
+  v_student public.students%rowtype;
+  v_school public.schools%rowtype;
+  v_sessions jsonb := '[]'::jsonb;
+  v_drill_summary jsonb := '{}'::jsonb;
+begin
+  v_student_id := public.student_session_student_id(p_student_session_token);
+  if v_student_id is null then
+    return jsonb_build_object('success',false,'message','Sesi murid tidak valid atau telah berakhir.');
+  end if;
+
+  select * into v_student from public.students where id=v_student_id;
+  if not found then
+    return jsonb_build_object('success',false,'message','Data murid tidak ditemukan.');
+  end if;
+
+  select * into v_school from public.schools where id=v_student.school_id;
+  if not found or coalesce(v_school.is_active,true)=false then
+    return jsonb_build_object('success',false,'message','Akses sekolah ke Panduin TKA sedang dinonaktifkan oleh Admin.');
+  end if;
+
+  select coalesce(jsonb_agg(
+    jsonb_build_object(
+      'id',a.id,
+      'mapel',a.mapel,
+      'token_code',a.token_code,
+      'schedule_id',t.schedule_id,
+      'determined_level',coalesce(a.determined_level::text,a.diagnosed_level::text,'level_0'),
+      'score_percentage',coalesce(a.score_percentage,0),
+      'answers_detail',coalesce(a.answers_audit,'[]'::jsonb),
+      'cognitive_analysis',a.cognitive_analysis,
+      'created_at',a.completed_at
+    ) order by a.completed_at desc
+  ),'[]'::jsonb)
+  into v_sessions
+  from public.assessment_sessions a
+  left join public.exam_tokens t on upper(trim(t.token_code))=upper(trim(coalesce(a.token_code,'')))
+  where a.student_id=v_student.id;
+
+  select jsonb_build_object(
+    'total_attempts',count(*),
+    'correct_attempts',count(*) filter(where is_correct=true),
+    'total_stars',coalesce(sum(stars_earned),0)
+  ) into v_drill_summary
+  from public.student_drill_logs where student_id=v_student.id;
+
+  update public.student_auth_sessions
+  set last_seen_at=now()
+  where token_hash=extensions.digest(convert_to(p_student_session_token,'UTF8'),'sha256')
+    and revoked_at is null;
+
+  return jsonb_build_object(
+    'success',true,
+    'student',to_jsonb(v_student)-'student_password',
+    'school',to_jsonb(v_school),
+    'sessions',v_sessions,
+    'drill_summary',v_drill_summary
+  );
+end;
+$$;
+
 create or replace function public.student_change_password(p_nisn varchar, p_old_password varchar, p_new_password varchar)
 returns jsonb
 language plpgsql
@@ -503,6 +571,7 @@ end;
 $$;
 
 revoke all on function public.student_revoke_session(text) from public;
+revoke all on function public.student_get_profile_secure(text) from public;
 revoke all on function public.student_login_and_profile(varchar,varchar) from public;
 revoke all on function public.student_change_password(varchar,varchar,varchar) from public;
 revoke all on function public.student_get_drill_questions_secure(text,varchar) from public;
@@ -512,6 +581,7 @@ revoke all on function public.student_get_official_exam_questions_secure(varchar
 revoke all on function public.student_complete_official_exam_secure(varchar,varchar,varchar,varchar,integer,jsonb,text) from public;
 
 grant execute on function public.student_revoke_session(text) to anon,authenticated;
+grant execute on function public.student_get_profile_secure(text) to anon,authenticated;
 grant execute on function public.student_login_and_profile(varchar,varchar) to anon,authenticated;
 grant execute on function public.student_change_password(varchar,varchar,varchar) to anon,authenticated;
 grant execute on function public.student_get_drill_questions_secure(text,varchar) to anon,authenticated;
