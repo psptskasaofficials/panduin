@@ -1,0 +1,71 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { buildV11Diagnostic } from "../../src/lib/v1_1DiagnosticAnalysis.mjs";
+
+const row = (questionId, isCorrect, overrides = {}) => ({
+  questionId,
+  competencyNodeId: "node-a",
+  competencyLabel: "Bilangan",
+  frameworkStatus: "verified",
+  mappingStatus: "approved",
+  isCorrect,
+  ...overrides,
+});
+
+test("only verified framework and approved mappings contribute", () => {
+  const result = buildV11Diagnostic([
+    row("q1", false, { frameworkStatus: "draft" }),
+    row("q2", false, { mappingStatus: "proposed" }),
+    row("q3", false, { competencyNodeId: null }),
+  ]);
+  assert.equal(result.eligibleEvidence, 0);
+  assert.deepEqual(result.excluded, {
+    unverifiedFramework: 1,
+    unapprovedMapping: 1,
+    unmapped: 1,
+  });
+  assert.equal(result.competencies.length, 0);
+});
+
+test("groups by canonical competency node and deduplicates question evidence", () => {
+  const result = buildV11Diagnostic([
+    row("q1", true),
+    row("q1", false),
+    row("q2", true, { competencyLabel: "Nama label berbeda" }),
+    row("q3", true),
+  ]);
+  assert.equal(result.totalUniqueQuestions, 3);
+  assert.equal(result.eligibleEvidence, 3);
+  assert.equal(result.competencies.length, 1);
+  assert.equal(result.competencies[0].total, 3);
+  assert.equal(result.competencies[0].correct, 3);
+  assert.equal(result.competencies[0].evidenceStatus, "strength");
+});
+
+test("does not label low-volume evidence as weakness", () => {
+  const result = buildV11Diagnostic([row("q1", false), row("q2", false)]);
+  assert.equal(result.competencies[0].evidenceStatus, "insufficient_evidence");
+  assert.match(result.competencies[0].recommendation, /bukti jawaban tambahan/i);
+  assert.equal(result.hasSufficientEvidence, false);
+});
+
+test("classifies support needs only after minimum evidence", () => {
+  const result = buildV11Diagnostic([
+    row("q1", false), row("q2", false), row("q3", true),
+  ]);
+  assert.equal(result.competencies[0].accuracyPct, 33);
+  assert.equal(result.competencies[0].evidenceStatus, "needs_support");
+});
+
+test("keeps separate official competency nodes separate", () => {
+  const result = buildV11Diagnostic([
+    row("q1", false),
+    row("q2", false),
+    row("q3", false),
+    row("q4", true, { competencyNodeId: "node-b", competencyLabel: "Geometri" }),
+    row("q5", true, { competencyNodeId: "node-b", competencyLabel: "Geometri" }),
+    row("q6", true, { competencyNodeId: "node-b", competencyLabel: "Geometri" }),
+  ]);
+  assert.equal(result.competencies.length, 2);
+  assert.deepEqual(result.competencies.map((x) => x.evidenceStatus), ["needs_support", "strength"]);
+});
