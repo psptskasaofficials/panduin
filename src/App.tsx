@@ -107,10 +107,6 @@ export function App() {
   // Form Login Orang Tua / Wali (kombinasi NISN Murid + Kode Akses Wali)
   const [parentNisnInput, setParentNisnInput] = useState('');
   const [parentCodeInput, setParentCodeInput] = useState('');
-  const [parentCreds, setParentCreds] = useState<{ nisn: string; accessCode: string } | null>(
-    () => readStoredAuth()?.parentCreds || null
-  );
-
   // Form Login Staf
   const [staffLoginId, setStaffLoginId] = useState('');
   const [staffPin, setStaffPin] = useState('');
@@ -128,7 +124,9 @@ export function App() {
   });
   const [parentSession, setParentSession] = useState<any | null>(() => {
     const stored = readStoredAuth();
-    return stored?.role === 'parent' ? stored.parentSession || null : null;
+    return stored?.role === 'parent' && stored.parentSession?.parent_session_token
+      ? stored.parentSession
+      : null;
   });
   const [staffSession, setStaffSession] = useState<any | null>(null); // Wait for a fresh server-issued token before mounting staff data views.
 
@@ -279,25 +277,27 @@ export function App() {
           setStudentData(null);
         }
       }, () => undefined);
-    } else if (stored.role === 'parent' && stored.parentCreds?.nisn && stored.parentCreds?.accessCode) {
-      supabase
-        .rpc('parent_get_dashboard', {
-          p_nisn: stored.parentCreds.nisn,
-          p_access_code: stored.parentCreds.accessCode,
-        })
-        .then(({ data }) => {
-          if (data?.success) {
-            setParentSession(data);
-            writeStoredAuth({
-              role: 'parent',
-              parentSession: data,
-              parentCreds: stored.parentCreds,
-            });
-          } else if (data && data.success === false) {
-            writeStoredAuth(null);
-            setParentSession(null);
-          }
-        }, () => undefined);
+    } else if (stored.role === 'parent') {
+      const parentToken = stored.parentSession?.parent_session_token;
+      const refreshRequest = parentToken
+        ? supabase.rpc('parent_get_dashboard_secure', {
+            p_parent_session_token: parentToken,
+          })
+        : stored.parentCreds?.nisn && stored.parentCreds?.accessCode
+        ? supabase.rpc('parent_login_with_code_secure', {
+            p_nisn: stored.parentCreds.nisn,
+            p_access_code: stored.parentCreds.accessCode,
+          })
+        : Promise.resolve({ data: null, error: null });
+      refreshRequest.then(({ data }) => {
+        if (data?.success && data?.parent_session_token) {
+          setParentSession(data);
+          writeStoredAuth({ role: 'parent', parentSession: data });
+        } else {
+          writeStoredAuth(null);
+          setParentSession(null);
+        }
+      }, () => undefined);
     } else if (stored.role === 'staff' && stored.staffCreds?.loginId && stored.staffCreds?.pin) {
       supabase
         .rpc('staff_login_with_pin', {
@@ -522,7 +522,7 @@ export function App() {
         return;
       }
 
-      const { data, error } = await supabase.rpc('parent_get_dashboard', {
+      const { data, error } = await supabase.rpc('parent_login_with_code_secure', {
         p_nisn: cleanNisn,
         p_access_code: cleanCode,
       });
@@ -536,10 +536,10 @@ export function App() {
         return;
       }
 
-      const creds = { nisn: cleanNisn, accessCode: cleanCode };
-      setParentCreds(creds);
       setParentSession(data);
-      writeStoredAuth({ role: 'parent', parentSession: data, parentCreds: creds });
+      setParentNisnInput('');
+      setParentCodeInput('');
+      writeStoredAuth({ role: 'parent', parentSession: data });
       setLoginModalOpen(false);
     } catch (err: any) {
       setErrorMsg(err.message || 'Gagal masuk ke portal orang tua.');
@@ -595,6 +595,9 @@ export function App() {
     if (studentData?.studentSessionToken) {
       void supabase.rpc('student_revoke_session', { p_student_session_token: studentData.studentSessionToken });
     }
+    if (parentSession?.parent_session_token) {
+      void supabase.rpc('parent_revoke_session', { p_parent_session_token: parentSession.parent_session_token });
+    }
     writeStoredAuth(null);
     try {
       window.localStorage.removeItem(STUDENT_MENU_KEY);
@@ -606,7 +609,6 @@ export function App() {
     }
     setStudentData(null);
     setParentSession(null);
-    setParentCreds(null);
     setStaffSession(null);
     setActiveOfficialExam(null);
     setErrorMsg(null);
@@ -630,7 +632,7 @@ export function App() {
   const activeUserSub = studentData
     ? `NISN: ${studentData.student.nisn} • Kelas ${studentData.student.kelas}`
     : parentSession
-    ? `Kode Wali: ${parentStudent?.parent_access_code || parentCodeInput.trim().toUpperCase()}`
+    ? 'Portal Pendampingan Keluarga'
     : staffSession
     ? `ID: ${staffSession.staff.login_id}`
     : 'Masuk untuk mengakses layanan';
@@ -1624,23 +1626,9 @@ export function App() {
         {parentSession && (
           <ParentDashboard
             parentSession={parentSession}
-            accessCredentials={{
-              nisn: parentCreds?.nisn || parentStudent?.nisn || '',
-              accessCode:
-                parentCreds?.accessCode ||
-                parentStudent?.parent_access_code ||
-                parentCodeInput.trim().toUpperCase(),
-            }}
             onRefreshSession={(updatedData) => {
               setParentSession(updatedData);
-              const creds = parentCreds || {
-                nisn: updatedData?.student?.nisn || parentStudent?.nisn || '',
-                accessCode:
-                  updatedData?.student?.parent_access_code ||
-                  parentStudent?.parent_access_code ||
-                  parentCodeInput.trim().toUpperCase(),
-              };
-              writeStoredAuth({ role: 'parent', parentSession: updatedData, parentCreds: creds });
+              writeStoredAuth({ role: 'parent', parentSession: updatedData });
             }}
           />
         )}

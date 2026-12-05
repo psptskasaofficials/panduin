@@ -17,7 +17,6 @@ import { buildCognitiveAnalysis } from '../lib/cognitiveAnalysis';
 
 interface ParentDashboardProps {
   parentSession: any;
-  accessCredentials: { nisn: string; accessCode: string };
   onRefreshSession: (updatedData: any) => void;
 }
 
@@ -57,7 +56,6 @@ const DEFAULT_HOME_ACTIONS = [
 
 export const ParentDashboard: React.FC<ParentDashboardProps> = ({
   parentSession,
-  accessCredentials,
   onRefreshSession,
 }) => {
   const student = parentSession?.student || parentSession || {};
@@ -130,14 +128,12 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
   });
 
   const handleRefreshJournal = async () => {
-    const effNisn = (accessCredentials.nisn || student?.nisn || '').trim();
-    const effCode = (accessCredentials.accessCode || student?.parent_access_code || '').trim();
-    if (!effNisn || !effCode) return;
+    const parentToken = parentSession?.parent_session_token;
+    if (!parentToken) return;
     setRefreshingJournal(true);
     try {
-      const { data: refreshed } = await supabase.rpc('parent_get_dashboard', {
-        p_nisn: effNisn,
-        p_access_code: effCode,
+      const { data: refreshed } = await supabase.rpc('parent_get_dashboard_secure', {
+        p_parent_session_token: parentToken,
       });
       if (refreshed?.success) {
         onRefreshSession(refreshed);
@@ -158,12 +154,11 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
       });
       return;
     }
-    const effNisn = (accessCredentials.nisn || student?.nisn || '').trim();
-    const effCode = (accessCredentials.accessCode || student?.parent_access_code || '').trim();
-    if (!effNisn || !effCode) {
+    const parentToken = parentSession?.parent_session_token;
+    if (!parentToken) {
       setFeedback({
         type: 'err',
-        text: 'Kredensial wali belum lengkap. Silakan keluar dan masuk ulang dengan NISN + Kode Akses.',
+        text: 'Sesi wali tidak ditemukan. Silakan masuk kembali.',
       });
       return;
     }
@@ -171,9 +166,8 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
     setSubmitting(true);
     setFeedback(null);
     try {
-      const { data, error } = await supabase.rpc('parent_submit_checkin', {
-        p_nisn: effNisn,
-        p_access_code: effCode,
+      const { data, error } = await supabase.rpc('parent_submit_checkin_secure', {
+        p_parent_session_token: parentToken,
         p_milestone_id: latestMilestone?.id || null,
         p_completed_activity: activityText,
         p_parent_note: parentNote,
@@ -188,9 +182,8 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
         setCustomActivity('');
 
         // Muat ulang data dasbor orang tua agar riwayat check-in langsung tersimpan & tampil
-        const { data: refreshed } = await supabase.rpc('parent_get_dashboard', {
-          p_nisn: effNisn,
-          p_access_code: effCode,
+        const { data: refreshed } = await supabase.rpc('parent_get_dashboard_secure', {
+          p_parent_session_token: parentToken,
         });
         if (refreshed?.success) {
           onRefreshSession(refreshed);
