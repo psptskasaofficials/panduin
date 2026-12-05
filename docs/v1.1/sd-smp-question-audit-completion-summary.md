@@ -1,0 +1,74 @@
+# PANDU TKA V1.1 — Ringkasan Audit Bank Soal SD/SMP
+
+Tanggal: 6 Desember 2026  
+Repository: `psptskasaofficials/panduin`  
+Branch: `feat/pandu-tka-v1-1`  
+PR: #11 (tetap draft, belum merge)
+
+## Cakupan dan hasil
+
+Seluruh 304 soal aktif pada empat kombinasi jenjang/mapel SD dan SMP telah melalui audit konten pertama.
+
+| Jenjang | Mata pelajaran | Aktif | Pass | Direvisi | Ditahan |
+|---|---|---:|---:|---:|---:|
+| SD | Matematika | 88 | 49 | 10 | 29 |
+| SD | Bahasa Indonesia | 89 | 53 | 30 | 6 |
+| SMP | Matematika | 60 | 18 | 1 | 41 |
+| SMP | Bahasa Indonesia | 67 | 29 | 8 | 30 |
+| **Total** | | **304** | **149** | **49** | **106** |
+
+Pass berarti konten/kunci konsisten dengan bukti yang tersedia. Direvisi berarti ada koreksi konten, stem, opsi, kunci, hint, pembahasan, atau kandidat mapping yang telah dibaca ulang dari database. Ditahan berarti bukti visual/sumber/prompt belum cukup atau item memerlukan peninjauan keselamatan; kunci tidak disertifikasi.
+
+## Penanganan soal yang ditahan
+
+- 106 soal tetap aktif untuk menjaga data dan riwayat; tidak ada soal dihapus atau dinonaktifkan.
+- 102 item ditahan karena visual, sumber, stimulus, atau bukti yang tidak lengkap.
+- 4 item ditahan tanpa diproses karena memerlukan peninjauan keselamatan.
+- Kunci pada item yang ditahan tidak boleh dipakai sebagai bukti diagnosis final sampai ditinjau dan disahkan.
+- Tidak ada riwayat jawaban siswa yang diubah.
+
+## Status framework dan mapping
+
+- Empat framework SD/SMP masih berstatus `draft`.
+- Inventaris mapping untuk 304 item: 298 `proposed`, 2 `rejected`, 4 belum dipetakan.
+- Tidak ada mapping yang diubah menjadi `approved`.
+- Perubahan kandidat mapping yang dilakukan pada beberapa item hanya memperbaiki arah kandidat dan alasan/evidence; statusnya tetap `proposed`.
+- Sistem diagnosis V1.1 hanya boleh menggunakan mapping yang benar-benar berstatus `approved`; mapping `proposed`, `rejected`, dan item tanpa mapping tidak boleh menyumbang bukti kompetensi.
+
+## Catatan perubahan database
+
+Koreksi item-level diterapkan pada `public.question_bank` di Supabase. Tidak ada perubahan pada kode V1, RPC V1, skema database, atau deployment selama audit konten ini. Karena tabel bank soal dipakai bersama, perubahan konten dapat terlihat oleh alur aplikasi yang membaca tabel tersebut. PR tetap draft dan belum di-merge.
+
+## Laporan batch
+
+### SD Matematika
+- `docs/v1.1/sd-math-question-audit-batch-01.md`
+- `docs/v1.1/sd-math-question-audit-batch-02.md`
+- `docs/v1.1/sd-math-question-audit-batch-03.md`
+- `docs/v1.1/sd-math-question-audit-batch-04.md`
+- `docs/v1.1/sd-math-question-audit-batch-05.md`
+- `docs/v1.1/sd-math-question-audit-batch-06.md`
+- `docs/v1.1/sd-math-question-audit-batch-07.md`
+- `docs/v1.1/sd-math-question-audit-batch-08.md`
+- `docs/v1.1/sd-math-audit-completion-summary.md`
+
+### SD Bahasa Indonesia
+- `docs/v1.1/question-item-audit-sd-bi-batch-01.md` sampai `question-item-audit-sd-bi-batch-08.md`
+- `docs/v1.1/sd-bi-audit-completion-summary.md`
+
+### SMP Matematika
+- `docs/v1.1/question-item-audit-smp-math-batch-01.md` sampai `question-item-audit-smp-math-batch-05.md`
+
+### SMP Bahasa Indonesia
+- `docs/v1.1/question-item-audit-smp-bi-batch-01.md` sampai `question-item-audit-smp-bi-batch-06.md`
+
+## Gerbang sebelum rilis
+
+1. Pulihkan dan verifikasi stimulus visual/sumber untuk 102 item yang ditahan karena bukti belum lengkap.
+2. Lakukan peninjauan keselamatan terhadap 4 item yang tidak diproses.
+3. Verifikasi keempat framework SD/SMP terhadap dokumen resmi dan ubah status framework hanya setelah pemeriksaan selesai.
+4. Lakukan review independen untuk semua kandidat mapping; hanya mapping dengan bukti kuat yang boleh disetujui.
+5. Uji integrasi diagnosis dengan alur jawaban siswa dan validasi regresi V1 sebelum merge.
+6. Pertahankan generator soal V1.1 dalam keadaan nonaktif sampai seluruh gerbang mutu, keamanan, dan integritas data terpenuhi.
+
+**Kesimpulan:** audit konten pertama telah mencakup 304/304 soal aktif. Ini bukan persetujuan rilis atau sertifikasi diagnosis; 106 soal masih ditahan dan belum ada mapping yang disetujui.
