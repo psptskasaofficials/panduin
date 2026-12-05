@@ -1,6 +1,10 @@
 -- PANDU TKA V1.1 isolated AI draft persistence.
 -- Additive only: does not alter legacy curator RPCs or question-bank tables.
 
+-- Composite uniqueness required by the provenance foreign keys.
+create unique index if not exists tka_competency_nodes_framework_id_uidx
+  on public.tka_competency_nodes(framework_version_id, id);
+
 create table if not exists public.tka_ai_question_drafts (
   id uuid primary key default gen_random_uuid(),
   school_id uuid not null references public.schools(id) on delete restrict,
@@ -31,10 +35,6 @@ create table if not exists public.tka_ai_question_drafts (
     references public.tka_competency_nodes(framework_version_id, id)
     deferrable initially immediate
 );
-
--- Composite uniqueness required by the provenance foreign keys.
-create unique index if not exists tka_competency_nodes_framework_id_uidx
-  on public.tka_competency_nodes(framework_version_id, id);
 
 create index if not exists tka_ai_question_drafts_school_status_idx
   on public.tka_ai_question_drafts(school_id, status, created_at desc);
