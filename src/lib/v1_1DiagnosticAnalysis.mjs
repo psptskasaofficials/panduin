@@ -2,6 +2,7 @@
  * Isolated V1.1 diagnostic aggregation.
  * Only verified framework nodes and approved question mappings count as evidence.
  * This module deliberately does not infer competencies from free-text labels.
+ * Classification thresholds are provisional product heuristics, not official Pusmendik cut scores.
  */
 
 /**
@@ -35,6 +36,7 @@ export function buildV11Diagnostic(evidence, options = {}) {
   let excludedUnverified = 0;
   let excludedUnapproved = 0;
   let excludedUnmapped = 0;
+  let excludedInvalidResponse = 0;
 
   for (const item of unique.values()) {
     if (item.frameworkStatus !== "verified") {
@@ -47,6 +49,10 @@ export function buildV11Diagnostic(evidence, options = {}) {
     }
     if (typeof item.competencyNodeId !== "string" || !item.competencyNodeId.trim()) {
       excludedUnmapped += 1;
+      continue;
+    }
+    if (typeof item.isCorrect !== "boolean") {
+      excludedInvalidResponse += 1;
       continue;
     }
 
@@ -93,8 +99,8 @@ export function buildV11Diagnostic(evidence, options = {}) {
     minimumEvidence,
     totalUniqueQuestions: unique.size,
     eligibleEvidence: competencies.reduce((sum, item) => sum + item.total, 0),
-    excluded: { unverifiedFramework: excludedUnverified, unapprovedMapping: excludedUnapproved, unmapped: excludedUnmapped },
+    excluded: { unverifiedFramework: excludedUnverified, unapprovedMapping: excludedUnapproved, unmapped: excludedUnmapped, invalidResponse: excludedInvalidResponse },
     competencies,
-    hasSufficientEvidence: competencies.some((item) => item.evidenceStatus !== "insufficient_evidence"),
+    hasSufficientEvidence: competencies.length > 0 && competencies.every((item) => item.evidenceStatus !== "insufficient_evidence"),
   };
 }
