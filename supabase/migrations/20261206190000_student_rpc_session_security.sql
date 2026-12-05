@@ -57,15 +57,25 @@ set search_path = ''
 as $$
 declare
   v_revoked integer;
+  v_student_id uuid;
 begin
+  select student_id into v_student_id
+  from public.student_auth_sessions
+  where token_hash=extensions.digest(convert_to(coalesce(p_student_session_token,''),'UTF8'),'sha256')
+    and revoked_at is null;
   update public.student_auth_sessions
   set revoked_at=now()
   where token_hash=extensions.digest(convert_to(coalesce(p_student_session_token,''),'UTF8'),'sha256')
     and revoked_at is null;
   get diagnostics v_revoked = row_count;
+  if v_student_id is not null then
+    update public.student_exam_monitoring_sessions
+    set revoked_at=now()
+    where student_id=v_student_id and revoked_at is null;
+  end if;
   return jsonb_build_object('success',v_revoked>0);
 end;
-$$;
+$;
 
 create or replace function public.student_login_and_profile(p_nisn varchar, p_password varchar)
 returns jsonb
@@ -190,6 +200,8 @@ begin
   if coalesce((v_result->>'success')::boolean, false) is true then
     select id into v_student_id from public.students where trim(nisn)=trim(p_nisn) limit 1;
     update public.student_auth_sessions set revoked_at=now()
+    where student_id=v_student_id and revoked_at is null;
+    update public.student_exam_monitoring_sessions set revoked_at=now()
     where student_id=v_student_id and revoked_at is null;
   end if;
   return v_result;
