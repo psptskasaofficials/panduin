@@ -130,3 +130,18 @@ The following follow-up work supersedes the earlier open findings where noted.
 4. Student password policy still preserves the existing four-character minimum for compatibility; raising the minimum should be a separately planned UX migration.
 
 **Updated status:** student session security, independent-practice grading, legacy staff/student-exam RPC revocations, and bcrypt password-at-rest migration are applied to production and merged to `main`. Parent portal hardening and the wider RLS/SECURITY DEFINER audit remain open.
+
+
+### Parent portal session security — follow-up
+
+- Added 12-hour parent bearer sessions stored only as SHA-256 token hashes in a forced-RLS table with no browser table grants.
+- Parent dashboard refresh and home check-in submission now require the parent session token.
+- Logout revokes the parent session.
+- Parent dashboard JSON no longer returns `parent_access_code` or `student_password`.
+- Added per-NISN login throttling: five failed attempts in a 15-minute window trigger a 15-minute cooldown.
+- Revoked browser execution on the legacy `parent_get_dashboard`, `parent_login_with_code`, and `parent_submit_checkin` functions.
+- New browser sessions store only the session token. Existing localStorage credentials are accepted once during refresh and exchanged for a session; the refreshed payload no longer persists the access code.
+- Transaction-only production-schema test passed for login, secret stripping, dashboard refresh, check-in, logout revocation, throttling, and legacy RPC revocation. Test session and attempt rows rolled back; both production counts were zero after the test.
+- PR #17 merged. Student/session security workflow and question-bank build succeeded; Pages deployment run `47576607759` completed successfully.
+
+**Remaining parent credential risk:** `students.parent_access_code` is still stored in plaintext and older/default codes may be predictable. Parent sessions and login throttling reduce exposure, but access-code hashing and stronger code issuance are still required as a separate compatibility-safe migration.
