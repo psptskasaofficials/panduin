@@ -1461,12 +1461,14 @@ function makeVariantQuestion(
  * - Equivalent difficulty across all 5 cognitive levels (target 6 items per level = 30 items).
  */
 function filterQuestionsByJenjang(questions: NormalizedQuestion[], jenjang?: string): NormalizedQuestion[] {
-  if (!jenjang || jenjang === 'SEMUA' || jenjang === 'ALL') return questions;
-  const matching = questions.filter((q) => {
-    const j = (q.jenjang || 'SEMUA').toUpperCase();
-    return j === 'SEMUA' || j === jenjang.toUpperCase();
+  if (!jenjang || jenjang.toUpperCase() === 'SEMUA' || jenjang.toUpperCase() === 'ALL') {
+    return questions;
+  }
+  const requestedLevel = jenjang.trim().toUpperCase();
+  return questions.filter((q) => {
+    const questionLevel = (q.jenjang || 'SEMUA').trim().toUpperCase();
+    return questionLevel === 'SEMUA' || questionLevel === requestedLevel;
   });
-  return matching.length > 0 ? matching : questions;
 }
 
 export function buildOfficialExamPackage(
@@ -1481,7 +1483,12 @@ export function buildOfficialExamPackage(
     rawQuestions.map((q, idx) => normalizeQuestion(q, idx)),
     params.jenjang
   );
-  const curatedPool = CURATED_BASE_BANK.filter((q) => q.mapel === params.mapel).map((q, idx) =>
+  const curatedPool = CURATED_BASE_BANK.filter((q) => {
+    if (q.mapel !== params.mapel) return false;
+    if (!params.jenjang || ['SEMUA', 'ALL'].includes(params.jenjang.trim().toUpperCase())) return true;
+    const curatedLevel = String((q as any).jenjang || '').trim().toUpperCase();
+    return curatedLevel === params.jenjang.trim().toUpperCase() || curatedLevel === 'SEMUA';
+  }).map((q, idx) =>
     normalizeQuestion({ ...q, id: `curated-${params.mapel}-${idx}` }, idx)
   );
   const dbClusterOrder = buildClusterOrderMap(normalizedDb, rng);
@@ -1506,7 +1513,7 @@ export function buildOfficialExamPackage(
     // Fill remaining slots in this level with equivalent parametric / curated items
     if (levelBucket.length < perLevelQuota) {
       const mathGen =
-        params.mapel === 'Matematika'
+        params.mapel === 'Matematika' && (!params.jenjang || ['SEMUA', 'ALL'].includes(params.jenjang.trim().toUpperCase()))
           ? createMathParametricTemplates(lv.key, rng, `${hashStringToSeed(seedKey)}-${lvIdx}`)
           : [];
       const curatedForLevel = sortPoolByShuffledClusters(
@@ -1580,7 +1587,12 @@ export function buildDrillPackage(
     rawQuestions.map((q, idx) => normalizeQuestion(q, idx)),
     params.jenjang
   );
-  const curatedPool = CURATED_BASE_BANK.filter((q) => q.mapel === params.mapel).map((q, idx) =>
+  const curatedPool = CURATED_BASE_BANK.filter((q) => {
+    if (q.mapel !== params.mapel) return false;
+    if (!params.jenjang || ['SEMUA', 'ALL'].includes(params.jenjang.trim().toUpperCase())) return true;
+    const curatedLevel = String((q as any).jenjang || '').trim().toUpperCase();
+    return curatedLevel === params.jenjang.trim().toUpperCase() || curatedLevel === 'SEMUA';
+  }).map((q, idx) =>
     normalizeQuestion({ ...q, id: `curated-drill-${params.mapel}-${idx}` }, idx)
   );
   const dbClusterOrder = buildClusterOrderMap(normalizedDb, rng);
@@ -1622,7 +1634,7 @@ export function buildDrillPackage(
 
     if (added < slot.count) {
       const mathGen =
-        params.mapel === 'Matematika'
+        params.mapel === 'Matematika' && (!params.jenjang || ['SEMUA', 'ALL'].includes(params.jenjang.trim().toUpperCase()))
           ? createMathParametricTemplates(
               slot.level,
               rng,
