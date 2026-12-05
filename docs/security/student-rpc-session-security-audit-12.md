@@ -69,6 +69,8 @@ A new run is in progress for the latest head after the session revocation refine
 
 - Student RPC migration applied successfully to Supabase production and recorded as `20261205190516_student_rpc_session_security`.
 - Follow-up table privilege migration applied as `20261205190707_revoke_unsafe_noncrud_table_grants`; post-migration catalog query returned zero direct table grants for anon/authenticated across all 17 audited RLS-disabled tables.
+- Teacher RPC migration applied as `20261205190930_teacher_rpc_session_security`; the post-apply SQL regression test confirmed valid teacher-session identity, wrong-role rejection, invalid-session rejection, and revocation of the old token-creation RPC.
+- GitHub Pages deployment run `47557950079` completed successfully after the teacher dashboard switched to session-bound RPCs.
 - Post-apply SQL regression suite was run again against production and completed successfully inside a transaction followed by `ROLLBACK`; temporary student sessions, exam token, and assessment result did not persist.
 - Production verification: session table exists with RLS + FORCE RLS; anon/authenticated direct SELECT denied; legacy drill RPC execute denied; secure drill/exam RPCs exist; active student/exam test sessions = 0.
 - PR #12 merged into `main` with merge commit `116fc925af8c2d18dae102bb562e967ded83786b`.
