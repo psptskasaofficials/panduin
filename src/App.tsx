@@ -122,6 +122,7 @@ export function App() {
     sessions: any[];
     drill_summary: { total_attempts?: number; correct_attempts?: number; total_stars?: number };
     activePassword: string;
+    studentSessionToken: string;
   } | null>(() => {
     const stored = readStoredAuth();
     return stored?.role === 'student' ? stored.studentData || null : null;
@@ -180,6 +181,7 @@ export function App() {
   const [activeOfficialExam, setActiveOfficialExam] = useState<{
     mapel: 'Bahasa Indonesia' | 'Matematika' | 'Bahasa Inggris';
     tokenCode: string;
+    examSessionToken: string;
   } | null>(null);
   const [completedPeriodKeys, setCompletedPeriodKeys] = useState<string[]>([]);
   const [selectedHistorySessionId, setSelectedHistorySessionId] = useState<string | null>(null);
@@ -261,6 +263,7 @@ export function App() {
               sessions: data.sessions || [],
               drill_summary: data.drill_summary || { total_attempts: 0, correct_attempts: 0, total_stars: 0 },
               activePassword: stored.studentData.activePassword,
+              studentSessionToken: data.student_session_token,
             };
             setStudentData(refreshed);
             writeStoredAuth({ role: 'student', studentData: refreshed });
@@ -344,6 +347,7 @@ export function App() {
         sessions: data.sessions || [],
         drill_summary: data.drill_summary || { total_attempts: 0, correct_attempts: 0, total_stars: 0 },
         activePassword: cleanPass,
+        studentSessionToken: data.student_session_token,
       };
       setStudentData(nextStudentData);
       writeStoredAuth({ role: 'student', studentData: nextStudentData });
@@ -373,6 +377,7 @@ export function App() {
         school: data.school,
         sessions: data.sessions || [],
         drill_summary: data.drill_summary || studentData.drill_summary,
+        studentSessionToken: data.student_session_token,
       };
       setStudentData(updated);
       writeStoredAuth({ role: 'student', studentData: updated });
@@ -442,10 +447,11 @@ export function App() {
         return;
       }
 
-      const { data, error } = await supabase.rpc('student_verify_exam_token', {
+      const { data, error } = await supabase.rpc('student_start_exam_monitoring_session_secure', {
         p_nisn: studentData.student.nisn,
         p_token_code: cleanToken,
         p_mapel: effectiveSelectedMapel,
+        p_student_session_token: studentData.studentSessionToken,
       });
 
       if (error) throw error;
@@ -470,9 +476,11 @@ export function App() {
         return;
       }
 
+      if (!data?.exam_session_token) throw new Error('Sesi ujian aman gagal dibuat. Silakan ulangi login.');
       setActiveOfficialExam({
         mapel: effectiveSelectedMapel,
         tokenCode: cleanToken,
+        examSessionToken: data.exam_session_token,
       });
     } catch (err: any) {
       setErrorMsg(err.message || 'Gagal memverifikasi token ujian.');
@@ -1536,6 +1544,8 @@ export function App() {
                       student={studentData.student}
                       mapel={activeOfficialExam.mapel}
                       tokenCode={activeOfficialExam.tokenCode}
+                      studentSessionToken={studentData.studentSessionToken}
+                      examSessionToken={activeOfficialExam.examSessionToken}
                       schoolJenjang={studentData.school?.jenjang}
                       onComplete={refreshStudentDashboard}
                       onCancel={() => setActiveOfficialExam(null)}
@@ -1558,6 +1568,7 @@ export function App() {
               <div className="space-y-3">
                 <MicroDrillPortal
                   student={studentData.student}
+                  studentSessionToken={studentData.studentSessionToken}
                   schoolJenjang={studentData.school?.jenjang}
                   initialMapel={drillInitialMapel}
                 />
