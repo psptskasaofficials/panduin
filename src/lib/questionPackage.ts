@@ -1477,82 +1477,12 @@ export function buildOfficialExamPackage(
   const seedKey = `official|${params.nisn}|${params.mapel}|${params.tokenCode}`;
   const rng = createRng(seedKey);
 
-  const normalizedDb = filterQuestionsByJenjang(
-    rawQuestions.map((q, idx) => normalizeQuestion(q, idx)),
-    params.jenjang
-  );
-  const curatedPool = CURATED_BASE_BANK.filter((q) => q.mapel === params.mapel).map((q, idx) =>
-    normalizeQuestion({ ...q, id: `curated-${params.mapel}-${idx}` }, idx)
-  );
-  const dbClusterOrder = buildClusterOrderMap(normalizedDb, rng);
-  const curatedClusterOrder = buildClusterOrderMap(curatedPool, rng);
+  // Official exam packages must contain only server-selected database items.
+  // Correct-answer keys are never sent to the browser; option order therefore stays canonical.
+  const normalizedDb = rawQuestions.map((q, idx) => normalizeQuestion(q, idx));
+  if (normalizedDb.length !== targetCount || normalizedDb.some((q) => !q.db_question_id)) return [];
 
-  // Target exact 6 items per level (5 * 6 = 30)
-  const perLevelQuota = Math.max(1, Math.floor(targetCount / COGNITIVE_LEVELS.length));
-  const selected: NormalizedQuestion[] = [];
-
-  COGNITIVE_LEVELS.forEach((lv, lvIdx) => {
-    const dbForLevel = sortPoolByShuffledClusters(
-      normalizedDb.filter((q) => q.level_code === lv.key),
-      dbClusterOrder
-    );
-    const levelBucket: NormalizedQuestion[] = [];
-
-    for (const q of dbForLevel) {
-      if (levelBucket.length >= perLevelQuota) break;
-      levelBucket.push(permuteQuestionOptions(q, rng));
-    }
-
-    // Fill remaining slots in this level with equivalent parametric / curated items
-    if (levelBucket.length < perLevelQuota) {
-      const mathGen =
-        params.mapel === 'Matematika'
-          ? createMathParametricTemplates(lv.key, rng, `${hashStringToSeed(seedKey)}-${lvIdx}`)
-          : [];
-      const curatedForLevel = sortPoolByShuffledClusters(
-        curatedPool.filter((q) => q.level_code === lv.key),
-        curatedClusterOrder
-      );
-      const supplementPool = [...mathGen, ...curatedForLevel];
-
-      let supIdx = 0;
-      while (levelBucket.length < perLevelQuota && supplementPool.length > 0) {
-        const candidate = supplementPool[supIdx % supplementPool.length];
-        if (supIdx < supplementPool.length) {
-          levelBucket.push(permuteQuestionOptions(candidate, rng));
-        } else {
-          // If still fewer than quota, create variant from DB items of same level first, then supplement
-          const variantBase =
-            dbForLevel.length > 0
-              ? dbForLevel[supIdx % dbForLevel.length]
-              : candidate;
-          levelBucket.push(makeVariantQuestion(variantBase, supIdx, rng));
-        }
-        supIdx++;
-      }
-
-      // Ultimate fallback if a custom mapel has no curated items for that level
-      let fbIdx = 0;
-      while (levelBucket.length < perLevelQuota && normalizedDb.length > 0) {
-        const base = normalizedDb[fbIdx % normalizedDb.length];
-        levelBucket.push(makeVariantQuestion(base, fbIdx + 100, rng));
-        fbIdx++;
-      }
-    }
-
-    selected.push(...levelBucket);
-  });
-
-  // Top up or trim cleanly to exact targetCount (30)
-  let guard = 0;
-  while (selected.length < targetCount && (normalizedDb.length > 0 || curatedPool.length > 0)) {
-    const pool = normalizedDb.length > 0 ? normalizedDb : curatedPool;
-    const base = pool[guard % pool.length];
-    selected.push(makeVariantQuestion(base, guard + 200, rng));
-    guard++;
-  }
-
-  return orderPreservingContextGroups(selected.slice(0, targetCount), rng);
+  return orderPreservingContextGroups(normalizedDb, rng).slice(0, targetCount);
 }
 
 /**
@@ -1616,7 +1546,7 @@ export function buildDrillPackage(
     for (const q of dbCandidates) {
       if (added >= slot.count) break;
       usedIds.add(q.id);
-      selected.push(permuteQuestionOptions(q, rng));
+      selected.push(q);
       added++;
     }
 
@@ -1655,7 +1585,7 @@ export function buildDrillPackage(
   let guard = 0;
   while (selected.length < targetCount && fallbackPool.length > 0) {
     const base = fallbackPool[guard % fallbackPool.length];
-    selected.push(makeVariantQuestion(base, guard + 300, rng));
+    selected.push({ ...base, id: `${base.id}__drillfallback${guard}`, is_variant: true });
     guard++;
   }
 
