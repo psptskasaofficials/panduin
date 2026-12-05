@@ -75,6 +75,15 @@ begin
     raise exception 'Invalid student session was accepted';
   end if;
 
+  v_result := public.student_revoke_session(v_token);
+  if coalesce((v_result->>'success')::boolean,false) is not true then
+    raise exception 'Student logout did not revoke session';
+  end if;
+  v_result := public.student_get_drill_questions_secure(v_token,v_question.mapel);
+  if coalesce((v_result->>'success')::boolean,true) is not false then
+    raise exception 'Revoked student session was still accepted';
+  end if;
+
   v_result := public.student_get_official_exam_questions_secure(
     v_nisn,v_question.mapel,'INVALID-TOKEN', 'invalid-session-token','invalid-exam-session'
   );
