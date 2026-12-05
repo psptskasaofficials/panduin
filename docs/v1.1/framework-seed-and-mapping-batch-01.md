@@ -43,17 +43,17 @@ Kamus Bahasa Inggris sudah dilengkapi 11 subkompetensi resmi pada masing-masing 
 
 ## 4. Batch usulan pemetaan pertama
 
-Total 347 soal unik memiliki usulan pemetaan (392 record pemetaan karena Bahasa Inggris dipetakan ke versi SMA dan SMK); seluruhnya berstatus `proposed`:
+Total 349 soal unik memiliki usulan pemetaan (394 record pemetaan karena Bahasa Inggris dipetakan ke versi SMA dan SMK); seluruhnya berstatus `proposed`:
 | Kelompok | Total soal | Ada usulan | Belum dipetakan |
 |---|---:|---:|---:|
 | SD Bahasa Indonesia | 89 | 89 | 0 |
 | SD Matematika | 90 | 90 | 0 |
-| SEMUA Bahasa Indonesia | 4 | 0 | 4 |
+| SEMUA Bahasa Indonesia | 4 | 2 | 2 |
 | SEMUA Matematika | 35 | 0 | 35 |
 | SMP Bahasa Indonesia | 67 | 67 | 0 |
 | SMP Matematika | 60 | 56 | 4 |
 | SMA/SMK Bahasa Inggris | 45 | 45 | 0 |
-| **Total** | **390** | **347** | **43** |
+| **Total** | **390** | **349** | **41** |
 
 ### Cara membaca status usulan
 
@@ -61,7 +61,7 @@ Total 347 soal unik memiliki usulan pemetaan (392 record pemetaan karena Bahasa 
 - 56 soal SMP Matematika: 38 usulan masih pada tingkat elemen dari label lama Bilangan, Geometri dan Pengukuran, dan Data dan Ketidakpastian; 18 butir berlabel gabungan `Aljabar & Perbandingan` sudah ditelaah dan diusulkan ke subelemen resmi (Bilangan Real, Bentuk Aljabar, Fungsi, Barisan dan Deret). Empat butir masih ditahan: tiga diagram alur donor darah dan satu peta koordinat yang perlu pemeriksaan visual/konsep.
 - 67 soal SMP Bahasa Indonesia: seluruh butir sudah memiliki usulan subkompetensi resmi setelah telaah manual #03–#06. Tujuh usulan memiliki confidence di bawah 0,60, terutama butir yang memerlukan pemeriksaan gambar/puisi atau pemeriksaan ulang relevansi evaluatif.
 - 89 soal SD Bahasa Indonesia: seluruhnya sudah memiliki usulan subkompetensi setelah telaah manual #07–#09. Label lama Teks Fiksi/Teks Informasi/Teks Sastra diperlakukan sebagai kategori teks, bukan elemen resmi.
-- 39 soal berlabel `SEMUA` belum dipetakan karena jenjang harus dibuktikan dari isi, tuntutan kognitif, dan konteks.
+- Soal berlabel `SEMUA`: dua butir Bahasa Indonesia memiliki usulan SD karena stimulus menyebut SD/SD Negeri secara eksplisit; dua baris BI lain (termasuk satu duplikat tidak aktif) masih ditahan. Seluruh 35 soal Matematika SEMUA masih ditahan sampai cakupan SD/SMP dan kesesuaian tingkat kesulitan dipastikan.
 - 45 soal Bahasa Inggris SMA/SMK memiliki usulan untuk kedua versi jenjang (90 record), karena Perkaban 45/2025 berlaku untuk SMA/MA dan SMK/MAK. Tiga kandidat unik masih berada di tingkat kompetensi umum karena subkompetensi yang tepat belum jelas.
 
 ## 5. Pengamanan dan dampak
@@ -81,8 +81,8 @@ Total 347 soal unik memiliki usulan pemetaan (392 record pemetaan karena Bahasa 
 3. Telaah 4 soal SMP Matematika yang masih belum dipetakan, khususnya diagram alur donor darah dan peta koordinat.
 4. Lakukan review mutu final terhadap 67 usulan SMP Bahasa Indonesia, terutama tujuh yang confidence-nya di bawah 0,60.
 5. Lakukan review mutu final terhadap 89 usulan SD Bahasa Indonesia, khususnya label `Teks Sastra` yang bukan elemen resmi tersendiri.
-6. Audit 39 soal `SEMUA` untuk menentukan kelayakan jenjang; jangan otomatis mengaktifkan untuk semua jenjang.
+6. Audit 37 soal `SEMUA` yang masih belum memiliki pemetaan; jangan otomatis menganggap semuanya cocok untuk semua jenjang.
 7. Validasi apakah 45 soal Bahasa Inggris legacy benar-benar sesuai untuk SMA maupun SMK; Perkaban 45/2025 memberi kerangka bersama untuk kedua jenjang.
 8. Setelah review manual, ubah status ke `in_review` lalu `approved` hanya dengan alasan dan catatan reviewer yang dapat ditelusuri.
 
-**Peringatan:** 392 record pemetaan di database mewakili 347 soal unik. Semuanya hanya usulan awal, bukan pernyataan bahwa soal telah sesuai atau telah disahkan sebagai soal TKA resmi. PANDU TKA tetap merupakan bank soal internal yang menggunakan kerangka publik sebagai acuan.
+**Peringatan:** 394 record pemetaan di database mewakili 349 soal unik. Semuanya hanya usulan awal, bukan pernyataan bahwa soal telah sesuai atau telah disahkan sebagai soal TKA resmi. PANDU TKA tetap merupakan bank soal internal yang menggunakan kerangka publik sebagai acuan.
