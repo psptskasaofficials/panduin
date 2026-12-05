@@ -49,6 +49,24 @@ as $$
 $$;
 revoke all on function public.student_session_student_id(text) from public, anon, authenticated;
 
+create or replace function public.student_revoke_session(p_student_session_token text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_revoked integer;
+begin
+  update public.student_auth_sessions
+  set revoked_at=now()
+  where token_hash=extensions.digest(convert_to(coalesce(p_student_session_token,''),'UTF8'),'sha256')
+    and revoked_at is null;
+  get diagnostics v_revoked = row_count;
+  return jsonb_build_object('success',v_revoked>0);
+end;
+$;
+
 create or replace function public.student_login_and_profile(p_nisn varchar, p_password varchar)
 returns jsonb
 language plpgsql
@@ -484,7 +502,7 @@ begin
 end;
 $$;
 
-revoke all on function public.student_login_and_profile(varchar,varchar) from public;
+revoke all on function public.student_revoke_session(text) from public;\nrevoke all on function public.student_login_and_profile(varchar,varchar) from public;
 revoke all on function public.student_change_password(varchar,varchar,varchar) from public;
 revoke all on function public.student_get_drill_questions_secure(text,varchar) from public;
 revoke all on function public.student_submit_drill_attempt_secure(text,uuid,varchar,varchar,jsonb) from public;
@@ -492,7 +510,7 @@ revoke all on function public.student_start_exam_monitoring_session_secure(varch
 revoke all on function public.student_get_official_exam_questions_secure(varchar,varchar,varchar,text,text) from public;
 revoke all on function public.student_complete_official_exam_secure(varchar,varchar,varchar,varchar,integer,jsonb,text) from public;
 
-grant execute on function public.student_login_and_profile(varchar,varchar) to anon,authenticated;
+grant execute on function public.student_revoke_session(text) to anon,authenticated;\ngrant execute on function public.student_login_and_profile(varchar,varchar) to anon,authenticated;
 grant execute on function public.student_change_password(varchar,varchar,varchar) to anon,authenticated;
 grant execute on function public.student_get_drill_questions_secure(text,varchar) to anon,authenticated;
 grant execute on function public.student_submit_drill_attempt_secure(text,uuid,varchar,varchar,jsonb) to anon,authenticated;
