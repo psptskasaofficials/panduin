@@ -588,6 +588,9 @@ export function App() {
   };
 
   const handleLogout = () => {
+    if (studentData?.studentSessionToken) {
+      void supabase.rpc('student_revoke_session', { p_student_session_token: studentData.studentSessionToken });
+    }
     writeStoredAuth(null);
     try {
       window.localStorage.removeItem(STUDENT_MENU_KEY);
