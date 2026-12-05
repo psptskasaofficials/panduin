@@ -124,7 +124,9 @@ export function App() {
   });
   const [parentSession, setParentSession] = useState<any | null>(() => {
     const stored = readStoredAuth();
-    return stored?.role === 'parent' ? stored.parentSession || null : null;
+    return stored?.role === 'parent' && stored.parentSession?.parent_session_token
+      ? stored.parentSession
+      : null;
   });
   const [staffSession, setStaffSession] = useState<any | null>(null); // Wait for a fresh server-issued token before mounting staff data views.
 
@@ -535,6 +537,8 @@ export function App() {
       }
 
       setParentSession(data);
+      setParentNisnInput('');
+      setParentCodeInput('');
       writeStoredAuth({ role: 'parent', parentSession: data });
       setLoginModalOpen(false);
     } catch (err: any) {
@@ -629,7 +633,7 @@ export function App() {
   const activeUserSub = studentData
     ? `NISN: ${studentData.student.nisn} • Kelas ${studentData.student.kelas}`
     : parentSession
-    ? `Kode Wali: ${parentStudent?.parent_access_code || parentCodeInput.trim().toUpperCase()}`
+    ? 'Portal Pendampingan Keluarga'
     : staffSession
     ? `ID: ${staffSession.staff.login_id}`
     : 'Masuk untuk mengakses layanan';
