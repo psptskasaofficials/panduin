@@ -220,6 +220,26 @@ Deno.serve(async (req: Request) => {
     }
 
     // Database-only V1.1 actions are intentionally handled before checking Gemini configuration.
+    if (action === "list_drafts_v1_1") {
+      const { data: aiDrafts, error: listError } = await admin.from("tka_ai_question_drafts")
+        .select("id,jenjang,mapel,target_mastery_level,question_type,question_payload,generator_metadata,status,review_note,created_at,updated_at,reviewed_at,framework_version_id,competency_node_id,cognitive_level_node_id")
+        .eq("school_id", school.id)
+        .order("created_at", { ascending: false })
+        .limit(100);
+      if (listError) return response({ success: false, message: "Daftar draf AI V1.1 belum dapat dimuat. Pastikan migrasi V1.1 telah diterapkan pada lingkungan uji." }, 503);
+      const draftIds = (aiDrafts || []).map((draft: any) => draft.id);
+      let events: any[] = [];
+      if (draftIds.length) {
+        const { data: auditEvents, error: eventsError } = await admin.from("tka_ai_question_draft_events")
+          .select("id,draft_id,event_type,previous_status,new_status,note,created_at")
+          .eq("school_id", school.id).in("draft_id", draftIds)
+          .order("created_at", { ascending: true });
+        if (eventsError) return response({ success: false, message: "Riwayat audit draf AI V1.1 gagal dimuat." }, 503);
+        events = auditEvents || [];
+      }
+      return response({ success: true, drafts: aiDrafts || [], events });
+    }
+
     if (action === "save_draft_v1_1") {
       const jenjang = str(school.jenjang, 40).toUpperCase();
       const frameworkVersionId = str(body?.frameworkVersionId, 64);
