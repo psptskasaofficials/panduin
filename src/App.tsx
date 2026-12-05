@@ -403,7 +403,23 @@ export function App() {
       setPassFeedback({ type: 'err', text: data.message });
       return;
     }
-    const updatedStudent = { ...studentData, activePassword: newPass.trim() };
+    const { data: refreshed, error: refreshError } = await supabase.rpc('student_login_and_profile', {
+      p_nisn: studentData.student.nisn,
+      p_password: newPass.trim(),
+    });
+    if (refreshError || !refreshed?.success || !refreshed?.student_session_token) {
+      setPassFeedback({ type: 'err', text: 'Password berubah, tetapi sesi baru belum dapat dibuat. Silakan keluar dan masuk kembali.' });
+      return;
+    }
+    const updatedStudent = {
+      ...studentData,
+      student: refreshed.student,
+      school: refreshed.school,
+      sessions: refreshed.sessions || [],
+      drill_summary: refreshed.drill_summary || studentData.drill_summary,
+      activePassword: newPass.trim(),
+      studentSessionToken: refreshed.student_session_token,
+    };
     setStudentData(updatedStudent);
     writeStoredAuth({ role: 'student', studentData: updatedStudent });
     setPassFeedback({ type: 'ok', text: data.message });
