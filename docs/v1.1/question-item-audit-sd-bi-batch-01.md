@@ -32,11 +32,10 @@ Sumber primer: Perkaban Kepala BSKAP Nomor 047/H/AN/2025 (24 Juli 2025), khususn
 
 ## Ringkasan batch
 
-- 4 `pass`
+- 5 `pass`
 - 3 `revise`
 - 2 `hold_visual`
 - 2 `insufficient_evidence`
-- 1 `revise` untuk kandidat mapping yang lebih tepat (termasuk dalam hitungan revise di atas)
 
 Tidak ada butir yang terbukti `out_of_scope` atau `reject` pada batch ini. Tidak ada penghapusan.
 
