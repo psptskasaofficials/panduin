@@ -5,9 +5,9 @@ Repository: `psptskasaofficials/panduin`
 Branch: `feat/pandu-tka-v1-1`  
 PR: #11 (tetap draft, belum merge)
 
-## Cakupan dan hasil
+## Cakupan dan hasil historis
 
-Seluruh 304 soal aktif pada empat kombinasi jenjang/mapel SD dan SMP telah melalui audit konten pertama.
+Seluruh 304 soal aktif pada empat kombinasi jenjang/mapel SD dan SMP telah melalui audit konten pertama. Tabel berikut mempertahankan rekap historis putaran audit awal, bukan status gate terkini.
 
 | Jenjang | Mata pelajaran | Aktif | Pass | Direvisi | Ditahan |
 |---|---|---:|---:|---:|---:|
@@ -29,8 +29,8 @@ Pass berarti konten/kunci konsisten dengan bukti yang tersedia. Direvisi berarti
 
 ## Status framework dan mapping
 
-- Empat framework SD/SMP masih berstatus `draft`.
-- Inventaris mapping untuk 304 item: 298 `proposed`, 2 `rejected`, 4 belum dipetakan.
+- Empat framework SD/SMP kini berstatus `verified` setelah 54 node direkonsiliasi dengan Perkaban 047/H/AN/2025 dan portal Pusmendik. Lihat `docs/v1.1/official-framework-structural-validation.md`.
+- Inventaris mapping untuk 304 item: 298 `proposed`, 2 `rejected`, 4 belum dipetakan; 0 `approved`.
 - Tidak ada mapping yang diubah menjadi `approved`.
 - Perubahan kandidat mapping yang dilakukan pada beberapa item hanya memperbaiki arah kandidat dan alasan/evidence; statusnya tetap `proposed`.
 - Sistem diagnosis V1.1 hanya boleh menggunakan mapping yang benar-benar berstatus `approved`; mapping `proposed`, `rejected`, dan item tanpa mapping tidak boleh menyumbang bukti kompetensi.
@@ -61,6 +61,22 @@ Koreksi item-level diterapkan pada `public.question_bank` di Supabase. Tidak ada
 
 ### SMP Bahasa Indonesia
 - `docs/v1.1/question-item-audit-smp-bi-batch-01.md` sampai `question-item-audit-smp-bi-batch-06.md`
+
+## Status gerbang pelepasan terkini (rekonsiliasi item-level 6 Desember 2026)
+
+Seluruh 304 ID kini memiliki status gerbang di Supabase. Status ini berbeda dari rekap historis di atas karena merupakan keputusan pelepasan terkini setelah rekonsiliasi ID dan re-audit:
+
+| Jenjang | Mata pelajaran | `content_pass` | `revised_pending_recheck` | Hold | Total |
+|---|---|---:|---:|---:|---:|
+| SD | Bahasa Indonesia | 53 | 30 | 6 | 89 |
+| SD | Matematika | 54 | 5 | 29 | 88 |
+| SMP | Bahasa Indonesia | 29 | 8 | 30 | 67 |
+| SMP | Matematika | 18 | 1 | 41 | 60 |
+| **Total** | | **154** | **44** | **106** | **304** |
+
+Rincian hold: 87 visual, 10 source, 5 evidence, dan 4 safety. Tidak ada baris `pending_review`; 0 soal lolos fungsi pelepasan karena 0 mapping utama berstatus `approved`. Empat ID yang salah ketik di laporan SMP BI batch 02 dicocokkan ulang berdasarkan isi soal dan stimulus. Laporan item-level batch 01 Matematika SD dan batch 06 SMP Bahasa Indonesia telah dilengkapi.
+
+Lihat `docs/v1.1/question-release-gate-manifest-reconciliation.md` dan `docs/v1.1/question-release-gate-implementation.md`.
 
 ## Gerbang sebelum rilis
 
