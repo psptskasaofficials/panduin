@@ -180,6 +180,7 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
   const [drillAudit, setDrillAudit] = useState<AuditAnswerItem[]>([]);
   const [drillCompleted, setDrillCompleted] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const resetQuestionState = () => {
     setSelectedSingle(null);
@@ -194,6 +195,7 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
     if (!student?.nisn) return;
     const activeNonce = nonceOverride ?? sessionNonce;
     setLoading(true);
+    setLoadError(null);
     setCurrentIndex(0);
     setTotalStars(0);
     setDrillAudit([]);
@@ -228,6 +230,7 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
     } catch (err) {
       console.error(err);
       // A network/RPC failure is not permission to substitute grade-agnostic local questions.
+      setLoadError('Tidak dapat memuat paket latihan dari server. Periksa koneksi lalu coba lagi.');
       setTargetLevel(studentDefaultLevel);
       setQuestions([]);
     } finally {
@@ -404,13 +407,13 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
         })()
       ) : questions.length === 0 ? (
         <div className="p-6 text-center text-xs text-slate-500 space-y-2">
-          <p>Belum ada soal latihan drill yang tersedia untuk mata uji ini.</p>
+          <p>{loadError || 'Belum ada soal latihan drill yang tersedia untuk mata uji ini.'}</p>
           <button
             type="button"
             onClick={() => loadDrill()}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 font-bold text-slate-700"
           >
-            <RotateCcw className="w-3.5 h-3.5" /> Muat Ulang
+            <RotateCcw className="w-3.5 h-3.5" /> {loadError ? 'Coba Lagi' : 'Muat Ulang'}
           </button>
         </div>
       ) : currentQ ? (
