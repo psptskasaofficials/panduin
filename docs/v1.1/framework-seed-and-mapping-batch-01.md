@@ -39,7 +39,7 @@ Total 79 node:
 - Bahasa Inggris SMA: 3 kompetensi tingkat atas.
 - Bahasa Inggris SMK: 3 kompetensi tingkat atas.
 
-Kamus Bahasa Inggris masih belum memuat seluruh subkompetensi resmi. Kamus SMA/SMK juga belum lengkap untuk Bahasa Indonesia dan Matematika. Seluruh versi tetap `draft`; belum boleh digunakan sebagai acuan final diagnosis.
+Kamus Bahasa Inggris sudah dilengkapi 11 subkompetensi resmi pada masing-masing versi SMA dan SMK. Kerangka SMA/SMK Bahasa Indonesia dan Matematika belum dibuat karena belum menjadi cakupan bank soal aktif yang diaudit. Seluruh versi tetap `draft`; belum boleh digunakan sebagai acuan final diagnosis.
 
 ## 4. Batch usulan pemetaan pertama
 
@@ -57,12 +57,12 @@ Total 347 soal unik memiliki usulan pemetaan (392 record pemetaan karena Bahasa 
 
 ### Cara membaca status usulan
 
-- 90 soal SD Matematika: usulan tingkat elemen berdasarkan label lama. Label `Data dan Ketidakpastian` diarahkan sementara ke elemen resmi `Data`; satu label `Aljabar & Perbandingan` diarahkan sementara ke `Bilangan` karena indikator lama menyebut rasio. Seluruhnya tetap harus diperiksa isi butir dan subelemennya.
-- 38 soal SMP Matematika: usulan tingkat elemen untuk label lama Bilangan, Geometri dan Pengukuran, dan Data dan Ketidakpastian. Sebanyak 18 dari 22 butir berlabel gabungan `Aljabar & Perbandingan` sudah ditelaah dan diusulkan ke subelemen resmi (Bilangan Real, Bentuk Aljabar, Fungsi, Barisan dan Deret). Empat butir masih ditahan: tiga butir diagram alur donor darah dan satu butir peta koordinat yang perlu pemeriksaan visual/konsep.
+- 90 soal SD Matematika: seluruhnya memiliki usulan; 77 diarahkan ke subelemen resmi (Bilangan Rasional, Penyajian dan Penggunaan Data, Objek Geometri, Pengukuran), sedangkan 13 tetap pada elemen karena label/indikator terlalu generik. Label lama `Data dan Ketidakpastian` diarahkan sementara ke elemen resmi `Data`; satu label `Aljabar & Perbandingan` diarahkan sementara ke `Bilangan` karena indikator menyebut rasio.
+- 56 soal SMP Matematika: 38 usulan masih pada tingkat elemen dari label lama Bilangan, Geometri dan Pengukuran, dan Data dan Ketidakpastian; 18 butir berlabel gabungan `Aljabar & Perbandingan` sudah ditelaah dan diusulkan ke subelemen resmi (Bilangan Real, Bentuk Aljabar, Fungsi, Barisan dan Deret). Empat butir masih ditahan: tiga diagram alur donor darah dan satu peta koordinat yang perlu pemeriksaan visual/konsep.
 - 67 soal SMP Bahasa Indonesia: seluruh butir sudah memiliki usulan subkompetensi resmi setelah telaah manual #03–#06. Tujuh usulan memiliki confidence di bawah 0,60, terutama butir yang memerlukan pemeriksaan gambar/puisi atau pemeriksaan ulang relevansi evaluatif.
-- 89 soal SD Bahasa Indonesia belum dipetakan karena label teks fiksi/informasi/sastra bukan bukti kompetensi yang diukur oleh masing-masing butir.
+- 89 soal SD Bahasa Indonesia: seluruhnya sudah memiliki usulan subkompetensi setelah telaah manual #07–#09. Label lama Teks Fiksi/Teks Informasi/Teks Sastra diperlakukan sebagai kategori teks, bukan elemen resmi.
 - 39 soal berlabel `SEMUA` belum dipetakan karena jenjang harus dibuktikan dari isi, tuntutan kognitif, dan konteks.
-- 45 soal Bahasa Inggris SMA/SMK memiliki usulan untuk kedua versi jenjang, karena Perkaban 45/2025 berlaku untuk SMA/MA dan SMK/MAK. Tiga kandidat per versi masih berada di tingkat kompetensi umum karena subkompetensi yang tepat belum jelas.
+- 45 soal Bahasa Inggris SMA/SMK memiliki usulan untuk kedua versi jenjang (90 record), karena Perkaban 45/2025 berlaku untuk SMA/MA dan SMK/MAK. Tiga kandidat unik masih berada di tingkat kompetensi umum karena subkompetensi yang tepat belum jelas.
 
 ## 5. Pengamanan dan dampak
 
@@ -77,12 +77,12 @@ Total 347 soal unik memiliki usulan pemetaan (392 record pemetaan karena Bahasa 
 ## 6. Langkah audit berikutnya
 
 1. Tinjau tiga kandidat Bahasa Inggris yang masih berada di tingkat kompetensi umum, lalu validasi tingkat kesulitan dan kualitas stimulus.
-2. Telaah 90 soal SD Matematika untuk memastikan subelemen, indikator, proses berpikir, stimulus, kunci, dan pembahasan.
+2. Telaah 13 soal SD Matematika yang masih pada tingkat elemen dan validasi 77 usulan subelemen, indikator, proses berpikir, stimulus, kunci, serta pembahasan.
 3. Telaah 4 soal SMP Matematika yang masih belum dipetakan, khususnya diagram alur donor darah dan peta koordinat.
-4. Telaah 47 soal SMP Bahasa Indonesia yang belum masuk sampel manual.
-5. Telaah 89 soal SD Bahasa Indonesia, khususnya label `Teks Sastra` yang bukan elemen resmi tersendiri.
+4. Lakukan review mutu final terhadap 67 usulan SMP Bahasa Indonesia, terutama tujuh yang confidence-nya di bawah 0,60.
+5. Lakukan review mutu final terhadap 89 usulan SD Bahasa Indonesia, khususnya label `Teks Sastra` yang bukan elemen resmi tersendiri.
 6. Audit 39 soal `SEMUA` untuk menentukan kelayakan jenjang; jangan otomatis mengaktifkan untuk semua jenjang.
 7. Validasi apakah 45 soal Bahasa Inggris legacy benar-benar sesuai untuk SMA maupun SMK; Perkaban 45/2025 memberi kerangka bersama untuk kedua jenjang.
 8. Setelah review manual, ubah status ke `in_review` lalu `approved` hanya dengan alasan dan catatan reviewer yang dapat ditelusuri.
 
-**Peringatan:** 148 record di database adalah usulan awal, bukan pernyataan bahwa soal telah sesuai atau telah disahkan sebagai soal TKA resmi. PANDU TKA tetap merupakan bank soal internal yang menggunakan kerangka publik sebagai acuan.
+**Peringatan:** 392 record pemetaan di database mewakili 347 soal unik. Semuanya hanya usulan awal, bukan pernyataan bahwa soal telah sesuai atau telah disahkan sebagai soal TKA resmi. PANDU TKA tetap merupakan bank soal internal yang menggunakan kerangka publik sebagai acuan.
