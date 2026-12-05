@@ -51,6 +51,40 @@ insert into public.tka_competency_nodes(id,framework_version_id,node_type) value
   ('40000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001','subkompetensi'),
   ('40000000-0000-0000-0000-000000000002','30000000-0000-0000-0000-000000000001','level_kognitif');
 
+do $scope$
+begin
+  begin
+    insert into public.tka_ai_question_drafts(
+      school_id,created_by_session_id,framework_version_id,competency_node_id,
+      jenjang,mapel,target_mastery_level,question_type,question_payload
+    ) values (
+      '10000000-0000-0000-0000-000000000001',
+      '20000000-0000-0000-0000-000000000001',
+      '30000000-0000-0000-0000-000000000001',
+      '40000000-0000-0000-0000-000000000001',
+      'SMA','Matematika','level_0','pg_tunggal','{"question":"must reject"}'::jsonb
+    );
+    raise exception 'FAIL: SMA draft was accepted';
+  exception when check_violation then null;
+  end;
+
+  begin
+    insert into public.tka_ai_question_drafts(
+      school_id,created_by_session_id,framework_version_id,competency_node_id,
+      jenjang,mapel,target_mastery_level,question_type,question_payload
+    ) values (
+      '10000000-0000-0000-0000-000000000001',
+      '20000000-0000-0000-0000-000000000001',
+      '30000000-0000-0000-0000-000000000001',
+      '40000000-0000-0000-0000-000000000001',
+      'SD','Bahasa Inggris','level_0','pg_tunggal','{"question":"must reject"}'::jsonb
+    );
+    raise exception 'FAIL: out-of-scope subject draft was accepted';
+  exception when check_violation then null;
+  end;
+end
+$scope$;
+
 insert into public.tka_ai_question_drafts(
   id,school_id,created_by_session_id,framework_version_id,competency_node_id,
   cognitive_level_node_id,jenjang,mapel,target_mastery_level,question_type,
