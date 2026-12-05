@@ -23,7 +23,7 @@ Read-only review of question text, stimulus body, options, encoded key, hint, ex
 
 ## Cross-cutting findings
 - Generic indicators such as `Literasi Teks Informasi TKA SMP` and `Literasi Teks Fiksi TKA SMP` are labels, not measurable diagnostic competencies. They must be crosswalked to the exact official SD/SMP framework competency and source page before approval.
-- At least two text-verifiable robot-text items have answer explanations that merely restate option labels/keys. Improve the reasoning so a learner can see the evidence and why distractors are wrong.
+- At least two text-verifiable robot-text items had answer explanations that merely restated option labels/keys. Evidence-based replacement explanations are now staged as two additional curator-review proposals in Audit #23; they remain pending and are not active.
 - Image-dependent items remain held until the actual source image is inspected. Do not infer a correct key from an unseen visual.
 - No item in this batch is classified `out_of_scope` or `reject`; no item is deleted or deactivated.
 
@@ -35,7 +35,7 @@ Read-only review of question text, stimulus body, options, encoded key, hint, ex
 - The latest branch CI run for head `da03a2319a8ea9c2b446ed7c2eed14e231958c60` passed (workflow run `47552788271`), but this does not establish end-to-end UI/API/database readiness.
 
 ## Next actions
-1. Revise the two robot-text explanations with evidence-based reasoning and add tests for option/key consistency.
+1. Review and approve/revise the two evidence-based robot-text explanation proposals; add tests for option/key consistency before any application.
 2. Retrieve and inspect the four image-dependent assets above; only then finalize their keys and explanations.
 3. Continue the remaining SD/SMP item-level audit and exact official competency crosswalk.
 4. Implement and test the V1.1-only approved-revision read path; proposals must not override source content unless approved.
