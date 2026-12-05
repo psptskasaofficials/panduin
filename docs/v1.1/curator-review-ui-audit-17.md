@@ -6,7 +6,7 @@ Tanggal: 2026-12-06
 
 - Menambahkan tab khusus **Draf AI V1.1** di Studio Kurator.
 - Tab memanggil action API `list_drafts_v1_1`, yang memvalidasi sesi kurator aktif dan membatasi query berdasarkan `school_id` dari sesi server.
-- Daftar menampilkan payload soal, provenance framework/kompetensi, status, catatan, dan event audit.
+- Daftar menampilkan stimulus teks/tabel/grafik, opsi, kunci jawaban, petunjuk, pembahasan, provenance framework/kompetensi, status, catatan, dan event audit.
 - Menambahkan kontrol review sesuai transisi status yang diizinkan database: mulai review, minta revisi, lanjutkan review, setujui, dan tolak.
 - Semua perubahan status mengirim catatan reviewer minimal 8 karakter dan dicatat melalui trigger database.
 - Status akhir approved/rejected ditampilkan sebagai arsip dan tidak menyediakan aksi promosi ke bank.
