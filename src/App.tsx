@@ -118,6 +118,7 @@ export function App() {
     sessions: any[];
     drill_summary: { total_attempts?: number; correct_attempts?: number; total_stars?: number };
     studentSessionToken: string;
+    mustChangePassword: boolean;
   } | null>(() => {
     const stored = readStoredAuth();
     return stored?.role === 'student' ? stored.studentData || null : null;
