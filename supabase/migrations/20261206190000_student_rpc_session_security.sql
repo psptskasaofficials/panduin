@@ -341,7 +341,7 @@ declare
   v_total integer := 0;
   v_correct integer := 0;
   v_score integer := 0;
-  v_counts integer[];
+  v_counts bigint[];
   v_final_level varchar;
   v_result jsonb;
 begin
