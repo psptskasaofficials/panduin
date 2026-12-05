@@ -69,3 +69,24 @@ Sebelum menulis migration atau mengubah Edge Function, implementasi harus memenu
 - Tidak ada perubahan pada RPC lama, tabel bank soal, kunci, pembahasan, sesi ujian, atau log latihan.
 - Edge Function produksi tidak diubah.
 - PR #11 tetap draft dan belum digabung.
+
+## Implementasi branch (commit setelah audit)
+
+Telah ditambahkan pada branch pengembangan:
+
+- Migration aditif `20261206090000_tka_ai_draft_isolated_persistence.sql` untuk tabel `tka_ai_question_drafts` dan `tka_ai_question_draft_events`.
+- RLS dan FORCE RLS aktif; tidak ada grant untuk `anon` atau `authenticated`.
+- Service role hanya memperoleh hak yang diperlukan; penghapusan draf dan mutasi event audit ditolak.
+- Trigger memaksa status awal `generated_unreviewed`, memvalidasi sesi pembuat aktif, sekolah, kerangka berstatus `verified`, kompetensi, dan level kognitif dalam framework yang sama.
+- Payload/provenance draf tidak dapat diubah setelah dibuat.
+- Transisi review dibatasi dan membutuhkan sesi reviewer aktif dari sekolah yang sama serta catatan minimal 8 karakter.
+- Event pembuatan dan setiap perubahan status dicatat otomatis dalam tabel append-only.
+- API memiliki aksi database-only `save_draft_v1_1` dan `review_draft_v1_1`; kedua aksi dijalankan sebelum pemeriksaan konfigurasi Gemini.
+- Persetujuan manusia tetap tidak memasukkan draf ke bank latihan atau bank ujian.
+- Aksi lama `save` dan RPC `curator_submit_draft` tidak diubah untuk menjaga kompatibilitas V1.
+
+## Batas kesiapan saat ini
+
+Migration baru berada di repository/branch dan **belum diterapkan ke Supabase produksi**. Edge Function produksi juga belum di-deploy. Belum ada UI kurator yang terhubung ke dua aksi baru, dan belum dilakukan integration test terhadap database hasil migration. Karena itu fitur belum dinyatakan siap produksi.
+
+Pengujian CI branch memeriksa TypeScript/build dan lint aplikasi. CI tersebut tidak menjalankan Deno Edge Function runtime test maupun migration test. Langkah berikutnya harus menguji migration pada database staging/salinan skema, menambahkan pengujian Deno/kontrak, menghubungkan UI kurator, lalu melakukan uji kompatibilitas sebelum deployment.
