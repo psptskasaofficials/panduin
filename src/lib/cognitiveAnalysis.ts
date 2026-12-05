@@ -81,6 +81,7 @@ export interface CognitiveAnalysisResult {
     summaryNarrative: string;
     strengthsList: string[];
     supportAreasList: string[];
+    insufficientEvidenceList: string[];
     homeActionText: string;
   };
 }
@@ -381,7 +382,9 @@ export function buildCognitiveAnalysis(params: {
       : `Pada mata uji ${mapel}, Ananda saat ini berada di ${meta.parentStageLabel} (${meta.cognitiveDomain}) dengan ketepatan ${scorePct}% (${correctCount} dari ${totalCount} soal). ` +
         (weaknesses.length > 0
           ? `Ananda sudah menunjukkan kemajuan yang baik, namun masih perlu latihan terarah pada beberapa bagian seperti ${weaknesses.slice(0, 2).join(' dan ')}.`
-          : 'Ananda menunjukkan pemahaman yang konsisten di seluruh tahapan soal yang dikerjakan.');
+          : insufficientEvidence.length > 0
+          ? 'Bukti jawaban yang tersedia belum cukup untuk menyimpulkan seluruh kekuatan dan area yang perlu ditingkatkan. Latihan tambahan diperlukan agar pemetaan kemampuan lebih akurat.'
+          : 'Ananda menunjukkan pemahaman yang konsisten pada seluruh indikator yang memiliki bukti memadai.');
 
   return {
     finalLevel: computedLevel,
@@ -413,6 +416,7 @@ export function buildCognitiveAnalysis(params: {
       summaryNarrative: parentSummaryNarrative,
       strengthsList: fallbackStrengths,
       supportAreasList: weaknesses,
+      insufficientEvidenceList: insufficientEvidence,
       homeActionText: meta.parentRecommendation,
     },
   };
