@@ -12,6 +12,7 @@
  *   competencyLabel?: string | null,
  *   frameworkStatus: string,
  *   mappingStatus: string,
+ *   reviewStatus: string,
  *   isCorrect: boolean
  * }} DiagnosticEvidence
  */
@@ -37,8 +38,13 @@ export function buildV11Diagnostic(evidence, options = {}) {
   let excludedUnapproved = 0;
   let excludedUnmapped = 0;
   let excludedInvalidResponse = 0;
+  let excludedReviewGateBlocked = 0;
 
   for (const item of unique.values()) {
+    if (item.reviewStatus !== "content_pass") {
+      excludedReviewGateBlocked += 1;
+      continue;
+    }
     if (item.frameworkStatus !== "verified") {
       excludedUnverified += 1;
       continue;
@@ -99,7 +105,7 @@ export function buildV11Diagnostic(evidence, options = {}) {
     minimumEvidence,
     totalUniqueQuestions: unique.size,
     eligibleEvidence: competencies.reduce((sum, item) => sum + item.total, 0),
-    excluded: { unverifiedFramework: excludedUnverified, unapprovedMapping: excludedUnapproved, unmapped: excludedUnmapped, invalidResponse: excludedInvalidResponse },
+    excluded: { reviewGateBlocked: excludedReviewGateBlocked, unverifiedFramework: excludedUnverified, unapprovedMapping: excludedUnapproved, unmapped: excludedUnmapped, invalidResponse: excludedInvalidResponse },
     competencies,
     hasSufficientEvidence: competencies.length > 0 && competencies.every((item) => item.evidenceStatus !== "insufficient_evidence"),
   };
