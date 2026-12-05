@@ -270,7 +270,6 @@ export function App() {
             mustChangePassword: Boolean(data.must_change_password),
           };
           setStudentData(refreshed);
-          if (data.must_change_password) setShowPassModal(true);
           writeStoredAuth({ role: 'student', studentData: refreshed });
         } else if (data && data.success === false) {
           writeStoredAuth(null);
@@ -360,7 +359,6 @@ export function App() {
         mustChangePassword: Boolean(data.must_change_password),
       };
       setStudentData(nextStudentData);
-      if (data.must_change_password) setShowPassModal(true);
       writeStoredAuth({ role: 'student', studentData: nextStudentData });
       setActiveOfficialExam(null);
       setLoginModalOpen(false);
@@ -391,7 +389,6 @@ export function App() {
         mustChangePassword: Boolean(data.must_change_password),
       };
       setStudentData(updated);
-      if (data.must_change_password) setShowPassModal(true);
       writeStoredAuth({ role: 'student', studentData: updated });
     }
     setActiveOfficialExam(null);
@@ -628,7 +625,6 @@ export function App() {
 
   const isAuthenticated = Boolean(studentData || parentSession || staffSession);
   const parentStudent = parentSession?.student || parentSession;
-  const mustChangeStudentPassword = Boolean(studentData?.mustChangePassword);
 
   const activeUserName = studentData
     ? studentData.student.nama_siswa
@@ -1962,22 +1958,15 @@ export function App() {
           <div className="bg-white w-full max-w-sm rounded-2xl border border-slate-200 shadow-xl overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-100 bg-slate-50 flex items-center justify-between">
               <h3 className="font-extrabold text-sm text-slate-900">Ubah Password Murid</h3>
-              {!mustChangeStudentPassword && (
-                <button
-                  type="button"
-                  onClick={() => setShowPassModal(false)}
-                  className="text-slate-400 hover:text-slate-700 text-xs font-bold"
-                >
-                  Tutup
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => setShowPassModal(false)}
+                className="text-slate-400 hover:text-slate-700 text-xs font-bold"
+              >
+                Tutup
+              </button>
             </div>
             <form onSubmit={handleChangeStudentPassword} className="p-5 space-y-3 text-xs">
-              {mustChangeStudentPassword && (
-                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 font-medium">
-                  Password akun ini masih menggunakan NISN sebagai password awal. Ganti sekarang untuk melindungi akun sebelum melanjutkan.
-                </div>
-              )}
               {passFeedback && (
                 <div
                   className={`p-3 rounded-xl font-medium ${
@@ -2011,15 +2000,13 @@ export function App() {
                 />
               </div>
               <div className="pt-2 flex justify-end gap-2">
-                {!mustChangeStudentPassword && (
-                  <button
-                    type="button"
-                    onClick={() => setShowPassModal(false)}
-                    className="px-4 py-2 rounded-xl border border-slate-200 font-bold text-slate-600"
-                  >
-                    Batal
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => setShowPassModal(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 font-bold text-slate-600"
+                >
+                  Batal
+                </button>
                 <button
                   type="submit"
                   className="px-4 py-2 rounded-xl bg-[#1868DB] text-white font-bold"
