@@ -8,6 +8,7 @@ declare
   v_login jsonb;
   v_change jsonb;
   v_saved text;
+  v_old_session_token text;
 begin
   select id,nisn,student_password into v_student
   from public.students
@@ -28,6 +29,7 @@ begin
      or (v_login->'student') ? 'student_password' then
     raise exception 'Bcrypt login failed or returned password material: %',v_login;
   end if;
+  v_old_session_token := v_login->>'student_session_token';
 
   v_login := public.student_login_and_profile(v_student.nisn,'wrong-password');
   if coalesce((v_login->>'success')::boolean,true) is not false then
@@ -55,8 +57,13 @@ begin
     raise exception 'Stored student password is not bcrypt';
   end if;
 
-  if exists(select 1 from public.student_auth_sessions where student_id=v_student.id and created_at>now()-interval '2 minutes' and revoked_at is null) then
-    raise exception 'Password change failed to revoke previous sessions';
+  if not exists(
+    select 1 from public.student_auth_sessions
+    where student_id=v_student.id
+      and token_hash=extensions.digest(convert_to(v_old_session_token,'UTF8'),'sha256')
+      and revoked_at is not null
+  ) then
+    raise exception 'Password change failed to revoke the previous session';
   end if;
 end
 $student_password_bcrypt_test$;
