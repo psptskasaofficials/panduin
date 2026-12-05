@@ -127,7 +127,7 @@ declare
   v_schedule_id uuid;
   v_teacher_id uuid;
   v_student_token text := encode(extensions.gen_random_bytes(32),'hex');
-  v_exam_token text := 'SECURE-RPC-TEST-' || substr(md5(random()::text),1,12);
+  v_exam_token text := 'SEC' || substr(md5(random()::text),1,9);
   v_exam_session_token text;
   v_start_result jsonb;
   v_questions_result jsonb;
