@@ -22,6 +22,14 @@ begin
   insert into public.student_auth_sessions(student_id,token_hash,expires_at)
   values(v_student_id,extensions.digest(convert_to(v_token,'UTF8'),'sha256'),now()+interval '1 hour');
 
+  v_result := public.student_get_profile_secure(v_token);
+  if coalesce((v_result->>'success')::boolean,false) is not true then
+    raise exception 'Secure profile refresh failed: %',v_result;
+  end if;
+  if (v_result->'student') ? 'student_password' then
+    raise exception 'Student password leaked through secure profile RPC';
+  end if;
+
   select q.id,q.mapel,q.level_code,q.correct_answer
     into v_question
   from public.question_bank q
