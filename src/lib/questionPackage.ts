@@ -1,4 +1,4 @@
-import { type CognitiveLevelKey, COGNITIVE_LEVELS, normalizeLevelCode } from './cognitiveAnalysis';
+import { type CognitiveLevelKey, normalizeLevelCode } from './cognitiveAnalysis';
 
 export interface NormalizedQuestion {
   id: string;
