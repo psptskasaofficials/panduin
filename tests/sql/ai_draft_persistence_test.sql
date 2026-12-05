@@ -86,7 +86,9 @@ begin
   if has_table_privilege('anon','public.tka_ai_question_drafts','SELECT')
      or has_table_privilege('authenticated','public.tka_ai_question_drafts','SELECT')
      or has_table_privilege('anon','public.tka_ai_question_draft_events','SELECT')
-     or has_table_privilege('authenticated','public.tka_ai_question_draft_events','SELECT') then
+     or has_table_privilege('authenticated','public.tka_ai_question_draft_events','SELECT')
+     or has_table_privilege('anon','public.tka_ai_question_drafts','TRUNCATE')
+     or has_table_privilege('authenticated','public.tka_ai_question_drafts','TRUNCATE') then
     raise exception 'FAIL: anon/authenticated unexpectedly have table access';
   end if;
 
