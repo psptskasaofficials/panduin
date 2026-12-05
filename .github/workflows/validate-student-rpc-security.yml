@@ -1,0 +1,45 @@
+name: Validate student RPC session security
+
+on:
+  push:
+    branches: [fix/student-rpc-session-security]
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "supabase/migrations/**"
+      - ".github/workflows/validate-student-rpc-security.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript and production build
+        run: npm run build
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Assert legacy student RPCs are not publicly executable
+        run: |
+          grep -q "revoke all on function public.student_login_and_profile_legacy" supabase/migrations/20261206190000_student_rpc_session_security.sql
+          grep -q "revoke all on function public.student_complete_official_exam_legacy" supabase/migrations/20261206190000_student_rpc_session_security.sql
+          grep -q "student_complete_official_exam_secure" src/components/StudentExamPortal.tsx
+          grep -q "student_submit_drill_attempt_secure" src/components/MicroDrillPortal.tsx
+          ! grep -q "student_complete_official_exam'" src/components/StudentExamPortal.tsx
+          ! grep -q "student_submit_drill_attempt'" src/components/MicroDrillPortal.tsx
