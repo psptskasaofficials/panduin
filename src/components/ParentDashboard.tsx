@@ -386,11 +386,28 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
                   </ul>
                 ) : (
                   <p className="text-[11px] text-amber-900">
-                    Tidak ada kendala menonjol; lanjutkan pendampingan rutin agar Ananda semakin percaya diri.
+                    {parentCognitive.parentDetail.insufficientEvidenceList.length > 0
+                      ? 'Belum cukup bukti untuk menyimpulkan area kesulitan tertentu. Ananda perlu beberapa latihan tambahan sebelum ditetapkan fokus pendampingannya.'
+                      : 'Tidak ada kendala menonjol pada indikator yang sudah memiliki bukti memadai; lanjutkan pendampingan rutin agar Ananda semakin percaya diri.'}
                   </p>
                 )}
               </div>
             </div>
+            {parentCognitive.parentDetail.insufficientEvidenceList.length > 0 && (
+              <div className="mt-3 p-3.5 rounded-xl bg-sky-50 border border-sky-200 space-y-1.5 text-xs">
+                <span className="font-extrabold text-sky-900 block">
+                  Kompetensi yang Masih Memerlukan Bukti Tambahan:
+                </span>
+                <p className="text-[11px] text-sky-900">
+                  Bagian berikut belum dapat dinilai secara meyakinkan karena jumlah atau konsistensi jawaban belum mencukupi:
+                </p>
+                <ul className="list-disc pl-4 space-y-1 text-[11px] text-sky-950">
+                  {parentCognitive.parentDetail.insufficientEvidenceList.map((item, idx) => (
+                    <li key={idx}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </>
         ) : (
           <p className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-xl p-3">
