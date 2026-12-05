@@ -61,8 +61,10 @@ alter table public.tka_ai_question_draft_events force row level security;
 
 revoke all on public.tka_ai_question_drafts from anon, authenticated;
 revoke all on public.tka_ai_question_draft_events from anon, authenticated;
-grant all on public.tka_ai_question_drafts to service_role;
-grant all on public.tka_ai_question_draft_events to service_role;
+grant select, insert, update on public.tka_ai_question_drafts to service_role;
+revoke delete, truncate on public.tka_ai_question_drafts from service_role;
+grant select, insert on public.tka_ai_question_draft_events to service_role;
+revoke update, delete, truncate on public.tka_ai_question_draft_events from service_role;
 
 create or replace function public.tka_ai_draft_guard_and_audit()
 returns trigger
@@ -179,15 +181,20 @@ create or replace function public.tka_ai_draft_events_immutable()
 returns trigger
 language plpgsql
 set search_path = public, pg_temp
-as $$
+as $
 begin
   raise exception 'Event audit draf AI bersifat append-only';
 end;
-$$;
+$;
 
 drop trigger if exists trg_tka_ai_draft_events_immutable on public.tka_ai_question_draft_events;
 create trigger trg_tka_ai_draft_events_immutable
 before update or delete on public.tka_ai_question_draft_events
+for each row execute function public.tka_ai_draft_events_immutable();
+
+drop trigger if exists trg_tka_ai_draft_no_delete on public.tka_ai_question_drafts;
+create trigger trg_tka_ai_draft_no_delete
+before delete on public.tka_ai_question_drafts
 for each row execute function public.tka_ai_draft_events_immutable();
 
 comment on table public.tka_ai_question_drafts is
