@@ -75,7 +75,7 @@ begin
   end if;
   return jsonb_build_object('success',v_revoked>0);
 end;
-$;
+$$;
 
 create or replace function public.student_login_and_profile(p_nisn varchar, p_password varchar)
 returns jsonb
