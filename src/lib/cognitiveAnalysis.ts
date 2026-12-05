@@ -298,9 +298,11 @@ export function buildCognitiveAnalysis(params: {
     .sort((a, b) => a[1].correct / a[1].total - b[1].correct / b[1].total)
     .map(([indicator]) => indicator)
     .slice(0, 6);
-  const insufficientEvidence = indicatorEntries
-    .filter(([, stats]) => stats.total < 2 || (stats.correct / stats.total >= 0.6 && stats.correct / stats.total < 0.8))
-    .map(([indicator]) => indicator);
+  const insufficientEvidence = indicatorEntries.length === 0
+    ? ['Belum ada indikator kompetensi yang dapat dinilai']
+    : indicatorEntries
+        .filter(([, stats]) => stats.total < 2 || (stats.correct / stats.total >= 0.6 && stats.correct / stats.total < 0.8))
+        .map(([indicator]) => indicator);
   const fallbackStrengths = strengths;
 
   const elementBreakdown: ElementBreakdownItem[] = Array.from(elementStats.entries()).map(
