@@ -1,3 +1,4 @@
+import { isV11SupportedJenjang, V11_GENERATOR_ENABLED } from "../_shared/v1_1Flags.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -207,8 +208,8 @@ Deno.serve(async (req: Request) => {
     const { data: workspace, error: authError } = await admin.rpc("curator_get_workspace", { p_session_token: token });
     if (authError || !workspace?.success || !workspace?.school?.npsn) return response({ success: false, message: "Sesi kurator tidak valid atau akses sekolah dinonaktifkan." }, 401);
     const school = workspace.school;
-    const v11Actions = ["list_drafts_v1_1", "save_draft_v1_1", "review_draft_v1_1"];
-    if (v11Actions.includes(String(action)) && !["SD", "SMP"].includes(str(school.jenjang, 40).toUpperCase())) {
+    const v11Actions = ["list_drafts_v1_1", "save_draft_v1_1", "review_draft_v1_1", "draft_v1_1"];
+    if (v11Actions.includes(String(action)) && !isV11SupportedJenjang(school.jenjang)) {
       return response({ success: false, message: "V1.1 saat ini hanya melayani SD dan SMP; SMA/SMK ditahan." }, 409);
     }
 
@@ -332,6 +333,10 @@ Deno.serve(async (req: Request) => {
           ? "Draf disetujui kurator, tetapi tetap berada di ruang draf V1.1 dan belum masuk bank soal."
           : "Status review draf V1.1 berhasil diperbarui dan tercatat pada audit trail.",
       });
+    }
+
+    if (action === "draft_v1_1" && !V11_GENERATOR_ENABLED) {
+      return response({ success: false, message: "Generator soal V1.1 sedang ditunda sesuai keputusan proyek; tidak ada permintaan AI yang dijalankan." }, 409);
     }
 
     const keys = geminiKeys();
