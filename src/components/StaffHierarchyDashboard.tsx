@@ -821,8 +821,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     setSubmitting(true);
     setFeedback(null);
     try {
-      const { data, error } = await supabase.rpc('teacher_upsert_student', {
-        p_teacher_id: staff.id,
+      const { data, error } = await supabase.rpc('teacher_upsert_student_secure', {
+        p_session_token: staffSession.session_token,
         p_student_id: editingStudentId,
         p_nisn: nisn,
         p_nama_siswa: namaSiswa,
@@ -850,8 +850,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     if (!window.confirm(`Hapus Peserta TKA "${st.nama_siswa}" (NISN: ${st.nisn})?`)) return;
     setSubmitting(true);
     try {
-      const { data, error } = await supabase.rpc('teacher_delete_student', {
-        p_teacher_id: staff.id,
+      const { data, error } = await supabase.rpc('teacher_delete_student_secure', {
+        p_session_token: staffSession.session_token,
         p_student_id: st.id,
       });
       if (error) throw error;
@@ -921,8 +921,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         return;
       }
 
-      const { data, error } = await supabase.rpc('teacher_bulk_import_students', {
-        p_teacher_id: staff.id,
+      const { data, error } = await supabase.rpc('teacher_bulk_import_students_secure', {
+        p_session_token: staffSession.session_token,
         p_students_json: parsedRows,
       });
       if (error) throw error;
@@ -1184,8 +1184,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     }
     setSubmitting(true);
     try {
-      const { data, error } = await supabase.rpc('teacher_generate_exam_token', {
-        p_teacher_id: staff.id,
+      const { data, error } = await supabase.rpc('teacher_generate_exam_token_secure', {
+        p_session_token: staffSession.session_token,
         p_schedule_id: chosenSchedule.id,
         p_token_label: tokenLabel,
         p_mapel_scope: tokenMapelScope,
@@ -1207,8 +1207,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const handleToggleToken = async (tokenId: string, nextOpen: boolean) => {
     setSubmitting(true);
     try {
-      const { data } = await supabase.rpc('teacher_toggle_exam_token', {
-        p_teacher_id: staff.id,
+      const { data } = await supabase.rpc('teacher_toggle_exam_token_secure', {
+        p_session_token: staffSession.session_token,
         p_token_id: tokenId,
         p_is_open: nextOpen,
       });
@@ -1227,8 +1227,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     setSubmitting(true);
     setFeedback(null);
     try {
-      const { data, error } = await supabase.rpc('teacher_reply_checkin', {
-        p_teacher_id: staff.id,
+      const { data, error } = await supabase.rpc('teacher_reply_checkin_secure', {
+        p_session_token: staffSession.session_token,
         p_checkin_id: checkinId,
         p_reply_text: text,
       });
@@ -1257,8 +1257,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     setSubmitting(true);
     setFeedback(null);
     try {
-      const { data, error } = await supabase.rpc('teacher_create_journal_entry', {
-        p_teacher_id: staff.id,
+      const { data, error } = await supabase.rpc('teacher_create_journal_entry_secure', {
+        p_session_token: staffSession.session_token,
         p_student_id: newJournalStudentId,
         p_activity: newJournalActivity,
         p_teacher_note: newJournalNote,
