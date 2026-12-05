@@ -1508,7 +1508,7 @@ export function buildOfficialExamPackage(
     const levelBucket: NormalizedQuestion[] = [];
 
     for (const q of dbForLevel) {
-      if (levelBucket.length >= perLevelQuota) break;
+      if (levelBucket.length >= levelQuota) break;
       levelBucket.push(permuteQuestionOptions(q, rng));
     }
 
