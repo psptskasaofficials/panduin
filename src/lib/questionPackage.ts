@@ -1580,7 +1580,8 @@ export function buildDrillPackage(
   );
   const curatedPool = CURATED_BASE_BANK.filter((q) => {
     if (q.mapel !== params.mapel) return false;
-    if (!params.jenjang || ['SEMUA', 'ALL'].includes(params.jenjang.trim().toUpperCase())) return true;
+    if (!params.jenjang) return false;
+    if (['SEMUA', 'ALL'].includes(params.jenjang.trim().toUpperCase())) return true;
     const curatedLevel = String((q as any).jenjang || '').trim().toUpperCase();
     return curatedLevel === params.jenjang.trim().toUpperCase() || curatedLevel === 'SEMUA';
   }).map((q, idx) =>
@@ -1625,7 +1626,7 @@ export function buildDrillPackage(
 
     if (added < slot.count) {
       const mathGen =
-        params.mapel === 'Matematika' && (!params.jenjang || ['SEMUA', 'ALL'].includes(params.jenjang.trim().toUpperCase()))
+        params.mapel === 'Matematika' && (!!params.jenjang && ['SEMUA', 'ALL'].includes(params.jenjang.trim().toUpperCase()))
           ? createMathParametricTemplates(
               slot.level,
               rng,
