@@ -1,4 +1,4 @@
--- Run after 20261205223000_revoke_legacy_staff_rpcs.sql.
+-- Run after 20261207020000_revoke_legacy_staff_rpcs.sql.
 begin;
 do $legacy_staff_rpc_test$
 declare
