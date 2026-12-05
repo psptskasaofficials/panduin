@@ -49,11 +49,11 @@ Klasifikasi berikut merupakan usulan berdasarkan isi pertanyaan dan stimulus yan
 | Kompetensi | Jumlah |
 |---|---:|
 | Pemahaman Tekstual | 9 |
-| Pemahaman Inferensial | 7 |
+| Pemahaman Inferensial | 8 |
 | Evaluasi dan Apresiasi | 3 |
 | Perlu validasi visual / opsi | 1? |
 
-Catatan hitung: beberapa baris berstatus sementara karena stimulus berupa gambar atau ilustrasi. Klasifikasi kompetensi sementara di atas mengelompokkan 20 soal menurut tuntutan dominan; validasi visual dapat mengubah penempatan beberapa butir. Baris `2366ee95`, `85ff95b9`, `ee1c4519`, `f786a3cf`, dan `f8314ecf` harus diprioritaskan untuk pengecekan visual/opsi. Jangan menggunakan tabel ini sebagai pemetaan final sebelum tahap tersebut selesai.
+Catatan hitung: 9 tekstual + 8 inferensial + 3 evaluasi/apresiasi = 20 soal. Beberapa baris berstatus sementara karena stimulus berupa gambar atau ilustrasi; validasi visual dapat mengubah penempatan beberapa butir. Baris `2366ee95`, `85ff95b9`, `ee1c4519`, `f786a3cf`, dan `f8314ecf` harus diprioritaskan untuk pengecekan visual/opsi. Jangan menggunakan tabel ini sebagai pemetaan final sebelum tahap tersebut selesai.
 
 ### 2.2 Catatan penting dari isi soal
 
