@@ -67,7 +67,10 @@ jobs:
       - name: Test official framework provenance migration on disposable PostgreSQL
         env:
           PGPASSWORD: postgres
-        run: psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f tests/sql/framework_provenance_test.sql
+        run: |
+          createdb -h localhost -U postgres framework_provenance_test
+          psql -h localhost -U postgres -d framework_provenance_test -v ON_ERROR_STOP=1 -f tests/sql/framework_provenance_test.sql
+          dropdb -h localhost -U postgres framework_provenance_test
 
       - name: Test isolated AI draft migration on disposable PostgreSQL
         env:
