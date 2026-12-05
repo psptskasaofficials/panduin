@@ -13,7 +13,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
-import { evaluateQuestionAnswer } from '../lib/cognitiveAnalysis';
+
 import {
   extractKategoriLabels,
   normalizeQuestion,
@@ -27,6 +27,7 @@ import { isEnglishHiddenForStudent, isEnglishMapel } from '../lib/studentRank';
 interface StudentIndependentPracticeProps {
   student: any;
   school: any;
+  studentSessionToken: string;
 }
 
 /**
@@ -36,6 +37,7 @@ interface StudentIndependentPracticeProps {
 export const StudentIndependentPractice: React.FC<StudentIndependentPracticeProps> = ({
   student,
   school,
+  studentSessionToken,
 }) => {
   const hideEnglish = isEnglishHiddenForStudent(school?.jenjang, student?.jenjang);
   const [loading, setLoading] = useState(true);
@@ -50,6 +52,7 @@ export const StudentIndependentPractice: React.FC<StudentIndependentPracticeProp
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, any>>({});
   const [startingId, setStartingId] = useState<string | null>(null);
+  const [practiceSessionToken, setPracticeSessionToken] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [resultSummary, setResultSummary] = useState<{
     correct: number;
@@ -70,9 +73,8 @@ export const StudentIndependentPractice: React.FC<StudentIndependentPracticeProp
     setDisabledMessage(null);
     setErrorMsg(null);
     try {
-      const { data, error } = await supabase.rpc('student_get_practice_schedules', {
-        p_npsn: npsn,
-        p_student_nisn: String(student?.nisn || '').trim() || null,
+      const { data, error } = await supabase.rpc('student_get_practice_schedules_secure', {
+        p_student_session_token: studentSessionToken,
       });
       if (error) throw error;
 
@@ -95,7 +97,7 @@ export const StudentIndependentPractice: React.FC<StudentIndependentPracticeProp
 
   useEffect(() => {
     loadPracticeSchedules();
-  }, [school?.npsn, student?.nisn]);
+  }, [studentSessionToken]);
 
   const handleStartPractice = async (sched: any) => {
     const npsn = String(school?.npsn || '').trim();
@@ -106,8 +108,8 @@ export const StudentIndependentPractice: React.FC<StudentIndependentPracticeProp
     setAnswers({});
     setCurrentIndex(0);
     try {
-      const { data, error } = await supabase.rpc('student_start_practice_questions', {
-        p_npsn: npsn,
+      const { data, error } = await supabase.rpc('student_start_practice_questions_secure', {
+        p_student_session_token: studentSessionToken,
         p_schedule_id: sched.id,
       });
       if (error) throw error;
@@ -122,6 +124,8 @@ export const StudentIndependentPractice: React.FC<StudentIndependentPracticeProp
         );
         return;
       }
+      if (!data?.practice_session_token) throw new Error('Sesi latihan aman gagal dibuat. Silakan muat ulang halaman.');
+      setPracticeSessionToken(data.practice_session_token);
       setActiveSchedule(sched);
       setQuestions(rawList.map((r, i) => normalizeQuestion(r, i)));
     } catch (err: any) {
@@ -136,33 +140,25 @@ export const StudentIndependentPractice: React.FC<StudentIndependentPracticeProp
     setSubmitting(true);
     setErrorMsg(null);
     try {
-      const auditSummary = questions.map((q, i) => {
-        const ans = answers[q.id];
-        const ok = evaluateQuestionAnswer(q, ans);
-        return { no: i + 1, question_id: q.id, level_code: q.level_code, is_correct: ok };
-      });
-      const correct = auditSummary.filter((a) => a.is_correct).length;
-      const total = questions.length;
-      const scorePct = Math.round((correct / Math.max(total, 1)) * 100);
+      if (!practiceSessionToken) throw new Error('Sesi latihan tidak ditemukan. Silakan mulai ulang latihan.');
+      const answersPayload = questions.map((q) => ({
+        question_id: q.id,
+        user_answer: answers[q.id] ?? null,
+      }));
 
-      const { data, error } = await supabase.rpc('student_submit_practice_attempt', {
-        p_npsn: String(school?.npsn || '').trim(),
-        p_schedule_id: activeSchedule.id,
-        p_student_nisn: String(student?.nisn || '').trim(),
-        p_student_name: String(student?.nama_lengkap || '').trim(),
-        p_mapel: activeSchedule.mapel,
-        p_total_questions: total,
-        p_correct_count: correct,
-        p_score_percentage: scorePct,
-        p_answers_summary: auditSummary,
+      const { data, error } = await supabase.rpc('student_submit_practice_attempt_secure', {
+        p_student_session_token: studentSessionToken,
+        p_practice_session_token: practiceSessionToken,
+        p_answers: answersPayload,
       });
 
       if (error) throw error;
+      if (!data?.success) throw new Error(data?.message || 'Server menolak hasil latihan.');
 
       setResultSummary({
-        correct,
-        total,
-        scorePct,
+        correct: Number(data.correct_count) || 0,
+        total: Number(data.total_questions) || questions.length,
+        scorePct: Number(data.score_percentage) || 0,
         message: data?.message,
       });
       await loadPracticeSchedules();
@@ -205,6 +201,7 @@ export const StudentIndependentPractice: React.FC<StudentIndependentPracticeProp
             onClick={() => {
               setActiveSchedule(null);
               setQuestions([]);
+              setPracticeSessionToken(null);
               setResultSummary(null);
             }}
             className="px-5 py-2.5 rounded-xl bg-[#1868DB] hover:bg-blue-700 text-white font-bold text-xs"
@@ -248,6 +245,7 @@ export const StudentIndependentPractice: React.FC<StudentIndependentPracticeProp
             onClick={() => {
               setActiveSchedule(null);
               setQuestions([]);
+              setPracticeSessionToken(null);
             }}
             className="text-rose-700 font-bold hover:underline"
           >
