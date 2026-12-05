@@ -183,11 +183,11 @@ create or replace function public.tka_ai_draft_events_immutable()
 returns trigger
 language plpgsql
 set search_path = ''
-as $
+as $immutable$
 begin
   raise exception 'Event audit draf AI bersifat append-only';
 end;
-$$;
+$immutable$;
 
 revoke execute on function public.tka_ai_draft_guard_and_audit() from public, anon, authenticated;
 revoke execute on function public.tka_ai_draft_created_event() from public, anon, authenticated;
