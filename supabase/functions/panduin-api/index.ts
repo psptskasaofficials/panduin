@@ -242,6 +242,9 @@ Deno.serve(async (req: Request) => {
 
     if (action === "save_draft_v1_1") {
       const jenjang = str(school.jenjang, 40).toUpperCase();
+      if (!["SD", "SMP"].includes(jenjang)) {
+        return response({ success: false, message: "V1.1 saat ini hanya melayani SD dan SMP; SMA/SMK ditahan." }, 409);
+      }
       const frameworkVersionId = str(body?.frameworkVersionId, 64);
       const competencyNodeId = str(body?.competencyNodeId, 64);
       const cognitiveLevelNodeId = str(body?.cognitiveLevelNodeId, 64);
@@ -340,8 +343,8 @@ Deno.serve(async (req: Request) => {
       const cognitiveLevelNodeId = str(body?.cognitiveLevelNodeId, 64);
       const targetLevel = str(body?.targetLevel, 40);
       const questionType = str(body?.questionType, 40) || "pg_tunggal";
-      if (!["SD", "SMP", "SMA", "SMK", "MA", "MAK"].includes(jenjang)) {
-        return response({ success: false, message: "Jenjang sekolah belum dapat dipastikan untuk kerangka resmi." }, 409);
+      if (!["SD", "SMP"].includes(jenjang)) {
+        return response({ success: false, message: "V1.1 saat ini hanya melayani SD dan SMP; SMA/SMK ditahan." }, 409);
       }
       if (!mapel || !uuidPattern.test(frameworkVersionId) || !uuidPattern.test(competencyNodeId) ||
           !masteryLevels.includes(targetLevel) || !questionTypes.includes(questionType) ||
