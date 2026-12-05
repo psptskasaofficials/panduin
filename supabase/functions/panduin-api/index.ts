@@ -216,7 +216,7 @@ Deno.serve(async (req: Request) => {
       const cognitiveLevelNodeId = str(body?.cognitiveLevelNodeId, 64);
       const targetLevel = str(body?.targetLevel, 40);
       const questionType = str(body?.questionType, 40) || "pg_tunggal";
-      if (!["SD", "SMP", "SMA", "SMK"].includes(jenjang)) {
+      if (!["SD", "SMP", "SMA", "SMK", "MA", "MAK"].includes(jenjang)) {
         return response({ success: false, message: "Jenjang sekolah belum dapat dipastikan untuk kerangka resmi." }, 409);
       }
       if (!mapel || !uuidPattern.test(frameworkVersionId) || !uuidPattern.test(competencyNodeId) ||
@@ -228,9 +228,9 @@ Deno.serve(async (req: Request) => {
         .from("tka_framework_versions")
         .select("id,jenjang,mapel,version_label,source_name,source_url,status")
         .eq("id", frameworkVersionId).eq("jenjang", jenjang).eq("mapel", mapel)
-        .eq("status", "approved").maybeSingle();
+        .eq("status", "verified").maybeSingle();
       if (frameworkError || !framework) {
-        return response({ success: false, message: "Kerangka resmi belum disahkan atau tidak cocok dengan jenjang dan mata uji sekolah. Draf belum dibuat." }, 409);
+        return response({ success: false, message: "Kerangka resmi belum diverifikasi atau tidak cocok dengan jenjang dan mata uji sekolah. Draf belum dibuat." }, 409);
       }
       const { data: competency, error: competencyError } = await admin
         .from("tka_competency_nodes")
