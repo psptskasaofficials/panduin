@@ -63,6 +63,7 @@ export interface CognitiveAnalysisResult {
   questionTypeBreakdown: QuestionTypeBreakdownItem[];
   strengths: string[];
   weaknesses: string[];
+  insufficientEvidence: string[];
   studentSimple: {
     headline: string;
     message: string;
@@ -193,7 +194,7 @@ export function evaluateQuestionAnswer(question: any, userAns: any): boolean {
 
 /**
  * Compute sequential mastery level using the PANDU TKA Mastery Gate rule:
- * a level is passed when at least 50% (rounded up) of its items are answered correctly.
+ * a level is passed when it has at least 2 evidence items and at least 50% (rounded up) are correct.
  */
 export function computeMasteryLevel(auditList: AuditAnswerItem[]): CognitiveLevelKey {
   const byLevel: Record<CognitiveLevelKey, { total: number; correct: number }> = {
@@ -213,7 +214,7 @@ export function computeMasteryLevel(auditList: AuditAnswerItem[]): CognitiveLeve
   // An untested level is not evidence of mastery. Require at least one answered item
   // before a level can pass; otherwise the sequential gate stops at that level.
   const pass = (lv: CognitiveLevelKey) =>
-    byLevel[lv].total > 0 &&
+    byLevel[lv].total >= 2 &&
     byLevel[lv].correct >= Math.ceil(byLevel[lv].total * 0.5);
 
   if (!pass('intervensi')) return 'intervensi';
@@ -254,14 +255,13 @@ export function buildCognitiveAnalysis(params: {
     const correct = items.filter((a) => a.is_correct).length;
     const total = items.length;
     const pct = total > 0 ? Math.round((correct / total) * 100) : 0;
-    const passed = total > 0 && correct >= Math.ceil(total * 0.5);
+    const passed = total >= 2 && correct >= Math.ceil(total * 0.5);
     return { ...lv, total, correct, pct, passed };
   });
 
   const elementStats = new Map<string, { total: number; correct: number }>();
   const typeStats = new Map<string, { total: number; correct: number }>();
-  const strengthSet = new Set<string>();
-  const weaknessSet = new Set<string>();
+  const indicatorStats = new Map<string, { total: number; correct: number }>();
 
   for (const item of auditList) {
     const elemen = (item.elemen || 'Umum').trim() || 'Umum';
@@ -278,21 +278,30 @@ export function buildCognitiveAnalysis(params: {
 
     const indicator = (item.competency || item.competency_indicator || '').trim();
     if (indicator) {
-      if (item.is_correct) {
-        strengthSet.add(indicator);
-      } else {
-        weaknessSet.add(indicator);
-      }
+      const iEntry = indicatorStats.get(indicator) || { total: 0, correct: 0 };
+      iEntry.total += 1;
+      if (item.is_correct) iEntry.correct += 1;
+      indicatorStats.set(indicator, iEntry);
     }
   }
 
-  // Only list indicators as weaknesses if not already mastered in another item, or keep distinct
-  const weaknesses = Array.from(weaknessSet).slice(0, 6);
-  const strengths = Array.from(strengthSet)
-    .filter((s) => !weaknessSet.has(s))
+  // One response is not enough to label a competency as a strength or weakness.
+  const indicatorEntries = Array.from(indicatorStats.entries()).sort(
+    (a, b) => b[1].total - a[1].total || a[0].localeCompare(b[0])
+  );
+  const strengths = indicatorEntries
+    .filter(([, stats]) => stats.total >= 2 && stats.correct / stats.total >= 0.8)
+    .map(([indicator]) => indicator)
     .slice(0, 5);
-  const fallbackStrengths =
-    strengths.length > 0 ? strengths : Array.from(strengthSet).slice(0, 4);
+  const weaknesses = indicatorEntries
+    .filter(([, stats]) => stats.total >= 2 && stats.correct / stats.total < 0.6)
+    .sort((a, b) => a[1].correct / a[1].total - b[1].correct / b[1].total)
+    .map(([indicator]) => indicator)
+    .slice(0, 6);
+  const insufficientEvidence = indicatorEntries
+    .filter(([, stats]) => stats.total < 2 || (stats.correct / stats.total >= 0.6 && stats.correct / stats.total < 0.8))
+    .map(([indicator]) => indicator);
+  const fallbackStrengths = strengths;
 
   const elementBreakdown: ElementBreakdownItem[] = Array.from(elementStats.entries()).map(
     ([elemen, st]) => ({
@@ -319,6 +328,8 @@ export function buildCognitiveAnalysis(params: {
   const strengthText =
     fallbackStrengths.length > 0
       ? `Kamu sudah bagus pada: ${fallbackStrengths.slice(0, 2).join('; ')}.`
+      : insufficientEvidence.length > 0
+      ? 'Bukti jawaban untuk menetapkan kekuatan kompetensimu masih terbatas. Kita perlu beberapa latihan tambahan.'
       : topPassedLevel
       ? `Kamu sudah menguasai soal tingkat ${topPassedLevel.label}.`
       : 'Kamu sudah berani menyelesaikan seluruh rangkaian latihan dengan baik.';
@@ -326,6 +337,8 @@ export function buildCognitiveAnalysis(params: {
   const nextFocusText =
     weaknesses.length > 0
       ? `Yuk latihan lagi di Menu Drill untuk materi: ${weaknesses.slice(0, 2).join('; ')}.`
+      : insufficientEvidence.length > 0
+      ? 'Belum cukup bukti untuk menetapkan kelemahan kompetensi tertentu. Lanjutkan latihan agar hasil pemetaan lebih akurat.'
       : firstPendingLevel
       ? `Fokus latihan berikutnya: tantangan tingkat ${firstPendingLevel.label}.`
       : 'Pertahankan ketelitianmu dengan rutin mengerjakan Menu Drill!';
@@ -380,6 +393,7 @@ export function buildCognitiveAnalysis(params: {
     questionTypeBreakdown,
     strengths: fallbackStrengths,
     weaknesses,
+    insufficientEvidence,
     studentSimple: {
       headline: `Kesiapan ${mapel}: ${meta.label}`,
       message: serverSimpleMsg,
