@@ -21,7 +21,7 @@ begin
   v_login := public.student_login_and_profile(v_student.nisn,'Pandu-Test-Password-2026');
   if coalesce((v_login->>'success')::boolean,false) is not true
      or coalesce(v_login->>'student_session_token','')=''
-     or coalesce((v_login->>'must_change_password')::boolean,false) is not true
+     or coalesce((v_login->>'must_change_password')::boolean,true) is not false
      or (v_login->'student') ? 'student_password' then
     raise exception 'Student login did not issue a safe session without forcing a password change: %',v_login;
   end if;
