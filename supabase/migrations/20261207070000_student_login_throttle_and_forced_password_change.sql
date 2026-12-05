@@ -87,7 +87,7 @@ begin
     'student',(v_result->'student')-'student_password',
     'student_session_token',v_token,
     'student_session_expires_at',v_expires,
-    'must_change_password',coalesce(v_must,false)
+    'must_change_password',coalesce(v_must_change,false)
   );
 end;
 $function$;
