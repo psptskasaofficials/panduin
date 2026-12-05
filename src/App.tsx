@@ -609,7 +609,6 @@ export function App() {
     }
     setStudentData(null);
     setParentSession(null);
-    setParentCreds(null);
     setStaffSession(null);
     setActiveOfficialExam(null);
     setErrorMsg(null);
