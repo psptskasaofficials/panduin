@@ -36,7 +36,10 @@ begin
   from public.students st
   join public.schools sc on sc.id=st.school_id
   where st.id=v_student_id;
-  if not found or coalesce(v_school.is_active,true)=false then
+  if not found then
+    return jsonb_build_object('success',false,'message','Sekolah atau akun murid tidak aktif.');
+  end if;
+  if coalesce(v_school.is_active,true)=false then
     return jsonb_build_object('success',false,'message','Sekolah atau akun murid tidak aktif.');
   end if;
 
