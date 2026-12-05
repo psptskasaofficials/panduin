@@ -64,6 +64,11 @@ jobs:
       - name: Test V1.1 verified competency diagnostic rules
         run: npm run test:v1.1
 
+      - name: Test official framework provenance migration on disposable PostgreSQL
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f tests/sql/framework_provenance_test.sql
+
       - name: Test isolated AI draft migration on disposable PostgreSQL
         env:
           PGPASSWORD: postgres
