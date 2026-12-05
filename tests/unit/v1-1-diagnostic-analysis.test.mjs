@@ -75,11 +75,12 @@ test("ignores malformed correctness flags instead of counting them as wrong", ()
   const result = buildV11Diagnostic([
     row("q1", true),
     row("q2", "false"),
-    row("q3", false),
-  ], { minimumEvidence: 2 });
-  assert.equal(result.eligibleEvidence, 2);
+    row("q3", true),
+    row("q4", false),
+  ], { minimumEvidence: 3 });
+  assert.equal(result.eligibleEvidence, 3);
   assert.equal(result.excluded.invalidResponse, 1);
-  assert.equal(result.competencies[0].accuracyPct, 50);
+  assert.equal(result.competencies[0].accuracyPct, 67);
   assert.equal(result.competencies[0].evidenceStatus, "developing");
 });
 
