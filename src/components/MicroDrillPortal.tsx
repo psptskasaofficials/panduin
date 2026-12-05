@@ -28,6 +28,7 @@ import { isEnglishHiddenForStudent, maskLevelTermsForStudent } from '../lib/stud
 
 interface MicroDrillPortalProps {
   student: any;
+  studentSessionToken: string;
   schoolJenjang?: string;
   initialMapel?: FocusMapel;
 }
@@ -141,6 +142,7 @@ const DrillStimulusBox: React.FC<{ type: string; data: any }> = ({ type, data })
 
 export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
   student,
+  studentSessionToken,
   schoolJenjang,
   initialMapel,
 }) => {
@@ -180,6 +182,7 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
   const [drillAudit, setDrillAudit] = useState<AuditAnswerItem[]>([]);
   const [drillCompleted, setDrillCompleted] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const resetQuestionState = () => {
     setSelectedSingle(null);
@@ -208,8 +211,8 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
         : student.active_level_mtk || 'level_0';
 
     try {
-      const { data, error } = await supabase.rpc('student_get_drill_questions', {
-        p_nisn: student.nisn,
+      const { data, error } = await supabase.rpc('student_get_drill_questions_secure', {
+        p_student_session_token: studentSessionToken,
         p_mapel: effectiveMapel,
       });
       if (error) throw error;
@@ -257,7 +260,24 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
         ? selectedMcma
         : selectedCat;
 
-    const correct = evaluateQuestionAnswer(currentQ, userAns);
+    let correct = false;
+    setSaveError(null);
+    if (currentQ.db_question_id) {
+      const { data, error } = await supabase.rpc('student_submit_drill_attempt_secure', {
+        p_student_session_token: studentSessionToken,
+        p_question_id: currentQ.db_question_id,
+        p_mapel: effectiveMapel,
+        p_level_code: currentQ.level_code,
+        p_user_answer: userAns,
+      });
+      if (error || !data?.success) {
+        setSaveError(data?.message || error?.message || 'Jawaban belum dapat diverifikasi. Silakan muat ulang sesi latihan.');
+        return;
+      }
+      correct = data.is_correct === true;
+    } else {
+      correct = evaluateQuestionAnswer(currentQ, userAns);
+    }
 
     setIsCorrect(correct);
     setChecked(true);
@@ -277,16 +297,6 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
         is_correct: correct,
       },
     ]);
-
-    if (currentQ.db_question_id) {
-      await supabase.rpc('student_submit_drill_attempt', {
-        p_nisn: student.nisn,
-        p_question_id: currentQ.db_question_id,
-        p_mapel: effectiveMapel,
-        p_level_code: currentQ.level_code,
-        p_is_correct: correct,
-      });
-    }
   };
 
   return (
@@ -342,6 +352,7 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
         </div>
       </div>
 
+      {saveError && <p role="alert" className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-800">{saveError}</p>}
       {loading ? (
         <p className="text-xs text-slate-400 py-8 text-center">Menyiapkan 10 soal latihan adaptif setara...</p>
       ) : drillCompleted ? (

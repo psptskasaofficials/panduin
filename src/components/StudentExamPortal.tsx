@@ -33,6 +33,8 @@ interface StudentExamPortalProps {
   student: any;
   mapel: 'Bahasa Indonesia' | 'Matematika' | 'Bahasa Inggris';
   tokenCode: string;
+  studentSessionToken: string;
+  examSessionToken: string;
   schoolJenjang?: string;
   onComplete: () => void;
   onCancel: () => void;
@@ -198,6 +200,8 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
   student,
   mapel,
   tokenCode,
+  studentSessionToken,
+  examSessionToken,
   schoolJenjang,
   onComplete,
   onCancel,
@@ -224,10 +228,12 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
       setLoading(true);
       setErrorMsg(null);
       try {
-        const { data, error } = await supabase.rpc('student_get_official_exam_questions', {
+        const { data, error } = await supabase.rpc('student_get_official_exam_questions_secure', {
           p_nisn: student.nisn,
           p_mapel: mapel,
           p_token_code: tokenCode,
+          p_student_session_token: studentSessionToken,
+          p_exam_session_token: examSessionToken,
         });
 
         if (error) throw error;
@@ -254,7 +260,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
     };
 
     loadExamQuestions();
-  }, [student?.nisn, mapel, tokenCode, schoolJenjang, student?.jenjang]);
+  }, [student?.nisn, mapel, tokenCode, studentSessionToken, examSessionToken, schoolJenjang, student?.jenjang]);
 
   useEffect(() => {
     if (loading || resultSummary || questions.length === 0) return;
@@ -314,13 +320,14 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
       const scorePct = Math.round((correctCount / questions.length) * 100);
       const finalLevel = computeMasteryLevel(auditList);
 
-      const { data, error } = await supabase.rpc('student_complete_official_exam', {
+      const { data, error } = await supabase.rpc('student_complete_official_exam_secure', {
         p_nisn: student.nisn,
         p_mapel: mapel,
         p_token_code: tokenCode,
         p_final_level: finalLevel,
         p_score_pct: scorePct,
         p_answers_audit: auditList,
+        p_exam_session_token: examSessionToken,
       });
 
       if (error) throw error;
@@ -329,11 +336,14 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
         return;
       }
 
+      const verifiedAudit = Array.isArray(data?.verified_answers) ? data.verified_answers : auditList;
+      const verifiedLevel = data?.determined_level || finalLevel;
+      const verifiedScore = Number.isFinite(Number(data?.score_percentage)) ? Number(data.score_percentage) : scorePct;
       const analysis = buildCognitiveAnalysis({
         mapel,
-        auditList,
-        finalLevel,
-        scorePct,
+        auditList: verifiedAudit,
+        finalLevel: verifiedLevel,
+        scorePct: verifiedScore,
         serverAnalysis: data?.cognitive_analysis,
       });
 

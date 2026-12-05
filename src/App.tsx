@@ -121,7 +121,7 @@ export function App() {
     school: any;
     sessions: any[];
     drill_summary: { total_attempts?: number; correct_attempts?: number; total_stars?: number };
-    activePassword: string;
+    studentSessionToken: string;
   } | null>(() => {
     const stored = readStoredAuth();
     return stored?.role === 'student' ? stored.studentData || null : null;
@@ -180,6 +180,7 @@ export function App() {
   const [activeOfficialExam, setActiveOfficialExam] = useState<{
     mapel: 'Bahasa Indonesia' | 'Matematika' | 'Bahasa Inggris';
     tokenCode: string;
+    examSessionToken: string;
   } | null>(null);
   const [completedPeriodKeys, setCompletedPeriodKeys] = useState<string[]>([]);
   const [selectedHistorySessionId, setSelectedHistorySessionId] = useState<string | null>(null);
@@ -247,28 +248,37 @@ export function App() {
     const stored = readStoredAuth();
     if (!stored) return;
 
-    if (stored.role === 'student' && stored.studentData?.student?.nisn && stored.studentData?.activePassword) {
-      supabase
-        .rpc('student_login_and_profile', {
-          p_nisn: stored.studentData.student.nisn,
-          p_password: stored.studentData.activePassword,
-        })
-        .then(({ data }) => {
-          if (data?.success) {
-            const refreshed = {
-              student: data.student,
-              school: data.school,
-              sessions: data.sessions || [],
-              drill_summary: data.drill_summary || { total_attempts: 0, correct_attempts: 0, total_stars: 0 },
-              activePassword: stored.studentData.activePassword,
-            };
-            setStudentData(refreshed);
-            writeStoredAuth({ role: 'student', studentData: refreshed });
-          } else if (data && data.success === false) {
-            writeStoredAuth(null);
-            setStudentData(null);
-          }
-        }, () => undefined);
+    if (stored.role === 'student' && stored.studentData?.student?.nisn) {
+      const hasSessionToken = Boolean(stored.studentData?.studentSessionToken);
+      const refreshRequest = hasSessionToken
+        ? supabase.rpc('student_get_profile_secure', {
+            p_student_session_token: stored.studentData.studentSessionToken,
+          })
+        : stored.studentData?.activePassword
+        ? supabase.rpc('student_login_and_profile', {
+            p_nisn: stored.studentData.student.nisn,
+            p_password: stored.studentData.activePassword,
+          })
+        : Promise.resolve({ data: null, error: null });
+      refreshRequest.then(({ data }) => {
+        if (data?.success) {
+          const refreshed = {
+            student: data.student,
+            school: data.school,
+            sessions: data.sessions || [],
+            drill_summary: data.drill_summary || { total_attempts: 0, correct_attempts: 0, total_stars: 0 },
+            studentSessionToken: data.student_session_token || stored.studentData.studentSessionToken,
+          };
+          setStudentData(refreshed);
+          writeStoredAuth({ role: 'student', studentData: refreshed });
+        } else if (data && data.success === false) {
+          writeStoredAuth(null);
+          setStudentData(null);
+        } else {
+          writeStoredAuth(null);
+          setStudentData(null);
+        }
+      }, () => undefined);
     } else if (stored.role === 'parent' && stored.parentCreds?.nisn && stored.parentCreds?.accessCode) {
       supabase
         .rpc('parent_get_dashboard', {
@@ -343,7 +353,7 @@ export function App() {
         school: data.school,
         sessions: data.sessions || [],
         drill_summary: data.drill_summary || { total_attempts: 0, correct_attempts: 0, total_stars: 0 },
-        activePassword: cleanPass,
+        studentSessionToken: data.student_session_token,
       };
       setStudentData(nextStudentData);
       writeStoredAuth({ role: 'student', studentData: nextStudentData });
@@ -362,9 +372,8 @@ export function App() {
       const doneKey = `${studentData.student.nisn}|${activeOfficialExam.mapel}|${activeOfficialExam.tokenCode}`;
       setCompletedPeriodKeys((prev) => (prev.includes(doneKey) ? prev : [...prev, doneKey]));
     }
-    const { data } = await supabase.rpc('student_login_and_profile', {
-      p_nisn: studentData.student.nisn,
-      p_password: studentData.activePassword,
+    const { data } = await supabase.rpc('student_get_profile_secure', {
+      p_student_session_token: studentData.studentSessionToken,
     });
     if (data?.success) {
       const updated = {
@@ -373,6 +382,7 @@ export function App() {
         school: data.school,
         sessions: data.sessions || [],
         drill_summary: data.drill_summary || studentData.drill_summary,
+        studentSessionToken: studentData.studentSessionToken,
       };
       setStudentData(updated);
       writeStoredAuth({ role: 'student', studentData: updated });
@@ -398,7 +408,22 @@ export function App() {
       setPassFeedback({ type: 'err', text: data.message });
       return;
     }
-    const updatedStudent = { ...studentData, activePassword: newPass.trim() };
+    const { data: refreshed, error: refreshError } = await supabase.rpc('student_login_and_profile', {
+      p_nisn: studentData.student.nisn,
+      p_password: newPass.trim(),
+    });
+    if (refreshError || !refreshed?.success || !refreshed?.student_session_token) {
+      setPassFeedback({ type: 'err', text: 'Password berubah, tetapi sesi baru belum dapat dibuat. Silakan keluar dan masuk kembali.' });
+      return;
+    }
+    const updatedStudent = {
+      ...studentData,
+      student: refreshed.student,
+      school: refreshed.school,
+      sessions: refreshed.sessions || [],
+      drill_summary: refreshed.drill_summary || studentData.drill_summary,
+      studentSessionToken: refreshed.student_session_token,
+    };
     setStudentData(updatedStudent);
     writeStoredAuth({ role: 'student', studentData: updatedStudent });
     setPassFeedback({ type: 'ok', text: data.message });
@@ -442,10 +467,11 @@ export function App() {
         return;
       }
 
-      const { data, error } = await supabase.rpc('student_verify_exam_token', {
+      const { data, error } = await supabase.rpc('student_start_exam_monitoring_session_secure', {
         p_nisn: studentData.student.nisn,
         p_token_code: cleanToken,
         p_mapel: effectiveSelectedMapel,
+        p_student_session_token: studentData.studentSessionToken,
       });
 
       if (error) throw error;
@@ -470,9 +496,11 @@ export function App() {
         return;
       }
 
+      if (!data?.exam_session_token) throw new Error('Sesi ujian aman gagal dibuat. Silakan ulangi login.');
       setActiveOfficialExam({
         mapel: effectiveSelectedMapel,
         tokenCode: cleanToken,
+        examSessionToken: data.exam_session_token,
       });
     } catch (err: any) {
       setErrorMsg(err.message || 'Gagal memverifikasi token ujian.');
@@ -564,6 +592,9 @@ export function App() {
   };
 
   const handleLogout = () => {
+    if (studentData?.studentSessionToken) {
+      void supabase.rpc('student_revoke_session', { p_student_session_token: studentData.studentSessionToken });
+    }
     writeStoredAuth(null);
     try {
       window.localStorage.removeItem(STUDENT_MENU_KEY);
@@ -1536,6 +1567,8 @@ export function App() {
                       student={studentData.student}
                       mapel={activeOfficialExam.mapel}
                       tokenCode={activeOfficialExam.tokenCode}
+                      studentSessionToken={studentData.studentSessionToken}
+                      examSessionToken={activeOfficialExam.examSessionToken}
                       schoolJenjang={studentData.school?.jenjang}
                       onComplete={refreshStudentDashboard}
                       onCancel={() => setActiveOfficialExam(null)}
@@ -1558,6 +1591,7 @@ export function App() {
               <div className="space-y-3">
                 <MicroDrillPortal
                   student={studentData.student}
+                  studentSessionToken={studentData.studentSessionToken}
                   schoolJenjang={studentData.school?.jenjang}
                   initialMapel={drillInitialMapel}
                 />

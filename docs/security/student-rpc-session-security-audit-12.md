@@ -1,0 +1,72 @@
+# Student RPC Session Security Audit #12
+
+Date: 2026-12-06  
+Branch: `fix/student-rpc-session-security`  
+PR: #12 (draft; target `main`)
+
+## Scope
+
+This is a separate V1 security patch. It does not alter V1.1 framework/mapping work or question-bank content. The intent is to preserve the existing login and exam experience while replacing NISN-only write authorization and client-trusted scoring with server-issued sessions and server-side validation.
+
+## Findings addressed
+
+1. `student_submit_drill_attempt` previously accepted NISN plus client-supplied `is_correct`; a caller could submit an attempt for another student or forge correctness.
+2. `student_complete_official_exam` previously accepted NISN, token code, score, level, and client-provided answer audit without independently checking the answers against the answer key.
+3. Student question retrieval returned `q.*`, including `correct_answer` and `opsi_kunci_json`, to the browser.
+4. `student_login_and_profile` returned the full student row, including `student_password`; the browser also persisted the password in localStorage to refresh the login.
+5. Exam start, question retrieval, and completion were not consistently bound to a server-issued student session.
+
+## Implementation
+
+- Added `student_auth_sessions`; 256-bit random bearer tokens are returned at login, SHA-256 hashes only are stored, and sessions expire after 12 hours.
+- Added a session-backed profile refresh RPC. Student profile JSON removes `student_password`.
+- New browser sessions store the session token, not the password. A one-time compatibility fallback reads the old stored password only to exchange it for a new server session, then writes a password-free session object.
+- Password change revokes the student's existing sessions and active exam-monitoring sessions, then the UI obtains a fresh session.
+- Logout revokes the current student session and all active exam-monitoring sessions for that student.
+- Drill question retrieval and answer submission derive the student from the session token. The server validates the question against the student's school jenjang, mapel, active state, and drill availability.
+- Drill question responses strip `correct_answer` and `opsi_kunci_json`; server-side grading checks single choice, MCMA, and category answers.
+- Official exam start requires the student session and creates a separate exam-monitoring token.
+- Official exam question retrieval requires both session tokens and strips answer keys.
+- Official exam packages now contain exactly 30 database-backed questions; local/curated substitutions and client option permutation are disabled for official exams so server answer indexes remain canonical.
+- Exam completion validates the exam session and active token again, requires 30 unique active official question IDs valid for the student's jenjang/mapel, recomputes all three answer types, score, and sequential mastery level on the server, then passes only the verified audit to the legacy persistence routine.
+- Exam completion is serialized by student + mapel and the exam session is revoked after successful completion.
+- Old NISN-only RPCs are retained under legacy names for server-side compatibility, but PUBLIC/anon/authenticated execution is revoked. The new secure RPCs are the only browser-facing write/read paths for these flows.
+
+## Tests executed
+
+### Rollback-only production-schema integration test
+
+The migration and regression test were executed in a single explicit transaction against the current Supabase schema, followed by `ROLLBACK`. This checks real table/function names and PL/pgSQL runtime behavior without persisting the migration or test rows.
+
+Passed:
+- Session-backed profile refresh works and does not expose `student_password`.
+- Session-backed drill question retrieval works.
+- Drill response JSON does not contain `correct_answer` or `opsi_kunci_json`.
+- Server-side grading accepts correct answers and rejects incorrect answers for all three question types: `pg_tunggal`, `pgk_mcma`, and `pgk_kategori`.
+- Invalid student sessions are rejected.
+- Logout revokes the bearer token; the revoked token is rejected on subsequent RPC calls.
+- Invalid exam/student sessions cannot retrieve official questions or complete an exam.
+- anon/authenticated cannot directly SELECT the student session table.
+- anon/authenticated cannot execute the renamed NISN-only drill submission RPC.
+- Follow-up catalog query confirmed rollback: `student_auth_sessions` does not exist in production, and original public RPC names remain unchanged.
+
+### GitHub Actions
+
+Latest validated head before the final small logout/session invalidation refinement:
+- Student RPC security workflow: run `47557003511` — success (build, lint, static legacy-RPC guard).
+- Question-bank workflow: run `47557003528` — success.
+
+A new run is in progress for the latest head after the session revocation refinements; do not treat it as passed until it completes.
+
+## Remaining risks and release gates
+
+1. **Official exam end-to-end:** production currently has zero rows in `exam_tokens`, so a valid active token could not be used for a full start → fetch → answer → completion browser test. The secure SQL path rejects invalid sessions, but a test token fixture or staging token is needed to exercise the complete flow.
+2. **Password storage at rest:** the existing `students.student_password` column and legacy password comparison remain plaintext. This patch stops returning the password to the browser and stops persisting it in new localStorage sessions, but does not migrate password storage to hashes. A separate backwards-compatible credential migration is still required.
+3. **Other public SECURITY DEFINER RPCs and RLS-disabled tables:** this patch deliberately limits changes to the student login/drill/exam path. The broader 17-table / SECURITY DEFINER audit remains open; unrelated RPCs should be reviewed and patched with their own regression coverage.
+4. Browser visual/regression testing on the deployed V1 app remains outstanding.
+
+## Production impact
+
+No migration from this branch has been applied persistently to Supabase. The only database execution was transaction-wrapped and rolled back. No changes were made to question-bank rows or existing assessment results.
+
+**Status: DRAFT — not merged and not deployed.**
