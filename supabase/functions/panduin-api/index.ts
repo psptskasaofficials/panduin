@@ -138,9 +138,11 @@ function frameworkDraftPrompt(ctx: any) {
     "Jika level kognitif resmi disediakan, ukur proses berpikir sesuai label tersebut. " +
     "Buat soal orisinal, tidak ambigu, satu jawaban/kunci yang dapat diverifikasi, distraktor masuk akal, dan pembahasan yang membuktikan kunci. " +
     "Jangan mengarang kutipan sumber, data faktual, atau tautan gambar. Bila stimulus data diperlukan, buat stimulus mandiri yang lengkap. " +
-    "Keluarkan JSON saja dengan bentuk {\\"questionText\\":\\"...\\",\\"options\\":[\\"...\\"],\\"correctAnswer\\":0," +
-    "\\"stimulusType\\":\\"none|text|table|chart|gambar_url\\",\\"stimulusData\\":null," +
-    "\\"hintText\\":\\"...\\",\\"explanationText\\":\\"...\\"}. " +
+    "Keluarkan JSON saja dengan bentuk " + JSON.stringify({
+      questionText: "...", options: ["..."], correctAnswer: 0,
+      stimulusType: "none|text|table|chart|gambar_url", stimulusData: null,
+      hintText: "...", explanationText: "...",
+    }) + ". " +
     "Untuk pg_tunggal, correctAnswer indeks 0-based; pgk_mcma array indeks; pgk_kategori array boolean per opsi. " +
     "Jangan mengembalikan competencyIndicator atau taxonomy buatan. Konteks resmi: " + JSON.stringify(ctx);
 }
