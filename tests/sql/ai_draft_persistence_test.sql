@@ -51,6 +51,14 @@ insert into public.tka_competency_nodes(id,framework_version_id,node_type) value
   ('40000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001','subkompetensi'),
   ('40000000-0000-0000-0000-000000000002','30000000-0000-0000-0000-000000000001','level_kognitif');
 
+insert into public.tka_framework_versions(id,jenjang,mapel,status) values
+  ('30000000-0000-0000-0000-000000000002','SMA','Matematika','verified'),
+  ('30000000-0000-0000-0000-000000000003','SD','Bahasa Inggris','verified');
+
+insert into public.tka_competency_nodes(id,framework_version_id,node_type) values
+  ('40000000-0000-0000-0000-000000000003','30000000-0000-0000-0000-000000000002','subkompetensi'),
+  ('40000000-0000-0000-0000-000000000004','30000000-0000-0000-0000-000000000003','subkompetensi');
+
 do $scope$
 begin
   begin
@@ -60,8 +68,8 @@ begin
     ) values (
       '10000000-0000-0000-0000-000000000001',
       '20000000-0000-0000-0000-000000000001',
-      '30000000-0000-0000-0000-000000000001',
-      '40000000-0000-0000-0000-000000000001',
+      '30000000-0000-0000-0000-000000000002',
+      '40000000-0000-0000-0000-000000000003',
       'SMA','Matematika','level_0','pg_tunggal','{"question":"must reject"}'::jsonb
     );
     raise exception 'FAIL: SMA draft was accepted';
@@ -75,8 +83,8 @@ begin
     ) values (
       '10000000-0000-0000-0000-000000000001',
       '20000000-0000-0000-0000-000000000001',
-      '30000000-0000-0000-0000-000000000001',
-      '40000000-0000-0000-0000-000000000001',
+      '30000000-0000-0000-0000-000000000003',
+      '40000000-0000-0000-0000-000000000004',
       'SD','Bahasa Inggris','level_0','pg_tunggal','{"question":"must reject"}'::jsonb
     );
     raise exception 'FAIL: out-of-scope subject draft was accepted';
