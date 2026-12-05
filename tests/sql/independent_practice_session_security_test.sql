@@ -1,4 +1,4 @@
--- Run after applying 20261207010000_independent_practice_session_security.sql.
+-- Run after applying 20261205220411_independent_practice_session_security.sql.
 -- All test rows and attempts are rolled back.
 begin;
 
