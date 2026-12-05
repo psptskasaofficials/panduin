@@ -221,3 +221,51 @@ Jika syarat belum terpenuhi, tampilkan **bukti belum cukup**.
 - Belum semua media visual diperiksa secara visual.
 - Tidak ada perubahan pada Supabase produksi.
 - Dokumen ini bukan pernyataan bahwa seluruh soal resmi, disahkan, atau diterbitkan Pusmendik. Butir bank soal PANDU TKA tetap merupakan konten internal yang dipetakan terhadap kerangka asesmen resmi.
+
+
+## 9. Telaah manual lanjutan Bahasa Indonesia SMP — progres
+
+Pemeriksaan lanjutan dilakukan terhadap 60 butir yang memakai indikator payung generik. Pemeriksaan ini membaca tuntutan pertanyaan, teks stimulus yang tersimpan, dan opsi jawaban. Hasil berikut adalah **arah klasifikasi kerja**, belum penetapan metadata per butir.
+
+### 9.1 Pola kemampuan yang teridentifikasi
+
+| Pola tugas yang ditemukan | Arah pemetaan kerja | Catatan validasi |
+|---|---|---|
+| Menemukan tokoh, objek, atau informasi yang dinyatakan langsung | Pemahaman Tekstual — mengidentifikasi informasi penting yang tersurat | Pastikan jawaban benar-benar eksplisit dalam teks |
+| Menemukan contoh, fakta, atau istilah yang dijelaskan dalam bacaan | Pemahaman Tekstual — informasi tersurat / penggunaan istilah | Bedakan pencarian definisi langsung dari penafsiran konteks |
+| Menafsirkan istilah seperti istilah teknologi atau ekonomi dalam konteks | Pemahaman Tekstual — mengidentifikasi penggunaan istilah | Jika makna tidak dijelaskan langsung, dapat memerlukan inferensi; telaah konteks |
+| Menyusun urutan kejadian atau kerangka isi teks | Pemahaman Tekstual — menyusun kerangka/bagan atau informasi tersurat | Urutan yang memerlukan hubungan sebab-akibat dapat masuk inferensial |
+| Menyimpulkan pesan, nilai, alasan, hubungan antargagasan, atau akibat | Pemahaman Inferensial — menyimpulkan / menjelaskan hubungan | Periksa apakah kesimpulan memerlukan penggabungan beberapa petunjuk |
+| Memperkirakan kejadian atau dampak yang mungkin terjadi | Pemahaman Inferensial — memprediksi peristiwa | Jangan klasifikasikan sebagai prediksi jika jawaban tertulis eksplisit |
+| Menilai keakuratan informasi, pendapat, atau perbedaan dua teks | Evaluasi dan Apresiasi — menilai kesesuaian/keakuratan berdasarkan perbandingan | Harus ada dasar bukti yang dibandingkan |
+| Menyimpulkan tanggapan emosional terhadap puisi atau cerita | Evaluasi dan Apresiasi — menyimpulkan respons emosional | Pastikan yang dinilai respons terhadap unsur fiksi, bukan sekadar menemukan informasi |
+
+### 9.2 Contoh butir yang telah ditelaah secara substansi teks
+
+- Cerita Dinda dan Sarah: pertanyaan tentang siapa yang berbicara/berada di ruang keluarga mengarah ke informasi tersurat; pertanyaan tentang kemungkinan akibat jika Dinda tidak mengajak Sarah bermain mengarah ke prediksi peristiwa; pertanyaan tentang sifat tokoh mengarah ke penyimpulan karakter.
+- Cerita Seno dan aturan adat: pertanyaan tentang pelajaran dari peristiwa mengarah ke penyimpulan nilai; pertanyaan tentang akibat jika tokoh mematuhi aturan mengarah ke prediksi berdasarkan kondisi cerita.
+- Puisi tentang perempuan pekerja: pertanyaan yang meminta penilaian pendapat murid tentang suasana haru berpotensi mengukur respons emosional; puisi harus diperiksa utuh sebelum indikator ditetapkan.
+- Teks peluang karier hijau: pertanyaan tentang contoh pekerjaan yang disebutkan mengarah ke informasi tersurat; pertanyaan tentang kredibilitas data mengarah ke evaluasi bukti/sumber.
+- Teks ulasan dua tempat: pertanyaan tentang perbedaan informasi dan kecocokan pendapat pembaca mengarah ke perbandingan dan evaluasi isi/penyajian.
+- Teks prosedur SCOBY: pertanyaan tentang alat, bahan, dan alasan langkah tertentu perlu dibedakan antara menemukan informasi tersurat dan menyimpulkan hubungan tujuan-langkah.
+
+Contoh di atas sengaja tidak memuat ID atau kutipan lengkap soal. Pemetaan final tetap harus mengacu pada subkompetensi resmi yang tepat dan tidak boleh hanya berdasarkan kata tanya.
+
+### 9.3 Koreksi pemeriksaan struktur stimulus visual
+
+Pemeriksaan ulang terhadap 67 butir aktif Bahasa Indonesia SMP menemukan:
+- 5 butir memiliki body teks kosong.
+- 4 dari 5 menyimpan gambar pada properti `image_url`.
+- 1 butir menyimpan alamat gambar pada properti `url`, bukan `image_url`.
+- Dengan demikian, kelima butir mempunyai rujukan media, tetapi variasi nama properti perlu diperhitungkan dalam validasi tampilan.
+- Total 49 butir mempunyai properti `image_url` pada stimulus; 3 butir menyimpan rujukan gambar di opsi.
+
+Satu butir puisi dengan properti `url` tersebut tidak boleh dinyatakan tanpa stimulus hanya karena pemeriksaan awal hanya membaca `image_url`. Namun, keterbacaan dan keberhasilan render gambar tetap belum terverifikasi secara visual. Akses sumber gambar tidak berhasil diperiksa pada sesi ini.
+
+### 9.4 Batasan dan tindak lanjut
+
+1. Klasifikasi 60 butir masih berupa telaah substansi awal, belum crosswalk final per butir.
+2. Gambar, infografik, peta, dan diagram belum seluruhnya diverifikasi secara visual; rujukan URL saja tidak membuktikan gambar dapat dibuka atau tampil benar.
+3. Satu butir dengan properti gambar `url` perlu diuji pada komponen tampilan; fungsi pengelompokan konteks sudah mengenali `url`, tetapi hal itu sendiri belum membuktikan komponen stimulus merendernya.
+4. Perlu pemeriksaan khusus terhadap stimulus bersama yang dipakai beberapa butir agar satu stimulus tidak dihitung sebagai banyak bukti independen tanpa pertimbangan.
+5. Tidak ada perubahan metadata, kunci, pembahasan, atau isi soal di Supabase. Bagian ini hanya dokumentasi audit pada cabang V1.1.
