@@ -29,13 +29,22 @@ Status: diterapkan pada proyek Supabase yang sudah digunakan PANDU TKA; belum di
 - Relasi ke `question_bank` menggunakan `ON DELETE RESTRICT`, sehingga soal tidak dapat terhapus jika sudah dipetakan.
 - Versi kerangka harus berstatus `verified` sebelum dipakai sebagai dasar pemetaan final.
 
+## Audit peninjauan
+
+- Setiap pemetaan awal menghasilkan satu event `proposed` pada `tka_mapping_review_events`.
+- Perubahan status otomatis menambahkan event dengan status lama, status baru, reviewer, dan catatan.
+- Event review bersifat immutable: update/delete ditolak oleh trigger.
+- Pemetaan tidak dapat dihapus; gunakan status `rejected` bila kandidat tidak layak.
+- Perubahan ke `in_review`, `approved`, atau `rejected` wajib menyertakan `reviewer_ref` dan `review_note`.
+
 ## Verifikasi setelah migrasi
 
 - Keempat tabel tersedia.
 - RLS aktif pada seluruh tabel.
 - Tidak ada policy tabel yang membuka akses klien.
 - Hak SELECT untuk `anon` dan `authenticated` tidak diberikan; `service_role` memiliki akses untuk integrasi server.
-- Seluruh tabel baru masih kosong. Belum ada metadata soal V1 yang ditulis ulang atau dipindahkan.
+- Seluruh 392 pemetaan awal masih berstatus `proposed`; belum ada yang disetujui. Masing-masing memiliki event awal pada log review.
+- Tidak ada metadata soal V1 yang ditulis ulang atau dipindahkan.
 
 ## Tahap integrasi berikutnya
 
