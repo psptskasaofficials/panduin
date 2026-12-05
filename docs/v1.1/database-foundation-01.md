@@ -43,7 +43,7 @@ Status: diterapkan pada proyek Supabase yang sudah digunakan PANDU TKA; belum di
 - RLS aktif pada seluruh tabel.
 - Tidak ada policy tabel yang membuka akses klien.
 - Hak SELECT untuk `anon` dan `authenticated` tidak diberikan; `service_role` memiliki akses untuk integrasi server.
-- Seluruh 392 pemetaan awal masih berstatus `proposed`; belum ada yang disetujui. Masing-masing memiliki event awal pada log review.
+- Seluruh 394 pemetaan awal masih berstatus `proposed`; belum ada yang disetujui. Masing-masing memiliki event awal pada log review.
 - Tidak ada metadata soal V1 yang ditulis ulang atau dipindahkan.
 
 ## Tahap integrasi berikutnya
