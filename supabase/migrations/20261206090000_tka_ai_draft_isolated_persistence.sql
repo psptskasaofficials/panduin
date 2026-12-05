@@ -162,7 +162,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = public, pg_temp
-as $
+as $$
 begin
   insert into public.tka_ai_question_draft_events
     (draft_id, school_id, actor_session_id, event_type, previous_status, new_status, note)
@@ -170,7 +170,7 @@ begin
     'generated_unreviewed', 'Draf AI disimpan; belum ditinjau manusia.');
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists trg_tka_ai_draft_created_event on public.tka_ai_question_drafts;
 create trigger trg_tka_ai_draft_created_event
@@ -181,11 +181,11 @@ create or replace function public.tka_ai_draft_events_immutable()
 returns trigger
 language plpgsql
 set search_path = public, pg_temp
-as $
+as $$
 begin
   raise exception 'Event audit draf AI bersifat append-only';
 end;
-$;
+$$;
 
 drop trigger if exists trg_tka_ai_draft_events_immutable on public.tka_ai_question_draft_events;
 create trigger trg_tka_ai_draft_events_immutable
