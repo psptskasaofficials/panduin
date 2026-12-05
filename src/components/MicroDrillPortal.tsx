@@ -227,15 +227,9 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
       setQuestions(packaged);
     } catch (err) {
       console.error(err);
-      const packaged = buildDrillPackage([], {
-        nisn: student.nisn,
-        mapel: effectiveMapel,
-        targetLevel: studentDefaultLevel,
-        sessionNonce: activeNonce,
-        targetCount: 10,
-      });
+      // A network/RPC failure is not permission to substitute grade-agnostic local questions.
       setTargetLevel(studentDefaultLevel);
-      setQuestions(packaged);
+      setQuestions([]);
     } finally {
       setLoading(false);
     }
@@ -294,7 +288,7 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
         <div>
           <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase bg-cyan-50 text-cyan-800 px-2.5 py-0.5 rounded-full">
-            <Sparkles className="w-3 h-3" /> Menu Drill Adaptif • 10 Soal Bertahap
+            <Sparkles className="w-3 h-3" /> Menu Drill Adaptif • {questions.length || 10} Soal Bertahap
           </span>
           <h3 className="font-extrabold text-sm text-slate-900 mt-1 flex flex-wrap items-center gap-2">
             <span>Penguatan Kompetensi • Target Rank:</span>
@@ -343,7 +337,7 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
       </div>
 
       {loading ? (
-        <p className="text-xs text-slate-400 py-8 text-center">Menyiapkan 10 soal latihan adaptif setara...</p>
+        <p className="text-xs text-slate-400 py-8 text-center">Menyiapkan soal latihan adaptif sesuai jenjang dan level...</p>
       ) : drillCompleted ? (
         (() => {
           const drillAnalysis = buildCognitiveAnalysis({
@@ -359,7 +353,7 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
                   </div>
                   <div>
                     <h4 className="font-extrabold text-sm text-slate-900">
-                      Sesi Drill 10 Soal Selesai!
+                      Sesi Drill {drillAudit.length} Soal Selesai!
                     </h4>
                     <p className="text-[11px] text-slate-600">
                       Ketepatan: <strong>{drillAnalysis.correctCount} / {drillAnalysis.totalCount}</strong> ({drillAnalysis.scorePct}%) • +{totalStars} Bintang
@@ -399,7 +393,7 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
                   }}
                   className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#1D63DC] hover:bg-blue-700 text-white font-bold text-xs"
                 >
-                  <RotateCcw className="w-3.5 h-3.5" /> Latihan Paket Baru (10 Soal)
+                  <RotateCcw className="w-3.5 h-3.5" /> Latihan Paket Baru ({questions.length} Soal)
                 </button>
               </div>
             </div>
