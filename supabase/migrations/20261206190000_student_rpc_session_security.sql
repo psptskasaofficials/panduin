@@ -211,7 +211,7 @@ begin
       select coalesce(bool_and(
         case
           when jsonb_typeof(p_user_answer)='array'
-            then coalesce((p_user_answer -> (e.ordinality-1)) = e.value,false)
+            then coalesce((p_user_answer -> ((e.ordinality-1)::integer)) = e.value,false)
           else coalesce((p_user_answer ->> (e.ordinality-1)::text)::boolean = (e.value #>> '{}')::boolean,false)
         end
       ),false)
@@ -415,7 +415,7 @@ begin
       if jsonb_typeof(v_user_answer) in ('array','object') and jsonb_typeof(v_question.correct_answer)='array' then
         select coalesce(bool_and(
           case
-            when jsonb_typeof(v_user_answer)='array' then (v_user_answer -> (e.ordinality-1))=e.value
+            when jsonb_typeof(v_user_answer)='array' then (v_user_answer -> ((e.ordinality-1)::integer))=e.value
             else (v_user_answer ->> (e.ordinality-1)::text)::boolean=(e.value #>> '{}')::boolean
           end
         ),false)
