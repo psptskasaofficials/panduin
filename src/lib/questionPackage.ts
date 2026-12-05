@@ -164,7 +164,7 @@ export function normalizeQuestion(raw: any, fallbackIndex: number): NormalizedQu
     id: rawId,
     db_question_id: dbUuid,
     mapel: raw.mapel || 'Bahasa Indonesia',
-    jenjang: raw.jenjang || 'SEMUA',
+    jenjang: raw.jenjang ? String(raw.jenjang) : undefined,
     elemen: raw.elemen || fallbackElemen,
     sub_elemen: raw.sub_elemen || '',
     level_code: normalizeLevelCode(raw.level_code),
@@ -1466,7 +1466,7 @@ function filterQuestionsByJenjang(questions: NormalizedQuestion[], jenjang?: str
   }
   const requestedLevel = jenjang.trim().toUpperCase();
   return questions.filter((q) => {
-    const questionLevel = (q.jenjang || 'SEMUA').trim().toUpperCase();
+    const questionLevel = (q.jenjang || '').trim().toUpperCase();
     return questionLevel === 'SEMUA' || questionLevel === requestedLevel;
   });
 }
@@ -1494,11 +1494,13 @@ export function buildOfficialExamPackage(
   const dbClusterOrder = buildClusterOrderMap(normalizedDb, rng);
   const curatedClusterOrder = buildClusterOrderMap(curatedPool, rng);
 
-  // Target exact 6 items per level (5 * 6 = 30)
-  const perLevelQuota = Math.max(1, Math.floor(targetCount / COGNITIVE_LEVELS.length));
+  // Allocate the requested count across levels without borrowing items from another level.
+  const perLevelQuota = Math.floor(targetCount / COGNITIVE_LEVELS.length);
+  const remainder = targetCount % COGNITIVE_LEVELS.length;
   const selected: NormalizedQuestion[] = [];
 
   COGNITIVE_LEVELS.forEach((lv, lvIdx) => {
+    const levelQuota = perLevelQuota + (lvIdx < remainder ? 1 : 0);
     const dbForLevel = sortPoolByShuffledClusters(
       normalizedDb.filter((q) => q.level_code === lv.key),
       dbClusterOrder
@@ -1511,7 +1513,7 @@ export function buildOfficialExamPackage(
     }
 
     // Fill remaining slots in this level with equivalent parametric / curated items
-    if (levelBucket.length < perLevelQuota) {
+    if (levelBucket.length < levelQuota) {
       const mathGen =
         params.mapel === 'Matematika' && (!params.jenjang || ['SEMUA', 'ALL'].includes(params.jenjang.trim().toUpperCase()))
           ? createMathParametricTemplates(lv.key, rng, `${hashStringToSeed(seedKey)}-${lvIdx}`)
@@ -1523,7 +1525,7 @@ export function buildOfficialExamPackage(
       const supplementPool = [...mathGen, ...curatedForLevel];
 
       let supIdx = 0;
-      while (levelBucket.length < perLevelQuota && supplementPool.length > 0) {
+      while (levelBucket.length < levelQuota && supplementPool.length > 0) {
         const candidate = supplementPool[supIdx % supplementPool.length];
         if (supIdx < supplementPool.length) {
           levelBucket.push(permuteQuestionOptions(candidate, rng));
@@ -1538,26 +1540,13 @@ export function buildOfficialExamPackage(
         supIdx++;
       }
 
-      // Ultimate fallback if a custom mapel has no curated items for that level
-      let fbIdx = 0;
-      while (levelBucket.length < perLevelQuota && normalizedDb.length > 0) {
-        const base = normalizedDb[fbIdx % normalizedDb.length];
-        levelBucket.push(makeVariantQuestion(base, fbIdx + 100, rng));
-        fbIdx++;
-      }
+      // Do not fill a missing cognitive-level quota with an item from another level.
     }
 
     selected.push(...levelBucket);
   });
 
-  // Top up or trim cleanly to exact targetCount (30)
-  let guard = 0;
-  while (selected.length < targetCount && (normalizedDb.length > 0 || curatedPool.length > 0)) {
-    const pool = normalizedDb.length > 0 ? normalizedDb : curatedPool;
-    const base = pool[guard % pool.length];
-    selected.push(makeVariantQuestion(base, guard + 200, rng));
-    guard++;
-  }
+  // Return only evidence-backed level coverage. The caller decides whether a short package is usable.
 
   return orderPreservingContextGroups(selected.slice(0, targetCount), rng);
 }
@@ -1662,14 +1651,7 @@ export function buildDrillPackage(
     }
   });
 
-  // Fallback top-up to exact 10
-  const fallbackPool = normalizedDb.length > 0 ? normalizedDb : curatedPool;
-  let guard = 0;
-  while (selected.length < targetCount && fallbackPool.length > 0) {
-    const base = fallbackPool[guard % fallbackPool.length];
-    selected.push(makeVariantQuestion(base, guard + 300, rng));
-    guard++;
-  }
+  // Never pad a drill with questions from unrelated mastery levels.
 
   return orderPreservingContextGroups(selected.slice(0, targetCount), rng);
 }
