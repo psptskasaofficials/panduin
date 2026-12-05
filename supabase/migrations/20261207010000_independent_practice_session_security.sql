@@ -264,9 +264,7 @@ begin
   if jsonb_array_length(p_answers)<>v_total then
     return jsonb_build_object('success',false,'message','Jawaban belum lengkap atau tidak sesuai paket soal.');
   end if;
-  if (select count(distinct x.value->>'question_id') from jsonb_array_elements(p_answers) x)<>v_total
-     or exists(select 1 from jsonb_array_elements(p_answers) x
-       where coalesce(x.value->>'question_id','') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
+  if (select count(distinct x.value->>'question_id') from jsonb_array_elements(p_answers) x)<>v_total then
     return jsonb_build_object('success',false,'message','Daftar jawaban mengandung ID kosong atau duplikat.');
   end if;
 
@@ -319,138 +317,6 @@ begin
         select coalesce(array_agg(x::integer order by x::integer),array[]::integer[])
           into v_expected_int from jsonb_array_elements_text(v_question.correct_answer) e(x);
         v_is_correct := v_actual_int=v_expected_int and cardinality(v_actual_int)>0;
-      end if;
-    elsif v_question.question_type='pgk_kategori' then
-      if jsonb_typeof(v_expected)='array' and jsonb_typeof(v_answer) in ('array','object')
-        and jsonb_array_length(v_expected)>0 then
-        v_is_correct := true;
-        for v_i in 0..jsonb_array_length(v_expected)-1 loop
-          if jsonb_typeof(v_answer)='array' then
-            v_actual := v_answer->v_i;
-          else
-            v_actual := v_answer->v_i::text;
-          end if;
-          if v_actual is distinct from v_expected->v_i then
-            v_is_correct := false;
-            exit;
-          end if;
-        end loop;
-        if jsonb_typeof(v_answer)='array' then
-          v_is_correct := v_is_correct and jsonb_array_length(v_answer)=jsonb_array_length(v_expected);
-        else
-          v_is_correct := v_is_correct and jsonb_object_length(v_answer)=jsonb_array_length(v_expected);
-        end if;
-      end if;
-    end if;
-
-    if v_is_correct then v_correct:=v_correct+1; end if;
-    v_answers_summary := v_answers_summary || jsonb_build_array(jsonb_build_object(
-      'no',jsonb_array_length(v_answers_summary)+1,
-      'question_id',v_question.id,'level_code',coalesce(v_question.level_code,'level_0'),
-      'user_answer',v_answer,'is_correct',v_is_correct
-    ));
-  end loop;
-
-  v_score := round((v_correct::numeric/greatest(v_total,1))*100);
-  select id into v_attempt_id
-  from public.independent_practice_attempts
-  where schedule_id=v_sched.id and school_id=v_student.school_id
-    and student_id=v_student_id
-  order by completed_at desc limit 1;
-
-  if v_attempt_id is null then
-    insert into public.independent_practice_attempts(
-      schedule_id,school_id,student_id,student_nisn,student_name,mapel,
-      total_questions,correct_count,score_percentage,answers_summary_json
-    ) values (
-      v_sched.id,v_student.school_id,v_student_id,v_student.nisn,v_student.nama_siswa,
-      v_sched.mapel,v_total,v_correct,v_score,v_answers_summary
-    ) returning id into v_attempt_id;
-  else
-    update public.independent_practice_attempts
-    set student_nisn=v_student.nisn,student_name=v_student.nama_siswa,
-      mapel=v_sched.mapel,total_questions=v_total,correct_count=v_correct,
-      score_percentage=v_score,answers_summary_json=v_answers_summary,completed_at=now()
-    where id=v_attempt_id;
-  end if;
-
-  update public.independent_practice_sessions set completed_at=now()
-  where id=v_session.id;
-
-  return jsonb_build_object(
-    'success',true,'attempt_id',v_attempt_id,'correct_count',v_correct,
-    'total_questions',v_total,'score_percentage',v_score,
-    'message','Hasil latihan mandiri berhasil dihitung dan dicatat oleh server.'
-  );
-end;
-$$;
-
-revoke all on function public.student_get_practice_schedules(varchar,varchar) from public,anon,authenticated;
-revoke all on function public.student_start_practice_questions(varchar,uuid) from public,anon,authenticated;
-revoke all on function public.student_submit_practice_attempt(varchar,uuid,varchar,varchar,varchar,integer,integer,integer,jsonb) from public,anon,authenticated;
-
-revoke all on function public.student_get_practice_schedules_secure(text) from public;
-revoke all on function public.student_start_practice_questions_secure(text,uuid) from public;
-revoke all on function public.student_submit_practice_attempt_secure(text,text,jsonb) from public;
-
-grant execute on function public.student_get_practice_schedules_secure(text) to anon,authenticated;
-grant execute on function public.student_start_practice_questions_secure(text,uuid) to anon,authenticated;
-grant execute on function public.student_submit_practice_attempt_secure(text,text,jsonb) to anon,authenticated;
-
-commit;
-) then
-    return jsonb_build_object('success',false,'message','Daftar jawaban mengandung ID kosong atau duplikat.');
-  end if;
-
-  for v_item in select value from jsonb_array_elements(p_answers)
-  loop
-    begin
-      if not ((v_item->>'question_id')::uuid = any(v_session.question_ids)) then
-        return jsonb_build_object('success',false,'message','Ada soal yang tidak termasuk paket latihan sesi ini.');
-      end if;
-    exception when invalid_text_representation then
-      return jsonb_build_object('success',false,'message','ID soal pada jawaban tidak valid.');
-    end;
-
-    select d.id,d.question_type::text as question_type,d.correct_answer,d.target_level as level_code
-      into v_question
-    from public.curator_question_drafts d
-    where d.id=(v_item->>'question_id')::uuid and d.school_id=v_student.school_id
-      and d.is_active=true and d.is_in_practice_bank=true
-      and lower(trim(d.mapel))=lower(trim(v_sched.mapel))
-      and upper(trim(coalesce(d.jenjang,'SEMUA'))) in ('SEMUA',upper(trim(v_sched.jenjang)))
-    limit 1;
-
-    if not found and v_sched.question_source in ('mixed','bank_kurasi') then
-      select q.id,q.question_type::text as question_type,
-        coalesce(q.correct_answer,q.opsi_kunci_json->'kunci','0'::jsonb) as correct_answer,
-        coalesce(q.level_code,'level_0') as level_code
-      into v_question
-      from public.question_bank q
-      where q.id=(v_item->>'question_id')::uuid and q.is_active=true
-        and lower(trim(q.mapel))=lower(trim(v_sched.mapel))
-        and upper(trim(coalesce(q.jenjang,'SEMUA'))) in ('SEMUA',upper(trim(v_sched.jenjang)))
-      limit 1;
-    end if;
-    if not found then
-      return jsonb_build_object('success',false,'message','Butir soal tidak lagi valid untuk paket latihan ini.');
-    end if;
-
-    v_answer := v_item->'user_answer';
-    v_expected := v_question.correct_answer;
-    v_is_correct := false;
-
-    if v_question.question_type='pg_tunggal' then
-      v_is_correct := jsonb_typeof(v_answer)='number' and v_answer=v_expected;
-    elsif v_question.question_type='pgk_mcma' then
-      if jsonb_typeof(v_answer)='array' and jsonb_typeof(v_expected)='array'
-        and not exists(select 1 from jsonb_array_elements(v_answer) e where jsonb_typeof(e.value)<>'number')
-        and not exists(select 1 from jsonb_array_elements(v_expected) e where jsonb_typeof(e.value)<>'number') then
-        select coalesce(array_agg(x::integer order by x::integer),array[]::integer[])
-          into v_actual from jsonb_array_elements_text(v_answer) e(x);
-        select coalesce(array_agg(x::integer order by x::integer),array[]::integer[])
-          into v_expected from jsonb_array_elements_text(v_question.correct_answer) e(x);
-        v_is_correct := v_actual=v_expected and cardinality(v_actual)>0;
       end if;
     elsif v_question.question_type='pgk_kategori' then
       if jsonb_typeof(v_expected)='array' and jsonb_typeof(v_answer) in ('array','object')
