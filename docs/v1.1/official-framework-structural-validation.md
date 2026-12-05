@@ -39,6 +39,10 @@ Deskripsi empat subelemen Matematika SMP diperinci agar tidak menghilangkan bata
 
 Perubahan deskripsi dicatat pada migrasi `20261205233356_v1_1_refine_smp_math_official_descriptions.sql`.
 
+## Uji migrasi
+
+Tes PostgreSQL 17 `tests/sql/framework_verification_test.sql` menjalankan kedua migrasi refinement dan verifikasi pada fixture 54 node, lalu memastikan empat framework berubah menjadi `verified`, jumlah node tetap 54, halaman sumber terisi, dan empat deskripsi Matematika SMP telah diperinci. Tes ini menjadi bagian dari workflow validasi V1.1.
+
 ## Keputusan status
 
 Keempat versi kerangka SD/SMP ditetapkan `verified` setelah pemeriksaan struktur dan sumber primer ini. Status ini hanya menyatakan bahwa struktur kerangka resmi telah diverifikasi.
