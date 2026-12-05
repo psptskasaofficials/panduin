@@ -211,8 +211,8 @@ begin
       select coalesce(bool_and(
         case
           when jsonb_typeof(p_user_answer)='array'
-            then (p_user_answer -> (e.ordinality-1)) = e.value
-          else (p_user_answer ->> (e.ordinality-1)::text)::boolean = (e.value #>> '{}')::boolean
+            then coalesce((p_user_answer -> (e.ordinality-1)) = e.value,false)
+          else coalesce((p_user_answer ->> (e.ordinality-1)::text)::boolean = (e.value #>> '{}')::boolean,false)
         end
       ),false)
       into v_correct
@@ -361,6 +361,8 @@ begin
   if not found then
     return jsonb_build_object('success',false,'message','Sesi ujian tidak valid, kedaluwarsa, atau sudah digunakan.');
   end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(v_student_id::text || ':' || lower(trim(p_mapel)), 0));
 
   v_token_check := public.student_verify_exam_token(p_nisn,p_token_code,p_mapel);
   if coalesce((v_token_check->>'success')::boolean,false) is not true
