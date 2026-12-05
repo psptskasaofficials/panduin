@@ -207,6 +207,10 @@ Deno.serve(async (req: Request) => {
     const { data: workspace, error: authError } = await admin.rpc("curator_get_workspace", { p_session_token: token });
     if (authError || !workspace?.success || !workspace?.school?.npsn) return response({ success: false, message: "Sesi kurator tidak valid atau akses sekolah dinonaktifkan." }, 401);
     const school = workspace.school;
+    const v11Actions = ["list_drafts_v1_1", "save_draft_v1_1", "review_draft_v1_1"];
+    if (v11Actions.includes(String(action)) && !["SD", "SMP"].includes(str(school.jenjang, 40).toUpperCase())) {
+      return response({ success: false, message: "V1.1 saat ini hanya melayani SD dan SMP; SMA/SMK ditahan." }, 409);
+    }
 
     // Resolve the authenticated curator session without ever storing the raw token.
     const tokenDigest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
