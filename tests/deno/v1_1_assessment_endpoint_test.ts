@@ -36,6 +36,7 @@ function makeFakeClient(options: {
   activeSession?: Record<string, unknown> | null;
   rotateConflict?: boolean;
   authSession?: Record<string, unknown> | null;
+  authSessionError?: boolean;
 } = {}) {
   const queries: Array<{ table: string; filters: Array<[string, unknown]>; operation: string; payload?: unknown }> = [];
   const rpcCalls: Array<{ name: string; args: Record<string, unknown> }> = [];
@@ -95,7 +96,7 @@ function makeFakeClient(options: {
         insert: (value: unknown) => { operation = "insert"; payload = value; return query; },
         maybeSingle: async () => {
           queries.push({ table, filters: [...filters], operation, payload });
-          if (table === "student_auth_sessions") return { data: authSession, error: null };
+          if (table === "student_auth_sessions") return { data: options.authSessionError ? null : authSession, error: options.authSessionError ? new Error("student_auth_sessions_unavailable") : null };
           if (table === "students") return { data: student, error: null };
           if (table === "schools") return { data: school, error: null };
           if (table === "tka_v1_1_student_assessment_sessions") {
@@ -173,6 +174,22 @@ Deno.test("V1.1 assessment start requires an active student login session", asyn
   assert(queries.length === 0, "Invalid login token must be rejected before database access");
 });
 
+
+Deno.test("V1.1 assessment start fails closed when student session storage is unavailable", async () => {
+  const { client } = makeFakeClient({ authSessionError: true });
+  const handler = createAssessmentHandler({ getEnv: env, createClientFactory: () => client });
+  const response = await handler(makeRequest({
+    action: "start_assessment",
+    studentSessionToken: "a".repeat(64),
+    nisn: "1234567890",
+    examToken: "TKA-TEST-123",
+    mapel: "Matematika",
+  }));
+  const payload = await response.json();
+  assert(response.status === 503 && payload.code === "STUDENT_SESSION_VALIDATION_NOT_READY",
+    "Missing session storage or permissions must fail closed as a service readiness error");
+});
+
 Deno.test("V1.1 assessment start binds the exam NISN to the authenticated student session", async () => {
   const { client, queries } = makeFakeClient({
     authSession: { student_id: "different-student-id" },
@@ -208,7 +225,7 @@ Deno.test("Tokenized test start rejects schools that are not explicitly active",
 });
 
 Deno.test("A test-scoped opaque token is issued only after exam-token verification and resumes the same open test", async () => {
-  const { client, rpcCalls, updates } = makeFakeClient({
+  const { client, queries, rpcCalls, updates } = makeFakeClient({
     existingSession: {
       id: "11111111-1111-4111-8111-111111111111",
       status: "in_progress",
