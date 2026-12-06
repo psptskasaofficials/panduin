@@ -35,6 +35,7 @@ import { QuestionBankManager } from './QuestionBankManager';
 import { MonitoringAnalyticsView } from './MonitoringAnalyticsView';
 import { ScopedReportPanel } from './ScopedReportPanel';
 import { V11MappingApprovalPanel } from './V11MappingApprovalPanel';
+import { AdminPremiumQuestionQueue } from './AdminPremiumQuestionQueue';
 
 interface StaffHierarchyDashboardProps {
   staffSession: any;
@@ -112,14 +113,15 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     | 'bank_soal'
     | 'kelompok'
     | 'checkin'
-    | 'mapping_v1_1';
+    | 'mapping_v1_1'
+    | 'premium_school_questions';
   const staffTabStorageKey = `pandu_tka_staff_tab_${staff?.id || 'default'}`;
   const [activeTab, setActiveTabState] = useState<StaffTab>(() => {
     try {
       const saved = window.localStorage.getItem(staffTabStorageKey);
       if (
         saved &&
-        ['master', 'sekolah_npsn', 'laporan', 'monitoring', 'jadwal_token', 'pengumuman', 'bank_soal', 'kelompok', 'checkin', 'mapping_v1_1'].includes(saved)
+        ['master', 'sekolah_npsn', 'laporan', 'monitoring', 'jadwal_token', 'pengumuman', 'bank_soal', 'kelompok', 'checkin', 'mapping_v1_1', 'premium_school_questions'].includes(saved)
       ) {
         return saved as StaffTab;
       }
@@ -1533,7 +1535,20 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
 
           <button
             type="button"
-            onClick={() => setActiveTab('pengumuman')}
+            onClick={() => setActiveTab('premium_school_questions')}
+            className={`flex-1 min-w-[175px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
+              activeTab === 'premium_school_questions'
+                ? 'bg-[#1868DB] text-white shadow-2xs'
+                : 'text-slate-600 hover:bg-slate-50'
+            }`}
+          >
+            <ShieldAlert className="w-4 h-4" />
+            <span>Antrean Soal Premium</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('pengumuman')
             className={`flex-1 min-w-[155px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
               activeTab === 'pengumuman'
                 ? 'bg-[#1868DB] text-white shadow-2xs'
@@ -1671,6 +1686,10 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
 
       {activeTab === 'mapping_v1_1' && role === 'super_admin' && (
         <V11MappingApprovalPanel adminSessionToken={staffSession?.session_token || ''} />
+      )}
+
+      {activeTab === 'premium_school_questions' && role === 'super_admin' && (
+        <AdminPremiumQuestionQueue adminSessionToken={staffSession?.session_token || ''} />
       )}
 
       {/* TAB 1: MASTER DATA */}
