@@ -220,7 +220,7 @@ begin
         'id','91000000-0000-4000-8000-000000000001',
         'student_id','20000000-0000-4000-8000-000000000001',
         'school_id','10000000-0000-4000-8000-000000000001',
-        'jenjang','SD','mapel','Bahasa Indonesia',
+        'jenjang','SD','mapel','Matematika',
         'framework_version_id','30000000-0000-4000-8000-000000000001',
         'expires_at',now()+interval '30 minutes'
       ),
