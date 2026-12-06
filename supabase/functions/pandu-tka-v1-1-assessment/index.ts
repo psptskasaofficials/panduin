@@ -60,7 +60,7 @@ Deno.serve(async (req: Request) => {
   let body: Record<string, unknown>;
   try {
     const raw = await req.text();
-    if (raw.length > 4096) return json({ success: false, message: "Permintaan terlalu besar." }, 413);
+    if (raw.length > 65536) return json({ success: false, message: "Permintaan terlalu besar." }, 413);
     body = JSON.parse(raw);
     if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("invalid_body");
   } catch {
