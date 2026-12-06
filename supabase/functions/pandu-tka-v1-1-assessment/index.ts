@@ -157,15 +157,20 @@ export function createAssessmentHandler(deps: {
     assessmentToken = createOpaqueToken();
     const tokenHash = await hashOpaqueToken(assessmentToken);
     const { data: existing, error: existingError } = await db.from("tka_v1_1_student_assessment_sessions")
-      .select("id,status,exam_token_id,expires_at")
+      .select("id,status,exam_token_id,expires_at,session_token_hash")
       .eq("student_id", studentId).eq("mapel", requestedMapel).eq("exam_token_id", examTokenId)
       .order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (existingError) return json({ success: false, message: "Status tes sebelumnya belum dapat diperiksa." }, 503);
     if (existing && existing.status === "submitted") {
-      const { error: rotateError } = await db.from("tka_v1_1_student_assessment_sessions")
+      let rotateQuery = db.from("tka_v1_1_student_assessment_sessions")
         .update({ session_token_hash: tokenHash, updated_at: new Date().toISOString() })
-        .eq("id", existing.id).eq("student_id", studentId);
+        .eq("id", existing.id).eq("student_id", studentId).eq("status", "submitted");
+      rotateQuery = existing.session_token_hash
+        ? rotateQuery.eq("session_token_hash", existing.session_token_hash)
+        : rotateQuery.is("session_token_hash", null);
+      const { data: rotated, error: rotateError } = await rotateQuery.select("id").maybeSingle();
       if (rotateError) return json({ success: false, message: "Sesi tes sebelumnya belum dapat dipulihkan." }, 503);
+      if (!rotated) return json({ success: false, code: "SESSION_REFRESHED_RETRY", message: "Sesi tes baru saja diperbarui dari perangkat lain. Masukkan kembali token ujian untuk melanjutkan." }, 409);
       return json({ success: true, alreadySubmitted: true, resumed: true, assessmentId: existing.id, assessmentToken });
     }
     if (existing && existing.status === "in_progress" &&
@@ -176,11 +181,34 @@ export function createAssessmentHandler(deps: {
       return json({ success: false, code: "ASSESSMENT_EXPIRED", message: "Waktu tes sebelumnya telah berakhir." }, 409);
     }
     if (existing && existing.status === "in_progress") {
-      const { error: rotateError } = await db.from("tka_v1_1_student_assessment_sessions")
+      let rotateQuery = db.from("tka_v1_1_student_assessment_sessions")
         .update({ session_token_hash: tokenHash, updated_at: new Date().toISOString() })
         .eq("id", existing.id).eq("student_id", studentId).eq("status", "in_progress");
+      rotateQuery = existing.session_token_hash
+        ? rotateQuery.eq("session_token_hash", existing.session_token_hash)
+        : rotateQuery.is("session_token_hash", null);
+      const { data: rotated, error: rotateError } = await rotateQuery.select("id").maybeSingle();
       if (rotateError) return json({ success: false, message: "Jawaban tes sebelumnya belum dapat dipulihkan." }, 503);
+      if (!rotated) return json({ success: false, code: "SESSION_REFRESHED_RETRY", message: "Sesi tes baru saja diperbarui dari perangkat lain. Masukkan kembali token ujian untuk melanjutkan." }, 409);
       return json({ success: true, resumed: true, assessmentId: existing.id, assessmentToken });
+    }
+
+    // Do not silently create a second open test for the same student and subject.
+    // The partial unique index is the final concurrency guard; this preflight gives
+    // students a recoverable explanation when the open session uses another token.
+    const { data: otherOpenSession, error: otherOpenError } = await db.from("tka_v1_1_student_assessment_sessions")
+      .select("id,exam_token_id,expires_at")
+      .eq("student_id", studentId).eq("mapel", requestedMapel).eq("status", "in_progress")
+      .maybeSingle();
+    if (otherOpenError) return json({ success: false, message: "Status tes aktif belum dapat diperiksa." }, 503);
+    if (otherOpenSession && otherOpenSession.expires_at &&
+        new Date(otherOpenSession.expires_at).getTime() <= Date.now()) {
+      const { error: expireError } = await db.from("tka_v1_1_student_assessment_sessions")
+        .update({ status: "expired", updated_at: new Date().toISOString() })
+        .eq("id", otherOpenSession.id).eq("student_id", studentId).eq("status", "in_progress");
+      if (expireError) return json({ success: false, message: "Sesi tes sebelumnya belum dapat ditutup." }, 503);
+    } else if (otherOpenSession) {
+      return json({ success: false, code: "OTHER_OPEN_ASSESSMENT", message: "Masih ada tes yang sedang berlangsung untuk mata pelajaran ini. Gunakan token ujian yang sama seperti sebelumnya agar jawaban tersimpan dapat dilanjutkan." }, 409);
     }
   } else {
     const suppliedToken = typeof body.assessmentToken === "string" ? body.assessmentToken.trim() : "";
