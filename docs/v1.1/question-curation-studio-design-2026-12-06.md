@@ -42,6 +42,21 @@ Tidak ada role Admin Dinas. Keputusan operasional bank bersama berada pada Admin
 7. **Release check** — sistem menghitung ulang kelayakan dari data sumber terkini; bukan dari status UI atau nilai rubrik.
 8. **Rilis terkontrol** — butir yang lolos dapat ditandai tersedia bagi alur V1.1 sesuai kebijakan. Tidak ada promosi otomatis dari draf AI, bank privat sekolah, atau antrean Premium.
 
+## 4A. AI-assisted competency mapping (Admin-only)
+
+Fitur ini melengkapi AI quality curation yang sudah ada pada proses input Bank Soal. Fitur ini **bukan generator soal** dan hanya menganalisis butir yang sudah ada.
+
+- AI membaca satu butir aktif SD/SMP Bahasa Indonesia atau Matematika yang sudah berstatus `content_pass`.
+- Backend mengambil versi framework `verified` dan daftar node leaf resmi (`subkompetensi`/`subelemen`) dari database. Model hanya boleh memilih ID node dari daftar tersebut.
+- Analisis mempertimbangkan stimulus, stem, opsi, kunci, hint, dan pembahasan; hasil berisi rekomendasi node, confidence, alasan, bukti tekstual, alternatif, serta catatan ketidakpastian.
+- Jika bukti tidak cukup, rekomendasi wajib kosong. Node/kode yang tidak ada pada framework resmi ditolak oleh validator server.
+- AI tidak menulis atau mengubah soal, kunci, mapping, status, maupun framework. Hasil analisis tidak dipersistenkan.
+- Admin PANDU TKA tetap menilai bukti dan melakukan keputusan approve/reject secara manual. Hasil AI tidak dapat menekan tombol keputusan atau mengubah status.
+- Jika rekomendasi AI berbeda dari mapping yang diajukan, panel memberi peringatan agar Admin tidak menyetujui mapping saat ini. Perubahan mapping harus melalui proses koreksi yang dapat diaudit.
+- Aset visual tidak dianggap telah dianalisis secara visual oleh model teks. Bila kompetensi bergantung pada gambar/diagram yang tidak dapat dibaca dari data teks, AI harus menyatakan ketidakpastian dan Admin memeriksa aset aslinya.
+- Endpoint hanya dapat dipanggil dengan sesi Admin tervalidasi server-side, satu soal per permintaan, prompt maksimum 24.000 karakter, dan keluaran dibatasi 1.300 token.
+- Flag `V11_MAPPING_ASSIST_ENABLED` terpisah dari `V11_GENERATOR_ENABLED`. Asisten pemetaan dapat aktif sementara generator tetap `false`.
+
 ## 5. Status yang harus terlihat jelas
 
 ### Status konten
@@ -149,5 +164,7 @@ Status draf AI sekolah tidak sama dengan status release gate bank bersama. Statu
 - Generator AI tetap nonaktif sampai diaktifkan melalui keputusan terpisah.
 
 ## 11. Status implementasi
+
+Fondasi analisis pemetaan berbantuan AI untuk Admin kini ditambahkan pada branch V1.1 sebagai endpoint read-only dan panel rekomendasi. Perubahan ini belum dideploy; pemanggilan AI memerlukan konfigurasi Gemini yang sudah dipakai layanan kurasi, dan belum diuji di lingkungan Supabase non-produksi.
 
 Dokumen ini adalah rancangan implementasi, bukan klaim bahwa Studio Kurasi Bank Bersama sudah selesai. UI lama `CuratorPortal`, tab draf AI V1.1, dan workflow Premium sekolah tetap dipisahkan dari Studio kurasi bank bersama. Implementasi dilakukan bertahap pada branch `feat/pandu-tka-v1-1`; PR #11 tetap Draft dan belum digabung.
