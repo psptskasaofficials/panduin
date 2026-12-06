@@ -57,6 +57,7 @@ Koreksi item-level diterapkan pada `public.question_bank` di Supabase. Tidak ada
 - `docs/v1.1/sd-bi-audit-completion-summary.md`
 - `docs/v1.1/sd-bi-mapping-review-batch-01.md`
 - `docs/v1.1/sd-bi-mapping-review-batch-02.md`
+- `docs/v1.1/sd-bi-mapping-review-batch-03.md`
 
 ### SMP Matematika
 - `docs/v1.1/question-item-audit-smp-math-batch-01.md` sampai `question-item-audit-smp-math-batch-05.md`
@@ -99,3 +100,12 @@ Lihat `docs/v1.1/question-release-gate-manifest-reconciliation.md` dan `docs/v1.
 - Inventaris SD BI masih 87 mapping `proposed`, 2 `rejected`, 0 `approved`. Di antara 87 kandidat proposed, 12 kini memiliki reviewer_ref batch 02; 67 baris masih tanpa reviewer_ref, sementara 5 kandidat memiliki catatan batch 01 dan 3 memakai ref audit-v1.1 sebelumnya.
 - Batch 02 mencatat tiga tindak lanjut QA konten terpisah (ketidaksamaan versi stimulus, kejelasan redaksi opsi, dan kelengkapan/konfirmasi opsi). Telaah mapping tidak mengubah status gate konten, kunci, atau isi soal.
 - Tidak ada mapping disetujui; tidak ada soal, kunci, atau riwayat jawaban dihapus/diubah dalam pekerjaan mapping batch ini.
+
+
+### Telaah kandidat mapping SD Bahasa Indonesia — batch 03
+
+- Enam kandidat tambahan ditelaah terhadap stimulus lengkap dan rumusan node resmi.
+- Satu kandidat diperhalus dari `BI_INF_01` ke `BI_INF_02` karena tugasnya lebih spesifik menyimpulkan perubahan/hasil pada kondisi kota; lima kandidat dipertahankan.
+- Semua enam mapping tetap `proposed`; enam event review append-only dicatat. Tidak ada approval.
+- Satu item yang memerlukan ilustrasi tetap `hold_visual`; mapping tidak boleh disetujui sebelum aset gambar persis diverifikasi.
+- Laporan: `docs/v1.1/sd-bi-mapping-review-batch-03.md`.
