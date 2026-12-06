@@ -336,15 +336,15 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
                     key={lv.key}
                     className="p-2.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1 text-center"
                   >
-                    <span className="text-[10px] font-extrabold text-slate-700 block">{lv.label}</span>
-                    <span className="text-[10px] text-slate-500 block leading-tight min-h-[28px]">
+                    <span className="text-xs font-extrabold text-slate-700 block">{lv.label}</span>
+                    <span className="text-xs text-slate-500 block leading-tight min-h-[28px]">
                       {lv.cognitiveDomain}
                     </span>
                     <strong className="text-xs text-slate-900 block">
                       {lv.correct}/{lv.total} ({lv.pct}%)
                     </strong>
                     <span
-                      className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                      className={`inline-block px-2 py-0.5 rounded-full text-xs font-bold ${
                         lv.passed
                           ? 'bg-emerald-100 text-emerald-700'
                           : 'bg-amber-100 text-amber-800'
