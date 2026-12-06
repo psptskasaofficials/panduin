@@ -476,3 +476,13 @@ Catatan ini menjadi sumber angka terbaru apabila bagian historis di atas menampi
 - Gate event log: 684. Tidak ada soal dihapus/dinonaktifkan atau riwayat jawaban siswa diubah.
 - Laporan: `docs/v1.1/smp-math-question-revision-batch-02-2026-12-06.md`.
 - Generator disabled; RPC V1 tidak disentuh; PR tetap Draft; tidak ada deployment production.
+
+
+## Status setelah delapan revisi Matematika SMP batch 02 — 6 Desember 2026
+
+- Satu butir tambahan tentang pembagian persediaan minyak direvisi dengan volume tangki dan kapasitas jeriken yang lengkap, lalu lulus recheck. Total batch 02 kini **8 soal lulus recheck**.
+- Gate database terbaru: **215 content_pass**, 71 `hold_visual`, 4 `hold_evidence`, 10 `hold_source`, 4 `hold_safety`; total 304, 89 masih held.
+- Mapping primary belum direview: 32 sudah `content_pass`, 79 masih menunggu gate. Mapping batch 02 tetap `proposed`; approved tetap 0.
+- Gate event log: 686. Tidak ada soal dihapus/dinonaktifkan atau riwayat jawaban siswa diubah.
+- Laporan: `docs/v1.1/smp-math-question-revision-batch-02-2026-12-06.md`.
+- Generator disabled; RPC V1 tidak disentuh; PR tetap Draft; tidak ada deployment production.
