@@ -64,6 +64,7 @@ Koreksi item-level diterapkan pada `public.question_bank` di Supabase. Tidak ada
 - `docs/v1.1/sd-bi-mapping-review-batch-07.md`
 - `docs/v1.1/sd-bi-mapping-review-batch-08.md`
 - `docs/v1.1/sd-bi-mapping-review-batch-09.md`
+- `docs/v1.1/sd-bi-mapping-review-batch-10.md`
 
 ### SMP Matematika
 - `docs/v1.1/question-item-audit-smp-math-batch-01.md` sampai `question-item-audit-smp-math-batch-05.md`
@@ -101,7 +102,7 @@ Lihat `docs/v1.1/question-release-gate-manifest-reconciliation.md` dan `docs/v1.
 
 ## Telaah kandidat mapping SD Bahasa Indonesia — pembaruan 6 Desember 2026
 
-Inventaris SD BI: 87 mapping `proposed`, 2 `rejected`, 0 `approved`. Setelah batch 09, 25 dari 87 mapping `proposed` masih belum memiliki `reviewer_ref`; 62 kandidat memiliki catatan review atau ref audit sebelumnya. Semua kandidat tetap `proposed`; belum ada yang disetujui.
+Inventaris SD BI: 87 mapping `proposed`, 2 `rejected`, 0 `approved`. Setelah batch 10, 19 dari 87 mapping `proposed` masih belum memiliki `reviewer_ref`; 68 kandidat memiliki catatan review atau ref audit sebelumnya. Semua kandidat tetap `proposed`; belum ada yang disetujui.
 
 ### Batch 01
 - Lima kandidat direview ulang; satu node kandidat diperbaiki, tiga dipertahankan setelah pembacaan ulang, dan satu borderline tetap provisional.
@@ -148,7 +149,12 @@ Inventaris SD BI: 87 mapping `proposed`, 2 `rejected`, 0 `approved`. Setelah bat
 
 ### Batch 09
 - Enam kandidat ditelaah; seluruhnya tetap `proposed`.
-- Enam event review append-only tercatat. Tiga item masih `revised_pending_recheck`, satu `hold_visual`; dua kandidat ditandai perlu adjudikasi independen atau tetap provisional.
+- Enam keputusan unik dicatat. Terdapat 12 event log append-only karena enam event tambahan tercatat dari pemanggilan ulang redundan; tidak ada perubahan state mapping dari pemanggilan ulang tersebut. Tiga item masih `revised_pending_recheck`, satu `hold_visual`; dua kandidat ditandai perlu adjudikasi independen atau tetap provisional.
 - Laporan: `docs/v1.1/sd-bi-mapping-review-batch-09.md`.
 
-**Catatan keseluruhan:** tidak ada mapping yang disetujui pada batch 01–09. Status `proposed` tidak digunakan sebagai bukti diagnosis. Review mapping tidak mengubah isi soal, kunci, status gate konten, atau riwayat jawaban siswa.
+### Batch 10
+- Enam kandidat ditelaah terhadap tuntutan soal, stimulus, opsi/kunci, dan rumusan node resmi; seluruhnya tetap `proposed`.
+- Enam event review append-only tercatat. Dua item masih `revised_pending_recheck`; satu item perlu konfirmasi kelengkapan ilustrasi yang disebut dalam stem.
+- Laporan: `docs/v1.1/sd-bi-mapping-review-batch-10.md`.
+
+**Catatan keseluruhan:** tidak ada mapping yang disetujui pada batch 01–10. Status `proposed` tidak digunakan sebagai bukti diagnosis. Review mapping tidak mengubah isi soal, kunci, status gate konten, atau riwayat jawaban siswa.
