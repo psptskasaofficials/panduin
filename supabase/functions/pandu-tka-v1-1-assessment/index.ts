@@ -23,18 +23,17 @@ function safeOptions(value: unknown): unknown[] {
   return [];
 }
 
-function publicQuestion(row: Record<string, any>) {
-  return {
-    questionId: row.id,
-    questionType: row.question_type,
-    stimulusType: row.stimulus_type,
-    stimulus: row.stimulus_content ?? row.stimulus_data ?? null,
-    questionText: row.question_text ?? row.pertanyaan ?? "",
-    options: safeOptions(row.options_json ?? row.opsi_kunci_json),
-    competencyNodeId: row.competency_node_id,
-    competencyLabel: row.competency_label,
-  };
+function shuffle<T>(values: T[]): T[] {
+  const result = [...values];
+  const random = new Uint32Array(1);
+  for (let i = result.length - 1; i > 0; i--) {
+    crypto.getRandomValues(random);
+    const j = random[0] % (i + 1);
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
 }
+
 
 /**
  * Isolated V1.1 assessment delivery endpoint.
@@ -213,8 +212,9 @@ Deno.serve(async (req: Request) => {
 
   const mappingByQuestion = new Map(eligibleMappings.map((m: any) => [m.question_id, m]));
   const nodeLabelById = new Map((nodes || []).map((n: any) => [n.id, n.label]));
-  const prepared = (questions || []).filter((q: any) => q.correct_answer !== null && q.options_json !== null)
-    .slice(0, 20).map((q: any, index: number) => {
+  const prepared = shuffle((questions || []).filter((q: any) =>
+    q.correct_answer !== null && safeOptions(q.options_json).length >= 2
+  )).slice(0, 20).map((q: any, index: number) => {
       const mapping: any = mappingByQuestion.get(q.id);
       const node: any = mapping && nodeById.get(mapping.competency_node_id);
       const safePayload = {
