@@ -121,7 +121,6 @@ begin
   from public.tka_v1_1_student_assessment_sessions
   where id = p_session_id and student_id = p_student_id
   for update;
-
   if not found then
     raise exception using errcode = 'P0002', message = 'assessment_not_found';
   end if;
@@ -143,12 +142,25 @@ begin
   if v_input_count <> v_unique_count then
     raise exception using errcode = '22023', message = 'duplicate_draft_item';
   end if;
+
   for v_answer in select x.value from jsonb_array_elements(p_answers) x(value)
   loop
     if jsonb_typeof(v_answer) <> 'object' then
       raise exception using errcode = '22023', message = 'malformed_draft_item';
     end if;
-    if coalesce(v_answer->>'itemId', '') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
+    if coalesce(v_answer->>'itemId', '') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+      raise exception using errcode = '22023', message = 'malformed_draft_item';
+    end if;
+    if not (v_answer ? 'answer') then
+      raise exception using errcode = '22023', message = 'malformed_draft_item';
+    end if;
+    v_item_id := (v_answer->>'itemId')::uuid;
+    if not exists (
+      select 1 from public.tka_v1_1_student_assessment_items
+      where id = v_item_id and session_id = p_session_id
+    ) then
+      raise exception using errcode = '22023', message = 'draft_item_not_in_assessment';
+    end if;
     v_answer_payload := v_answer->'answer';
     if length(coalesce(v_answer_payload::text, 'null')) > 2000 then
       raise exception using errcode = '22023', message = 'draft_answer_too_large';
@@ -167,7 +179,6 @@ begin
 
   insert into public.tka_v1_1_diagnostic_events(session_id, student_id, event_type, event_payload)
   values (p_session_id, p_student_id, 'response_saved', jsonb_build_object('itemCount', v_saved));
-
   return jsonb_build_object('expired', false, 'savedCount', v_saved);
 end;
 $function$;
