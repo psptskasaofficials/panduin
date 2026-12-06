@@ -20,6 +20,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { toUserFacingError } from '../lib/userFacingErrors';
 import { compressImageFileToDataUrl, estimateDataUrlKb, isValidImageSrc } from '../lib/imageUpload';
 import type { TkaRubricEvaluation } from '../lib/tkaRubricCurator';
 import { StudentQuestionPreview } from './StudentQuestionPreview';
@@ -181,7 +182,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
       setPracticeSchedules(data.schedules || []);
       setPracticeAttempts(data.attempts || []);
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message || 'Gagal memuat workspace kurator.' });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Gagal memuat workspace kurator.') });
     } finally {
       setWorkspaceLoading(false);
     }
@@ -199,7 +200,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
       setAiDrafts(data.drafts || []);
       setAiDraftEvents(data.events || []);
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message || 'Gagal memuat ruang kurasi AI V1.1.' });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Gagal memuat ruang kurasi AI V1.1.') });
     } finally {
       setAiDraftLoading(false);
     }
@@ -222,7 +223,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
       setFeedback({ type: 'ok', text: data.message || 'Status review draf AI diperbarui.' });
       await loadAiDrafts(sessionToken);
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message || 'Review draf AI gagal disimpan.' });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Review draf AI gagal disimpan.') });
     } finally {
       setAiReviewingId(null);
     }
@@ -423,7 +424,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
         text: `Gambar berhasil dikompres otomatis (${estimateDataUrlKb(dataUrl)} KB • hemat penyimpanan).`,
       });
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message || 'Gagal memproses gambar.' });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Gagal memproses gambar.') });
     } finally {
       e.target.value = '';
     }
@@ -473,7 +474,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
         await loadWorkspace(sessionToken);
       }
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message || 'Terjadi kesalahan saat analisis kurasi.' });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Terjadi kesalahan saat analisis kurasi.') });
     } finally {
       setSubmittingDraft(false);
     }
