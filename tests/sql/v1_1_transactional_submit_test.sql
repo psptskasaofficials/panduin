@@ -176,9 +176,14 @@ begin
 end $$;
 
 
+-- The earlier fixture session has completed; free the unique open-session slot.
+update public.tka_v1_1_student_assessment_sessions
+set status='submitted', submitted_at=now()
+where id='70000000-0000-4000-8000-000000000001';
+
 -- Session and all item rows are one database transaction: a failed item insert
 -- must not leave an in_progress session that blocks the student's retry.
-do $
+do $atomic$
 declare
   v_created jsonb;
   v_failed boolean := false;
@@ -236,6 +241,6 @@ begin
              where session_id='91000000-0000-4000-8000-000000000001') then
     raise exception 'Failed item insertion must not leave a started event';
   end if;
-end $;
+end $atomic$;
 
 select 'V1.1 atomic creation, autosave, resume, and transactional submit tests passed' as result;
