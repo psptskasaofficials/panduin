@@ -542,3 +542,11 @@ Catatan ini menjadi sumber angka terbaru apabila bagian historis di atas menampi
 - Seluruh 11 mapping tetap `proposed`; tidak ada approval otomatis.
 - Total mapping primary: 394; reviewed 209; approved 0. Event review mapping append-only: 609.
 - Laporan: `docs/v1.1/sd-math-mapping-review-batch-06.md`.
+
+
+## Mapping Review SD Matematika batch 06 — 6 Desember 2026
+
+- Sebelas mapping primary ditinjau terhadap tuntutan utama soal dan deskripsi subelemen framework; diarahkan ke Pengukuran, Objek Geometri, Bilangan Rasional, atau Penyajian/Penggunaan Data.
+- Seluruh 11 mapping tetap `proposed`; tidak ada approval otomatis.
+- Total mapping primary: 394; reviewed 209; approved 0. Event review mapping append-only: 609.
+- Laporan: `docs/v1.1/sd-math-mapping-review-batch-06.md`.
