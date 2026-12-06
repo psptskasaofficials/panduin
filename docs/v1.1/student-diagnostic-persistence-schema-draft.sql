@@ -1,6 +1,7 @@
--- V1.1 student diagnostic persistence foundation.
--- DRAFT ONLY: apply only after a dedicated V1.1 database environment is confirmed.
--- Do not apply to the shared/production Supabase project.
+-- DESIGN REFERENCE ONLY — NOT AN EXECUTABLE MIGRATION.
+-- Canonical versioned migration: supabase/migrations/20261206170000_pandu_tka_v1_1_student_diagnostic_persistence.sql
+-- Apply only to the dedicated V1.1 Supabase project after explicit release approval.
+-- Never apply to the active V1 project or any production database.
 
 begin;
 
