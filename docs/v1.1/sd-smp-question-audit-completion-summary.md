@@ -346,13 +346,23 @@ Catatan:
 | Jenjang | Mapel | Kandidat `proposed` | Sudah direview | Belum direview | `content_pass` tetapi belum direview | Menunggu gate konten |
 |---|---|---:|---:|---:|---:|---:|
 | SD | Bahasa Indonesia | 87 | 87 | 0 | 0 | 0 |
-| SD | Matematika | 88 | 42 | 46 | 12 | 34 |
-| SMP | Bahasa Indonesia | 67 | 26 | 41 | 3 | 38 |
-| SMP | Matematika | 56 | 14 | 42 | 4 | 38 |
-| **Total** | | **298** | **169** | **129** | **19** | **110** |
+| SD | Matematika | 88 | 42 | 46 | 17 | 29 |
+| SMP | Bahasa Indonesia | 67 | 26 | 41 | 11 | 30 |
+| SMP | Matematika | 56 | 14 | 42 | 5 | 37 |
+| **Total** | | **298** | **169** | **129** | **33** | **96** |
 
 - Keempat kelompok masih memiliki **0 mapping approved**. Semua review yang dicatat hanya merupakan telaah kandidat; status tetap `proposed`.
 - Sebanyak 19 kandidat yang gate kontennya `content_pass` belum diputuskan karena memerlukan bukti visual/tabel yang belum tersedia atau peninjauan khusus. Tidak ada keputusan paksa dari teks yang tidak lengkap.
 - Sebanyak 110 kandidat lain menunggu penyelesaian gate konten sebelum dapat diprioritaskan untuk review mapping.
 - Semua perubahan mapping dibatasi pada kandidat node, `reviewer_ref`, dan catatan review; tidak ada perubahan konten/kunci soal, status aktif, riwayat siswa, atau status gate konten.
 - Generator V1.1 tetap disabled; RPC V1 tidak disentuh; PR #11 tetap Draft dan belum merge/deploy.
+
+
+## Recheck gate konten — pembaruan 6 Desember 2026
+- Seluruh 44 butir `revised_pending_recheck` telah diperiksa ulang terhadap laporan item-level, stimulus, opsi, kunci, hint, dan pembahasan; 44/44 dipindahkan ke `content_pass`.
+- Dua butir Matematika SD mendapat perbaikan redaksi tambahan saat recheck agar pernyataan geometri dan kapasitas parkir tidak ambigu.
+- Sebelas baris dengan perbedaan field duplikat diselaraskan hanya pada field mirror mengikuti `question_text`, `options_json`, dan `correct_answer`. Pemeriksaan sesudahnya menunjukkan nol mismatch tersisa.
+- Gate terbaru untuk 304 soal aktif: **198 content_pass, 106 held, 0 revised_pending_recheck, 0 pending_review**. Hold tidak berubah dan tidak ada item yang dihapus/dinonaktifkan.
+- Dari 129 mapping yang belum direview, 33 kini memiliki gate `content_pass` dan 96 masih menunggu penyelesaian gate konten. Mapping tetap 0 approved.
+- Release predicate tetap 0/304 releasable sampai primary mapping disetujui. Generator tetap disabled; V1 RPC tidak disentuh; tidak ada riwayat siswa yang diubah.
+- Gate event log bertambah menjadi 652 event append-only. Laporan recheck: `docs/v1.1/question-recheck-preflight-2026-12-06.md`.
