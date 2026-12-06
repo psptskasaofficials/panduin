@@ -1,4 +1,4 @@
-import { decodeV11Answer, serializeV11Answer } from "../../src/lib/v1_1AssessmentAnswers.ts";
+import { decodeV11Answer, normalizeV11AnswerKey, serializeV11Answer } from "../../src/lib/v1_1AssessmentAnswers.ts";
 
 Deno.test("V1.1 single-choice answers serialize as option indexes", () => {
   if (serializeV11Answer("pg_tunggal", 2, 4) !== 2) throw new Error("single choice index mismatch");
@@ -24,4 +24,22 @@ Deno.test("V1.1 stored UI answer decoding fails closed", () => {
   if (decodeV11Answer(undefined) !== null) throw new Error("missing answer must be null");
   if (decodeV11Answer("{bad") !== null) throw new Error("malformed answer must be null");
   if (decodeV11Answer("[1,2]") instanceof Array === false) throw new Error("valid array was not decoded");
+});
+
+Deno.test("V1.1 answer keys are validated and canonicalized by question type", () => {
+  if (normalizeV11AnswerKey("pg_tunggal", 1, 4) !== 1) throw new Error("single-choice key mismatch");
+  if (JSON.stringify(normalizeV11AnswerKey("pgk_mcma", [3, 1], 4)) !== "[1,3]") {
+    throw new Error("MCMA answer key must be sorted");
+  }
+  if (JSON.stringify(normalizeV11AnswerKey("pgk_kategori", [true, false, true], 3)) !== "[true,false,true]") {
+    throw new Error("category answer key mismatch");
+  }
+  for (const invalid of [
+    normalizeV11AnswerKey("pg_tunggal", "1", 4),
+    normalizeV11AnswerKey("pgk_mcma", [1, 1], 4),
+    normalizeV11AnswerKey("pgk_kategori", [true, 1, false], 3),
+    normalizeV11AnswerKey("pgk_kategori", [true, false], 3),
+  ]) {
+    if (invalid !== null) throw new Error("invalid answer key was accepted");
+  }
 });
