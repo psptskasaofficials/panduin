@@ -131,9 +131,10 @@ begin
    end if;
 
    insert into public.tka_v1_1_student_assessment_sessions (
-     student_id, school_id, jenjang, mapel, framework_version_id,
+     id, student_id, school_id, jenjang, mapel, framework_version_id,
      exam_token_id, schedule_id, cycle_id, session_token_hash, expires_at
    ) values (
+     coalesce(nullif(p_session->>'id', '')::uuid, gen_random_uuid()),
      (p_session->>'student_id')::uuid,
      (p_session->>'school_id')::uuid,
      p_session->>'jenjang',
