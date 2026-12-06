@@ -34,6 +34,7 @@ import { isEnglishHiddenForJenjang, isEnglishMapel } from '../lib/studentRank';
 import { QuestionBankManager } from './QuestionBankManager';
 import { MonitoringAnalyticsView } from './MonitoringAnalyticsView';
 import { ScopedReportPanel } from './ScopedReportPanel';
+import { V11MappingApprovalPanel } from './V11MappingApprovalPanel';
 
 interface StaffHierarchyDashboardProps {
   staffSession: any;
@@ -110,14 +111,15 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     | 'pengumuman'
     | 'bank_soal'
     | 'kelompok'
-    | 'checkin';
+    | 'checkin'
+    | 'mapping_v1_1';
   const staffTabStorageKey = `pandu_tka_staff_tab_${staff?.id || 'default'}`;
   const [activeTab, setActiveTabState] = useState<StaffTab>(() => {
     try {
       const saved = window.localStorage.getItem(staffTabStorageKey);
       if (
         saved &&
-        ['master', 'sekolah_npsn', 'laporan', 'monitoring', 'jadwal_token', 'pengumuman', 'bank_soal', 'kelompok', 'checkin'].includes(saved)
+        ['master', 'sekolah_npsn', 'laporan', 'monitoring', 'jadwal_token', 'pengumuman', 'bank_soal', 'kelompok', 'checkin', 'mapping_v1_1'].includes(saved)
       ) {
         return saved as StaffTab;
       }
@@ -1518,6 +1520,19 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
 
           <button
             type="button"
+            onClick={() => setActiveTab('mapping_v1_1')}
+            className={`flex-1 min-w-[165px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
+              activeTab === 'mapping_v1_1'
+                ? 'bg-[#1868DB] text-white shadow-2xs'
+                : 'text-slate-600 hover:bg-slate-50'
+            }`}
+          >
+            <CheckCircle2 className="w-4 h-4" />
+            <span>Approve Mapping V1.1</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setActiveTab('pengumuman')}
             className={`flex-1 min-w-[155px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
               activeTab === 'pengumuman'
@@ -1652,6 +1667,10 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             </>
           )}
         </div>
+      )}
+
+      {activeTab === 'mapping_v1_1' && role === 'super_admin' && (
+        <V11MappingApprovalPanel adminSessionToken={staffSession?.session_token || ''} />
       )}
 
       {/* TAB 1: MASTER DATA */}
