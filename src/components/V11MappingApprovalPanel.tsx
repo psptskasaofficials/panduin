@@ -40,7 +40,7 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
         body: { action: "admin_list_v1_1_mapping_approvals", adminSessionToken },
       });
       if (invokeError) throw invokeError;
-      if (!data?.success) throw new Error(data?.message || "Antrean persetujuan gagal dimuat.");
+      if (!data?.success) throw new Error(toUserFacingError(data?.message, "Antrean persetujuan gagal dimuat."));
       setItems(data.items || []);
       setAnalysisById({});
     } catch (err: any) {
@@ -72,7 +72,7 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
         },
       });
       if (invokeError) throw invokeError;
-      if (!data?.success) throw new Error(data?.message || "Analisis AI gagal dijalankan.");
+      if (!data?.success) throw new Error(toUserFacingError(data?.message, "Analisis AI gagal dijalankan."));
       setAnalysisById((current) => ({ ...current, [item.id]: data }));
     } catch (err: any) {
       setError(toUserFacingError(err, "Analisis AI gagal dijalankan."));
@@ -98,7 +98,7 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
         },
       });
       if (invokeError) throw invokeError;
-      if (!data?.success) throw new Error(data?.message || "Keputusan Admin gagal disimpan.");
+      if (!data?.success) throw new Error(toUserFacingError(data?.message, "Keputusan Admin gagal disimpan."));
       setMessage(data.message || "Keputusan berhasil disimpan.");
       setItems((current) => current.filter((row) => row.id !== item.id));
     } catch (err: any) {
@@ -157,7 +157,7 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
           const choices = options(q);
           return (
             <article key={item.id} className="rounded-xl border border-slate-200 p-4 space-y-3">
-              <div className="flex flex-wrap gap-2 items-center text-[11px]">
+              <div className="flex flex-wrap gap-2 items-center text-xs">
                 <span className="font-bold text-slate-700">{q.jenjang} • {q.mapel}</span>
                 <span className="text-slate-400">|</span>
                 <span className="text-slate-500">Gate konten: Lulus</span>
@@ -173,7 +173,7 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
                 </ol>
               )}
               <div className="rounded-lg border border-blue-100 bg-blue-50/60 p-3 space-y-1">
-                <p className="text-[11px] font-bold text-blue-900">Mapping yang direkomendasikan</p>
+                <p className="text-xs font-bold text-blue-900">Mapping yang direkomendasikan</p>
                 <p className="text-sm font-bold text-slate-900">{item.competency?.code} — {item.competency?.label}</p>
                 <p className="text-xs text-slate-700">Alasan: {item.rationale || "Tidak ada alasan yang dicatat."}</p>
                 <p className="text-xs text-slate-600">Bukti: {item.evidence_note || "Tidak ada bukti tambahan yang dicatat."}</p>
@@ -181,8 +181,8 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
               {analysisById[item.id]?.analysis && (
                 <div className="rounded-lg border border-violet-200 bg-violet-50/60 p-3 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-[11px] font-bold text-violet-900">Hasil analisis AI — rekomendasi, bukan keputusan</p>
-                    <span className="text-[11px] font-bold text-violet-800">
+                    <p className="text-xs font-bold text-violet-900">Hasil analisis AI — rekomendasi, bukan keputusan</p>
+                    <span className="text-xs font-bold text-violet-800">
                       Tingkat keyakinan AI {(Number(analysisById[item.id].analysis.confidence || 0) * 100).toFixed(0)}%
                     </span>
                   </div>
