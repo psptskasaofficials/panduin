@@ -320,3 +320,13 @@ Catatan:
 - Kumulatif SMP Matematika: **7/56** mapping `proposed` telah direview, 7 event, 0 approved. Tersisa 49 belum direview; 11 memiliki gate `content_pass`, 38 masih menunggu gate konten.
 - Tidak ada perubahan konten/kunci, status aktif, riwayat siswa, atau gate konten.
 - Laporan: `docs/v1.1/smp-math-mapping-review-batch-01.md`.
+
+
+### SMP Matematika — pembaruan batch 02
+- Enam kandidat tambahan ditelaah: pola bilangan, perbandingan berbalik nilai, bentuk aljabar, pertidaksamaan linear, dan peluang kejadian tunggal.
+- Empat mapping dipertahankan; dua diperhalus dari elemen `SMPM_DAT` ke subelemen `SMPM_DAT_PEL`.
+- Seluruh enam tetap `proposed`; 6 event review append-only tercatat; tidak ada approval.
+- Empat kandidat lain tidak diputuskan karena bukti gambar/tabel yang diperlukan belum tersedia.
+- Kumulatif SMP Matematika: **13/56** mapping `proposed` telah direview, 13 event, 0 approved. Tersisa 43 belum direview; 5 memiliki gate `content_pass`, 38 masih menunggu gate konten.
+- Tidak ada perubahan konten/kunci, status aktif, riwayat siswa, atau gate konten.
+- Laporan: `docs/v1.1/smp-math-mapping-review-batch-02.md`.
