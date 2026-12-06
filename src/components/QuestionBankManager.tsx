@@ -16,6 +16,7 @@ import {
   Eye
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { toUserFacingError } from '../lib/userFacingErrors';
 import { toUserFacingError, withTimeout } from '../lib/userFacingErrors';
 import { compressImageFileToDataUrl, isValidImageSrc } from '../lib/imageUpload';
 import {
@@ -285,7 +286,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
       const dataUrl = await compressImageFileToDataUrl(file);
       setStimImageUrl(dataUrl);
     } catch (err: any) {
-      setImageUploadError(err.message || 'Gagal memproses gambar.');
+      setImageUploadError(toUserFacingError(err, 'Gagal memproses gambar.'));
     } finally {
       e.target.value = '';
     }
@@ -381,7 +382,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
         loadQuestions();
       }
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message || 'Gagal menyimpan butir soal.' });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Gagal menyimpan butir soal.') });
     } finally {
       setSubmitting(false);
     }
@@ -401,7 +402,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
       p_question_id: qId,
     });
     if (error) {
-      setFeedback({ type: 'err', text: error.message || 'Gagal menghapus butir soal.' });
+      setFeedback({ type: 'err', text: toUserFacingError(error, 'Gagal menghapus butir soal.') });
       return;
     }
     if (data?.success) {
