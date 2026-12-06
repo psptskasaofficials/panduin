@@ -346,10 +346,10 @@ Catatan:
 | Jenjang | Mapel | Kandidat `proposed` | Sudah direview | Belum direview | `content_pass` tetapi belum direview | Menunggu gate konten |
 |---|---|---:|---:|---:|---:|---:|
 | SD | Bahasa Indonesia | 87 | 87 | 0 | 0 | 0 |
-| SD | Matematika | 88 | 47 | 41 | 12 | 29 |
-| SMP | Bahasa Indonesia | 67 | 34 | 33 | 3 | 30 |
+| SD | Matematika | 88 | 48 | 40 | 11 | 29 |
+| SMP | Bahasa Indonesia | 67 | 36 | 31 | 1 | 30 |
 | SMP | Matematika | 56 | 16 | 40 | 3 | 37 |
-| **Total** | | **298** | **184** | **114** | **18** | **96** |
+| **Total** | | **298** | **187** | **111** | **15** | **96** |
 
 - Keempat kelompok masih memiliki **0 mapping approved**. Semua review yang dicatat hanya merupakan telaah kandidat; status tetap `proposed`.
 - Sebanyak 18 kandidat yang gate kontennya `content_pass` belum diputuskan karena memerlukan bukti visual/tabel yang belum tersedia atau peninjauan khusus. Tidak ada keputusan paksa dari teks yang tidak lengkap.
@@ -372,7 +372,7 @@ Catatan:
 - SD Matematika batch 14: empat kandidat direview. Dua tetap pada `SDM_GEO_OBJ`, dua tetap pada `SDM_GEO_PEN`. Empat event append-only dicatat.
 - SMP Bahasa Indonesia batch 05: tujuh kandidat direview. Enam dipertahankan; satu kandidat sifat tokoh diperhalus dari `BI_INF_02` ke `BI_INF_01`. Tujuh event append-only dicatat.
 - Seluruh 11 mapping tetap `proposed`; tidak ada approval. Kandidat yang memerlukan bukti gambar tetap belum diputuskan.
-- Progres terbaru: **184/298 reviewed**, 114 belum direview, 18 di antaranya sudah `content_pass` tetapi masih menunggu telaah mapping/evidence, dan 96 menunggu gate konten.
+- Progres terbaru: **187/298 reviewed**, 111 belum direview, 15 di antaranya sudah `content_pass` tetapi masih menunggu telaah mapping/evidence, dan 96 menunggu gate konten.
 - Total mapping review events yang tercatat di database: 586; 0 event berstatus approved. Generator tetap disabled; tidak ada perubahan V1 RPC atau riwayat siswa.
 - Laporan: `docs/v1.1/sd-math-mapping-review-batch-14.md` dan `docs/v1.1/smp-bi-mapping-review-batch-05.md`.
 
@@ -383,5 +383,14 @@ Catatan:
 - SMP Matematika batch 04: dua kandidat direview. Satu diperhalus dari elemen `SMPM_BIL` ke `SMPM_DAT_DATA` untuk interpretasi tabel; satu ke `SMPM_BIL_REAL` untuk operasi bilangan rasional.
 - Empat event review append-only dicatat; seluruh mapping tetap `proposed`, 0 approved.
 - Progres terbaru: **184/298 reviewed**, 114 belum direview; 18 dari yang belum direview sudah `content_pass`, sedangkan 96 masih menunggu gate konten.
-- Total mapping review events: 586; 0 approved. Release predicate tetap 0/304. Generator tetap disabled; V1 RPC dan riwayat siswa tidak disentuh.
+- Total mapping review events: 589; 0 approved. Release predicate tetap 0/304. Generator tetap disabled; V1 RPC dan riwayat siswa tidak disentuh.
 - Laporan: `docs/v1.1/sd-math-mapping-review-batch-15.md`, `docs/v1.1/smp-bi-mapping-review-batch-06.md`, dan `docs/v1.1/smp-math-mapping-review-batch-04.md`.
+
+
+## Mapping review lanjutan — batch 16 SD Math dan batch 07 SMP BI
+- SD Matematika batch 16: satu kandidat diagram batang direview dan dipertahankan pada `SDM_DAT_PEN`.
+- SMP Bahasa Indonesia batch 07: dua kandidat berbasis teks direview; satu dipertahankan pada `BI_INF_03` untuk prediksi peristiwa dan satu pada `BI_TXT_04` untuk informasi tersurat.
+- Tiga event review append-only dicatat; seluruh mapping tetap `proposed`; tidak ada approval.
+- Progres terbaru: **187/298 reviewed**, 111 belum direview; 15 di antaranya sudah `content_pass` tetapi masih menunggu telaah mapping/evidence, sedangkan 96 menunggu gate konten.
+- Total mapping review events: 589; 0 approved. Release predicate tetap 0/304.
+- Laporan: `docs/v1.1/sd-math-mapping-review-batch-16.md` dan `docs/v1.1/smp-bi-mapping-review-batch-07.md`.
