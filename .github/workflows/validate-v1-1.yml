@@ -59,8 +59,11 @@ jobs:
       - name: Install Deno dependencies
         run: deno install
 
-      - name: Type-check Supabase Edge Function
-        run: deno check supabase/functions/panduin-api/index.ts
+      - name: Type-check Supabase Edge Functions
+        run: |
+          deno check supabase/functions/panduin-api/index.ts
+          deno check supabase/functions/pandu-tka-v1-1-student-session/index.ts
+          deno check supabase/functions/pandu-tka-v1-1-assessment/index.ts
 
       - name: Test V1.1 scope and generator feature flags
         run: deno test tests/deno/v1_1_flags_test.ts
