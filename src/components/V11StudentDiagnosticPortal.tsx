@@ -68,6 +68,9 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const autosaveQueue = useRef<Promise<void>>(Promise.resolve());
+  const latestAnswers = useRef(answers);
+  const dirtyAnswerIds = useRef<Set<string>>(new Set());
+  latestAnswers.current = answers;
 
   const deadlineLabel = assessment?.expiresAt
     ? new Date(assessment.expiresAt).toLocaleString('id-ID')
@@ -103,6 +106,7 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
     const restoredAnswers = Array.isArray(data.savedAnswers)
       ? Object.fromEntries(data.savedAnswers.map((entry: any) => [entry.itemId, JSON.stringify(entry.answer)]))
       : {};
+    dirtyAnswerIds.current.clear();
     setAnswers(restoredAnswers);
     setResult(null);
     setResultMapel(null);
@@ -144,32 +148,46 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
   };
 
   useEffect(() => {
-    if (!assessment || !assessmentToken || busy || !Object.keys(answers).length) return;
-    const snapshot = assessment.items.map((item) => ({
-      itemId: item.itemId,
-      answer: serializeV11Answer(
-        item.questionType,
-        decodeV11Answer(answers[item.itemId]),
-        Array.isArray(item.options) ? item.options.length : 0,
-      ),
-    }));
+    if (!assessment || !assessmentToken || busy || dirtyAnswerIds.current.size === 0) return;
     const timer = window.setTimeout(() => {
-      setNotice('Menyimpan jawaban...');
       autosaveQueue.current = autosaveQueue.current
         .catch(() => undefined)
         .then(async () => {
+          const pendingIds = Array.from(dirtyAnswerIds.current);
+          const sentValues = new Map<string, string>();
+          const snapshot = pendingIds.flatMap((itemId) => {
+            const encoded = latestAnswers.current[itemId];
+            if (typeof encoded !== 'string') return [];
+            const item = assessment.items.find((candidate) => candidate.itemId === itemId);
+            if (!item) return [];
+            sentValues.set(itemId, encoded);
+            return [{
+              itemId,
+              answer: serializeV11Answer(
+                item.questionType,
+                decodeV11Answer(encoded),
+                Array.isArray(item.options) ? item.options.length : 0,
+              ),
+            }];
+          });
+          if (snapshot.length === 0) return;
+          setNotice('Menyimpan perubahan jawaban...');
           await invoke({ action: 'save_responses', assessmentToken, assessmentId: assessment.id, answers: snapshot });
-          setNotice('Jawaban tersimpan otomatis. Anda dapat melanjutkan jika terjadi kendala.');
+          for (const [itemId, sentValue] of sentValues) {
+            if (latestAnswers.current[itemId] === sentValue) dirtyAnswerIds.current.delete(itemId);
+          }
+          setNotice('Perubahan jawaban tersimpan otomatis. Anda dapat melanjutkan jika terjadi kendala.');
         })
         .catch((err) => {
           setNotice(err instanceof Error
-            ? 'Penyimpanan otomatis tertunda: ' + err.message + '. Jawaban akan dicoba kembali saat ada perubahan.'
+            ? 'Penyimpanan otomatis tertunda: ' + err.message + '. Perubahan akan dicoba kembali pada penyimpanan berikutnya.'
             : 'Penyimpanan otomatis tertunda. Periksa koneksi internet Anda.');
         });
-    }, 650);
+    }, 1800);
     return () => window.clearTimeout(timer);
   }, [assessment, answers, assessmentToken, busy, invoke]);
   const updateAnswer = (itemId: string, value: unknown) => {
+    dirtyAnswerIds.current.add(itemId);
     setAnswers((current) => ({ ...current, [itemId]: JSON.stringify(value) }));
   };
 
@@ -185,6 +203,7 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
       setResult(payload);
       setResultMapel(data.result?.mapel || null);
       setAssessment(null);
+      dirtyAnswerIds.current.clear();
       setAnswers({});
     } catch (err) {
       const payload = (err as Error & { payload?: any }).payload;
@@ -225,6 +244,7 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
       });
       const resultPayload = resultData.result?.result_payload;
       if (!resultPayload) throw new Error('Jawaban sudah diterima, tetapi laporan belum dapat dimuat. Coba buka kembali hasil asesmen.');
+      dirtyAnswerIds.current.clear();
       setResult(resultPayload);
       setResultMapel(assessment.mapel);
       setAssessment(null);
