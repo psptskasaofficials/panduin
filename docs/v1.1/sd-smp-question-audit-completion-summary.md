@@ -394,3 +394,16 @@ Catatan:
 - Progres terbaru: **187/298 reviewed**, 111 belum direview; 15 di antaranya sudah `content_pass` tetapi masih menunggu telaah mapping/evidence, sedangkan 96 menunggu gate konten.
 - Total mapping review events: 589; 0 approved. Release predicate tetap 0/304.
 - Laporan: `docs/v1.1/sd-math-mapping-review-batch-16.md` dan `docs/v1.1/smp-bi-mapping-review-batch-07.md`.
+
+
+## Koreksi konsolidasi — status database terbaru 6 Desember 2026
+
+Catatan ini menjadi sumber angka terbaru apabila bagian historis di atas menampilkan progres yang lebih lama.
+
+- Gate untuk 304 soal aktif: 198 `content_pass`, 106 held (87 `hold_visual`, 10 `hold_source`, 5 `hold_evidence`, 4 `hold_safety`), 0 `revised_pending_recheck`, dan 0 `pending_review`.
+- Mapping primary: 298 `proposed`, 2 `rejected`, 4 belum dipetakan; 187/298 mapping `proposed` telah direview, 111 belum direview.
+- Dari 111 yang belum direview, 15 sudah `content_pass` tetapi menunggu verifikasi stimulus visual/tabel/gambar (SD Matematika 11, SMP Bahasa Indonesia 1, SMP Matematika 3); 96 masih menunggu penyelesaian gate konten.
+- Seluruh mapping hasil review tetap `proposed`; 0 approved. Release predicate 0/304.
+- Antrean 15 kandidat tercatat pada `docs/v1.1/visual-evidence-review-queue-2026-12-06.md`. Tidak ada keputusan paksa tanpa bukti visual yang tepat.
+- Gate events: 652; mapping review events: 589. Tidak ada perubahan pada status aktif soal atau riwayat jawaban siswa dalam pemeriksaan antrean ini.
+- Generator tetap disabled; RPC V1 tidak disentuh; PR #11 tetap Draft, belum merge, dan tidak ada deployment production.
