@@ -136,13 +136,19 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
     if (!effNisn || !effCode) return;
     setRefreshingJournal(true);
     try {
-      const { data: refreshed, error } = await withTimeout(supabase.rpc('parent_get_dashboard', {
-        p_nisn: effNisn,
-        p_access_code: effCode,
-      });
+      const { data: refreshed, error } = await withTimeout(
+        supabase.rpc('parent_get_dashboard', {
+          p_nisn: effNisn,
+          p_access_code: effCode,
+        }),
+        15000,
+      );
+      if (error) throw error;
       if (refreshed?.success) {
         onRefreshSession(refreshed);
       }
+    } catch (err) {
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Data pendampingan belum dapat diperbarui. Silakan coba lagi.') });
     } finally {
       setRefreshingJournal(false);
     }
