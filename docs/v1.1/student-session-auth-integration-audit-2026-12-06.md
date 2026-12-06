@@ -61,8 +61,8 @@ Jalur ujian saat ini tetap memakai RPC V1 `student_get_official_exam_questions` 
 
 Perbaikan berikut telah ditambahkan pada branch `feat/pandu-tka-v1-1`:
 
-1. Setelah login, aplikasi mengambil `student_session_token` dari RPC login dan menyimpannya hanya pada React state (memori). Token tidak dimasukkan ke objek profil yang ditulis ke localStorage.
-2. Profil murid yang dipulihkan dari localStorage melakukan autentikasi ulang melalui RPC login yang sama untuk memperoleh token baru. Perubahan password juga memicu autentikasi ulang.
+1. Setelah login, aplikasi mengambil `student_session_token` dari RPC login dan menyimpannya hanya pada React state (memori). Token dan waktu kedaluwarsanya tidak dimasukkan ke objek profil yang ditulis ke localStorage; keduanya hanya disimpan di memori aplikasi.
+2. Profil murid yang dipulihkan dari localStorage tidak memuat token login; saat murid akan memulai tes, aplikasi melakukan autentikasi ulang melalui RPC login yang sama bila token belum ada atau sudah kedaluwarsa. Perubahan password juga membuat token lama dibuang dan autentikasi ulang dilakukan pada awal tes berikutnya.
 3. Portal diagnosis V1.1 meneruskan token login tersebut hanya pada permintaan `start_assessment`. Token sesi asesmen yang diterbitkan server tetap menjadi kredensial untuk autosave, submit, resume, dan pembacaan hasil.
 4. Edge Function menghitung SHA-256 token login, mencari digest pada `student_auth_sessions`, dan mensyaratkan `revoked_at IS NULL` serta `expires_at > now()`. Identitas student ID hasil pencarian kemudian harus sama dengan student ID yang cocok dengan NISN dan token ujian.
 5. Token login kosong/tidak valid/kedaluwarsa/dicabut ditolak; token login milik murid lain tidak dapat dipasangkan dengan NISN murid lain. Identitas dari klien tidak dipakai sebagai sumber otorisasi.
