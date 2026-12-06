@@ -210,3 +210,9 @@ Tes PostgreSQL disposable ditambahkan pada `tests/sql/v1_1_transactional_submit_
 - Tes SQL memverifikasi jawaban draft tersimpan tanpa dihitung sebagai benar/salah, dapat diperbarui, lalu dinilai oleh transaksi submit; jawaban kosong tidak masuk ke bukti diagnosis.
 - Tes Edge Function memverifikasi token ujian di server, sekolah nonaktif ditolak, sesi tes dapat dilanjutkan dengan token ujian yang sama, dan operasi penyimpanan/pengambilan hasil terikat ke sesi tes yang tepat.
 - Belum ada branch Supabase khusus V1.1. Karena itu perubahan fungsi login dan skema sesi tes tetap berupa draft dan belum diterapkan ke database aktif. Tidak ada deployment atau perubahan V1/produksi. PR #11 tetap Draft dan belum merge.
+
+## Addendum pengikatan autentikasi murid — 6 Desember 2026
+
+Implementasi terbaru mengikat `start_assessment` ke sesi login murid yang diterbitkan `student_login_and_profile`. Token login disimpan di memori aplikasi, bukan localStorage; profil lama yang dipulihkan meminta token baru melalui login ulang. Edge Function memvalidasi digest token pada `student_auth_sessions`, memeriksa masa berlaku/pencabutan, lalu mencocokkan student ID hasil validasi dengan NISN dan token ujian. Portal V1.1 mengirim token login hanya saat memulai asesmen.
+
+Token sesi asesmen tetap digunakan untuk seluruh aksi lanjutan. Tidak ada perubahan pada alur ujian V1. Feature flag diagnosis tetap OFF. Integrasi runtime masih memerlukan project V1.1 terisolasi yang memiliki skema autentikasi dasar dan pengujian browser end-to-end; belum ada deployment atau migrasi hosted.
