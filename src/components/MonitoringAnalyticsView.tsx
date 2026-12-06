@@ -305,7 +305,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
       {scopeInfo && (
         <div className="rounded-2xl border border-blue-200 bg-blue-50/70 p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
           <div>
-            <span className="inline-block px-2 py-0.5 rounded-full bg-blue-100 text-[#1D63DC] font-extrabold text-[10px] uppercase mb-1">
+            <span className="inline-block px-2 py-0.5 rounded-full bg-blue-100 text-[#1D63DC] font-extrabold text-xs uppercase mb-1">
               {scopeInfo.scope_mode === 'active_schedule'
                 ? 'Monitoring Jadwal Uji Aktif'
                 : 'Monitoring Siklus Aktif'}
@@ -320,7 +320,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
             )}
           </div>
           <div className="px-3.5 py-2 rounded-xl bg-white border border-blue-200 text-right">
-            <span className="text-[10px] font-bold uppercase text-slate-500 block">
+            <span className="text-xs font-bold uppercase text-slate-500 block">
               Total Sesi Tes
             </span>
             <span className="text-base font-extrabold text-[#1D63DC]">
@@ -530,7 +530,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
             <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-between">
               <div>
                 <p className="font-extrabold text-rose-800">Kelompok Fokus</p>
-                <p className="text-[10px] text-rose-700">Intervensi &amp; Level 0</p>
+                <p className="text-xs text-rose-700">Intervensi &amp; Level 0</p>
               </div>
               <span className="text-lg font-extrabold text-rose-800">{fokusCount}</span>
             </div>
@@ -538,7 +538,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
             <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between">
               <div>
                 <p className="font-extrabold text-amber-900">Kelompok Terbimbing</p>
-                <p className="text-[10px] text-amber-800">Level 1–2</p>
+                <p className="text-xs text-amber-800">Level 1–2</p>
               </div>
               <span className="text-lg font-extrabold text-amber-900">{terbimbingCount}</span>
             </div>
@@ -546,7 +546,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
             <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between">
               <div>
                 <p className="font-extrabold text-emerald-800">Kelompok Mandiri</p>
-                <p className="text-[10px] text-emerald-700">Cakap &amp; Mahir</p>
+                <p className="text-xs text-emerald-700">Cakap &amp; Mahir</p>
               </div>
               <span className="text-lg font-extrabold text-emerald-800">{mandiriCount}</span>
             </div>
@@ -613,31 +613,31 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                         <td className="p-3 text-slate-700 font-medium">
                           <span>{st.nama_sekolah}</span>
                           {st.jenjang && (
-                            <span className="ml-1.5 px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-bold text-slate-600">
+                            <span className="ml-1.5 px-1.5 py-0.5 rounded bg-slate-100 text-xs font-bold text-slate-600">
                               {st.jenjang}
                             </span>
                           )}
                         </td>
                       )}
                       <td className="p-3">
-                        <span className={`px-2.5 py-0.5 rounded-full font-bold text-[10px] ${bInfo.badgeCls}`}>
+                        <span className={`px-2.5 py-0.5 rounded-full font-bold text-xs ${bInfo.badgeCls}`}>
                           {bInfo.label}
                         </span>
                       </td>
                       <td className="p-3">
-                        <span className={`px-2.5 py-0.5 rounded-full font-bold text-[10px] ${mInfo.badgeCls}`}>
+                        <span className={`px-2.5 py-0.5 rounded-full font-bold text-xs ${mInfo.badgeCls}`}>
                           {mInfo.label}
                         </span>
                       </td>
                       {!hideEnglishInMonitoring && (
                         <td className="p-3">
-                          <span className={`px-2.5 py-0.5 rounded-full font-bold text-[10px] ${eInfo.badgeCls}`}>
+                          <span className={`px-2.5 py-0.5 rounded-full font-bold text-xs ${eInfo.badgeCls}`}>
                             {eInfo.label}
                           </span>
                         </td>
                       )}
                       <td className="p-3 text-center">
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-cyan-50 text-cyan-800 font-bold text-[10px]">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-cyan-50 text-cyan-800 font-bold text-xs">
                           <Sparkles className="w-3 h-3" /> {st.drill_count || 0}x
                         </span>
                       </td>
@@ -668,7 +668,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
           <div className="bg-white w-full max-w-3xl rounded-2xl border border-slate-200 shadow-2xl overflow-hidden my-8">
             <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
               <div>
-                <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#1D63DC]">
+                <span className="text-xs font-extrabold uppercase tracking-wider text-[#1D63DC]">
                   Laporan Diagnostik Individu PANDU TKA
                 </span>
                 <h3 className="font-extrabold text-sm text-slate-900">
@@ -817,15 +817,15 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                             key={mb.key}
                             className="p-2.5 rounded-xl border border-slate-200 bg-slate-50 text-center space-y-1"
                           >
-                            <span className="text-[10px] font-bold text-slate-700 block">{mb.label}</span>
-                            <span className="text-[10px] text-slate-500 block leading-tight min-h-[26px]">
+                            <span className="text-xs font-bold text-slate-700 block">{mb.label}</span>
+                            <span className="text-xs text-slate-500 block leading-tight min-h-[26px]">
                               {mb.cognitiveDomain}
                             </span>
                             <strong className="text-sm text-slate-900 block">
                               {mb.correct}/{mb.total} ({mb.pct}%)
                             </strong>
                             <span
-                              className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              className={`inline-block px-2 py-0.5 rounded-full text-xs font-bold ${
                                 mb.passed
                                   ? 'bg-emerald-100 text-emerald-700'
                                   : 'bg-slate-200 text-slate-600'
