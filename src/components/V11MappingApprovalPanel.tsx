@@ -131,11 +131,11 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
       </div>
 
       <div className="flex flex-wrap gap-2 items-center">
-        <select value={jenjang} onChange={(e) => setJenjang(e.target.value)}
+        <select aria-label="Filter jenjang" value={jenjang} onChange={(e) => setJenjang(e.target.value)}
           className="border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white">
           <option value="ALL">Semua jenjang</option><option value="SD">SD</option><option value="SMP">SMP</option>
         </select>
-        <select value={mapel} onChange={(e) => setMapel(e.target.value)}
+        <select aria-label="Filter mata pelajaran" value={mapel} onChange={(e) => setMapel(e.target.value)}
           className="border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white">
           <option value="ALL">Semua mata pelajaran</option>
           <option value="Bahasa Indonesia">Bahasa Indonesia</option><option value="Matematika">Matematika</option>
