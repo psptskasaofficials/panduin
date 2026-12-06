@@ -228,6 +228,11 @@ Deno.test("A test-scoped opaque token is issued only after exam-token verificati
   assert(/^[a-f0-9]{64}$/.test(payload.assessmentToken), "A fresh opaque test-scoped token must be issued");
   assert(payload.assessmentId === "11111111-1111-4111-8111-111111111111", "The same assessment must be resumed");
   assert(rpcCalls.some((call) => call.name === "student_verify_exam_token"), "Exam token must be checked before session creation");
+  const loginQuery = queries.find((query) => query.table === "student_auth_sessions");
+  assert(loginQuery?.filters.some(([column, value]) => column === "revoked_at" && value === null),
+    "Revoked login sessions must be excluded");
+  assert(loginQuery?.filters.some(([column]) => column === "expires_at"),
+    "Expired login sessions must be excluded");
   assert(updates.some((update) => update.table === "tka_v1_1_student_assessment_sessions" &&
     (update.payload as any).session_token_hash !== payload.assessmentToken), "Only a hash of the test token may be stored");
 });
