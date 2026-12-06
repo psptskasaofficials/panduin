@@ -121,7 +121,13 @@ begin
   if p_session_id is null or p_student_id is null then
     raise exception using errcode = '22023', message = 'invalid_assessment_identity';
   end if;
-  if p_answers is null or jsonb_typeof(p_answers) is distinct from 'array' or jsonb_array_length(p_answers) > 60 then
+  if p_answers is null then
+    raise exception using errcode = '22023', message = 'invalid_answers_payload';
+  end if;
+  if jsonb_typeof(p_answers) is distinct from 'array' then
+    raise exception using errcode = '22023', message = 'invalid_answers_payload';
+  end if;
+  if jsonb_array_length(p_answers) > 60 then
     raise exception using errcode = '22023', message = 'invalid_answers_payload';
   end if;
 
