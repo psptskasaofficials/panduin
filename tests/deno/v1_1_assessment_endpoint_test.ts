@@ -256,7 +256,7 @@ Deno.test("A test-scoped opaque token is issued only after exam-token verificati
 
 
 Deno.test("A different exam token cannot create a second open test for the same subject", async () => {
-  const { client, queries, rpcCalls } = makeFakeClient({
+  const { client, rpcCalls } = makeFakeClient({
     activeSession: {
       id: "22222222-2222-4222-8222-222222222222",
       exam_token_id: "another-exam-token",
