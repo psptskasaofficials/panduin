@@ -110,3 +110,22 @@ Catatan lingkungan diperjelas: workspace lokal sesi ini tetap tidak memiliki Sup
 **Status verifikasi:** fixture tes SQL telah diselaraskan dengan batas satu sesi aktif per murid/mapel; blok pengujian rollback memakai dollar-quote PostgreSQL yang valid. Mock Edge Function juga mengenali RPC baru, dan tes konflik sesi memastikan RPC tidak dipanggil untuk sesi kedua. Workflow CI untuk head terbaru sedang berjalan; hasil PostgreSQL 17 dan seluruh CI belum terkonfirmasi. Lingkungan lokal belum memiliki Supabase CLI/Docker. SQL tetap berupa draft; belum dibuat migration resmi dan belum diterapkan ke database mana pun.
 
 Tidak ada perubahan pada V1, `main`, feature flag, database aktif, atau deployment.
+
+## Pembaruan setelah audit — 6 Desember 2026
+
+Bagian ini mengungguli temuan historis di atas yang menyebut skema persistensi masih berupa draft:
+
+- Migration resmi V1.1 kini tersedia pada `supabase/migrations/20261206170000_pandu_tka_v1_1_student_diagnostic_persistence.sql`.
+- Workflow CI memasukkan migration tersebut ke tes transaksi PostgreSQL disposable untuk pembuatan sesi, autosave, resume, penilaian server-side, submit transaksional, idempotensi, dan rollback. Ini bukan penerapan pada Supabase hosted.
+- Portal V1.1 terpisah dan Edge Function sudah menangani start, pengambilan soal, autosave, submit, serta hasil tersimpan. Integrasi login murid kini mengikat `start_assessment` ke digest token aktif pada `student_auth_sessions`, dengan pemeriksaan pencabutan, masa berlaku, dan kecocokan student ID.
+- CI run [47645344456](https://github.com/psptskasaofficials/panduin/actions/runs/47645344456) pada commit `ab68602c8668b466318e0f4a5484296f72f07f5f` selesai success; tes endpoint autentikasi 12/12 lulus.
+
+### Status yang belum berubah
+
+1. Migration belum diterapkan pada project Supabase V1.1 hosted. Rantai migration lengkap masih perlu diuji pada baseline disposable yang bersih.
+2. Project V1.1 harus memiliki baseline autentikasi dan data yang kompatibel: `student_auth_sessions`, tabel `students`/`schools`, RPC login murid, dan verifikasi token ujian. Jika tidak tersedia, endpoint menolak permintaan.
+3. Snapshot audit mapping terbaru tetap mencatat 0 primary mapping approved; akibatnya tidak ada soal yang memenuhi predicate diagnosis. Tidak boleh melonggarkan gate atau mengarang bukti.
+4. Browser E2E login → token ujian → start → delivery → autosave/resume → submit → laporan belum dijalankan pada environment V1.1 terisolasi.
+5. UI/server diagnostic flags tetap OFF; tidak ada deployment atau perubahan RPC V1.
+
+**Kesimpulan:** integrasi kode dan tes otomatis sudah lebih lengkap, tetapi belum siap diaktifkan atau dipakai sebagai demo murid sampai baseline database V1.1, mapping eligible, dan browser E2E tersedia.
