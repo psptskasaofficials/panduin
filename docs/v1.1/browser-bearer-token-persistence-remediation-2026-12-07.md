@@ -60,9 +60,10 @@ The student's password remains available only in React memory for the current lo
 
 A second credential audit found that the parent portal's reusable access code was also being persisted in two places: `parentCreds` and `parentSession.student.parent_access_code`.
 
-- Commit `1d2bae900f0a4f271942953a6dae8b30f59e5fd1` extends the same storage sanitizer to remove both values before localStorage writes and during restoration, thereby cleaning legacy records too.
-- Commit `321333dddb45d95e4eabef3a8c8c677c878ad8bc` adds a regression check for both parent credential paths. The existing `test:v1.1` script already includes this test file.
+- Commit `1d2bae900f0a4f271942953a6dae8b30f59e5fd1` first removed the reusable parent access-code fields from persisted data.
+- Follow-up commit `d6d4d94f7d5518f0c5e6f4d7cb65ef1111002a00` makes the entire parent dashboard session memory-only. This also avoids persisting private student dashboard details.
+- Commit `ffbfff145dc2003d98ceeb3f874bab3dd4b48f4d` updates the regression test to require parent sessions and access codes to remain memory-only. The existing `test:v1.1` script already includes this test file.
 
-After reload, a parent may still see the persisted dashboard snapshot, but actions that need the access code require signing in again. This is intentional; reusable parent credentials must not be recovered from browser storage.
+After reload, parents must sign in again. No parent dashboard snapshot or reusable access code is restored from browser storage.
 
 CI verification for the follow-up commit is pending as workflow run #814. This is a source-level persistence fix, not a substitute for reviewing the parent RPC's server-side authorization and rate limiting.
