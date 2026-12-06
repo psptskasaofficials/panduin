@@ -21,3 +21,14 @@ Semua empat soal melewati status `revised_pending_recheck`, lalu dibaca ulang da
 - Tidak ada soal yang dihapus atau dinonaktifkan.
 - Tidak ada perubahan pada jawaban siswa, riwayat pengerjaan, RPC V1, atau status generator.
 - Generator tetap disabled; PR #11 tetap Draft dan belum merge; tidak ada deployment production.
+
+
+## Revisi lanjutan dalam batch yang sama
+
+| Question ID | Perbaikan | Hasil recheck |
+|---|---|---|
+| `397828e4-beb4-4b58-a7e8-95105f3bf871` | Data 12 minggu ditulis eksplisit agar modus dapat dihitung tanpa diagram. | Lulus; 14 jam muncul 4 kali, paling sering. |
+| `51a61841-9857-4ca5-9b91-b10d528a3501` | Aturan banyak batu bata tiap tingkat dinyatakan eksplisit. | Lulus; tingkat ke-10 memiliki 10 segitiga + 11 persegi panjang = 21. |
+| `212ece1c-8db2-4b8a-b25c-95ae3cfe70b1` | Stimulus juring disederhanakan menjadi dua sudut pusat yang eksplisit; opsi disusun ulang agar satu jawaban benar. | Lulus; 35°/70° = 1/2, sehingga luas juring C setengah luas juring A. |
+
+Ketiga butir melewati `revised_pending_recheck` lalu `content_pass`. Total batch 02 sekarang **7 soal lulus recheck**.
