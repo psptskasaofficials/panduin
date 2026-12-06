@@ -1,7 +1,6 @@
 /**
  * Isolated V1.1 diagnostic aggregation.
  * Only verified framework nodes and approved question mappings count as evidence.
- * This module deliberately does not infer competencies from free-text labels.
  * Classification thresholds are provisional product heuristics, not official Pusmendik cut scores.
  */
 
@@ -16,6 +15,35 @@
  *   isCorrect: boolean
  * }} DiagnosticEvidence
  */
+
+const tendencyForAccuracy = (accuracy) => {
+  if (accuracy >= 0.8) {
+    return {
+      tendencyStatus: "likely_strength",
+      tendencyLabel: "Cenderung sudah menguasai",
+      tendencySummary: "Jawaban benar lebih dominan pada bukti yang tersedia.",
+    };
+  }
+  if (accuracy >= 0.6) {
+    return {
+      tendencyStatus: "likely_developing",
+      tendencyLabel: "Cenderung berkembang",
+      tendencySummary: "Penguasaan mulai terlihat, tetapi konsistensi masih perlu diperkuat.",
+    };
+  }
+  return {
+    tendencyStatus: "likely_support",
+    tendencyLabel: "Cenderung perlu penguatan",
+    tendencySummary: "Jawaban benar belum dominan; kompetensi ini layak mendapat latihan terarah.",
+  };
+};
+
+const confidenceForEvidence = (total) => {
+  if (total >= 5) return { confidence: "stronger", confidenceLabel: "Relatif lebih kuat" };
+  if (total >= 3) return { confidence: "moderate", confidenceLabel: "Sedang" };
+  if (total > 0) return { confidence: "low", confidenceLabel: "Rendah" };
+  return { confidence: "none", confidenceLabel: "Belum ada bukti" };
+};
 
 /**
  * @param {DiagnosticEvidence[]} evidence
@@ -79,6 +107,8 @@ export function buildV11Diagnostic(evidence, options = {}) {
   const competencies = [...groups.values()]
     .map((item) => {
       const accuracy = item.total ? item.correct / item.total : 0;
+      const tendency = tendencyForAccuracy(accuracy);
+      const confidence = confidenceForEvidence(item.total);
       const evidenceStatus = item.total < minimumEvidence
         ? "insufficient_evidence"
         : accuracy >= 0.8
@@ -86,17 +116,24 @@ export function buildV11Diagnostic(evidence, options = {}) {
           : accuracy < 0.6
             ? "needs_support"
             : "developing";
+
       return {
         ...item,
         accuracyPct: Math.round(accuracy * 100),
         evidenceStatus,
-        recommendation: evidenceStatus === "needs_support"
-          ? "Prioritaskan latihan terarah pada kompetensi ini dan periksa kembali bukti belajar setelah latihan."
-          : evidenceStatus === "developing"
-            ? "Berikan latihan penguatan bertahap pada kompetensi ini; kumpulkan bukti tambahan."
-            : evidenceStatus === "strength"
-              ? "Pertahankan kemampuan melalui latihan bervariasi."
-              : "Kumpulkan bukti jawaban tambahan sebelum menetapkan kekuatan atau kebutuhan dukungan.",
+        ...tendency,
+        ...confidence,
+        isPreliminary: item.total < minimumEvidence,
+        recommendation: evidenceStatus === "needs_support" || tendency.tendencyStatus === "likely_support"
+          ? "Berikan latihan terarah pada kompetensi ini, lalu amati apakah hasilnya semakin konsisten."
+          : tendency.tendencyStatus === "likely_developing"
+            ? "Lanjutkan latihan penguatan bertahap untuk membangun konsistensi."
+            : tendency.tendencyStatus === "likely_strength"
+              ? "Pertahankan kemampuan melalui latihan dengan variasi konteks dan tingkat tantangan."
+              : "Kumpulkan jawaban tambahan untuk mulai membaca kecenderungan kompetensi.",
+        interpretationNote: item.total < minimumEvidence
+          ? "Ini kecenderungan awal, bukan kesimpulan penguasaan. Perbarui setelah lebih banyak jawaban terkumpul."
+          : "Kecenderungan didasarkan pada jawaban yang tersedia dan dapat berubah ketika bukti belajar bertambah.",
       };
     })
     .sort((a, b) => a.accuracyPct - b.accuracyPct || a.competencyLabel.localeCompare(b.competencyLabel));
