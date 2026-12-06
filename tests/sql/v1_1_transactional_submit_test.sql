@@ -175,4 +175,67 @@ begin
   end if;
 end $$;
 
-select 'V1.1 autosave, resume, and transactional submit tests passed' as result;
+
+-- Session and all item rows are one database transaction: a failed item insert
+-- must not leave an in_progress session that blocks the student's retry.
+do $
+declare
+  v_created jsonb;
+  v_failed boolean := false;
+begin
+  v_created := public.tka_v1_1_create_student_assessment(
+    jsonb_build_object(
+      'id','90000000-0000-4000-8000-000000000001',
+      'student_id','20000000-0000-4000-8000-000000000001',
+      'school_id','10000000-0000-4000-8000-000000000001',
+      'jenjang','SD','mapel','Matematika',
+      'framework_version_id','30000000-0000-4000-8000-000000000001',
+      'expires_at',now()+interval '30 minutes'
+    ),
+    '[{"question_id":"50000000-0000-4000-8000-000000000001",
+       "mapping_id":"60000000-0000-4000-8000-000000000001",
+       "competency_node_id":"40000000-0000-4000-8000-000000000001",
+       "position":1,"question_payload":{"competencyLabel":"Bilangan"},"answer_key":1}]'::jsonb
+  );
+  if v_created->'session'->>'id' <> '90000000-0000-4000-8000-000000000001'
+     or jsonb_array_length(v_created->'items') <> 1 then
+    raise exception 'Atomic assessment creation must return the persisted session and item';
+  end if;
+  if not exists (
+    select 1 from public.tka_v1_1_diagnostic_events
+    where session_id='90000000-0000-4000-8000-000000000001'
+      and event_type='session_started'
+  ) then
+    raise exception 'Atomic assessment creation must persist its initial event';
+  end if;
+
+  begin
+    perform public.tka_v1_1_create_student_assessment(
+      jsonb_build_object(
+        'id','91000000-0000-4000-8000-000000000001',
+        'student_id','20000000-0000-4000-8000-000000000001',
+        'school_id','10000000-0000-4000-8000-000000000001',
+        'jenjang','SD','mapel','Matematika',
+        'framework_version_id','30000000-0000-4000-8000-000000000001',
+        'expires_at',now()+interval '30 minutes'
+      ),
+      '[{"question_id":"99999999-0000-4000-8000-000000000001",
+         "mapping_id":"60000000-0000-4000-8000-000000000001",
+         "competency_node_id":"40000000-0000-4000-8000-000000000001",
+         "position":1,"question_payload":{"competencyLabel":"Bilangan"},"answer_key":1}]'::jsonb
+    );
+  exception when foreign_key_violation then
+    v_failed := true;
+  end;
+  if not v_failed then raise exception 'Invalid item reference must fail the whole creation'; end if;
+  if exists (select 1 from public.tka_v1_1_student_assessment_sessions
+             where id='91000000-0000-4000-8000-000000000001') then
+    raise exception 'Failed item insertion must roll back the new session';
+  end if;
+  if exists (select 1 from public.tka_v1_1_diagnostic_events
+             where session_id='91000000-0000-4000-8000-000000000001') then
+    raise exception 'Failed item insertion must not leave a started event';
+  end if;
+end $;
+
+select 'V1.1 atomic creation, autosave, resume, and transactional submit tests passed' as result;
