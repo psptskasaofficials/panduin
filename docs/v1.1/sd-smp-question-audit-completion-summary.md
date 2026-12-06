@@ -496,3 +496,13 @@ Catatan ini menjadi sumber angka terbaru apabila bagian historis di atas menampi
 - Gate event log: 688. Tidak ada soal dihapus/dinonaktifkan atau riwayat jawaban siswa diubah.
 - Laporan: `docs/v1.1/smp-math-question-revision-batch-02-2026-12-06.md`.
 - Generator disabled; RPC V1 tidak disentuh; PR tetap Draft; tidak ada deployment production.
+
+
+## Revisi Bahasa Indonesia SD batch 02 — status 6 Desember 2026
+
+- Dua butir tambahan direvisi dan lulus recheck: menyusun kalimat menjadi paragraf padu serta penulisan kata depan `di/ke`.
+- Gate database terbaru: **218 content_pass**, 70 `hold_visual`, 2 `hold_evidence`, 10 `hold_source`, 4 `hold_safety`; total 304, 86 masih held.
+- Mapping primary belum direview: 35 sudah `content_pass`, 76 masih menunggu gate. Mapping tetap `proposed`; approved tetap 0.
+- Gate event log: 692. Tidak ada soal dihapus/dinonaktifkan atau riwayat jawaban siswa diubah.
+- Laporan: `docs/v1.1/sd-bi-question-revision-batch-02-2026-12-06.md`.
+- Generator disabled; RPC V1 tidak disentuh; PR tetap Draft; tidak ada deployment production.
