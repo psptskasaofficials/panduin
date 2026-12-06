@@ -130,7 +130,7 @@ export function buildV11Diagnostic(evidence, options = {}) {
             ? "Lanjutkan latihan penguatan bertahap untuk membangun konsistensi."
             : tendency.tendencyStatus === "likely_strength"
               ? "Pertahankan kemampuan melalui latihan dengan variasi konteks dan tingkat tantangan."
-              : "Kumpulkan jawaban tambahan untuk mulai membaca kecenderungan kompetensi.",
+              : "Kumpulkan jawaban tambahan untuk mulai membaca indikasi kompetensi.",
         interpretationNote: item.total < minimumEvidence
           ? "Ini indikasi awal, bukan kesimpulan penguasaan. Perbarui setelah lebih banyak jawaban terkumpul."
           : "Indikasi didasarkan pada jawaban yang tersedia dan dapat berubah ketika bukti belajar bertambah.",
