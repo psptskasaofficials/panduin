@@ -1,0 +1,23 @@
+# Revisi soal Matematika SMP — batch 02
+Tanggal: 6 Desember 2026
+
+## Ringkasan
+Empat soal Matematika SMP yang sebelumnya bergantung pada diagram/grafik atau stimulus visual direkonstruksi menjadi soal teks mandiri. Rekonstruksi hanya menggunakan angka, relasi, dan hasil perhitungan yang sudah tersimpan dalam petunjuk/pembahasan sumber. Tidak ada data visual yang ditebak.
+
+Semua empat soal melewati status `revised_pending_recheck`, lalu dibaca ulang dari database. Teks, stimulus, opsi, kunci, petunjuk, pembahasan, dan kolom mirror diverifikasi. Seluruhnya lulus gate konten.
+
+## Rincian
+
+| Question ID | Kompetensi utama | Perbaikan | Hasil verifikasi |
+|---|---|---|---|
+| `10340a94-576e-4d11-82ff-d65506e4ff43` | Fungsi linear | Dua pasangan kuota-harga ditulis eksplisit: (5 GB, Rp14.000) dan (10 GB, Rp23.000). | Gradien 1.800 dan konstanta 5.000; fungsi dan opsi D benar. |
+| `19e6b6ca-11db-488f-bf8a-fa1d74ec66e7` | SPLDV | Dua paket bazar ditulis eksplisit sebagai 3p+2c=58.000 dan 2p+3c=62.000. | p=10.000, c=14.000; 3p+c=44.000; opsi C benar. |
+| `1c117d03-2458-4a85-9cc9-67e103b36201` | Sudut berpelurus | Diagram diganti dengan relasi dua garis berpotongan dan ukuran sudut yang dinyatakan lengkap. | 72+(4x+12)=180, x=24°; opsi B benar. |
+| `2ee6a63d-ff04-4d0f-a6b2-768993268994` | Model biaya/fungsi | Tarif tetap, tarif per m³, dan total tagihan ditulis eksplisit. | Pemakaian 60 m³; biaya variabel Rp120.000; butir Benar/Salah [Benar, Benar, Salah]. |
+
+## Batasan dan status
+- Ini adalah revisi konten, bukan persetujuan pemetaan kompetensi.
+- Mapping primary untuk empat soal tetap berstatus `proposed` dan belum direview; tidak ada mapping yang di-auto-approve.
+- Tidak ada soal yang dihapus atau dinonaktifkan.
+- Tidak ada perubahan pada jawaban siswa, riwayat pengerjaan, RPC V1, atau status generator.
+- Generator tetap disabled; PR #11 tetap Draft dan belum merge; tidak ada deployment production.
