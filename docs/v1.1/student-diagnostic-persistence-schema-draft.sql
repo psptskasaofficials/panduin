@@ -157,7 +157,7 @@ begin
     select 1
     from jsonb_array_elements(p_answers) as x(value)
     where jsonb_typeof(x.value) <> 'object'
-       or coalesce(x.value->>'itemId', '') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
+       or coalesce(x.value->>'itemId', '') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
        or not (x.value ? 'answer')
   ) then
     raise exception using errcode = '22023', message = 'malformed_answer_item';
