@@ -128,3 +128,17 @@ Komponen ini sengaja belum dipasang pada laporan V1 atau dashboard yang sudah be
 - Admin PANDU TKA mengikuti hak akses administrasi platform.
 
 Jangan mengirim `student_id`, `school_id`, atau cakupan wilayah dari browser sebagai bukti otorisasi. Server harus menentukan identitas dan cakupan berdasarkan sesi serta relasi kewenangan yang tervalidasi. Komponen UI bukan pengganti kontrol akses server.
+
+## Endpoint asesmen V1.1 — fondasi pengiriman soal
+
+Ditambahkan Edge Function terpisah `pandu-tka-v1-1-assessment` untuk memulai dan mengambil kembali sesi asesmen V1.1. Endpoint ini:
+
+- Memeriksa token opaque murid melalui `student_session_student_id` di server; identitas murid tidak diterima dari body sebagai otorisasi.
+- Memverifikasi status sekolah dan membatasi jenjang SD/SMP serta mapel Bahasa Indonesia/Matematika.
+- Mengambil soal hanya dari primary mapping berstatus `approved`, node `subkompetensi`/`subelemen`, framework `verified` yang cocok, release gate `content_pass`, dan bank resmi bersama yang aktif.
+- Menolak kondisi versi framework terverifikasi ganda agar satu sesi tidak mencampur versi kerangka.
+- Menyimpan snapshot butir dan kunci jawaban hanya di tabel server-side V1.1; respons browser tidak memuat kunci.
+- Menetapkan masa sesi 60 menit, menolak sesi terbuka ganda, dan membatasi pengiriman maksimal 20 butir.
+- Menggunakan feature flag `PANDU_TKA_V1_1_DIAGNOSTIC_ENABLED`; default tanpa konfigurasi adalah nonaktif.
+
+Batas tahap ini: endpoint baru menyediakan `start_assessment` dan `get_assessment`. Submit jawaban, penilaian server, pencegahan submit ganda secara transaksional, dan pembentukan hasil diagnosis belum diimplementasikan. Fitur tetap nonaktif sampai migrasi skema diterapkan dan tes integrasi keamanan lulus. File SQL skema tetap draft dan tidak diterapkan ke Supabase aktif.
