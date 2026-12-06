@@ -1,0 +1,173 @@
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { CheckCircle2, XCircle, RefreshCw, ShieldCheck, AlertCircle } from "lucide-react";
+import { supabase } from "../lib/supabase";
+
+type MappingItem = {
+  id: string;
+  confidence: number | null;
+  rationale: string | null;
+  evidence_note: string | null;
+  question: any;
+  competency: { code: string; label: string; node_type: string };
+  framework: { version_label: string; source_name: string; source_url: string | null };
+};
+
+interface Props {
+  adminSessionToken: string;
+}
+
+export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) => {
+  const [items, setItems] = useState<MappingItem[]>([]);
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [jenjang, setJenjang] = useState("ALL");
+  const [mapel, setMapel] = useState("ALL");
+  const [loading, setLoading] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    if (!adminSessionToken) {
+      setError("Sesi Admin tidak tersedia. Silakan masuk kembali.");
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke("panduin-api", {
+        body: { action: "admin_list_v1_1_mapping_approvals", adminSessionToken },
+      });
+      if (invokeError) throw invokeError;
+      if (!data?.success) throw new Error(data?.message || "Antrean persetujuan gagal dimuat.");
+      setItems(data.items || []);
+    } catch (err: any) {
+      setError(err.message || "Antrean persetujuan gagal dimuat.");
+    } finally {
+      setLoading(false);
+    }
+  }, [adminSessionToken]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const filtered = useMemo(() => items.filter((item) => {
+    const q = item.question || {};
+    return (jenjang === "ALL" || q.jenjang === jenjang) &&
+      (mapel === "ALL" || q.mapel === mapel);
+  }), [items, jenjang, mapel]);
+
+  const decide = async (item: MappingItem, decision: "approved" | "rejected") => {
+    const verb = decision === "approved" ? "menyetujui" : "menolak";
+    if (!window.confirm(`Anda akan ${verb} mapping kompetensi ini. Lanjutkan?`)) return;
+    setBusyId(item.id);
+    setError(null);
+    setMessage(null);
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke("panduin-api", {
+        body: {
+          action: "admin_review_v1_1_mapping",
+          adminSessionToken,
+          mappingId: item.id,
+          decision,
+          reviewNote: notes[item.id] || "",
+        },
+      });
+      if (invokeError) throw invokeError;
+      if (!data?.success) throw new Error(data?.message || "Keputusan Admin gagal disimpan.");
+      setMessage(data.message || "Keputusan berhasil disimpan.");
+      setItems((current) => current.filter((row) => row.id !== item.id));
+    } catch (err: any) {
+      setError(err.message || "Keputusan Admin gagal disimpan.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const questionText = (q: any) => q.question_text || q.pertanyaan || "Teks soal tidak tersedia.";
+  const options = (q: any) => Array.isArray(q.options_json) ? q.options_json :
+    (Array.isArray(q.opsi_kunci_json) ? q.opsi_kunci_json : []);
+
+  return (
+    <section className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+        <div>
+          <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
+            <ShieldCheck className="w-4 h-4 text-[#1868DB]" /> Persetujuan Mapping Kompetensi V1.1
+          </h3>
+          <p className="text-xs text-slate-500 mt-1">
+            Admin memeriksa rekomendasi mapping untuk soal SD/SMP yang sudah lulus pemeriksaan konten.
+          </p>
+        </div>
+        <button type="button" onClick={() => void load()} disabled={loading}
+          className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-200 text-xs font-bold disabled:opacity-50">
+          <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} /> Muat Ulang
+        </button>
+      </div>
+
+      <div className="flex flex-wrap gap-2 items-center">
+        <select value={jenjang} onChange={(e) => setJenjang(e.target.value)}
+          className="border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white">
+          <option value="ALL">Semua jenjang</option><option value="SD">SD</option><option value="SMP">SMP</option>
+        </select>
+        <select value={mapel} onChange={(e) => setMapel(e.target.value)}
+          className="border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white">
+          <option value="ALL">Semua mata pelajaran</option>
+          <option value="Bahasa Indonesia">Bahasa Indonesia</option><option value="Matematika">Matematika</option>
+        </select>
+        <span className="text-xs text-slate-500">{filtered.length} mapping menunggu persetujuan</span>
+      </div>
+
+      {error && <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 flex gap-2"><AlertCircle className="w-4 h-4 shrink-0" />{error}</div>}
+      {message && <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">{message}</div>}
+      {loading && <p className="text-xs text-slate-500">Memuat antrean mapping...</p>}
+      {!loading && filtered.length === 0 && !error && (
+        <div className="rounded-xl bg-slate-50 border border-slate-200 p-5 text-center text-xs text-slate-500">
+          Tidak ada mapping yang menunggu persetujuan pada filter ini.
+        </div>
+      )}
+
+      <div className="space-y-3">
+        {filtered.map((item) => {
+          const q = item.question || {};
+          const choices = options(q);
+          return (
+            <article key={item.id} className="rounded-xl border border-slate-200 p-4 space-y-3">
+              <div className="flex flex-wrap gap-2 items-center text-[11px]">
+                <span className="font-bold text-slate-700">{q.jenjang} • {q.mapel}</span>
+                <span className="text-slate-400">|</span>
+                <span className="text-slate-500">Gate konten: Lulus</span>
+                <span className="text-slate-400">|</span>
+                <span className="text-slate-500">Kerangka: {item.framework?.version_label || "Terverifikasi"}</span>
+              </div>
+              {q.elemen && <p className="text-xs text-slate-500">Elemen: {q.elemen}</p>}
+              {q.stimulus_data && <div className="rounded-lg bg-slate-50 p-3 text-xs whitespace-pre-wrap"><strong>Stimulus:</strong> {typeof q.stimulus_data === "string" ? q.stimulus_data : JSON.stringify(q.stimulus_data, null, 2).slice(0, 1800)}</div>}
+              <div className="text-sm font-semibold text-slate-900 whitespace-pre-wrap">{questionText(q)}</div>
+              {choices.length > 0 && (
+                <ol className="list-[upper-alpha] pl-5 space-y-1 text-xs text-slate-700">
+                  {choices.map((choice: any, index: number) => <li key={index}>{typeof choice === "string" ? choice : JSON.stringify(choice)}</li>)}
+                </ol>
+              )}
+              <div className="rounded-lg border border-blue-100 bg-blue-50/60 p-3 space-y-1">
+                <p className="text-[11px] font-bold text-blue-900">Mapping yang direkomendasikan</p>
+                <p className="text-sm font-bold text-slate-900">{item.competency?.code} — {item.competency?.label}</p>
+                <p className="text-xs text-slate-700">Alasan: {item.rationale || "Tidak ada alasan yang dicatat."}</p>
+                <p className="text-xs text-slate-600">Bukti: {item.evidence_note || "Tidak ada bukti tambahan yang dicatat."}</p>
+              </div>
+              <textarea value={notes[item.id] || ""} onChange={(e) => setNotes((prev) => ({ ...prev, [item.id]: e.target.value }))}
+                rows={2} placeholder="Catatan Admin (opsional)" className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs" />
+              <div className="flex flex-wrap justify-end gap-2">
+                <button type="button" disabled={busyId === item.id} onClick={() => void decide(item, "rejected")}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 disabled:opacity-50">
+                  <XCircle className="w-4 h-4" /> {busyId === item.id ? "Menyimpan..." : "Tolak"}
+                </button>
+                <button type="button" disabled={busyId === item.id} onClick={() => void decide(item, "approved")}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">
+                  <CheckCircle2 className="w-4 h-4" /> {busyId === item.id ? "Menyimpan..." : "Approve"}
+                </button>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+};
