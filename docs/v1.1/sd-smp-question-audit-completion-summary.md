@@ -258,3 +258,12 @@ Catatan:
 - Total SD Matematika hingga batch 12: **41/88** kandidat telah direview, 41 event, 0 approved. Tersisa 47 belum direview; 13 memiliki gate `content_pass`, 34 masih menunggu gate konten.
 - Kandidat yang memerlukan bukti visual yang belum tersedia tetap tidak diputuskan. Tidak ada perubahan konten/kunci, status aktif, riwayat siswa, atau gate konten.
 - Laporan: `docs/v1.1/sd-math-mapping-review-batch-12.md`.
+
+
+### SD Matematika — pembaruan batch 13
+
+- Satu kandidat volume kubus dan dua balok diperhalus dari `SDM_GEO` ke `SDM_GEO_PEN`, karena tuntutan soal secara spesifik menghitung volume bangun ruang dan tinggi balok.
+- Mapping tetap `proposed`; satu event append-only tercatat; tidak ada approval.
+- Total SD Matematika hingga batch 13: **42/88** kandidat telah direview, 42 event, 0 approved. Tersisa 46 belum direview; 12 memiliki gate `content_pass`, 34 masih menunggu gate konten.
+- Kandidat yang memerlukan bukti visual yang belum tersedia tetap tidak diputuskan. Tidak ada perubahan konten/kunci, status aktif, riwayat siswa, atau gate konten.
+- Laporan: `docs/v1.1/sd-math-mapping-review-batch-13.md`.
