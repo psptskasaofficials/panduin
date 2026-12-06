@@ -179,7 +179,7 @@ Deno.serve(async (req: Request) => {
     const body = await req.json();
     const action = body?.action;
     const token = str(body?.sessionToken, 256);
-    const adminMappingActions = ["admin_list_v1_1_mapping_approvals", "admin_review_v1_1_mapping"];
+    const adminMappingActions = ["admin_list_v1_1_mapping_approvals", "admin_review_v1_1_mapping", "admin_list_school_premium_questions", "admin_review_school_premium_question"];
     if (action !== "admin_generate_curator_pin" && !adminMappingActions.includes(String(action)) && !token) return response({ success: false, message: "Sesi kurator wajib ada." }, 401);
     const url = Deno.env.get("SUPABASE_URL");
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -219,6 +219,55 @@ Deno.serve(async (req: Request) => {
         return response({ success: false, message: "Hanya Admin Dinas dengan sesi aktif yang dapat mengelola persetujuan mapping." }, 403);
       }
       const adminStaffId = String(adminSession.staff.id);
+
+      if (action === "admin_list_school_premium_questions") {
+        const { data: queued, error: queueError } = await admin.from("school_premium_questions")
+          .select("id,school_id,npsn,author_name,jenjang,mapel,question_payload,ai_evaluation,ai_status,school_status,school_review_note,central_status,created_at")
+          .eq("central_status", "queued").order("created_at", { ascending: true }).limit(300);
+        if (queueError) return response({ success: false, message: "Antrean soal Premium belum dapat dimuat. Pastikan migrasi workflow Premium sudah diterapkan." }, 503);
+        const schoolIds = [...new Set((queued || []).map((row: any) => row.school_id))];
+        const { data: schools } = schoolIds.length
+          ? await admin.from("schools").select("id,nama_sekolah,npsn,jenjang,kecamatan,kabupaten").in("id", schoolIds)
+          : { data: [] };
+        const schoolById = new Map((schools || []).map((row: any) => [row.id, row]));
+        return response({ success: true, items: (queued || []).map((row: any) => ({ ...row, school: schoolById.get(row.school_id) || null })) });
+      }
+
+      if (action === "admin_review_school_premium_question") {
+        const questionId = str(body?.questionId, 64);
+        const decision = str(body?.decision, 40);
+        const reviewNote = str(body?.reviewNote, 2000);
+        if (!uuidPattern.test(questionId) || !["approved_for_shared_curation", "rejected"].includes(decision) || reviewNote.length < 8) {
+          return response({ success: false, message: "ID soal, keputusan, atau catatan Admin tidak valid." }, 400);
+        }
+        const { data: target, error: targetError } = await admin.from("school_premium_questions")
+          .select("id,school_id,school_status,central_status").eq("id", questionId).maybeSingle();
+        if (targetError || !target || target.central_status !== "queued") {
+          return response({ success: false, message: "Soal tidak ditemukan atau sudah diproses Admin." }, 409);
+        }
+        if (target.school_status !== "school_approved" && decision === "approved_for_shared_curation") {
+          return response({ success: false, message: "Soal harus disetujui sekolah pemiliknya sebelum dapat diteruskan ke kurasi bank bersama." }, 409);
+        }
+        const { data: updated, error: updateError } = await admin.from("school_premium_questions")
+          .update({
+            central_status: decision,
+            central_review_staff_id: adminStaffId,
+            central_review_note: reviewNote,
+            central_reviewed_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          }).eq("id", questionId).eq("central_status", "queued")
+          .select("id,school_id,school_status,central_status,central_review_note,central_reviewed_at").maybeSingle();
+        if (updateError || !updated) return response({ success: false, message: "Keputusan Admin gagal disimpan; soal mungkin telah diproses." }, 409);
+        const { error: eventError } = await admin.from("school_premium_question_events").insert({
+          question_id: questionId, school_id: target.school_id, actor_type: "admin",
+          actor_staff_id: adminStaffId, event_type: "central_review",
+          previous_status: "queued", new_status: decision, note: reviewNote,
+        });
+        if (eventError) return response({ success: false, message: "Keputusan tersimpan, tetapi audit event gagal dicatat. Hubungi pengelola sistem." }, 500);
+        return response({ success: true, question: updated, message: decision === "rejected"
+          ? "Soal ditolak untuk kurasi bank bersama. Salinan privat sekolah tetap utuh."
+          : "Soal diteruskan ke tahap kurasi bank bersama. Belum otomatis dipublikasikan." });
+      }
 
       if (action === "admin_list_v1_1_mapping_approvals") {
         const { data: mappings, error: mappingsError } = await admin.from("tka_question_competency_mappings")
@@ -350,6 +399,56 @@ Deno.serve(async (req: Request) => {
       return response({ success: false, message: "Sesi kurator tidak dapat diverifikasi untuk tindakan ini." }, 401);
     }
 
+    const premiumSchoolActions = ["premium_list_school_questions", "premium_submit_school_question", "premium_review_school_question"];
+    if (premiumSchoolActions.includes(String(action))) {
+      const nowIso = new Date().toISOString();
+      const { data: entitlement, error: entitlementError } = await admin.from("school_premium_subscriptions")
+        .select("id,status,starts_at,ends_at").eq("school_id", school.id).eq("status", "active")
+        .lte("starts_at", nowIso).or("ends_at.is.null,ends_at.gt." + nowIso)
+        .order("starts_at", { ascending: false }).limit(1).maybeSingle();
+      if (entitlementError || !entitlement) {
+        return response({ success: false, message: "Fitur ini memerlukan paket Premium sekolah yang aktif." }, 403);
+      }
+
+      if (action === "premium_list_school_questions") {
+        const { data: rows, error: rowsError } = await admin.from("school_premium_questions")
+          .select("id,author_name,jenjang,mapel,question_payload,ai_evaluation,ai_status,school_status,school_review_note,central_status,central_review_note,created_at,school_reviewed_at,central_reviewed_at")
+          .eq("school_id", school.id).order("created_at", { ascending: false }).limit(100);
+        if (rowsError) return response({ success: false, message: "Bank privat Premium belum dapat dimuat." }, 503);
+        return response({ success: true, items: rows || [] });
+      }
+
+      if (action === "premium_review_school_question") {
+        const questionId = str(body?.questionId, 64);
+        const decision = str(body?.decision, 40);
+        const reviewNote = str(body?.reviewNote, 2000);
+        if (!uuidPattern.test(questionId) || !["school_approved", "school_rejected"].includes(decision) || reviewNote.length < 8) {
+          return response({ success: false, message: "ID soal, keputusan, atau catatan sekolah tidak valid." }, 400);
+        }
+        const { data: target, error: targetError } = await admin.from("school_premium_questions")
+          .select("id,school_id,school_status").eq("id", questionId).eq("school_id", school.id).maybeSingle();
+        if (targetError || !target || target.school_status !== "pending_school_review") {
+          return response({ success: false, message: "Soal bukan milik sekolah ini atau sudah ditinjau." }, 409);
+        }
+        const { data: updated, error: updateError } = await admin.from("school_premium_questions")
+          .update({
+            school_status: decision, school_review_session_id: actorSession.id,
+            school_review_note: reviewNote, school_reviewed_at: nowIso, updated_at: nowIso,
+          }).eq("id", questionId).eq("school_id", school.id).eq("school_status", "pending_school_review")
+          .select("id,school_status,school_review_note,school_reviewed_at,central_status").maybeSingle();
+        if (updateError || !updated) return response({ success: false, message: "Keputusan sekolah gagal disimpan." }, 409);
+        const { error: eventError } = await admin.from("school_premium_question_events").insert({
+          question_id: questionId, school_id: school.id, actor_type: "school",
+          actor_session_id: actorSession.id, event_type: "school_review",
+          previous_status: "pending_school_review", new_status: decision, note: reviewNote,
+        });
+        if (eventError) return response({ success: false, message: "Keputusan tersimpan, tetapi audit event gagal dicatat." }, 500);
+        return response({ success: true, question: updated, message: decision === "school_approved"
+          ? "Soal disetujui untuk bank privat sekolah ini. Soal tetap masuk antrean Admin pusat."
+          : "Soal ditolak untuk penggunaan sekolah. Salinan dan riwayat tetap tersimpan." });
+      }
+    }
+
     // Database-only V1.1 actions are intentionally handled before checking Gemini configuration.
     if (action === "list_drafts_v1_1") {
       const { data: aiDrafts, error: listError } = await admin.from("tka_ai_question_drafts")
@@ -466,7 +565,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const keys = geminiKeys();
-    if (!keys.length && ["draft", "draft_v1_1", "evaluate", "save"].includes(action)) {
+    if (!keys.length && ["draft", "draft_v1_1", "evaluate", "save", "premium_submit_school_question"].includes(action)) {
       return response({ success: false, message: "Kunci Gemini belum dikonfigurasi." }, 503);
     }
 
@@ -550,6 +649,40 @@ Deno.serve(async (req: Request) => {
       }), keys);
       if (!generated?.questionText || !Array.isArray(generated?.options) || generated.options.length < 2) return response({ success: false, message: "Format draf AI tidak lengkap." }, 502);
       return response({ success: true, draft: generated });
+    }
+
+    if (action === "premium_submit_school_question") {
+      const q = questionInput(body?.question, school.jenjang || "SD");
+      if (!["SD", "SMP"].includes(String(school.jenjang || "").toUpperCase()) ||
+          !["Bahasa Indonesia", "Matematika"].includes(q.mapel)) {
+        return response({ success: false, message: "Workflow Premium saat ini hanya menerima soal SD/SMP Bahasa Indonesia dan Matematika." }, 409);
+      }
+      const evaluation = normalizeEvaluation(await generate(evaluatePrompt(q), keys));
+      const aiStatus = evaluation.status === "LAYAK" ? "reviewed" : evaluation.status === "TIDAK LAYAK" ? "not_eligible" : "needs_revision";
+      const { data: inserted, error: insertError } = await admin.from("school_premium_questions").insert({
+        school_id: school.id, npsn: school.npsn, created_by_session_id: actorSession.id,
+        author_name: str(body?.authorName, 120) || "Pendidik Sekolah",
+        jenjang: String(school.jenjang).toUpperCase(), mapel: q.mapel,
+        question_payload: q,
+        ai_evaluation: {
+          status: evaluation.status, totalScore: evaluation.totalScore, scoresMap: evaluation.scoresMap,
+          dimensions: evaluation.dimensions, summaryHeadline: evaluation.summaryHeadline,
+          suggestedLevel: evaluation.suggestedLevel, levelReason: evaluation.levelReason,
+          revisionSuggestions: evaluation.revisionSuggestions,
+        },
+        ai_status: aiStatus, school_status: "pending_school_review", central_status: "queued",
+      }).select("id,school_status,central_status,ai_status,created_at").single();
+      if (insertError || !inserted) return response({ success: false, message: "Soal gagal disimpan ke ruang Premium privat." }, 400);
+      const { error: eventError } = await admin.from("school_premium_question_events").insert({
+        question_id: inserted.id, school_id: school.id, actor_type: "school",
+        actor_session_id: actorSession.id, event_type: "submitted_after_ai_review",
+        new_status: "pending_school_review", note: "Hasil review AI: " + evaluation.status + " (" + evaluation.totalScore + "/20).",
+      });
+      if (eventError) return response({ success: false, message: "Soal tersimpan, tetapi audit event gagal dicatat." }, 500);
+      return response({
+        success: true, evaluation, saved: inserted,
+        message: "Review AI selesai. Soal menunggu persetujuan sekolah dan telah tercatat dalam antrean Admin pusat; belum masuk bank soal bersama.",
+      });
     }
 
     if (action !== "evaluate" && action !== "save") return response({ success: false, message: "Aksi tidak dikenal." }, 400);
