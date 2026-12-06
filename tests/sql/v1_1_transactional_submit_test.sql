@@ -28,7 +28,7 @@ create table public.tka_v1_1_question_release_gate (
   question_id uuid primary key, jenjang text, mapel text, review_status text
 );
 
-\ir ../../docs/v1.1/student-diagnostic-persistence-schema-draft.sql
+\ir ../../supabase/migrations/20261206170000_pandu_tka_v1_1_student_diagnostic_persistence.sql
 
 insert into public.schools values ('10000000-0000-4000-8000-000000000001','SD',true);
 insert into public.students values ('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','5');
