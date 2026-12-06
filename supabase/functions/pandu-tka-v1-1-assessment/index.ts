@@ -68,7 +68,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const action = body.action;
-  if (!["start_assessment", "get_assessment"].includes(String(action))) {
+  if (!["start_assessment", "get_assessment", "submit_assessment", "get_result"].includes(String(action))) {
     return json({ success: false, message: "Aksi belum didukung." }, 400);
   }
 
@@ -116,6 +116,62 @@ Deno.serve(async (req: Request) => {
   const jenjang = String(school.jenjang || "").trim().toUpperCase();
   if (!["SD", "SMP"].includes(jenjang)) {
     return json({ success: false, message: "Asesmen V1.1 hanya tersedia untuk SD dan SMP." }, 403);
+  }
+
+  if (action === "get_result") {
+    const assessmentId = typeof body.assessmentId === "string" ? body.assessmentId : "";
+    if (!/^[0-9a-f-]{36}$/i.test(assessmentId)) {
+      return json({ success: false, message: "ID asesmen tidak valid." }, 400);
+    }
+    const { data: result, error } = await db.from("tka_v1_1_diagnostic_results")
+      .select("id,session_id,student_id,school_id,jenjang,mapel,eligible_evidence,is_preliminary,result_payload,created_at")
+      .eq("session_id", assessmentId).eq("student_id", studentId)
+      .eq("school_id", student.school_id).maybeSingle();
+    if (error) return json({ success: false, message: "Hasil diagnosis belum dapat dimuat." }, 503);
+    if (!result) return json({ success: false, message: "Hasil diagnosis belum tersedia." }, 404);
+    return json({ success: true, result });
+  }
+
+  if (action === "submit_assessment") {
+    const assessmentId = typeof body.assessmentId === "string" ? body.assessmentId : "";
+    const answers = body.answers;
+    if (!/^[0-9a-f-]{36}$/i.test(assessmentId)) {
+      return json({ success: false, message: "ID asesmen tidak valid." }, 400);
+    }
+    if (!Array.isArray(answers) || answers.length > 60) {
+      return json({ success: false, message: "Format jawaban tidak valid." }, 400);
+    }
+    const { data: submitted, error: submitError } = await db.rpc("tka_v1_1_submit_student_assessment", {
+      p_session_id: assessmentId,
+      p_student_id: studentId,
+      p_answers: answers,
+    });
+    if (submitError) {
+      const message = submitError.message || "";
+      if (message.includes("assessment_not_found")) {
+        return json({ success: false, message: "Asesmen tidak ditemukan." }, 404);
+      }
+      if (message.includes("assessment_not_in_progress")) {
+        return json({ success: false, message: "Asesmen tidak dapat dikirim dalam status saat ini." }, 409);
+      }
+      if (message.includes("assessment") && message.includes("expired")) {
+        return json({ success: false, message: "Waktu asesmen telah berakhir." }, 409);
+      }
+      if (message.includes("duplicate") || message.includes("malformed") ||
+          message.includes("not_in_assessment") || message.includes("too_large") ||
+          submitError.code === "22023") {
+        return json({ success: false, message: "Data jawaban tidak valid." }, 400);
+      }
+      return json({ success: false, message: "Jawaban belum dapat diproses. Pastikan skema V1.1 telah diterapkan." }, 503);
+    }
+    if (submitted?.expired) {
+      return json({ success: false, code: "ASSESSMENT_EXPIRED", message: "Waktu asesmen telah berakhir." }, 409);
+    }
+    return json({
+      success: true,
+      alreadySubmitted: submitted?.alreadySubmitted === true,
+      result: submitted?.result ?? null,
+    }, submitted?.alreadySubmitted === true ? 200 : 201);
   }
 
   if (action === "get_assessment") {
