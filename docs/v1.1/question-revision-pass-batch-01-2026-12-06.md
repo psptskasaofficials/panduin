@@ -52,3 +52,14 @@ Prioritaskan butir hold visual/source yang dapat dibuat mandiri dengan menulis u
 | `15d3cac6-5839-4628-b8c1-f42ea03d66f3` | Membuat ulang soal susunan kardus dengan ukuran bagian dalam kardus besar dan ukuran kardus kecil dinyatakan eksplisit; jumlah dan tampak atas dapat dihitung tanpa gambar. | Lulus; susunan 4 × 3 × 3 = 36 kardus, tinggi 3 lapis, tampak atas 12 kardus; opsi A (pernyataan 1 dan 2) benar. |
 
 Kedua butir juga melewati `revised_pending_recheck` lalu `content_pass`. Teks, opsi, kunci, stimulus, hint, dan pembahasan dibaca ulang. Total batch revisi kini 5 butir lulus recheck.
+
+
+## Revisi tambahan berikutnya
+
+| Question ID | Perbaikan | Hasil recheck |
+|---|---|---|
+| `8f3d399d-90cd-40c9-aa24-8cf5e99ba06e` | Data panen stroberi yang sebelumnya hanya berupa gambar ditulis sebagai tabel jumlah cabang empat pohon; pernyataan dan pembahasan dihitung ulang. | Lulus; hasil pohon 1–4 adalah 60, 30, 45, dan 15 buah; kunci [Benar, Salah, Benar]. |
+| `1d8c38bf-f044-454f-8d93-6cd760d9c23b` | Rute dan jarak yang sebelumnya bergantung pada gambar ditulis lengkap untuk Naila dan Jasmin. | Lulus; Naila tiba 10.53, waktu tempuh Jasmin 12 menit, sehingga Jasmin berangkat 10.41 (opsi D). |
+| `4429352c-ce3c-488a-89de-d50c3f4be8be` | Informasi jarak sebenarnya, jarak peta semula, dan pembesaran linear dinyatakan eksplisit. | Lulus; skala semula 1:500.000, jarak peta baru 20 cm, skala baru 1:250.000; kunci [Salah, Benar, Benar]. |
+
+Ketiganya melewati `revised_pending_recheck` lalu `content_pass`. Total keseluruhan batch revisi sekarang 8 butir lulus recheck.
