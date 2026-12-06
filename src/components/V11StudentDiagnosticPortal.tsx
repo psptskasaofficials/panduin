@@ -68,7 +68,20 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
 
   const invoke = async (body: Record<string, unknown>) => {
     const { data, error: invokeError } = await supabase.functions.invoke('pandu-tka-v1-1-assessment', { body });
-    if (invokeError) throw invokeError;
+    if (invokeError) {
+      let payload: any = null;
+      const context = (invokeError as any).context;
+      if (context && typeof context.clone === 'function') {
+        try {
+          payload = await context.clone().json();
+        } catch {
+          payload = null;
+        }
+      }
+      const err = new Error(payload?.message || invokeError.message || 'Layanan asesmen V1.1 belum dapat dihubungi.');
+      (err as Error & { payload?: any }).payload = payload;
+      throw err;
+    }
     if (!data?.success) {
       const err = new Error(data?.message || 'Layanan asesmen V1.1 belum dapat memproses permintaan.');
       (err as Error & { payload?: any }).payload = data;
