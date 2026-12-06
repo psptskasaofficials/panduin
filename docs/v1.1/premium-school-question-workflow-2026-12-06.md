@@ -12,7 +12,7 @@ Memberikan jalur input soal mandiri untuk sekolah berlangganan Premium, dengan r
 - Soal terikat ke `school_id`. Endpoint sekolah selalu memfilter dengan sekolah dari sesi kurator tervalidasi; client tidak dapat memilih atau mengganti school_id.
 - API menolak akses jika entitlement Premium sekolah tidak aktif atau sudah melewati tanggal akhir.
 - Portal kurator memiliki tab Bank Soal Privat Premium untuk input manual, review AI, melihat hasil, dan menyetujui/menolak soal.
-- Dashboard Admin memiliki antrean soal Premium dan kontrol aktivasi/nonaktif langganan manual. Aktivasi dilakukan Admin setelah pembayaran diverifikasi; integrasi payment gateway belum dibuat.
+- Sekolah dapat mengajukan paket Premium dari portal kurator. Pengajuan tercatat sebagai `pending`; Dashboard Admin memiliki antrean soal Premium dan kontrol aktivasi/nonaktif langganan manual. Aktivasi dilakukan Admin setelah pembayaran diverifikasi; integrasi payment gateway belum dibuat.
 - Admin hanya dapat meneruskan soal ke tahap kurasi bank bersama jika sekolah pemilik sudah menyetujuinya. Keputusan Admin tidak memublikasikan soal otomatis; tahap kurasi/publikasi bersama tetap terpisah.
 - Penolakan Admin tidak menghapus salinan privat sekolah. Tidak ada perubahan pada bank soal V1, RPC V1, atau riwayat jawaban siswa.
 
