@@ -603,3 +603,17 @@ Catatan ini menjadi sumber angka terbaru apabila bagian historis di atas menampi
 - Semua tetap `proposed`; tidak ada approval. Total mapping primary reviewed 225/394, approved 0; event review log 625.
 - Antrean mapping yang belum direview: 7 sudah `content_pass`, 74 masih menunggu gate konten.
 - Laporan: `docs/v1.1/smp-math-mapping-review-batch-06.md`.
+
+
+## Revisi visual batch 08 — tiga soal Matematika SMP
+
+- Tiga soal direvisi menjadi stimulus teks mandiri: rata-rata waktu per minggu selama tiga fase, peluang telur berdasarkan usia, dan bentuk aljabar total belanja. Semua hitungan dan kunci diperiksa ulang.
+- Gate terbaru: **233 content_pass**, 57 `hold_visual`, 10 `hold_source`, 4 `hold_safety`; total 304, 71 masih held. Gate event log: 726.
+- Laporan: `docs/v1.1/sd-smp-question-revision-batch-08-2026-12-06.md`.
+
+## Mapping Review SMP Matematika batch 07 — 6 Desember 2026
+
+- Tiga mapping ditinjau setelah soal lulus gate: rata-rata data, peluang kejadian tunggal, dan bentuk aljabar.
+- Semua tetap `proposed`; tidak ada approval. Total mapping primary reviewed 228/394, approved 0; event review log 628.
+- Antrean mapping belum direview: 7 sudah `content_pass`, 68 masih menunggu gate konten.
+- Laporan: `docs/v1.1/smp-math-mapping-review-batch-07.md`.
