@@ -1463,7 +1463,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
 
       {/* NAVIGASI SUB-TAB ADMIN DINAS (DATA PENGAWAS, MONITORING, LAPORAN PENGAWAS, & PENGUMUMAN BANNER) */}
       {role === 'super_admin' && (
-        <div className="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs flex flex-nowrap gap-1.5 overflow-x-auto overscroll-x-contain">
+        <div className="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs flex flex-nowrap gap-1.5 overflow-x-auto overscroll-x-contain" role="tablist" aria-label="Navigasi dashboard staf">
           <button
             type="button"
             onClick={() => setActiveTab('master')}
@@ -1550,7 +1550,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
           <button
             type="button"
             onClick={() => setActiveTab('pengumuman')}
-            className={`flex-1 min-w-[155px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
+            className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
               activeTab === 'pengumuman'
                 ? 'bg-[#1868DB] text-white shadow-2xs'
                 : 'text-slate-600 hover:bg-slate-50'
