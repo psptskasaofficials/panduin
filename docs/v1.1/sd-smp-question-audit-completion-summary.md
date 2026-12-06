@@ -352,8 +352,8 @@ Catatan:
 | **Total** | | **298** | **169** | **129** | **33** | **96** |
 
 - Keempat kelompok masih memiliki **0 mapping approved**. Semua review yang dicatat hanya merupakan telaah kandidat; status tetap `proposed`.
-- Sebanyak 19 kandidat yang gate kontennya `content_pass` belum diputuskan karena memerlukan bukti visual/tabel yang belum tersedia atau peninjauan khusus. Tidak ada keputusan paksa dari teks yang tidak lengkap.
-- Sebanyak 110 kandidat lain menunggu penyelesaian gate konten sebelum dapat diprioritaskan untuk review mapping.
+- Sebanyak 33 kandidat yang gate kontennya `content_pass` belum diputuskan karena memerlukan bukti visual/tabel yang belum tersedia atau peninjauan khusus. Tidak ada keputusan paksa dari teks yang tidak lengkap.
+- Sebanyak 96 kandidat lain menunggu penyelesaian gate konten sebelum dapat diprioritaskan untuk review mapping.
 - Semua perubahan mapping dibatasi pada kandidat node, `reviewer_ref`, dan catatan review; tidak ada perubahan konten/kunci soal, status aktif, riwayat siswa, atau status gate konten.
 - Generator V1.1 tetap disabled; RPC V1 tidak disentuh; PR #11 tetap Draft dan belum merge/deploy.
 
