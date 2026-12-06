@@ -182,3 +182,24 @@ Inventaris SD BI: 87 mapping `proposed`, 2 `rejected`, 0 `approved`. Setelah bat
 - Laporan: `docs/v1.1/sd-bi-mapping-review-batch-14.md`.
 
 **Catatan keseluruhan:** tidak ada mapping yang disetujui pada batch 01–14. Status `proposed` tidak digunakan sebagai bukti diagnosis. Review mapping tidak mengubah isi soal, kunci, status gate konten, atau riwayat jawaban siswa.
+
+
+## Telaah kandidat mapping SD Matematika — pembaruan 6 Desember 2026
+
+Inventaris SD Matematika: 88 mapping primary `proposed`, 0 `approved`. Hingga batch 05, 23 kandidat telah ditelaah dan memiliki catatan reviewer; seluruh 23 tetap `proposed`, tidak ada approval. Event review append-only: 23.
+
+| Batch | Kandidat ditelaah | Perubahan node | Status |
+|---|---:|---:|---|
+| 01 | 6 | 0 | 6 proposed |
+| 02 | 5 | 0 | 5 proposed |
+| 03 | 3 | 1 (elemen → Pengukuran) | 3 proposed |
+| 04 | 6 | 1 (elemen → Pengukuran) | 6 proposed |
+| 05 | 3 | 0 | 3 proposed |
+| **Total** | **23** | **2** | **23 proposed, 0 approved** |
+
+Catatan:
+- Dua penyempurnaan node mempersempit kandidat elemen Geometri dan Pengukuran ke subelemen Pengukuran karena tuntutan butir secara spesifik mengukur panjang/bangun datar.
+- Kandidat yang membutuhkan gambar, jadwal, atau grafik yang belum tersedia pada record yang diperiksa tidak diputuskan hanya berdasarkan teks stem. Item gate konten tidak diubah.
+- Inventaris review per 6 Desember: 88 proposed, 23 reviewed, 65 belum direview. Dari 65 yang belum direview, 31 memiliki gate `content_pass` dan 34 masih menunggu penyelesaian gate konten.
+- Semua review tetap non-approval. Mapping `proposed` tidak dipakai sebagai bukti diagnosis.
+- Laporan: `docs/v1.1/sd-math-mapping-review-batch-01.md` sampai `docs/v1.1/sd-math-mapping-review-batch-05.md`.
