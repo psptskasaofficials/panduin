@@ -259,6 +259,16 @@ Deno.serve(async (req: Request) => {
   if (!validMappings.length) {
     return json({ success: false, code: "NO_ELIGIBLE_QUESTIONS", message: "Belum tersedia soal yang memenuhi seluruh syarat diagnosis." }, 409);
   }
+  const mappingCounts = new Map<string, number>();
+  for (const mapping of validMappings) {
+    mappingCounts.set(mapping.question_id, (mappingCounts.get(mapping.question_id) || 0) + 1);
+  }
+  if ([...mappingCounts.values()].some((count) => count !== 1)) {
+    return json({
+      success: false, code: "V11_PRIMARY_MAPPING_AMBIGUOUS",
+      message: "Sebagian soal memiliki lebih dari satu primary mapping yang disetujui.",
+    }, 409);
+  }
 
   const questionIds = [...new Set(validMappings.map((m: any) => m.question_id))];
   const { data: gates, error: gateError } = await db.from("tka_v1_1_question_release_gate")
