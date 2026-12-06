@@ -588,3 +588,18 @@ Catatan ini menjadi sumber angka terbaru apabila bagian historis di atas menampi
 - Semua tetap `proposed`; tidak ada approval. Total mapping primary reviewed 219/394, approved 0; event review log 619.
 - Dari mapping primary yang belum direview, 7 sudah `content_pass` dan 74 masih menunggu gate konten. Kandidat dengan visual/sumber yang belum tersedia tetap tidak dipaksakan.
 - Laporan: `docs/v1.1/sd-math-mapping-review-batch-18.md`.
+
+
+## Revisi visual batch 07 — enam soal Matematika SMP
+
+- Enam soal SMP direvisi menjadi stimulus teks mandiri berdasarkan angka/ekspresi yang tersimpan dalam pembahasan: volume tangki dan kemasan, unsur bentuk aljabar, pertidaksamaan linear, operasi pangkat, kesebangunan persegi panjang, dan peluang setelah pengambilan.
+- Keenamnya lulus recheck; semua perhitungan, opsi, kunci, dan mirror diverifikasi.
+- Gate terbaru: **230 content_pass**, 60 `hold_visual`, 10 `hold_source`, 4 `hold_safety`; total 304, 74 masih held. Gate event log: 720.
+- Laporan: `docs/v1.1/sd-smp-question-revision-batch-07-2026-12-06.md`.
+
+## Mapping Review SMP Matematika batch 06 — 6 Desember 2026
+
+- Enam mapping ditinjau setelah soal lulus content gate: volume/kapasitas, bentuk aljabar, pertidaksamaan linear, pangkat, kesebangunan, dan peluang.
+- Semua tetap `proposed`; tidak ada approval. Total mapping primary reviewed 225/394, approved 0; event review log 625.
+- Antrean mapping yang belum direview: 7 sudah `content_pass`, 74 masih menunggu gate konten.
+- Laporan: `docs/v1.1/smp-math-mapping-review-batch-06.md`.
