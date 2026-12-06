@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { BarChart3, RefreshCw, School, Users, Layers, PieChart } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { toUserFacingError } from '../lib/userFacingErrors';
 import { isEnglishHiddenForJenjang } from '../lib/studentRank';
 
 interface LevelDist {
@@ -92,7 +93,7 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
         setReport(data);
       }
     } catch (err: any) {
-      setErrorMsg(err.message || 'Gagal memuat laporan teragregasi.');
+      setErrorMsg(toUserFacingError(err, 'Gagal memuat laporan teragregasi.'));
     } finally {
       setLoading(false);
     }
