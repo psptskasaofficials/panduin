@@ -1,5 +1,8 @@
 import React, { useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { decodeV11Answer, serializeV11Answer } from '../lib/v1_1AssessmentAnswers';
+import { extractKategoriLabels, parseOptionContent } from '../lib/questionPackage';
+import { MathText } from './MathText';
 import { V11CompetencyTendencyReport } from './V11CompetencyTendencyReport';
 
 type SupportedSubject = 'Bahasa Indonesia' | 'Matematika';
@@ -12,7 +15,7 @@ interface AssessmentItem {
   stimulusType?: string;
   stimulus?: unknown;
   questionText?: string;
-  options?: unknown[];
+  options?: string[];
   competencyLabel?: string;
 }
 
@@ -28,19 +31,6 @@ interface V11StudentDiagnosticPortalProps {
   sessionToken: string | null;
   onClose: () => void;
 }
-
-const optionValue = (option: unknown): unknown => {
-  if (!option || typeof option !== 'object') return option;
-  const item = option as Record<string, unknown>;
-  return item.key ?? item.value ?? item.id ?? item.code ?? item.label ?? item.text ?? item.content ?? option;
-};
-
-const optionLabel = (option: unknown): string => {
-  if (!option || typeof option !== 'object') return String(option ?? '');
-  const item = option as Record<string, unknown>;
-  const label = item.text ?? item.content ?? item.label ?? item.value ?? item.name ?? item.key;
-  return typeof label === 'string' || typeof label === 'number' ? String(label) : JSON.stringify(option);
-};
 
 const displayStimulus = (stimulus: unknown): string => {
   if (typeof stimulus === 'string') return stimulus;
@@ -126,6 +116,10 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
     }
   };
 
+  const updateAnswer = (itemId: string, value: unknown) => {
+    setAnswers((current) => ({ ...current, [itemId]: JSON.stringify(value) }));
+  };
+
   const submitAssessment = async () => {
     if (!assessment || !sessionToken || busy) return;
     setBusy(true);
@@ -133,7 +127,11 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
     try {
       const answerPayload = assessment.items.map((item) => ({
         itemId: item.itemId,
-        answer: answers[item.itemId] === undefined ? null : JSON.parse(answers[item.itemId]),
+        answer: serializeV11Answer(
+          item.questionType,
+          decodeV11Answer(answers[item.itemId]),
+          Array.isArray(item.options) ? item.options.length : 0,
+        ),
       }));
       await invoke({
         action: 'submit_assessment',
@@ -146,7 +144,9 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
         sessionToken,
         assessmentId: assessment.id,
       });
-      setResult(resultData.result?.result_payload ?? null);
+      const resultPayload = resultData.result?.result_payload;
+      if (!resultPayload) throw new Error('Jawaban sudah diterima, tetapi laporan belum dapat dimuat. Coba buka kembali hasil asesmen.');
+      setResult(resultPayload);
       setAssessment(null);
       setAnswers({});
     } catch (err) {
@@ -193,29 +193,93 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
           </div>
           {assessment.items.map((item, index) => {
             const options = Array.isArray(item.options) ? item.options : [];
+            const currentAnswer = decodeV11Answer(answers[item.itemId]);
+            const categoryAnswers = currentAnswer && typeof currentAnswer === 'object' && !Array.isArray(currentAnswer)
+              ? currentAnswer as Record<string, unknown>
+              : {};
+            const [trueLabel, falseLabel] = extractKategoriLabels({
+              question_text: item.questionText,
+              stimulus_content: item.stimulus,
+            });
+
             return (
               <article key={item.itemId} className="rounded-xl border border-slate-200 p-3.5 space-y-3">
-                <p className="text-xs font-extrabold text-blue-700">Soal {item.position || index + 1}</p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-extrabold text-blue-700">Soal {item.position || index + 1}</p>
+                  <span className="text-[10px] font-semibold text-slate-500">
+                    {item.questionType === 'pgk_mcma' ? 'Pilih lebih dari satu' : item.questionType === 'pgk_kategori' ? 'Tentukan kategori tiap pernyataan' : 'Pilih satu jawaban'}
+                  </span>
+                </div>
                 {item.stimulus != null && (
                   <div className="rounded-lg bg-slate-50 p-3 text-sm leading-relaxed text-slate-700 whitespace-pre-wrap">{displayStimulus(item.stimulus)}</div>
                 )}
-                <p className="text-sm font-semibold leading-relaxed text-slate-900 whitespace-pre-wrap">{item.questionText || 'Teks soal belum tersedia.'}</p>
+                <div className="text-sm font-semibold leading-relaxed text-slate-900">
+                  <MathText text={item.questionText || 'Teks soal belum tersedia.'} />
+                </div>
                 <div className="space-y-2">
                   {options.map((option, optionIndex) => {
-                    const value = optionValue(option);
-                    const encoded = JSON.stringify(value) ?? 'null';
-                    const selected = answers[item.itemId] === encoded;
+                    const parsedOption = parseOptionContent(option);
+                    const selectedSingle = item.questionType === 'pg_tunggal' && currentAnswer === optionIndex;
+                    const selectedMultiple = item.questionType === 'pgk_mcma' && Array.isArray(currentAnswer) && currentAnswer.includes(optionIndex);
+                    const categoryValue = categoryAnswers[String(optionIndex)];
+
                     return (
-                      <label key={optionIndex} className={`flex cursor-pointer items-start gap-2 rounded-lg border p-3 text-sm ${selected ? 'border-blue-500 bg-blue-50' : 'border-slate-200 hover:bg-slate-50'}`}>
-                        <input
-                          type="radio"
-                          name={`answer-${item.itemId}`}
-                          checked={selected}
-                          onChange={() => setAnswers((current) => ({ ...current, [item.itemId]: encoded }))}
-                          className="mt-0.5"
-                        />
-                        <span className="leading-relaxed text-slate-800">{optionLabel(option)}</span>
-                      </label>
+                      <div key={optionIndex} className="rounded-lg border border-slate-200 p-3 space-y-2">
+                        <div className="flex items-start gap-2">
+                          {item.questionType !== 'pgk_kategori' && (
+                            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-slate-100 text-xs font-bold text-slate-700">
+                              {String.fromCharCode(65 + optionIndex)}
+                            </span>
+                          )}
+                          <div className="min-w-0 flex-1 space-y-2 text-sm leading-relaxed text-slate-800">
+                            {parsedOption.text && <MathText text={parsedOption.text} />}
+                            {parsedOption.images.map((imageUrl, imageIndex) => (
+                              <img key={imageIndex} src={imageUrl} alt={`Ilustrasi opsi ${optionIndex + 1}`} className="max-h-44 rounded-lg border border-slate-200 bg-white p-1 object-contain" />
+                            ))}
+                          </div>
+                        </div>
+
+                        {item.questionType === 'pgk_kategori' ? (
+                          <div className="flex flex-wrap gap-2 pl-8">
+                            {[true, false].map((value) => (
+                              <button
+                                key={String(value)}
+                                type="button"
+                                aria-pressed={categoryValue === value}
+                                onClick={() => updateAnswer(item.itemId, { ...categoryAnswers, [String(optionIndex)]: value })}
+                                className={`rounded-lg border px-3 py-2 text-xs font-bold ${categoryValue === value ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'}`}
+                              >
+                                {value ? trueLabel : falseLabel}
+                              </button>
+                            ))}
+                          </div>
+                        ) : item.questionType === 'pgk_mcma' ? (
+                          <label className="flex cursor-pointer items-center gap-2 pl-8 text-xs font-semibold text-slate-700">
+                            <input
+                              type="checkbox"
+                              checked={selectedMultiple}
+                              onChange={() => {
+                                const previous = Array.isArray(currentAnswer) ? currentAnswer.filter(Number.isInteger) as number[] : [];
+                                const next = previous.includes(optionIndex)
+                                  ? previous.filter((value) => value !== optionIndex)
+                                  : [...previous, optionIndex];
+                                updateAnswer(item.itemId, next);
+                              }}
+                            />
+                            Pilih opsi ini
+                          </label>
+                        ) : (
+                          <label className="flex cursor-pointer items-center gap-2 pl-8 text-xs font-semibold text-slate-700">
+                            <input
+                              type="radio"
+                              name={`answer-${item.itemId}`}
+                              checked={selectedSingle}
+                              onChange={() => updateAnswer(item.itemId, optionIndex)}
+                            />
+                            Pilih jawaban ini
+                          </label>
+                        )}
+                      </div>
                     );
                   })}
                 </div>
@@ -225,7 +289,7 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
           <button type="button" disabled={busy || assessment.items.length === 0} onClick={submitAssessment} className="w-full rounded-xl bg-blue-700 px-4 py-3 text-sm font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-50">
             {busy ? 'Mengirim jawaban...' : 'Kirim jawaban dan lihat hasil'}
           </button>
-          <p className="text-[10px] leading-relaxed text-slate-500">Setelah dikirim, jawaban dikunci. Jawaban kosong tidak dihitung sebagai bukti benar maupun salah.</p>
+          <p className="text-[10px] leading-relaxed text-slate-500">Pilihan tunggal, pilihan majemuk, dan kategori benar/salah mengikuti format jawaban resmi. Jawaban kosong atau kategori yang belum lengkap tidak dihitung sebagai bukti benar maupun salah.</p>
         </div>
       ) : (
         <div className="space-y-4">
