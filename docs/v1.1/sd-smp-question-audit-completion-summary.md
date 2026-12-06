@@ -307,3 +307,16 @@ Catatan:
 - Kumulatif SMP BI: **26/67** mapping `proposed` telah direview, 26 event, 0 approved. Tersisa 41 belum direview; 3 memiliki gate `content_pass`, 38 masih menunggu gate konten.
 - Tidak ada perubahan konten/kunci, status aktif, riwayat siswa, atau gate konten.
 - Laporan: `docs/v1.1/smp-bi-mapping-review-batch-04.md`.
+
+
+## Telaah kandidat mapping SMP Matematika — pembaruan 6 Desember 2026
+
+### Batch 01
+- Tujuh kandidat ditelaah terhadap tuntutan soal, stimulus, opsi/kunci, dan node subelemen resmi.
+- Tiga kandidat elemen umum diperhalus ke subelemen yang lebih spesifik: rerata ke `SMPM_DAT_DATA`, serta faktorisasi/estimasi dan operasi harga ke `SMPM_BIL_REAL`.
+- Empat kandidat dipertahankan: perbandingan berbalik nilai, operasi bilangan real, dan barisan aritmetika.
+- Seluruh tujuh mapping tetap `proposed`; 7 event review append-only tercatat; tidak ada approval.
+- Tiga kandidat lain tidak diputuskan karena bukti gambar pola, tabel data, atau gambar penawaran belum tersedia.
+- Kumulatif SMP Matematika: **7/56** mapping `proposed` telah direview, 7 event, 0 approved. Tersisa 49 belum direview; 11 memiliki gate `content_pass`, 38 masih menunggu gate konten.
+- Tidak ada perubahan konten/kunci, status aktif, riwayat siswa, atau gate konten.
+- Laporan: `docs/v1.1/smp-math-mapping-review-batch-01.md`.
