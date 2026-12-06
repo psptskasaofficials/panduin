@@ -652,3 +652,12 @@ Catatan ini menjadi sumber angka terbaru apabila bagian historis di atas menampi
 - Tiga kandidat lain yang masih bergantung pada aset eksternal/visual atau data stimulus yang belum dapat diverifikasi tidak dipaksakan untuk direview.
 - Snapshot database: 229 primary mapping `proposed` telah memiliki catatan review; 0 approved. Total event mapping review: 631.
 - Gate konten tidak berubah. Generator tetap disabled; V1/RPC V1 tidak disentuh; PR #11 tetap Draft; tidak ada merge/deployment.
+
+
+## Mapping review batch 09 — 6 Desember 2026
+- Empat primary mapping SD/SMP Matematika yang telah `content_pass` direview terhadap tuntutan kompetensi dan node kerangka.
+- Kandidat luas bangun gabungan dinilai paling sesuai ke `SDM_GEO_PEN`; dua soal persentase cashback ke `SMPM_BIL_REAL`; soal pola susunan bertingkat ke `SMPM_ALJ_BARISAN`.
+- Keempatnya tetap `proposed`; empat event append-only tercatat. Tidak ada approval.
+- Tidak ada lagi primary mapping in-scope berstatus `content_pass` yang belum memiliki catatan review.
+- Snapshot database: 233 `content_pass`, 57 `hold_visual`, 10 `hold_source`, 4 `hold_safety`; primary mapping 392 `proposed`, 2 `rejected`, 0 `approved`; 233 catatan review; 635 review events.
+- Laporan: `docs/v1.1/mapping-review-batch-09-2026-12-06.md`.
