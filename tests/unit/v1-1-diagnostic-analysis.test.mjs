@@ -43,13 +43,31 @@ test("groups by canonical competency node and deduplicates question evidence", (
   assert.equal(result.competencies[0].total, 3);
   assert.equal(result.competencies[0].correct, 3);
   assert.equal(result.competencies[0].evidenceStatus, "strength");
+  assert.equal(result.competencies[0].tendencyLabel, "Cenderung sudah menguasai");
+  assert.equal(result.competencies[0].confidence, "moderate");
+  assert.equal(result.competencies[0].isPreliminary, false);
 });
 
-test("does not label low-volume evidence as weakness", () => {
+test("shows a preliminary tendency rather than stopping at insufficient evidence", () => {
   const result = buildV11Diagnostic([row("q1", false), row("q2", false)]);
-  assert.equal(result.competencies[0].evidenceStatus, "insufficient_evidence");
-  assert.match(result.competencies[0].recommendation, /bukti jawaban tambahan/i);
+  const competency = result.competencies[0];
+  assert.equal(competency.evidenceStatus, "insufficient_evidence");
+  assert.equal(competency.tendencyStatus, "likely_support");
+  assert.equal(competency.tendencyLabel, "Cenderung perlu penguatan");
+  assert.equal(competency.confidence, "low");
+  assert.equal(competency.isPreliminary, true);
+  assert.match(competency.interpretationNote, /kecenderungan awal/i);
+  assert.match(competency.recommendation, /latihan terarah/i);
   assert.equal(result.hasSufficientEvidence, false);
+});
+
+test("one early correct response is reported as a low-confidence positive tendency", () => {
+  const result = buildV11Diagnostic([row("q1", true)]);
+  const competency = result.competencies[0];
+  assert.equal(competency.evidenceStatus, "insufficient_evidence");
+  assert.equal(competency.tendencyStatus, "likely_strength");
+  assert.equal(competency.confidence, "low");
+  assert.equal(competency.isPreliminary, true);
 });
 
 test("classifies support needs only after minimum evidence", () => {
@@ -58,6 +76,7 @@ test("classifies support needs only after minimum evidence", () => {
   ]);
   assert.equal(result.competencies[0].accuracyPct, 33);
   assert.equal(result.competencies[0].evidenceStatus, "needs_support");
+  assert.equal(result.competencies[0].tendencyStatus, "likely_support");
 });
 
 test("keeps separate official competency nodes separate", () => {
@@ -98,7 +117,6 @@ test("global evidence sufficiency requires every reported competency to meet thr
   assert.equal(result.competencies[1].evidenceStatus, "insufficient_evidence");
   assert.equal(result.hasSufficientEvidence, false);
 });
-
 
 test("held and unreviewed questions never contribute diagnostic evidence", () => {
   const result = buildV11Diagnostic([
