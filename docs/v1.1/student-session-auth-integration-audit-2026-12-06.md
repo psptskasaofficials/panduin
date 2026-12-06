@@ -1,0 +1,58 @@
+# Audit autentikasi murid untuk diagnosis V1.1 — 6 Desember 2026
+
+## Ringkasan
+
+Audit read-only menemukan bahwa fondasi sesi murid sebenarnya sudah tersedia dan lebih baik daripada asumsi desain awal: RPC `student_login_and_profile(p_nisn, p_password)` menerbitkan token acak 32-byte, menyimpan hanya SHA-256 token di `student_auth_sessions`, dan menetapkan masa berlaku 12 jam. RPC mengembalikan `student_session_token` dan `student_session_expires_at`.
+
+Namun, aplikasi React saat ini tidak mempertahankan token tersebut. `App.tsx` membentuk `nextStudentData` dari profil, sekolah, sesi ujian, ringkasan drill, dan password aktif, tetapi mengabaikan dua properti token yang dikembalikan RPC. Token karena itu tidak diteruskan ke `StudentExamPortal`.
+
+Jalur ujian saat ini tetap memakai RPC V1 `student_get_official_exam_questions` dan `student_complete_official_exam`, serta menghitung hasil di browser melalui `evaluateQuestionAnswer` dan `buildCognitiveAnalysis`. Jalur ini tidak boleh diubah sebagai bagian dari integrasi diagnosis V1.1.
+
+## Temuan terverifikasi
+
+1. `student_auth_sessions` memiliki kolom `id`, `student_id`, `token_hash`, `created_at`, `expires_at`, `revoked_at`, dan `last_seen_at`.
+2. `student_login_and_profile` membuat token dengan `extensions.gen_random_bytes(32)`, menyimpan digest SHA-256-nya, dan mengembalikan token mentah hanya pada respons login.
+3. `student_session_student_id(text)` memetakan token ke `student_id` dengan memeriksa digest, `revoked_at IS NULL`, dan `expires_at > now()`.
+4. Hak eksekusi saat audit:
+   - `student_session_student_id(text)`: hanya `postgres`; `service_role`, `anon`, dan `authenticated` tidak dapat mengeksekusinya.
+   - `student_login_and_profile(varchar,varchar)`: `anon` dan `authenticated` dapat mengeksekusi; `service_role` tidak memiliki hak eksplisit.
+5. `App.tsx` mengabaikan `student_session_token` dan `student_session_expires_at` pada login murid. Refresh dashboard juga memanggil ulang login dan membangun ulang objek profil tanpa menyimpan token baru.
+6. `StudentExamPortal.tsx` tidak menerima prop token sesi murid. Pengambilan soal dan submit hasil masih menggunakan RPC V1 berbasis NISN/token ujian.
+7. Edge Function `panduin-api` menggunakan service-role client dan saat ini hanya memiliki jalur autentikasi kurator/Admin; belum ada action diagnosis murid. Jangan memakai token kurator untuk identitas murid.
+8. Tabel persistensi diagnosis V1.1 yang dirancang belum ada di database aktif.
+9. Tidak ada Supabase development branch yang tersedia saat pemeriksaan. Tidak ada migration diagnosis murid yang diterapkan.
+
+## Rancangan teknis yang dikunci untuk implementasi berikutnya
+
+### Autentikasi
+
+- Saat login sukses, simpan `student_session_token` dan `student_session_expires_at` pada state memori aplikasi; jangan menulis token ke localStorage, URL, log, atau telemetry.
+- Teruskan token hanya ke komponen/jalur V1.1 yang membutuhkannya. Jangan mengganti autentikasi RPC V1 yang sedang berjalan.
+- Pada refresh halaman, lakukan login ulang melalui alur autentikasi murid yang sudah ada untuk memperoleh token baru; jangan mengandalkan token kedaluwarsa atau menyimpan token mentah secara persisten.
+- Edge Function memvalidasi token dengan `student_session_student_id` melalui service role. Identitas murid harus selalu berasal dari hasil validasi server, bukan dari NISN/student ID yang dikirim klien.
+- Migration V1.1 yang terisolasi perlu memberi `EXECUTE` kepada `service_role` untuk fungsi validator tersebut. Jangan mengubah isi fungsi dan jangan memberi hak ke `anon` atau `authenticated`.
+
+### API diagnosis V1.1
+
+- Tambahkan action terpisah untuk memulai sesi, mengambil paket, mengirim jawaban, dan membaca hasil diagnosis.
+- Seluruh action harus menolak token kosong, tidak valid, kedaluwarsa, atau dicabut.
+- Server hanya memilih soal yang memenuhi predicate rilis V1.1: aktif, shared official bank, SD/SMP, Bahasa Indonesia/Matematika, `content_pass`, primary mapping `approved`, framework `verified`, dan node leaf yang sesuai.
+- Snapshot sesi menyimpan question ID, competency node ID, framework version, serta kunci jawaban di sisi server. Kunci tidak boleh masuk payload browser.
+- Submit menerima jawaban murid; server mengambil kunci dari snapshot dan menghitung correctness. Jangan menerima `is_correct`, skor, level, atau mapping dari klien.
+- Gunakan transaksi/constraint unik untuk menolak submit ganda dan memastikan sesi hanya dapat diselesaikan sekali.
+- Jawaban kosong atau bentuk jawaban tidak valid tidak dihitung sebagai bukti salah.
+- Feature flag diagnosis V1.1 tetap OFF sampai skema terisolasi, API, tes akses lintas murid, replay, expiry, idempotensi, dan browser E2E lulus.
+
+## Batas perubahan
+
+- Tidak mengubah RPC V1, `StudentExamPortal` V1, hasil/riwayat ujian lama, tabel historis, password murid, atau data bank soal.
+- Tidak menerapkan migration ke Supabase aktif.
+- Tidak membuat Supabase branch berbayar tanpa persetujuan biaya eksplisit.
+- PR #11 tetap Draft, belum merge; tidak ada deployment production.
+
+## Langkah berikutnya
+
+1. Siapkan migration V1.1 untuk lima tabel diagnosis terisolasi, indeks, constraint, RLS + FORCE RLS, pencabutan akses langsung klien, dan grant validator terbatas ke service_role.
+2. Siapkan action Edge Function diagnosis murid dengan validasi sesi server-side dan jawaban dihitung server.
+3. Tambahkan integrasi UI V1.1 yang terpisah dari alur ujian V1.
+4. Jalankan tes migration pada PostgreSQL disposable dan CI; setelah tersedia lingkungan Supabase V1.1 yang terisolasi, verifikasi integrasi database dan E2E sebelum mengaktifkan feature flag.
