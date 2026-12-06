@@ -94,3 +94,13 @@ Sudah ditambahkan pada branch pengembangan:
 **Batas penting:** ini baru perlindungan per-permintaan. Kuota harian global/sekolah, batas per sesi per jam, reservasi token atomik, dan circuit breaker lintas instance belum diimplementasikan. Helper estimasi token bukan pengukuran tagihan aktual dan belum boleh dipakai sebagai klaim kontrol biaya menyeluruh. Gerbang tersebut membutuhkan tabel privat dan RPC Postgres atomik yang hanya dapat dipanggil service role; migrasi belum dibuat atau diterapkan. Tidak ada runtime test terhadap Supabase aktif.
 
 CI untuk commit implementasi `0edcaa25713b73c1cdd558da4f3e4cac6f2625cc` terdeteksi queued/pending saat catatan ini diperbarui; hasil belum dapat diklaim lulus.
+
+
+## Pembaruan kuota atomik — 6 Desember 2026
+
+Kontrak desain kuota atomik telah didokumentasikan di:
+`docs/v1.1/ai-generator-atomic-quota-design-2026-12-06.md`.
+
+Desain tersebut menetapkan reserve/settle/release yang idempotent, bucket global/sekolah/sesi, conditional update dalam satu transaksi, circuit breaker, dan pengujian paralel. **Ini masih dokumen desain; belum ada migration, tabel, RPC, atau integrasi runtime yang dibuat.**
+
+Implementasi database ditahan karena workspace yang tersedia tidak memiliki Supabase CLI, sedangkan prosedur proyek mewajibkan migration dibuat melalui `supabase migration new`. Tidak ada SQL yang dijalankan pada project Supabase aktif dan tidak ada branch database berbayar yang dibuat. Lanjut implementasi setelah workspace CLI dan target V1.1 non-produksi tersedia.
