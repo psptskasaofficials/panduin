@@ -73,11 +73,6 @@ function readStoredAuth(): StoredAuthPayload | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed || !parsed.role) return null;
-    if (parsed.role === 'student' && parsed.studentData) {
-      const { activePassword: _discardedPassword, ...safeStudentData } = parsed.studentData;
-      parsed.studentData = safeStudentData;
-      window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(parsed));
-    }
     return parsed as StoredAuthPayload;
   } catch {
     return null;
@@ -89,13 +84,7 @@ function writeStoredAuth(payload: StoredAuthPayload | null) {
     if (!payload) {
       window.localStorage.removeItem(AUTH_STORAGE_KEY);
     } else {
-      const safePayload = payload.role === 'student' && payload.studentData
-        ? {
-            ...payload,
-            studentData: (({ activePassword: _discardedPassword, ...safeStudentData }) => safeStudentData)(payload.studentData),
-          }
-        : payload;
-      window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(safePayload));
+      window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(payload));
     }
   } catch {
     // ignore storage errors
@@ -134,7 +123,7 @@ export function App() {
     school: any;
     sessions: any[];
     drill_summary: { total_attempts?: number; correct_attempts?: number; total_stars?: number };
-    activePassword?: string;
+    activePassword: string;
   } | null>(() => {
     const stored = readStoredAuth();
     return stored?.role === 'student' ? stored.studentData || null : null;
