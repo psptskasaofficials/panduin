@@ -198,7 +198,7 @@ Deno.serve(async (req: Request) => {
         p_session_token: adminSessionToken,
       });
       if (staffSessionError || !staffSession?.success || staffSession?.staff?.role !== "super_admin") {
-        return response({ success: false, message: "Hanya Admin Dinas dengan sesi aktif yang dapat membuat PIN kurator." }, 403);
+        return response({ success: false, message: "Hanya Admin PANDU TKA dengan sesi aktif yang dapat membuat PIN kurator." }, 403);
       }
       const { data: pinResult, error: pinError } = await admin.rpc("admin_generate_curator_pin", {
         p_admin_session_token: adminSessionToken,
@@ -218,7 +218,7 @@ Deno.serve(async (req: Request) => {
         p_session_token: adminSessionToken,
       });
       if (adminSessionError || !adminSession?.success || adminSession?.staff?.role !== "super_admin" || !adminSession?.staff?.id) {
-        return response({ success: false, message: "Hanya Admin Dinas dengan sesi aktif yang dapat mengelola persetujuan mapping." }, 403);
+        return response({ success: false, message: "Hanya Admin PANDU TKA dengan sesi aktif yang dapat mengelola persetujuan mapping." }, 403);
       }
       const adminStaffId = String(adminSession.staff.id);
 
@@ -508,8 +508,8 @@ Deno.serve(async (req: Request) => {
           return response({ success: false, message: "Kerangka resmi belum terverifikasi atau tidak cocok dengan soal." }, 409);
         }
         const auditNote = reviewNote || (decision === "approved"
-          ? "Disetujui Admin Dinas setelah pemeriksaan mapping dan kesesuaian kerangka resmi."
-          : "Ditolak Admin Dinas setelah pemeriksaan mapping.");
+          ? "Disetujui Admin PANDU TKA setelah pemeriksaan mapping dan kesesuaian kerangka resmi."
+          : "Ditolak Admin PANDU TKA setelah pemeriksaan mapping.");
         const { data: updated, error: updateError } = await admin.from("tka_question_competency_mappings")
           .update({
             mapping_status: decision,
@@ -565,7 +565,7 @@ Deno.serve(async (req: Request) => {
         activation_source: "admin_manual", internal_note: "Pengajuan paket Premium oleh sekolah melalui portal kurator.",
       }).select("id,status,created_at").single();
       if (requestError || !request) return response({ success: false, message: "Pengajuan paket Premium gagal disimpan." }, 500);
-      return response({ success: true, request, message: "Pengajuan Premium terkirim. Admin Dinas akan memverifikasi pembayaran dan mengaktifkan masa langganan." });
+      return response({ success: true, request, message: "Pengajuan Premium terkirim. Admin PANDU TKA akan memverifikasi pembayaran dan mengaktifkan masa langganan." });
     }
 
     const premiumSchoolActions = ["premium_list_school_questions", "premium_submit_school_question", "premium_review_school_question"];
