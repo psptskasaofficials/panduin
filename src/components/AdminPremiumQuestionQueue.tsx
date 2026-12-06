@@ -83,7 +83,7 @@ export const AdminPremiumQuestionQueue: React.FC<Props> = ({ adminSessionToken }
     {items.map(item=>{
       const q=item.question_payload||{},ev=item.ai_evaluation||{};
       return <article key={item.id} className="border rounded-xl p-4 space-y-3">
-        <div className="flex flex-wrap gap-2 text-[11px] font-semibold"><span>{item.school?.nama_sekolah||"Sekolah tidak ditemukan"}</span><span>• NPSN {item.npsn}</span><span>• {item.jenjang} {item.mapel}</span>
+        <div className="flex flex-wrap gap-2 text-xs font-semibold"><span>{item.school?.nama_sekolah||"Sekolah tidak ditemukan"}</span><span>• NPSN {item.npsn}</span><span>• {item.jenjang} {item.mapel}</span>
           <span className="rounded-full bg-slate-100 px-2 py-1">{item.school_status==="school_approved"?"Disetujui sekolah":item.school_status==="school_rejected"?"Ditolak sekolah":"Menunggu keputusan sekolah"}</span></div>
         <p className="text-sm font-semibold whitespace-pre-wrap">{q.questionText||"Teks soal tidak tersedia."}</p>
         <ol className="list-[upper-alpha] pl-5 text-xs space-y-1">{(q.options||[]).map((x:string,i:number)=><li key={i}>{x}</li>)}</ol>
