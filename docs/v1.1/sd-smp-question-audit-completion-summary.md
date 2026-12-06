@@ -240,3 +240,12 @@ Catatan:
 - Total SD Matematika hingga batch 10: **37/88** kandidat telah direview, 37 event, 0 approved. Tersisa 51 belum direview; 17 memiliki gate `content_pass`, 34 masih menunggu gate konten.
 - Tidak ada perubahan konten/kunci, status aktif, riwayat siswa, atau gate konten.
 - Laporan: `docs/v1.1/sd-math-mapping-review-batch-10.md`.
+
+
+### SD Matematika — pembaruan batch 11
+
+- Dua kandidat tambahan ditelaah: sisa pembagian panjang rotan (operasi bilangan cacah) dan pembagian sisa pita menjadi bagian sama panjang (pengukuran panjang).
+- Keduanya tetap `proposed`; 2 event append-only tercatat.
+- Total SD Matematika hingga batch 11: **39/88** kandidat telah direview, 39 event, 0 approved. Tersisa 49 belum direview; 15 memiliki gate `content_pass`, 34 masih menunggu gate konten.
+- Kandidat yang memerlukan gambar, grafik, peta, atau ilustrasi yang belum tersedia tetap belum diputuskan. Tidak ada perubahan konten/kunci, status aktif, riwayat siswa, atau gate konten.
+- Laporan: `docs/v1.1/sd-math-mapping-review-batch-11.md`.
