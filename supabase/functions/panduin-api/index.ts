@@ -1,4 +1,5 @@
-import { isV11SupportedJenjang, V11_GENERATOR_ENABLED } from "../_shared/v1_1Flags.ts";
+import { isV11SupportedJenjang, V11_GENERATOR_ENABLED, V11_MAPPING_ASSIST_ENABLED } from "../_shared/v1_1Flags.ts";
+import { buildV11MappingAnalysisPrompt, normalizeV11MappingAnalysis, type V11MappingCandidate } from "../_shared/v1_1MappingAssistant.ts";
 import { readV11GeneratorBudgetConfig } from "../_shared/v1_1GeneratorBudget.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -180,7 +181,7 @@ Deno.serve(async (req: Request) => {
     const body = await req.json();
     const action = body?.action;
     const token = str(body?.sessionToken, 256);
-    const adminMappingActions = ["admin_list_v1_1_mapping_approvals", "admin_review_v1_1_mapping", "admin_list_school_premium_questions", "admin_review_school_premium_question", "admin_list_school_premium_subscriptions", "admin_set_school_premium_subscription"];
+    const adminMappingActions = ["admin_list_v1_1_mapping_approvals", "admin_review_v1_1_mapping", "admin_analyze_v1_1_mapping", "admin_list_school_premium_questions", "admin_review_school_premium_question", "admin_list_school_premium_subscriptions", "admin_set_school_premium_subscription"];
     if (action !== "admin_generate_curator_pin" && !adminMappingActions.includes(String(action)) && !token) return response({ success: false, message: "Sesi kurator wajib ada." }, 401);
     const url = Deno.env.get("SUPABASE_URL");
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -220,6 +221,108 @@ Deno.serve(async (req: Request) => {
         return response({ success: false, message: "Hanya Admin Dinas dengan sesi aktif yang dapat mengelola persetujuan mapping." }, 403);
       }
       const adminStaffId = String(adminSession.staff.id);
+
+      if (action === "admin_analyze_v1_1_mapping") {
+        if (!V11_MAPPING_ASSIST_ENABLED) return response({ success: false, message: "Asisten pemetaan AI belum diaktifkan." }, 503);
+        const questionId = str(body?.questionId, 64);
+        if (!uuidPattern.test(questionId)) return response({ success: false, message: "ID soal tidak valid." }, 400);
+
+        const { data: question, error: questionError } = await admin.from("question_bank")
+          .select("id,jenjang,mapel,elemen,sub_elemen,competency_indicator,question_text,pertanyaan,options_json,opsi_kunci_json,correct_answer,stimulus_data,stimulus_payload,stimulus_content,hint_text,explanation_text,is_active")
+          .eq("id", questionId).maybeSingle();
+        if (questionError || !question || question.is_active !== true ||
+            !["SD", "SMP"].includes(String(question.jenjang).toUpperCase()) ||
+            !["Bahasa Indonesia", "Matematika"].includes(question.mapel)) {
+          return response({ success: false, message: "Soal aktif dalam cakupan SD/SMP V1.1 tidak ditemukan." }, 404);
+        }
+        const { data: gate, error: gateError } = await admin.from("tka_v1_1_question_release_gate")
+          .select("review_status").eq("question_id", questionId).maybeSingle();
+        if (gateError || gate?.review_status !== "content_pass") {
+          return response({ success: false, message: "Analisis pemetaan hanya tersedia untuk soal yang lulus pemeriksaan konten." }, 409);
+        }
+        const { data: framework, error: frameworkError } = await admin.from("tka_framework_versions")
+          .select("id,version_label,status,jenjang,mapel,source_name,source_url")
+          .eq("jenjang", String(question.jenjang).toUpperCase()).eq("mapel", question.mapel)
+          .eq("status", "verified").maybeSingle();
+        if (frameworkError || !framework) {
+          return response({ success: false, message: "Kerangka resmi terverifikasi untuk soal ini tidak tersedia secara unik." }, 409);
+        }
+        const { data: rawNodes, error: nodesError } = await admin.from("tka_competency_nodes")
+          .select("id,code,label,node_type,description,source_page,parent_id")
+          .eq("framework_version_id", framework.id)
+          .in("node_type", ["subkompetensi", "subelemen"])
+          .order("sort_order", { ascending: true }).limit(100);
+        if (nodesError || !rawNodes?.length) {
+          return response({ success: false, message: "Daftar kompetensi resmi belum tersedia." }, 503);
+        }
+        const parentIds = [...new Set(rawNodes.map((node: any) => node.parent_id).filter(Boolean))];
+        const { data: parents, error: parentsError } = parentIds.length
+          ? await admin.from("tka_competency_nodes").select("id,code,label,node_type").in("id", parentIds)
+          : { data: [], error: null };
+        if (parentsError) return response({ success: false, message: "Struktur induk kompetensi gagal dimuat." }, 503);
+        const parentById = new Map((parents || []).map((node: any) => [node.id, node]));
+        const candidates: V11MappingCandidate[] = rawNodes.map((node: any) => ({
+          id: node.id, code: node.code, label: node.label, node_type: node.node_type,
+          description: node.description, source_page: node.source_page,
+          parent: node.parent_id ? (parentById.get(node.parent_id) as any) || null : null,
+        }));
+
+        const { data: proposedMapping, error: proposedError } = await admin.from("tka_question_competency_mappings")
+          .select("id,competency_node_id,mapping_status")
+          .eq("question_id", questionId).eq("mapping_role", "primary").eq("mapping_status", "proposed")
+          .maybeSingle();
+        if (proposedError) return response({ success: false, message: "Mapping yang sedang diajukan gagal dimuat." }, 503);
+
+        const rawStimulus = question.stimulus_data ?? question.stimulus_payload ?? question.stimulus_content ?? null;
+        let stimulusForAnalysis: any = null;
+        if (typeof rawStimulus === "string") {
+          stimulusForAnalysis = rawStimulus.slice(0, 6000);
+        } else if (rawStimulus && typeof rawStimulus === "object") {
+          const s = rawStimulus as Record<string, any>;
+          stimulusForAnalysis = {
+            title: str(s.title, 300),
+            body: str(s.body ?? s.text ?? s.teks, 6000),
+            headers: Array.isArray(s.headers) ? s.headers.slice(0, 12) : undefined,
+            rows: Array.isArray(s.rows) ? s.rows.slice(0, 30) : undefined,
+            bars: Array.isArray(s.bars) ? s.bars.slice(0, 30) : undefined,
+            imageAssetPresent: Boolean(s.url || s.gambar_url || s.image_url || s.extra_images?.length),
+            imageNotVisuallyInspected: Boolean(s.url || s.gambar_url || s.image_url || s.extra_images?.length),
+          };
+        }
+        const options = Array.isArray(question.options_json) ? question.options_json :
+          Array.isArray(question.opsi_kunci_json) ? question.opsi_kunci_json : [];
+        const questionForAnalysis = {
+          jenjang: question.jenjang, mapel: question.mapel, elemen: question.elemen,
+          sub_elemen: question.sub_elemen, competency_indicator: question.competency_indicator,
+          stimulus: stimulusForAnalysis,
+          question_text: str(question.question_text || question.pertanyaan, 5000),
+          options: options.slice(0, 8),
+          correct_answer: question.correct_answer,
+          hint_text: str(question.hint_text, 1000),
+          explanation_text: str(question.explanation_text, 1800),
+        };
+        const proposedNodeId = proposedMapping?.competency_node_id || null;
+        const prompt = buildV11MappingAnalysisPrompt({
+          question: questionForAnalysis,
+          framework: { version_label: framework.version_label, source_name: framework.source_name, source_url: framework.source_url },
+          candidates,
+          proposedNodeId,
+        });
+        if (prompt.length > 24000) return response({ success: false, message: "Konteks soal terlalu panjang untuk analisis aman. Ringkas stimulus dan coba kembali." }, 413);
+        const keys = geminiKeys();
+        if (!keys.length) return response({ success: false, message: "Layanan analisis AI belum dikonfigurasi. Tidak ada perubahan pada soal atau mapping." }, 503);
+        const rawAnalysis = await generate(prompt, keys, 1300);
+        const analysis = normalizeV11MappingAnalysis(rawAnalysis, candidates, proposedNodeId);
+        const proposedNode = proposedNodeId ? candidates.find((node) => node.id === proposedNodeId) || null : null;
+        return response({
+          success: true,
+          analysis,
+          proposedMapping: proposedMapping ? { id: proposedMapping.id, node: proposedNode } : null,
+          framework: { version_label: framework.version_label, source_name: framework.source_name, source_url: framework.source_url },
+          persisted: false,
+          message: "Analisis AI hanya rekomendasi. Tidak ada soal, mapping, status, atau kunci yang diubah; keputusan tetap pada Admin.",
+        });
+      }
 
       if (action === "admin_list_school_premium_subscriptions") {
         const { data: schools, error: schoolsError } = await admin.from("schools")
