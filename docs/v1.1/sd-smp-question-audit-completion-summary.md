@@ -550,3 +550,13 @@ Catatan ini menjadi sumber angka terbaru apabila bagian historis di atas menampi
 - Seluruh 11 mapping tetap `proposed`; tidak ada approval otomatis.
 - Total mapping primary: 394; reviewed 209; approved 0. Event review mapping append-only: 609.
 - Laporan: `docs/v1.1/sd-math-mapping-review-batch-06.md`.
+
+
+## Revisi visual batch 05 — status 6 Desember 2026
+
+- Dua soal SD direvisi menjadi stimulus teks mandiri dan lulus recheck: tabel jumlah siswa selama enam tahun ajaran serta perhitungan kapasitas akuarium.
+- Gate terbaru: **224 content_pass**, 66 `hold_visual`, 10 `hold_source`, 4 `hold_safety`; total 304, 80 masih held.
+- Mapping primary belum direview: 17 sudah `content_pass`, 74 masih menunggu gate. Approved tetap 0.
+- Gate event log: 704. Tidak ada soal dihapus/dinonaktifkan atau riwayat jawaban siswa diubah.
+- Laporan: `docs/v1.1/sd-smp-question-revision-batch-05-2026-12-06.md`.
+- Generator disabled; RPC V1 tidak disentuh; PR tetap Draft; tidak ada deployment production.
