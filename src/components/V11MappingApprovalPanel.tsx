@@ -182,7 +182,7 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-[11px] font-bold text-violet-900">Hasil analisis AI — rekomendasi, bukan keputusan</p>
                     <span className="text-[11px] font-bold text-violet-800">
-                      Keyakinan {(Number(analysisById[item.id].analysis.confidence || 0) * 100).toFixed(0)}%
+                      Tingkat keyakinan AI {(Number(analysisById[item.id].analysis.confidence || 0) * 100).toFixed(0)}%
                     </span>
                   </div>
                   {analysisById[item.id].analysis.recommendedNode ? (
@@ -202,7 +202,7 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
                     <p className="text-xs font-semibold text-amber-800">Belum ada rekomendasi yang cukup kuat. Minta pemeriksaan manual atau bukti tambahan.</p>
                   )}
                   <p className="text-xs text-slate-700"><strong>Alasan:</strong> {analysisById[item.id].analysis.rationale}</p>
-                  <p className="text-xs text-slate-700"><strong>Bukti pada soal:</strong> {analysisById[item.id].analysis.evidenceNote || "Belum ada bukti spesifik."}</p>
+                  <p className="text-xs text-slate-700"><strong>Rujukan bukti dari AI (cocokkan dengan soal asli):</strong> {analysisById[item.id].analysis.evidenceNote || "Belum ada bukti spesifik."}</p>
                   {analysisById[item.id].analysis.alternatives?.length > 0 && (
                     <div className="text-xs text-slate-700">
                       <strong>Alternatif:</strong>
@@ -219,7 +219,7 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
                     </ul>
                   )}
                   <p className="text-[10px] text-violet-800">
-                    Kerangka: {analysisById[item.id].framework?.version_label || item.framework?.version_label}. Analisis tidak mengubah soal atau mapping.
+                    Kerangka: {analysisById[item.id].framework?.version_label || item.framework?.version_label}. Confidence bukan skor validitas. Analisis tidak mengubah soal atau mapping.
                   </p>
                 </div>
               )}
