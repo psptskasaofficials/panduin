@@ -16,6 +16,7 @@ import {
   Eye
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { toUserFacingError, withTimeout } from '../lib/userFacingErrors';
 import { compressImageFileToDataUrl, isValidImageSrc } from '../lib/imageUpload';
 import {
   analyzeQuestionBank,
@@ -171,6 +172,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
   const [filterMapel, setFilterMapel] = useState<string>('Semua');
   const [filterJenjang, setFilterJenjang] = useState<string>('SEMUA');
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
@@ -209,16 +211,19 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
   const loadQuestions = async () => {
     if (!staff?.id) return;
     setLoading(true);
+    setLoadError(null);
     try {
-      const { data, error } = await supabase.rpc('staff_get_questions_v2', {
+      const { data, error } = await withTimeout(supabase.rpc('staff_get_questions_v2', {
         p_staff_id: staff.id,
         p_mapel: filterMapel,
         p_jenjang: filterJenjang,
-      });
+      }), 15000);
       if (error) throw error;
-      if (data?.success) setQuestions(data.questions || []);
+      if (!data?.success) throw new Error(data?.message || 'Bank soal belum dapat dimuat.');
+      setQuestions(data.questions || []);
     } catch (err) {
-      console.error(err);
+      console.error('Gagal memuat bank soal:', err);
+      setLoadError(toUserFacingError(err, 'Bank soal belum dapat dimuat. Periksa koneksi atau hak akses, lalu coba lagi.'));
     } finally {
       setLoading(false);
     }
@@ -624,7 +629,16 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
       )}
 
       {loading ? (
-        <p className="text-xs text-slate-400 py-8 text-center">Memuat Bank Soal...</p>
+        <div role="status" aria-live="polite" className="py-8 space-y-3">
+          <div className="h-3 w-2/3 mx-auto rounded bg-slate-100 animate-pulse" />
+          <div className="h-3 w-1/2 mx-auto rounded bg-slate-100 animate-pulse" />
+          <p className="text-xs text-slate-500 text-center">Memuat Bank Soal...</p>
+        </div>
+      ) : loadError ? (
+        <div role="alert" aria-live="assertive" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-center space-y-3">
+          <p className="text-sm text-rose-800">{loadError}</p>
+          <button type="button" onClick={() => void loadQuestions()} className="min-h-11 px-4 rounded-lg bg-[#1868DB] text-white text-sm font-bold">Coba lagi</button>
+        </div>
       ) : questions.length === 0 ? (
         <div className="p-8 text-center border border-dashed border-slate-200 rounded-2xl space-y-2">
           <p className="text-xs font-bold text-slate-700">Belum ada butir soal di Bank Soal terstandar</p>
