@@ -287,3 +287,13 @@ Catatan:
 - Kumulatif SMP BI: **16/67** mapping `proposed` telah direview, 16 event, 0 approved. Tersisa 51 belum direview; 13 memiliki gate `content_pass`, 38 masih menunggu gate konten.
 - Tidak ada perubahan konten/kunci, status aktif, riwayat siswa, atau gate konten.
 - Laporan: `docs/v1.1/smp-bi-mapping-review-batch-02.md`.
+
+
+### SMP Bahasa Indonesia — pembaruan batch 03
+- Delapan kandidat tambahan ditelaah: informasi prosedural dan tujuan tokoh, simpulan konteks cerita, bahasa kias puisi, respons emosional tokoh, evaluasi judul, hubungan antarinformasi, dan makna istilah.
+- Tujuh mapping dipertahankan; satu diperhalus dari `BI_INF_01` ke `BI_EVA_03` karena fokusnya respons emosional tokoh fiksi.
+- Seluruh delapan tetap `proposed`; 8 event review append-only tercatat; tidak ada approval.
+- Dua kandidat tidak diputuskan: satu karena tabel sumber tidak tersedia, satu ditunda untuk peninjauan khusus.
+- Kumulatif SMP BI: **24/67** mapping `proposed` telah direview, 24 event, 0 approved. Tersisa 43 belum direview; 5 memiliki gate `content_pass`, 38 masih menunggu gate konten.
+- Tidak ada perubahan konten/kunci, status aktif, riwayat siswa, atau gate konten.
+- Laporan: `docs/v1.1/smp-bi-mapping-review-batch-03.md`.
