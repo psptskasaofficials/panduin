@@ -1,0 +1,106 @@
+\\set ON_ERROR_STOP on
+
+create extension if not exists pgcrypto;
+
+do $$
+begin
+  if not exists (select 1 from pg_roles where rolname='anon') then execute 'create role anon'; end if;
+  if not exists (select 1 from pg_roles where rolname='authenticated') then execute 'create role authenticated'; end if;
+  if not exists (select 1 from pg_roles where rolname='service_role') then execute 'create role service_role'; end if;
+end $$;
+
+create table public.schools (id uuid primary key, jenjang text, is_active boolean);
+create table public.students (id uuid primary key, school_id uuid references public.schools(id), kelas text);
+create table public.tka_framework_versions (id uuid primary key, jenjang text, mapel text, status text);
+create table public.tka_competency_nodes (id uuid primary key, framework_version_id uuid references public.tka_framework_versions(id), node_type text, label text);
+create table public.question_bank (
+  id uuid primary key, jenjang text, mapel text, is_active boolean,
+  is_official_exam boolean, school_id uuid, correct_answer jsonb
+);
+create table public.tka_question_competency_mappings (
+  id uuid primary key, question_id uuid, competency_node_id uuid,
+  mapping_role text, mapping_status text
+);
+create table public.tka_v1_1_question_release_gate (
+  question_id uuid primary key, jenjang text, mapel text, review_status text
+);
+create function public.student_session_student_id(text) returns uuid language sql as $$ select null::uuid $$;
+
+\\ir ../../docs/v1.1/student-diagnostic-persistence-schema-draft.sql
+
+insert into public.schools values ('10000000-0000-4000-8000-000000000001','SD',true);
+insert into public.students values ('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','5');
+insert into public.tka_framework_versions values ('30000000-0000-4000-8000-000000000001','SD','Matematika','verified');
+insert into public.tka_competency_nodes values
+ ('40000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','subkompetensi','Bilangan');
+insert into public.question_bank values
+ ('50000000-0000-4000-8000-000000000001','SD','Matematika',true,true,null,'"A"'::jsonb),
+ ('50000000-0000-4000-8000-000000000002','SD','Matematika',true,true,null,'"B"'::jsonb),
+ ('50000000-0000-4000-8000-000000000003','SD','Matematika',true,true,null,'"C"'::jsonb);
+insert into public.tka_question_competency_mappings values
+ ('60000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000001','primary','approved'),
+ ('60000000-0000-4000-8000-000000000002','50000000-0000-4000-8000-000000000002','40000000-0000-4000-8000-000000000001','primary','approved'),
+ ('60000000-0000-4000-8000-000000000003','50000000-0000-4000-8000-000000000003','40000000-0000-4000-8000-000000000001','primary','approved');
+insert into public.tka_v1_1_question_release_gate values
+ ('50000000-0000-4000-8000-000000000001','SD','Matematika','content_pass'),
+ ('50000000-0000-4000-8000-000000000002','SD','Matematika','content_pass'),
+ ('50000000-0000-4000-8000-000000000003','SD','Matematika','content_pass');
+
+insert into public.tka_v1_1_student_assessment_sessions
+ (id,student_id,school_id,jenjang,mapel,framework_version_id,status,expires_at)
+ values ('70000000-0000-4000-8000-000000000001',
+ '20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001',
+ 'SD','Matematika','30000000-0000-4000-8000-000000000001','in_progress',now()+interval '30 minutes');
+
+insert into public.tka_v1_1_student_assessment_items
+ (id,session_id,question_id,mapping_id,competency_node_id,position,question_payload,answer_key)
+ values
+ ('80000000-0000-4000-8000-000000000001','70000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000001','60000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000001',1,'{"competencyLabel":"Bilangan"}','"A"'),
+ ('80000000-0000-4000-8000-000000000002','70000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000002','60000000-0000-4000-8000-000000000002','40000000-0000-4000-8000-000000000001',2,'{"competencyLabel":"Bilangan"}','"B"'),
+ ('80000000-0000-4000-8000-000000000003','70000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000003','60000000-0000-4000-8000-000000000003','40000000-0000-4000-8000-000000000001',3,'{"competencyLabel":"Bilangan"}','"C"');
+
+do $$
+declare
+  v jsonb;
+  v_correct integer;
+  v_results integer;
+  v_status text;
+begin
+  v := public.tka_v1_1_submit_student_assessment(
+    '70000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000001',
+    '[{"itemId":"80000000-0000-4000-8000-000000000001","answer":"A"},
+      {"itemId":"80000000-0000-4000-8000-000000000002","answer":"X"},
+      {"itemId":"80000000-0000-4000-8000-000000000003","answer":""}]'::jsonb
+  );
+  select count(*) filter (where is_correct) into v_correct
+  from public.tka_v1_1_student_responses
+  where session_id='70000000-0000-4000-8000-000000000001';
+  if v_correct <> 1 then raise exception 'Expected exactly one correct response'; end if;
+  if (v->'result'->>'eligibleEvidence')::integer <> 2 then
+    raise exception 'Blank answer must not count as evidence';
+  end if;
+  if v->'result'->'competencies'->0->>'tendencyLabel' <> 'Indikasi mulai berkembang' then
+    raise exception 'Expected 50 percent accuracy to be support?'; 
+  end if;
+  select count(*) into v_results from public.tka_v1_1_diagnostic_results
+  where session_id='70000000-0000-4000-8000-000000000001';
+  if v_results <> 1 then raise exception 'Expected exactly one diagnostic result'; end if;
+  select status into v_status from public.tka_v1_1_student_assessment_sessions
+  where id='70000000-0000-4000-8000-000000000001';
+  if v_status <> 'submitted' then raise exception 'Session must be submitted'; end if;
+
+  v := public.tka_v1_1_submit_student_assessment(
+    '70000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000001',
+    '[]'::jsonb
+  );
+  if v->>'alreadySubmitted' <> 'true' then raise exception 'Replay must be idempotent'; end if;
+
+  if (select count(*) from public.tka_v1_1_diagnostic_results
+      where session_id='70000000-0000-4000-8000-000000000001') <> 1 then
+    raise exception 'Replay must not create another result';
+  end if;
+end $$;
+
+select 'V1.1 transactional submit tests passed' as result;
