@@ -220,7 +220,7 @@ Deno.serve(async (req: Request) => {
   const { data: existing } = await db.from("tka_v1_1_student_assessment_sessions")
     .select("id").eq("student_id", studentId).eq("mapel", mapel).eq("status", "in_progress").limit(1).maybeSingle();
   if (existing?.id) {
-    return json({ success: false, code: "ASSESSMENT_ALREADY_OPEN", assessmentId: existing.id, message: "Masih ada asesmen yang belum diselesaikan." }, 409);
+    return json({ success: true, resumed: true, assessmentId: existing.id }, 200);
   }
 
   // Start from approved primary mappings only. The release gate, framework provenance,
