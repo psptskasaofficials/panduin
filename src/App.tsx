@@ -134,15 +134,14 @@ export function App() {
   // Form Login Orang Tua / Wali (kombinasi NISN Murid + Kode Akses Wali)
   const [parentNisnInput, setParentNisnInput] = useState('');
   const [parentCodeInput, setParentCodeInput] = useState('');
-  const [parentCreds, setParentCreds] = useState<{ nisn: string; accessCode: string } | null>(
-    () => readStoredAuth()?.parentCreds || null
-  );
+  // Parent access credentials are session-only and never restored from browser storage.
+  const [parentCreds, setParentCreds] = useState<{ nisn: string; accessCode: string } | null>(null);
 
   // Form Login Staf
   const [staffLoginId, setStaffLoginId] = useState('');
   const [staffPin, setStaffPin] = useState('');
 
-  // Sesi Terautentikasi (dipulihkan dari localStorage agar tidak keluar saat refresh)
+  // Student profile may be restored without its password; authenticated session tokens remain memory-only.
   const [studentData, setStudentData] = useState<{
     student: any;
     school: any;
@@ -153,10 +152,7 @@ export function App() {
     const stored = readStoredAuth();
     return stored?.role === 'student' ? stored.studentData || null : null;
   });
-  const [parentSession, setParentSession] = useState<any | null>(() => {
-    const stored = readStoredAuth();
-    return stored?.role === 'parent' ? stored.parentSession || null : null;
-  });
+  const [parentSession, setParentSession] = useState<any | null>(null);
   const [staffSession, setStaffSession] = useState<any | null>(null); // Wait for a fresh server-issued token before mounting staff data views.
   // Login token is memory-only; never include it in the persisted student profile.
   const [studentSessionToken, setStudentSessionToken] = useState<string | null>(null);
@@ -276,26 +272,7 @@ export function App() {
     const stored = readStoredAuth();
     if (!stored) return;
 
-    if (stored.role === 'parent' && stored.parentCreds?.nisn && stored.parentCreds?.accessCode) {
-      supabase
-        .rpc('parent_get_dashboard', {
-          p_nisn: stored.parentCreds.nisn,
-          p_access_code: stored.parentCreds.accessCode,
-        })
-        .then(({ data }) => {
-          if (data?.success) {
-            setParentSession(data);
-            writeStoredAuth({
-              role: 'parent',
-              parentSession: data,
-              parentCreds: stored.parentCreds,
-            });
-          } else if (data && data.success === false) {
-            writeStoredAuth(null);
-            setParentSession(null);
-          }
-        }, () => undefined);
-    } else if (stored.role === 'staff') {
+    if (stored.role === 'staff') {
       // Legacy staff PINs and bearer tokens were persisted by older builds.
       // Remove the entire legacy payload; staff sessions are memory-only.
       writeStoredAuth(null);
