@@ -407,3 +407,16 @@ Catatan ini menjadi sumber angka terbaru apabila bagian historis di atas menampi
 - Antrean 15 kandidat tercatat pada `docs/v1.1/visual-evidence-review-queue-2026-12-06.md`. Tidak ada keputusan paksa tanpa bukti visual yang tepat.
 - Gate events: 652; mapping review events: 589. Tidak ada perubahan pada status aktif soal atau riwayat jawaban siswa dalam pemeriksaan antrean ini.
 - Generator tetap disabled; RPC V1 tidak disentuh; PR #11 tetap Draft, belum merge, dan tidak ada deployment production.
+
+
+## Revisi soal untuk menyelesaikan blocker konten — 6 Desember 2026
+
+- Tiga soal Matematika SD direvisi dari sumber yang tersedia, bukan sekadar mengganti status gate:
+  - `30677748-0163-4411-939f-d50d5f4a529f`: konteks diganti menjadi stok bahan bengkel dengan tabel dua kriteria yang lengkap; jawaban multi-pilih diverifikasi ulang.
+  - `19874b53-4db8-4adb-8650-021dd7408716`: seluruh rincian belanja, harga, diskon, dan uang yang diserahkan ditulis eksplisit sehingga tidak lagi bergantung pada gambar eksternal.
+  - `0317891e-97a4-4781-9da8-9eccf78a562a`: dimensi kotak terbuka dan rubik dijelaskan lengkap; pernyataan dan pembahasan luas/volume dikoreksi.
+- Ketiganya melalui `revised_pending_recheck` dan lulus recheck menjadi `content_pass`. Teks, opsi/kunci, stimulus, hint, dan pembahasan dibaca ulang setelah perubahan.
+- Gate terbaru 304 soal: **201 content_pass**, 85 `hold_visual`, 4 `hold_evidence`, 10 `hold_source`, 4 `hold_safety`; total 103 masih held. Tidak ada soal dihapus/dinonaktifkan.
+- Dari mapping primary yang belum direview, 18 kini sudah `content_pass` dan 93 masih menunggu gate konten. Seluruh mapping hasil review tetap `proposed`; 0 approved.
+- Laporan: `docs/v1.1/question-revision-pass-batch-01-2026-12-06.md`.
+- Tidak ada perubahan pada riwayat siswa, RPC V1, generator flag, atau deployment production.
