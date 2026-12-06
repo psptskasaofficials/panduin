@@ -211,7 +211,7 @@ export const StudentQuestionPreview: React.FC<StudentQuestionPreviewProps> = ({
 
       {/* INDIKATOR KOMPETENSI */}
       {(question?.competency_indicator || auditFallbackCompetency) && (
-        <div className="px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-600">
+        <div className="px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600">
           <strong className="text-slate-800">Indikator Kompetensi:</strong>{' '}
           {question?.competency_indicator || auditFallbackCompetency}
         </div>
@@ -224,7 +224,7 @@ export const StudentQuestionPreview: React.FC<StudentQuestionPreviewProps> = ({
       ) : !question ? (
         <div className="p-5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 space-y-2">
           <p className="font-bold">Detail narasi butir soal tidak tersedia di Bank Soal aktif.</p>
-          <p className="text-[11px] leading-relaxed">
+          <p className="text-xs leading-relaxed">
             Butir ini berasal dari riwayat sesi sebelumnya atau variasi generator otomatis sehingga tidak lagi tertaut ke satu ID tetap di Bank Soal.
           </p>
           {hasStudentAudit && (
@@ -238,7 +238,7 @@ export const StudentQuestionPreview: React.FC<StudentQuestionPreviewProps> = ({
           {/* PANEL STIMULUS VERSI MURID */}
           {hasStimulus && (
             <div className="lg:col-span-6 space-y-2">
-              <div className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#1868DB] bg-blue-50 border border-blue-100 px-2.5 py-1 rounded-lg">
+              <div className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#1868DB] bg-blue-50 border border-blue-100 px-2.5 py-1 rounded-lg">
                 <BookOpen className="w-3.5 h-3.5" />
                 <span>Konteks / Stimulus Soal</span>
               </div>
@@ -250,12 +250,12 @@ export const StudentQuestionPreview: React.FC<StudentQuestionPreviewProps> = ({
           <div className={`${hasStimulus ? 'lg:col-span-6' : 'lg:col-span-12'} space-y-3`}>
             <div className="p-4 rounded-2xl bg-white border border-slate-200 space-y-3">
               {qType === 'pgk_mcma' && (
-                <span className="inline-block text-[10px] font-bold text-indigo-700 bg-indigo-50 px-2.5 py-0.5 rounded-md">
+                <span className="inline-block text-xs font-bold text-indigo-700 bg-indigo-50 px-2.5 py-0.5 rounded-md">
                   Pilih lebih dari satu jawaban yang benar
                 </span>
               )}
               {qType === 'pgk_kategori' && (
-                <span className="inline-block text-[10px] font-bold text-indigo-700 bg-indigo-50 px-2.5 py-0.5 rounded-md">
+                <span className="inline-block text-xs font-bold text-indigo-700 bg-indigo-50 px-2.5 py-0.5 rounded-md">
                   Tentukan {catTrueLabel} atau {catFalseLabel} untuk setiap pernyataan
                 </span>
               )}
@@ -290,7 +290,7 @@ export const StudentQuestionPreview: React.FC<StudentQuestionPreviewProps> = ({
                       <div className="flex items-start gap-2.5 min-w-0 flex-1">
                         {qType !== 'pgk_kategori' && (
                           <span
-                            className={`w-6 h-6 rounded-lg flex items-center justify-center text-[11px] font-extrabold shrink-0 ${
+                            className={`w-6 h-6 rounded-lg flex items-center justify-center text-xs font-extrabold shrink-0 ${
                               isKey
                                 ? 'bg-emerald-600 text-white'
                                 : isStudentPicked
@@ -320,7 +320,7 @@ export const StudentQuestionPreview: React.FC<StudentQuestionPreviewProps> = ({
 
                       {/* BADGE JAWABAN MURID vs KUNCI JAWABAN */}
                       {qType === 'pgk_kategori' ? (
-                        <div className="flex flex-wrap items-center gap-1.5 shrink-0 text-[10px] font-bold">
+                        <div className="flex flex-wrap items-center gap-1.5 shrink-0 text-xs font-bold">
                           <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-200">
                             Kunci: {keyCatVal === undefined ? '-' : keyCatVal ? catTrueLabel : catFalseLabel}
                           </span>
@@ -337,7 +337,7 @@ export const StudentQuestionPreview: React.FC<StudentQuestionPreviewProps> = ({
                           )}
                         </div>
                       ) : (
-                        <div className="flex items-center gap-1 shrink-0 text-[10px] font-bold">
+                        <div className="flex items-center gap-1 shrink-0 text-xs font-bold">
                           {isStudentPicked && (
                             <span
                               className={`px-2 py-0.5 rounded-md ${
@@ -374,7 +374,7 @@ export const StudentQuestionPreview: React.FC<StudentQuestionPreviewProps> = ({
                       qType !== 'pgk_kategori' &&
                       formatStudentAnswerSummary(qType, studentAnswer, question) ===
                         formatCorrectKeySummary(question) && (
-                        <span className="block text-[10px] text-amber-800 mt-0.5">
+                        <span className="block text-xs text-amber-800 mt-0.5">
                           Catatan: Urutan opsi pada sesi tes murid diacak otomatis per peserta, sehingga huruf opsi saat tes dapat berbeda dari urutan baku Bank Soal (status ketepatan tetap mengikuti evaluasi akurat saat ujian).
                         </span>
                       )}
@@ -393,7 +393,7 @@ export const StudentQuestionPreview: React.FC<StudentQuestionPreviewProps> = ({
               </div>
 
               {question.hint_text && (
-                <div className="flex items-start gap-2 text-[11px] text-slate-600">
+                <div className="flex items-start gap-2 text-xs text-slate-600">
                   <HelpCircle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
                   <span>
                     <strong>Petunjuk Soal:</strong> {question.hint_text}
@@ -428,7 +428,7 @@ export const StudentQuestionPreview: React.FC<StudentQuestionPreviewProps> = ({
           <span>Sebelumnya</span>
         </button>
 
-        <span className="text-[11px] font-bold text-slate-500">
+        <span className="text-xs font-bold text-slate-500">
           Butir {currentIndex + 1} / {totalCount}
         </span>
 
