@@ -1,4 +1,4 @@
-\\set ON_ERROR_STOP on
+\set ON_ERROR_STOP on
 
 create extension if not exists pgcrypto;
 
@@ -26,7 +26,7 @@ create table public.tka_v1_1_question_release_gate (
 );
 create function public.student_session_student_id(text) returns uuid language sql as $$ select null::uuid $$;
 
-\\ir ../../docs/v1.1/student-diagnostic-persistence-schema-draft.sql
+\ir ../../docs/v1.1/student-diagnostic-persistence-schema-draft.sql
 
 insert into public.schools values ('10000000-0000-4000-8000-000000000001','SD',true);
 insert into public.students values ('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','5');
@@ -80,8 +80,8 @@ begin
   if (v->'result'->>'eligibleEvidence')::integer <> 2 then
     raise exception 'Blank answer must not count as evidence';
   end if;
-  if v->'result'->'competencies'->0->>'tendencyLabel' <> 'Indikasi mulai berkembang' then
-    raise exception 'Expected 50 percent accuracy to be support?'; 
+  if v->'result'->'competencies'->0->>'tendencyLabel' <> 'Indikasi perlu penguatan' then
+    raise exception 'Expected 50 percent accuracy to show an indication for reinforcement'; 
   end if;
   select count(*) into v_results from public.tka_v1_1_diagnostic_results
   where session_id='70000000-0000-4000-8000-000000000001';
