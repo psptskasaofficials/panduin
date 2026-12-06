@@ -78,3 +78,19 @@ Pengaman yang harus tetap berlaku:
 ## Status
 
 Dokumen ini menyiapkan urutan kerja dan kriteria aktivasi. Dokumen ini tidak menyatakan bahwa kuota, circuit breaker, Studio Kurasi Bank Bersama, runtime test, atau browser E2E telah diimplementasikan/lulus.
+
+
+## Catatan implementasi awal — 6 Desember 2026
+
+Sudah ditambahkan pada branch pengembangan:
+
+- Helper konfigurasi batas per-permintaan yang fail-closed.
+- Jika `V11_GENERATOR_BUDGET_ENABLED` bukan `true`, atau batas prompt/output tidak lengkap atau tidak valid, generator menolak permintaan.
+- Prompt V1.1 dibatasi oleh `V11_GENERATOR_MAX_PROMPT_CHARS`.
+- Output Gemini V1.1 dibatasi oleh `V11_GENERATOR_MAX_OUTPUT_TOKENS`.
+- Tes Deno untuk konfigurasi hilang/nonaktif, batas tidak valid, dan estimasi token.
+- Generator feature flag utama tetap OFF.
+
+**Batas penting:** ini baru perlindungan per-permintaan. Kuota harian global/sekolah, batas per sesi per jam, reservasi token atomik, dan circuit breaker lintas instance belum diimplementasikan. Helper estimasi token bukan pengukuran tagihan aktual dan belum boleh dipakai sebagai klaim kontrol biaya menyeluruh. Gerbang tersebut membutuhkan tabel privat dan RPC Postgres atomik yang hanya dapat dipanggil service role; migrasi belum dibuat atau diterapkan. Tidak ada runtime test terhadap Supabase aktif.
+
+CI untuk commit implementasi `0edcaa25713b73c1cdd558da4f3e4cac6f2625cc` terdeteksi queued/pending saat catatan ini diperbarui; hasil belum dapat diklaim lulus.
