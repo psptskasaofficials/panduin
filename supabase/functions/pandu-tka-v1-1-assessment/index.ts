@@ -175,6 +175,14 @@ Deno.serve(async (req: Request) => {
     .eq("jenjang", jenjang).eq("mapel", mapel).eq("status", "verified");
   if (frameworkError) return json({ success: false, message: "Status kerangka resmi belum dapat diverifikasi." }, 503);
 
+  // One assessment stores one framework version. If several verified versions
+  // exist for the same level/subject, do not mix them or guess which is current.
+  if ((frameworks || []).length !== 1) {
+    return json({
+      success: false, code: "V11_FRAMEWORK_VERSION_AMBIGUOUS",
+      message: "Versi kerangka terverifikasi belum tunggal untuk mata pelajaran ini.",
+    }, 409);
+  }
   const nodeById = new Map((nodes || []).map((n: any) => [n.id, n]));
   const validFrameworkIds = new Set((frameworks || []).map((f: any) => f.id));
   const validMappings = mappings.filter((m: any) => {
