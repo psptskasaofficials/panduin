@@ -262,7 +262,8 @@ Deno.serve(async (req: Request) => {
           const question: any = questionById.get(mapping.question_id);
           const node: any = nodeById.get(mapping.competency_node_id);
           const framework: any = node ? frameworkById.get(node.framework_version_id) : null;
-          if (!question || !node || !framework || !gateIds.has(mapping.question_id)) return [];
+          if (!question || !node || !framework || !gateIds.has(mapping.question_id) ||
+              framework.jenjang !== String(question.jenjang).toUpperCase() || framework.mapel !== question.mapel) return [];
           return [{
             ...mapping,
             question,
