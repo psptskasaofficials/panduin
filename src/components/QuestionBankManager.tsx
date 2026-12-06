@@ -500,12 +500,12 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
             {bankAnalysis.levelCoverage.map((lv) => (
               <div key={lv.key} className="p-2.5 rounded-xl bg-white border border-slate-200 text-center">
-                <span className="text-[10px] font-bold text-slate-500 block">{lv.label}</span>
+                <span className="text-xs font-bold text-slate-500 block">{lv.label}</span>
                 <strong className="text-sm text-slate-900">
                   {lv.count} / {lv.target}
                 </strong>
                 <span
-                  className={`block text-[10px] font-bold mt-0.5 ${
+                  className={`block text-xs font-bold mt-0.5 ${
                     lv.deficit === 0 ? 'text-emerald-700' : 'text-amber-700'
                   }`}
                 >
@@ -575,7 +575,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
             <span className="rounded-full bg-white px-2.5 py-1 font-bold text-amber-800 border border-amber-200">
               {bankAuditIssues.length} temuan perlu ditinjau
             </span>
-            <div className="flex gap-1.5 text-[10px] font-bold">
+            <div className="flex gap-1.5 text-xs font-bold">
               <span className="rounded-full bg-rose-100 text-rose-800 px-2 py-1">{bankAuditIssues.filter((item) => item.severity === 'warning').length} peringatan</span>
               <span className="rounded-full bg-blue-100 text-blue-800 px-2 py-1">{bankAuditIssues.filter((item) => item.severity === 'review').length} telaah</span>
             </div>
@@ -597,11 +597,11 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
                   <span className="font-bold text-slate-800">Soal #{issue.questionIndex + 1}:</span>{' '}
                   <span className={issue.severity === 'warning' ? 'text-rose-700 font-semibold' : 'text-blue-700 font-semibold'}>{issue.severity === 'warning' ? 'Peringatan: ' : 'Perlu telaah: '}</span>
                   <span className="text-slate-700">{issue.message}</span>
-                  {issue.suggestion && <span className="mt-1 block text-[10px] text-slate-500">Saran: {issue.suggestion}</span>}
+                  {issue.suggestion && <span className="mt-1 block text-xs text-slate-500">Saran: {issue.suggestion}</span>}
                 </button>
               ))}
               {bankAuditIssues.length > 8 && (
-                <p className="px-1 text-[10px] text-slate-500">Menampilkan 20 dari {bankAuditIssues.length} temuan. Gunakan filter mata uji/jenjang untuk meninjau kelompok lainnya.</p>
+                <p className="px-1 text-xs text-slate-500">Menampilkan 20 dari {bankAuditIssues.length} temuan. Gunakan filter mata uji/jenjang untuk meninjau kelompok lainnya.</p>
               )}
             </div>
           )}
@@ -651,7 +651,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
           {questions.map((q, idx) => (
             <div key={q.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+                <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold">
                   <span className="px-2 py-0.5 rounded-md bg-slate-800 text-white">#{idx + 1}</span>
                   <span className="px-2 py-0.5 rounded-md bg-blue-100 text-blue-800">{q.mapel}</span>
                   <span className="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-800">
@@ -1024,7 +1024,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
                     )}
 
                     <div className="pt-1 space-y-1">
-                      <span className="text-[10px] font-bold uppercase text-slate-400 block">
+                      <span className="text-xs font-bold uppercase text-slate-400 block">
                         Pratinjau Tampilan Murid:
                       </span>
                       <StimulusPreviewBox type={stimulusType} data={buildStimulusPayload()} />
