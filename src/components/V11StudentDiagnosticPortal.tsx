@@ -29,6 +29,7 @@ interface ActiveAssessment {
 
 interface V11StudentDiagnosticPortalProps {
   nisn: string;
+  studentSessionToken: string | null;
   examToken: string;
   mapel: SupportedSubject;
   schoolJenjang?: string;
@@ -54,6 +55,7 @@ const displayStimulus = (stimulus: unknown): string => {
  */
 export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProps> = ({
   nisn,
+  studentSessionToken,
   examToken,
   mapel,
   schoolJenjang,
@@ -114,15 +116,15 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
   };
 
   const startAssessment = async () => {
-    if (!nisn || !examToken || !mapel) {
-      setError('Data murid atau token ujian belum lengkap. Masukkan kembali token ujian.');
+    if (!nisn || !examToken || !mapel || !studentSessionToken) {
+      setError('Sesi login murid belum siap atau sudah berakhir. Silakan masuk kembali sebelum memulai tes.');
       return;
     }
     setBusy(true);
     setError(null);
     setNotice(null);
     try {
-      const data = await invoke({ action: 'start_assessment', nisn, examToken, mapel });
+      const data = await invoke({ action: 'start_assessment', nisn, studentSessionToken, examToken, mapel });
       const token = data.assessmentToken;
       const assessmentId = data.assessment?.id || data.assessmentId;
       if (!token || !/^[a-f0-9]{64}$/i.test(token) || !assessmentId) {
