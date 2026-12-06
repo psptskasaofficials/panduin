@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { CheckCircle2, XCircle, RefreshCw, ShieldCheck, AlertCircle, Sparkles } from "lucide-react";
 import { supabase } from "../lib/supabase";
+import { toUserFacingError } from "../lib/userFacingErrors";
 
 type MappingItem = {
   id: string;
@@ -219,7 +220,7 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
                       {analysisById[item.id].analysis.uncertaintyNotes.map((note: string, index: number) => <li key={index}>{note}</li>)}
                     </ul>
                   )}
-                  <p className="text-[10px] text-violet-800">
+                  <p className="text-xs text-violet-800">
                     Kerangka: {analysisById[item.id].framework?.version_label || item.framework?.version_label}. Confidence bukan skor validitas. Analisis tidak mengubah soal atau mapping.
                   </p>
                 </div>
