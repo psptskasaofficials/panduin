@@ -65,6 +65,7 @@ Koreksi item-level diterapkan pada `public.question_bank` di Supabase. Tidak ada
 - `docs/v1.1/sd-bi-mapping-review-batch-08.md`
 - `docs/v1.1/sd-bi-mapping-review-batch-09.md`
 - `docs/v1.1/sd-bi-mapping-review-batch-10.md`
+- `docs/v1.1/sd-bi-mapping-review-batch-11.md`
 
 ### SMP Matematika
 - `docs/v1.1/question-item-audit-smp-math-batch-01.md` sampai `question-item-audit-smp-math-batch-05.md`
@@ -102,7 +103,7 @@ Lihat `docs/v1.1/question-release-gate-manifest-reconciliation.md` dan `docs/v1.
 
 ## Telaah kandidat mapping SD Bahasa Indonesia — pembaruan 6 Desember 2026
 
-Inventaris SD BI: 87 mapping `proposed`, 2 `rejected`, 0 `approved`. Setelah batch 10, 19 dari 87 mapping `proposed` masih belum memiliki `reviewer_ref`; 68 kandidat memiliki catatan review atau ref audit sebelumnya. Semua kandidat tetap `proposed`; belum ada yang disetujui.
+Inventaris SD BI: 87 mapping `proposed`, 2 `rejected`, 0 `approved`. Setelah batch 11, 13 dari 87 mapping `proposed` masih belum memiliki `reviewer_ref`; 74 kandidat memiliki catatan review atau ref audit sebelumnya. Semua kandidat tetap `proposed`; belum ada yang disetujui.
 
 ### Batch 01
 - Lima kandidat direview ulang; satu node kandidat diperbaiki, tiga dipertahankan setelah pembacaan ulang, dan satu borderline tetap provisional.
@@ -157,4 +158,9 @@ Inventaris SD BI: 87 mapping `proposed`, 2 `rejected`, 0 `approved`. Setelah bat
 - Enam event review append-only tercatat. Dua item masih `revised_pending_recheck`; satu item perlu konfirmasi kelengkapan ilustrasi yang disebut dalam stem.
 - Laporan: `docs/v1.1/sd-bi-mapping-review-batch-10.md`.
 
-**Catatan keseluruhan:** tidak ada mapping yang disetujui pada batch 01–10. Status `proposed` tidak digunakan sebagai bukti diagnosis. Review mapping tidak mengubah isi soal, kunci, status gate konten, atau riwayat jawaban siswa.
+### Batch 11
+- Enam kandidat ditelaah; seluruhnya tetap `proposed`.
+- Enam event review append-only tercatat. Satu item masih `revised_pending_recheck`, satu item `hold_visual`.
+- Laporan: `docs/v1.1/sd-bi-mapping-review-batch-11.md`.
+
+**Catatan keseluruhan:** tidak ada mapping yang disetujui pada batch 01–11. Status `proposed` tidak digunakan sebagai bukti diagnosis. Review mapping tidak mengubah isi soal, kunci, status gate konten, atau riwayat jawaban siswa.
