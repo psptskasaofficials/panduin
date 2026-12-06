@@ -63,3 +63,12 @@ Kedua butir juga melewati `revised_pending_recheck` lalu `content_pass`. Teks, o
 | `4429352c-ce3c-488a-89de-d50c3f4be8be` | Informasi jarak sebenarnya, jarak peta semula, dan pembesaran linear dinyatakan eksplisit. | Lulus; skala semula 1:500.000, jarak peta baru 20 cm, skala baru 1:250.000; kunci [Salah, Benar, Benar]. |
 
 Ketiganya melewati `revised_pending_recheck` lalu `content_pass`. Total keseluruhan batch revisi sekarang 8 butir lulus recheck.
+
+
+## Revisi tambahan — data tanaman obat
+
+| Question ID | Perbaikan | Hasil recheck |
+|---|---|---|
+| `ad9cc7fd-a782-4687-9102-a9ca5e953a77` | Mengganti diagram tanaman yang tidak tersedia dengan daftar jumlah empat jenis tanaman dalam stimulus teks. | Lulus; kunyit 9, kencur 4, jahe 7, lengkuas 8; kunyit terbanyak, opsi A. |
+
+Butir ini juga melewati `revised_pending_recheck` lalu `content_pass`. Total batch revisi kini **9 butir lulus recheck**.
