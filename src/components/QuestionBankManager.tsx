@@ -173,6 +173,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [isAuditOpen, setIsAuditOpen] = useState(true);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -563,10 +564,40 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
         </div>
       )}
 
-      {!loading && questions.length > 0 && (
+      {!loading && questions.length > 0 && !isAuditOpen && (
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2">
+          <div className="text-xs text-slate-700">
+            <strong>Audit Kualitas Butir</strong>
+            <span className="ml-2 text-amber-800">{bankAuditIssues.length} temuan perlu ditinjau</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsAuditOpen(true)}
+            className="shrink-0 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-[11px] font-bold text-amber-900 hover:bg-amber-100"
+          >
+            Tampilkan Audit
+          </button>
+        </div>
+      )}
+
+      {!loading && questions.length > 0 && isAuditOpen && (
         <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 space-y-2 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <strong className="text-slate-900">Audit Kualitas Butir</strong>
+            <div className="flex items-center gap-2">
+              <span className="rounded-full bg-white px-2.5 py-1 font-bold text-amber-800 border border-amber-200">
+                {bankAuditIssues.length} temuan perlu ditinjau
+              </span>
+              <button
+                type="button"
+                onClick={() => setIsAuditOpen(false)}
+                aria-label="Tutup informasi audit butir soal"
+                title="Tutup informasi audit"
+                className="rounded-lg border border-amber-200 bg-white p-1.5 text-slate-500 hover:bg-amber-100 hover:text-slate-800"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
             <span className="rounded-full bg-white px-2.5 py-1 font-bold text-amber-800 border border-amber-200">
               {bankAuditIssues.length} temuan perlu ditinjau
             </span>
@@ -595,7 +626,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
                   {issue.suggestion && <span className="mt-1 block text-[10px] text-slate-500">Saran: {issue.suggestion}</span>}
                 </button>
               ))}
-              {bankAuditIssues.length > 8 && (
+              {bankAuditIssues.length > 20 && (
                 <p className="px-1 text-[10px] text-slate-500">Menampilkan 20 dari {bankAuditIssues.length} temuan. Gunakan filter mata uji/jenjang untuk meninjau kelompok lainnya.</p>
               )}
             </div>
