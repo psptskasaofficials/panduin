@@ -20,20 +20,20 @@ const tendencyForAccuracy = (accuracy) => {
   if (accuracy >= 0.8) {
     return {
       tendencyStatus: "likely_strength",
-      tendencyLabel: "Cenderung sudah menguasai",
+      tendencyLabel: "Indikasi penguasaan",
       tendencySummary: "Jawaban benar lebih dominan pada bukti yang tersedia.",
     };
   }
   if (accuracy >= 0.6) {
     return {
       tendencyStatus: "likely_developing",
-      tendencyLabel: "Cenderung berkembang",
+      tendencyLabel: "Indikasi mulai berkembang",
       tendencySummary: "Penguasaan mulai terlihat, tetapi konsistensi masih perlu diperkuat.",
     };
   }
   return {
     tendencyStatus: "likely_support",
-    tendencyLabel: "Cenderung perlu penguatan",
+    tendencyLabel: "Indikasi perlu penguatan",
     tendencySummary: "Jawaban benar belum dominan; kompetensi ini layak mendapat latihan terarah.",
   };
 };
@@ -132,8 +132,8 @@ export function buildV11Diagnostic(evidence, options = {}) {
               ? "Pertahankan kemampuan melalui latihan dengan variasi konteks dan tingkat tantangan."
               : "Kumpulkan jawaban tambahan untuk mulai membaca kecenderungan kompetensi.",
         interpretationNote: item.total < minimumEvidence
-          ? "Ini kecenderungan awal, bukan kesimpulan penguasaan. Perbarui setelah lebih banyak jawaban terkumpul."
-          : "Kecenderungan didasarkan pada jawaban yang tersedia dan dapat berubah ketika bukti belajar bertambah.",
+          ? "Ini indikasi awal, bukan kesimpulan penguasaan. Perbarui setelah lebih banyak jawaban terkumpul."
+          : "Indikasi didasarkan pada jawaban yang tersedia dan dapat berubah ketika bukti belajar bertambah.",
       };
     })
     .sort((a, b) => a.accuracyPct - b.accuracyPct || a.competencyLabel.localeCompare(b.competencyLabel));
