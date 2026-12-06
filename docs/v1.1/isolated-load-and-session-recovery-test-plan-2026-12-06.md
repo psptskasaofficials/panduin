@@ -78,6 +78,17 @@ Do not log tokens, NISN, answer contents, answer keys or full request bodies.
 
 Any failure blocks enablement. Fix and repeat the affected stage in the disposable environment before considering activation.
 
+## No-cost validation path (Free tier)
+
+A paid Supabase development branch is not approved. Use the repository's GitHub Actions runner and its disposable PostgreSQL 17 service as the no-cost-to-Supabase alternative:
+
+1. Run endpoint authentication/ownership and session-recovery tests with synthetic identities.
+2. Run a bounded concurrent endpoint smoke at 1, 5, 10 and 20 synthetic students. Each request has an independent synthetic token/session/result; assert successful responses and strict student-result isolation.
+3. Run the existing disposable PostgreSQL migration and transactional-submit tests, including dirty-only autosave, resume, answer validation and idempotent submit.
+4. Record CI duration, pass/fail counts and any deterministic contention/ownership failures. Do not record tokens, NISN or answer payloads.
+
+**Interpretation limit:** this free path validates handler behavior under concurrent invocation and database logic on disposable PostgreSQL. The endpoint smoke uses mocked database clients; it does not measure real Supabase Edge Runtime, network latency, Postgres CPU/memory, connection saturation or production capacity. Therefore it is a correctness/concurrency smoke test, not a full runtime load test, and must not be presented as proof of production throughput.
+
 ## Current readiness
 
-CI validates the code, type checks, unit/endpoint tests and disposable PostgreSQL transaction tests. These are not a substitute for a runtime load test against an isolated Supabase deployment. Runtime load testing remains **blocked pending an approved isolated environment**. No production deployment, active-database migration, feature-flag activation or PR merge is authorized by this plan.
+CI validates the code, type checks, endpoint concurrency smoke, and disposable PostgreSQL transaction tests. A real Supabase runtime load test remains unavailable without an isolated Supabase environment; do not run load against the active shared project. No paid branch/project, production deployment, active-database migration, feature-flag activation or PR merge is authorized by this plan.
