@@ -14,7 +14,7 @@ create table public.students (id uuid primary key, school_id uuid references pub
 create table public.tka_framework_versions (id uuid primary key, jenjang text, mapel text, status text);
 create table public.tka_competency_nodes (id uuid primary key, framework_version_id uuid references public.tka_framework_versions(id), node_type text, label text);
 create table public.question_bank (
-  id uuid primary key, jenjang text, mapel text, is_active boolean,
+  id uuid primary key, jenjang text, mapel text, question_type text, is_active boolean,
   is_official_exam boolean, school_id uuid, correct_answer jsonb
 );
 create table public.tka_question_competency_mappings (
@@ -34,17 +34,20 @@ insert into public.tka_framework_versions values ('30000000-0000-4000-8000-00000
 insert into public.tka_competency_nodes values
  ('40000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','subkompetensi','Bilangan');
 insert into public.question_bank values
- ('50000000-0000-4000-8000-000000000001','SD','Matematika',true,true,null,'"A"'::jsonb),
- ('50000000-0000-4000-8000-000000000002','SD','Matematika',true,true,null,'"B"'::jsonb),
- ('50000000-0000-4000-8000-000000000003','SD','Matematika',true,true,null,'"C"'::jsonb);
+ ('50000000-0000-4000-8000-000000000001','SD','Matematika','pg_tunggal',true,true,null,'1'::jsonb),
+ ('50000000-0000-4000-8000-000000000002','SD','Matematika','pgk_mcma',true,true,null,'[0,2]'::jsonb),
+ ('50000000-0000-4000-8000-000000000003','SD','Matematika','pgk_kategori',true,true,null,'[true,false,true]'::jsonb),
+ ('50000000-0000-4000-8000-000000000004','SD','Matematika','pg_tunggal',true,true,null,'0'::jsonb);
 insert into public.tka_question_competency_mappings values
  ('60000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000001','primary','approved'),
  ('60000000-0000-4000-8000-000000000002','50000000-0000-4000-8000-000000000002','40000000-0000-4000-8000-000000000001','primary','approved'),
- ('60000000-0000-4000-8000-000000000003','50000000-0000-4000-8000-000000000003','40000000-0000-4000-8000-000000000001','primary','approved');
+ ('60000000-0000-4000-8000-000000000003','50000000-0000-4000-8000-000000000003','40000000-0000-4000-8000-000000000001','primary','approved'),
+ ('60000000-0000-4000-8000-000000000004','50000000-0000-4000-8000-000000000004','40000000-0000-4000-8000-000000000001','primary','approved');
 insert into public.tka_v1_1_question_release_gate values
  ('50000000-0000-4000-8000-000000000001','SD','Matematika','content_pass'),
  ('50000000-0000-4000-8000-000000000002','SD','Matematika','content_pass'),
- ('50000000-0000-4000-8000-000000000003','SD','Matematika','content_pass');
+ ('50000000-0000-4000-8000-000000000003','SD','Matematika','content_pass'),
+ ('50000000-0000-4000-8000-000000000004','SD','Matematika','content_pass');
 
 insert into public.tka_v1_1_student_assessment_sessions
  (id,student_id,school_id,jenjang,mapel,framework_version_id,status,expires_at)
@@ -56,8 +59,9 @@ insert into public.tka_v1_1_student_assessment_items
  (id,session_id,question_id,mapping_id,competency_node_id,position,question_payload,answer_key)
  values
  ('80000000-0000-4000-8000-000000000001','70000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000001','60000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000001',1,'{"competencyLabel":"Bilangan"}','"A"'),
- ('80000000-0000-4000-8000-000000000002','70000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000002','60000000-0000-4000-8000-000000000002','40000000-0000-4000-8000-000000000001',2,'{"competencyLabel":"Bilangan"}','"B"'),
- ('80000000-0000-4000-8000-000000000003','70000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000003','60000000-0000-4000-8000-000000000003','40000000-0000-4000-8000-000000000001',3,'{"competencyLabel":"Bilangan"}','"C"');
+ ('80000000-0000-4000-8000-000000000002','70000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000002','60000000-0000-4000-8000-000000000002','40000000-0000-4000-8000-000000000001',2,'{"competencyLabel":"Bilangan"}','[0,2]'),
+ ('80000000-0000-4000-8000-000000000003','70000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000003','60000000-0000-4000-8000-000000000003','40000000-0000-4000-8000-000000000001',3,'{"competencyLabel":"Bilangan"}','[true,false,true]'),
+ ('80000000-0000-4000-8000-000000000004','70000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000004','60000000-0000-4000-8000-000000000004','40000000-0000-4000-8000-000000000001',4,'{"competencyLabel":"Bilangan"}','0');
 
 do $$
 declare
@@ -69,15 +73,16 @@ begin
   v := public.tka_v1_1_submit_student_assessment(
     '70000000-0000-4000-8000-000000000001',
     '20000000-0000-4000-8000-000000000001',
-    '[{"itemId":"80000000-0000-4000-8000-000000000001","answer":"A"},
-      {"itemId":"80000000-0000-4000-8000-000000000002","answer":"X"},
-      {"itemId":"80000000-0000-4000-8000-000000000003","answer":""}]'::jsonb
+    '[{"itemId":"80000000-0000-4000-8000-000000000001","answer":1},
+      {"itemId":"80000000-0000-4000-8000-000000000002","answer":[0,1]},
+      {"itemId":"80000000-0000-4000-8000-000000000003","answer":[false,false,false]},
+      {"itemId":"80000000-0000-4000-8000-000000000004","answer":null}]'::jsonb
   );
   select count(*) filter (where is_correct) into v_correct
   from public.tka_v1_1_student_responses
   where session_id='70000000-0000-4000-8000-000000000001';
   if v_correct <> 1 then raise exception 'Expected exactly one correct response'; end if;
-  if (v->'result'->>'eligibleEvidence')::integer <> 2 then
+  if (v->'result'->>'eligibleEvidence')::integer <> 3 then
     raise exception 'Blank answer must not count as evidence';
   end if;
   if v->'result'->'competencies'->0->>'tendencyLabel' <> 'Indikasi perlu penguatan' then
