@@ -101,6 +101,12 @@ Catatan lingkungan diperjelas: workspace lokal sesi ini tetap tidak memiliki Sup
 
 **Kesimpulan review statis:** tidak ditemukan jalur langsung yang mengirim kunci jawaban ke browser atau membolehkan token satu sesi membaca hasil sesi murid lain pada jalur yang ditinjau. Ini bukan pengganti penetration test atau pengujian browser nyata.
 
-**Catatan hardening tersisa:** pembuatan sesi dan penyisipan item saat ini merupakan dua operasi database terpisah. Jika penyisipan item gagal, endpoint mencoba menandai sesi sebagai cancelled, tetapi kegagalan operasi kompensasi tersebut tidak seluruhnya ditangani. Dampak potensialnya adalah sesi terbuka sementara yang dapat menghalangi percobaan ulang sampai dibersihkan/kedaluwarsa. Sebelum aktivasi, disarankan memindahkan pembuatan sesi + item ke satu RPC transaksional atau memastikan cleanup gagal ditangani dan diuji.
+**Hardening pembuatan sesi — diimplementasikan pada branch V1.1:**
+- Ditambahkan RPC `tka_v1_1_create_student_assessment` dengan `SECURITY INVOKER`, `search_path = pg_catalog`, dan hak eksekusi hanya untuk `service_role`.
+- RPC membuat satu baris sesi, seluruh baris item, serta event `session_started` dalam satu transaksi PostgreSQL. Kegagalan validasi, foreign key, atau constraint pada item membatalkan seluruh transaksi sehingga tidak meninggalkan sesi `in_progress` yatim.
+- Edge Function kini memanggil RPC tersebut; operasi insert sesi, insert item, dan cleanup kompensasi terpisah telah dihapus dari jalur pembuatan.
+- Tes SQL disposable ditambah untuk memeriksa pembuatan berhasil, event awal tercatat, dan kegagalan foreign key item me-rollback sesi serta event.
 
-Tidak ada perubahan kode aplikasi, skema, feature flag, atau database dalam peninjauan ini.
+**Status verifikasi:** perubahan tersimpan di branch, tetapi tes PostgreSQL 17 dan CI untuk commit terbaru belum terkonfirmasi saat catatan ini dibuat. Lingkungan lokal belum memiliki Supabase CLI/Docker. SQL tetap berupa draft; belum dibuat migration resmi dan belum diterapkan ke database mana pun.
+
+Tidak ada perubahan pada V1, `main`, feature flag, database aktif, atau deployment.
