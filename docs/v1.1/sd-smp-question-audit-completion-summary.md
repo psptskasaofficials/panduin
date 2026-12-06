@@ -515,3 +515,12 @@ Catatan ini menjadi sumber angka terbaru apabila bagian historis di atas menampi
 - Gate event log: 696. Tidak ada soal dihapus/dinonaktifkan atau riwayat jawaban siswa diubah.
 - Laporan: `docs/v1.1/sd-question-revision-batch-03-2026-12-06.md`.
 - Mapping tetap perlu direview terpisah; generator disabled; RPC V1 tidak disentuh; PR tetap Draft; tidak ada deployment production.
+
+
+## Mapping Review SMP Matematika batch 05 — 6 Desember 2026
+
+- Sembilan mapping primary direview setelah soal lulus content gate. Empat mapping diperhalus ke subelemen yang lebih tepat: hubungan sudut, luas juring, modus data, dan operasi bilangan/keterbagian kapasitas.
+- Seluruh sembilan mapping tetap `proposed`; tidak ada approval otomatis.
+- Total mapping primary: 394; sudah direview 198; approved 0. Event review mapping append-only: 598.
+- Laporan: `docs/v1.1/smp-math-mapping-review-batch-05.md`.
+- Gate konten tidak berubah pada batch mapping ini; generator tetap disabled; V1 RPC tidak disentuh; tidak ada deployment.
