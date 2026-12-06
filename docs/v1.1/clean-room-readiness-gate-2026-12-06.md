@@ -1,0 +1,64 @@
+# Gerbang kesiapan clean-room V1.1 — 6 Desember 2026
+
+## Hasil pemeriksaan lanjutan
+
+Pemeriksaan dilakukan pada head `8df2519f48b2d016ad4d265e6f3c68fb7747db88` di branch `feat/pandu-tka-v1-1`, workflow run `47652059548`, PR #11, dan project Supabase khusus `mpigeujogzqahwtwojiu`.
+
+### Status CI yang terverifikasi
+
+Workflow `Validate PANDU TKA V1.1 (no deployment)` selesai dengan kesimpulan `success`. Seluruh langkah pada job `validate` sukses, termasuk:
+
+- TypeScript dan production build;
+- lint dan type-check Supabase Edge Functions;
+- feature flags dan scope V1.1;
+- mapping assistant dan provider Cloudflare (tanpa live API call);
+- autentikasi endpoint, ownership hasil, simulasi konkurensi;
+- kompatibilitas serialisasi jawaban dan aturan diagnosis;
+- tes PostgreSQL disposable untuk framework provenance, AI draft, release gate, framework verification, Admin mapping guard, transactional submit, login murid tanpa token, dan workflow soal Premium.
+
+**Batas bukti CI:** workflow menjalankan tes SQL terpilih secara terpisah pada PostgreSQL disposable dengan fixture buatan tes. Workflow belum membuktikan bahwa semua 41 file migration dapat diterapkan berurutan dari database kosong setelah baseline resmi. CI lulus tidak sama dengan clean-room replay lulus.
+
+### Bukti dependency baseline
+
+Migration pertama, `20261201_hierarchical_reporting_monitoring_schedule_alignment.sql`, langsung:
+
+- `ALTER TABLE public.assessment_sessions`;
+- menambahkan FK ke `public.school_exam_schedules`;
+- membuat indeks dari kolom `student_id`, `cycle_id`, dan `schedule_id`;
+- melakukan backfill dengan join `students` dan `exam_tokens`;
+- mengganti `student_complete_official_exam` dengan dependensi enum `cognitive_level_enum`, tabel operasional, dan kolom yang sudah ada.
+
+Jadi, chain tidak dapat dimulai pada schema kosong tanpa baseline yang mendefinisikan objek-objek itu secara kompatibel. Migration diagnostik V1.1 juga memiliki FK ke `students`, `schools`, `exam_tokens`, `school_exam_schedules`, `mapping_cycles`, `question_bank`, dan tabel framework/mapping.
+
+### Bukti tes fitur bukan baseline
+
+Tes `tests/sql/v1_1_transactional_submit_test.sql` membuat fixture minimal sendiri (antara lain `schools`, `students`, `question_bank`, dan tabel framework/mapping), kemudian menjalankan satu migration diagnostik. Tes ini berguna untuk perilaku transaksi dan scoring, tetapi tidak membuat/memvalidasi keseluruhan schema operasional, semua RPC aplikasi, atau urutan 41 migration.
+
+### Risiko yang harus ditutup sebelum migration penuh
+
+1. **Baseline inti belum ada:** kontrak kolom, enum, constraint, index, trigger, dan relasi untuk tabel operasional belum dibuktikan secara menyeluruh dari artefak V1.1 yang otoritatif.
+2. **Kontrak RPC belum lengkap:** daftar pemanggilan UI sudah ada, tetapi signature, return shape, otorisasi, grants, dan implementasi untuk seluruh RPC belum dipetakan.
+3. **Legacy result RPC berisiko integritas:** implementasi `student_complete_official_exam` yang terlihat pada migration menerima level, skor, dan audit jawaban dari caller; tidak boleh dipakai sebagai sumber bukti diagnosis V1.1.
+4. **Version collision:** empat kelompok prefix migration duplikat masih perlu diselesaikan dengan urutan dependency yang deterministik sebelum ledger migration dapat dibangun.
+5. **Istilah UI/SQL tidak konsisten:** beberapa komentar dan pesan pada migration approval guard masih menyebut “Admin Dinas”; istilah produk yang harus digunakan adalah “Admin PANDU TKA”. Ini perlu diselaraskan sebelum migration dibekukan.
+
+## Urutan kerja aman berikutnya
+
+1. Susun matriks RPC lengkap dari seluruh callsite UI/Edge Function, termasuk argumen, bentuk hasil yang dibaca UI, tabel/kolom, dan batas otorisasi.
+2. Susun dependency DAG per migration dan identifikasi semua objek eksternal yang dibutuhkan sebelum migration pertama.
+3. Rancang schema baseline V1.1 dari kontrak aplikasi yang diverifikasi; jangan mengambil schema/data dari project V1 production dan jangan menyalin data murid.
+4. Uji baseline + seluruh 41 migration + seluruh SQL integration tests secara berurutan pada PostgreSQL disposable yang benar-benar kosong.
+5. Audit grants, RLS/FORCE RLS, function privileges, SECURITY DEFINER/INVOKER, search_path, dan advisor findings.
+6. Hanya setelah seluruh gerbang lulus, lakukan dry-run target dan apply penuh ke project khusus `mpigeujogzqahwtwojiu`.
+
+## Status lingkungan dan batas perubahan
+
+- Supabase `pandutka1-1`: `ACTIVE_HEALTHY`, PostgreSQL 17.12.
+- Schema `public`: 0 tabel pada pemeriksaan ini.
+- Migration ledger: 0 entri pada pemeriksaan ini.
+- Tidak ada DDL, DML, seed, migration, atau deployment yang dijalankan pada project tersebut.
+- Project V1 production `ylwvjdvteqsdudrhuosd` tidak diakses atau diubah.
+- PR #11 tetap Draft, terbuka, belum merge; base `main`, head `feat/pandu-tka-v1-1`.
+- Domain, deployment, dan AI Generator tidak diubah; Generator tetap OFF.
+
+**Keputusan:** jangan menjalankan migration parsial atau membuat stub RPC. Lanjutkan audit dan susun baseline sampai clean-room replay penuh terbukti.
