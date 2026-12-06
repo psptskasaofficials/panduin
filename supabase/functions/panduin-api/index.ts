@@ -179,7 +179,7 @@ Deno.serve(async (req: Request) => {
     const body = await req.json();
     const action = body?.action;
     const token = str(body?.sessionToken, 256);
-    const adminMappingActions = ["admin_list_v1_1_mapping_approvals", "admin_review_v1_1_mapping", "admin_list_school_premium_questions", "admin_review_school_premium_question"];
+    const adminMappingActions = ["admin_list_v1_1_mapping_approvals", "admin_review_v1_1_mapping", "admin_list_school_premium_questions", "admin_review_school_premium_question", "admin_list_school_premium_subscriptions", "admin_set_school_premium_subscription"];
     if (action !== "admin_generate_curator_pin" && !adminMappingActions.includes(String(action)) && !token) return response({ success: false, message: "Sesi kurator wajib ada." }, 401);
     const url = Deno.env.get("SUPABASE_URL");
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -219,6 +219,50 @@ Deno.serve(async (req: Request) => {
         return response({ success: false, message: "Hanya Admin Dinas dengan sesi aktif yang dapat mengelola persetujuan mapping." }, 403);
       }
       const adminStaffId = String(adminSession.staff.id);
+
+      if (action === "admin_list_school_premium_subscriptions") {
+        const { data: schools, error: schoolsError } = await admin.from("schools")
+          .select("id,npsn,nama_sekolah,jenjang,is_active").eq("is_active", true)
+          .order("nama_sekolah", { ascending: true }).limit(1000);
+        if (schoolsError) return response({ success: false, message: "Daftar sekolah gagal dimuat." }, 503);
+        const ids = (schools || []).map((row: any) => row.id);
+        const { data: subscriptions, error: subsError } = ids.length
+          ? await admin.from("school_premium_subscriptions").select("id,school_id,status,starts_at,ends_at,activation_source,updated_at").in("school_id", ids).order("updated_at", { ascending: false })
+          : { data: [], error: null };
+        if (subsError) return response({ success: false, message: "Status langganan Premium gagal dimuat. Pastikan migrasi workflow Premium sudah diterapkan." }, 503);
+        const latest = new Map<string, any>();
+        for (const sub of subscriptions || []) if (!latest.has(sub.school_id)) latest.set(sub.school_id, sub);
+        return response({ success: true, schools: (schools || []).map((row: any) => ({ ...row, premium_subscription: latest.get(row.id) || null })) });
+      }
+
+      if (action === "admin_set_school_premium_subscription") {
+        const npsn = str(body?.npsn, 30);
+        const status = str(body?.status, 20);
+        const endsAt = str(body?.endsAt, 60);
+        const internalNote = str(body?.internalNote, 1000);
+        if (!npsn || !["active", "cancelled"].includes(status) ||
+            (status === "active" && (!endsAt || !Number.isFinite(Date.parse(endsAt)) || Date.parse(endsAt) <= Date.now()))) {
+          return response({ success: false, message: "NPSN, status, atau tanggal akhir Premium tidak valid." }, 400);
+        }
+        const { data: targetSchool, error: schoolError } = await admin.from("schools")
+          .select("id,npsn,nama_sekolah").eq("npsn", npsn).eq("is_active", true).maybeSingle();
+        if (schoolError || !targetSchool) return response({ success: false, message: "Sekolah aktif dengan NPSN tersebut tidak ditemukan." }, 404);
+        const now = new Date().toISOString();
+        const { error: closeError } = await admin.from("school_premium_subscriptions")
+          .update({ status: "cancelled", updated_at: now })
+          .eq("school_id", targetSchool.id).eq("status", "active");
+        if (closeError) return response({ success: false, message: "Status Premium sebelumnya gagal diperbarui." }, 500);
+        if (status === "active") {
+          const { data: created, error: createError } = await admin.from("school_premium_subscriptions").insert({
+            school_id: targetSchool.id, plan_code: "premium", status: "active",
+            starts_at: now, ends_at: endsAt, granted_by_staff_id: adminStaffId,
+            activation_source: "admin_manual", internal_note: internalNote || "Aktivasi manual oleh Admin setelah verifikasi pembayaran.",
+          }).select("id,school_id,status,starts_at,ends_at").single();
+          if (createError || !created) return response({ success: false, message: "Aktivasi Premium gagal disimpan." }, 500);
+          return response({ success: true, subscription: created, message: "Premium diaktifkan untuk " + targetSchool.nama_sekolah + " sampai " + endsAt + "." });
+        }
+        return response({ success: true, message: "Premium dinonaktifkan untuk " + targetSchool.nama_sekolah + "." });
+      }
 
       if (action === "admin_list_school_premium_questions") {
         const { data: queued, error: queueError } = await admin.from("school_premium_questions")
