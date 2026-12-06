@@ -574,3 +574,17 @@ Catatan ini menjadi sumber angka terbaru apabila bagian historis di atas menampi
 - Tiga mapping direview setelah data stimulus dan pembahasan terverifikasi: volume akuarium, tabel jumlah siswa, serta konversi pecahan ke persen.
 - Semua tetap `proposed`; tidak ada approval. Total mapping primary reviewed 215/394, approved 0; event review log 615.
 - Laporan: `docs/v1.1/sd-math-mapping-review-batch-17.md`.
+
+
+## Revisi visual batch 06 — 6 Desember 2026
+
+- Dua soal SD Matematika direvisi menjadi stimulus teks mandiri: jadwal kursus berulang dan penyambungan tiga tongkat. Keduanya lulus recheck; semua tanggal, panjang, operasi, opsi, dan kunci diverifikasi.
+- Gate tetap 224 `content_pass`, 66 `hold_visual`, 10 `hold_source`, 4 `hold_safety`; total 304, 80 masih held. Gate event log 708.
+- Laporan: `docs/v1.1/sd-smp-question-revision-batch-06-2026-12-06.md`.
+
+## Mapping Review SD Matematika batch 18 — 6 Desember 2026
+
+- Empat mapping ditelaah setelah stimulus lengkap tersedia: jadwal/KPK, panjang tongkat sambungan, pembacaan diagram protein, dan keliling bangun gabungan.
+- Semua tetap `proposed`; tidak ada approval. Total mapping primary reviewed 219/394, approved 0; event review log 619.
+- Dari mapping primary yang belum direview, 7 sudah `content_pass` dan 74 masih menunggu gate konten. Kandidat dengan visual/sumber yang belum tersedia tetap tidak dipaksakan.
+- Laporan: `docs/v1.1/sd-math-mapping-review-batch-18.md`.
