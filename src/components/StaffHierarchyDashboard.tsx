@@ -1566,11 +1566,11 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
 
       {/* NAVIGASI SUB-TAB PENGAWAS / KS / GURU */}
       {role !== 'super_admin' && (
-        <div className="flex bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs flex-wrap gap-1.5">
+        <div className="flex bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs flex-nowrap gap-1.5 overflow-x-auto overscroll-x-contain" role="tablist" aria-label="Navigasi dashboard staf">
           <button
             type="button"
             onClick={() => setActiveTab('master')}
-            className={`flex-1 min-w-[125px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
+            className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
               activeTab === 'master'
                 ? 'bg-[#1868DB] text-white shadow-2xs'
                 : 'text-slate-600 hover:bg-slate-50'
@@ -1589,7 +1589,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
           <button
             type="button"
             onClick={() => setActiveTab('monitoring')}
-            className={`flex-1 min-w-[140px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
+            className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
               activeTab === 'monitoring'
                 ? 'bg-[#1868DB] text-white shadow-2xs'
                 : 'text-slate-600 hover:bg-slate-50'
@@ -1602,7 +1602,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
           <button
             type="button"
             onClick={() => setActiveTab('jadwal_token')}
-            className={`flex-1 min-w-[140px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
+            className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
               activeTab === 'jadwal_token'
                 ? 'bg-[#1868DB] text-white shadow-2xs'
                 : 'text-slate-600 hover:bg-slate-50'
@@ -1635,7 +1635,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             <button
               type="button"
               onClick={() => setActiveTab('laporan')}
-              className={`flex-1 min-w-[140px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
+              className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
                 activeTab === 'laporan'
                   ? 'bg-[#1868DB] text-white shadow-2xs'
                   : 'text-slate-600 hover:bg-slate-50'
