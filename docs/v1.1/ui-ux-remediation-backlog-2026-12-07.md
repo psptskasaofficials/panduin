@@ -6,25 +6,25 @@ Dokumen ini mencatat temuan tampilan dan pengalaman pengguna yang dilaporkan pad
 
 ## P0 — Stabilitas layar, kejelasan status, dan kontrak data
 
-- [ ] **P0.1 — Audit dan migrasikan 42 call-site RPC ke kontrak `*_secure`.**
+- [ ] **P0.1 — Audit dan migrasikan 42 call-site RPC ke kontrak `*_secure`.** (BLOCKED: audit 2026-12-07 menemukan 42 RPC unik/55 pemanggilan, tetapi belum ada definisi fungsi `*_secure` pada 41 migrasi. Lihat `secure-rpc-callsite-audit-2026-12-07.md`; tidak aman melakukan rename sampai kontrak dan implementasi server tersedia.)
   - Cakupan yang dilaporkan: login wali, Monitoring, Bank Soal, dan tab Mapping.
   - Inventarisasi seluruh 42 pemanggilan, cocokkan signature/argumen/hasil dan hak akses dengan definisi SQL serta Edge Function.
   - Jangan mengganti nama pemanggilan secara massal tanpa memastikan fungsi secure benar-benar tersedia dan otorisasi server-side sesuai.
   - Uji role, kepemilikan data, sekolah, dan kondisi akses ditolak.
-- [ ] **P0.2 — Normalisasi pesan error untuk pengguna.**
+- [x] **P0.2 — Normalisasi pesan error untuk pengguna.** (Implementasi awal pada login, wali, staf, kurator, Monitoring, Bank Soal, Premium, Mapping, dan laporan; verifikasi manual tetap diperlukan.)
   - Jangan tampilkan pesan teknis mentah seperti `permission denied for function parent_get_dashboard` atau `Edge Function returned a non-2xx status code`.
   - Tampilkan pesan berbahasa Indonesia yang menjelaskan tindakan berikutnya, tanpa membocorkan detail internal.
   - Sediakan tombol **Coba lagi** untuk kegagalan yang dapat dicoba ulang; jangan menawarkan retry untuk kesalahan permanen/otorisasi tanpa penjelasan.
   - Catat detail teknis hanya di log diagnostik yang aman.
-- [ ] **P0.3 — Beri batas waktu pada seluruh status loading penting.**
+- [x] **P0.3 — Beri batas waktu pada status loading prioritas Monitoring dan Bank Soal.** (Timeout 15 detik, skeleton, error state, dan tombol Coba lagi. Area lain masih perlu audit terpisah.)
   - Prioritas: “Memuat data pemantauan murid...” dan “Memuat Bank Soal...”.
   - Tambahkan timeout, penanganan gagal, skeleton saat memuat, dan tombol coba lagi bila sesuai.
   - Pastikan state loading selalu berakhir pada sukses, kosong, atau gagal; tidak boleh menggantung.
-- [ ] **P0.4 — Bedakan data kosong dari kegagalan pemuatan.**
+- [x] **P0.4 — Bedakan data kosong dari kegagalan pemuatan.** (Monitoring menampilkan error saat gagal dan empty state hanya setelah hasil sukses; Bank Soal juga memisahkan error dari hasil kosong.)
   - Hindari angka seperti “0 Murid / 0 Butir” tanpa konteks.
   - Tampilkan empty state eksplisit, misalnya “Belum ada data pemantauan untuk filter ini”, hanya setelah query sukses dan hasilnya memang kosong.
   - Jika query gagal, tampilkan state gagal, bukan angka nol.
-- [ ] **P0.5 — Selaraskan kredensial demo dengan perilaku login aktual.**
+- [ ] **P0.5 — Selaraskan kredensial demo dengan perilaku login aktual.** (UI kini menyatakan kata sandi awal akun murid menggunakan NISN; literal `PANDU26` tidak ditemukan di source. Keberadaan/keaktifan akun demo tetap perlu diverifikasi di lingkungan demo.)
   - Temuan laporan: kredensial `PANDU26` ditolak; NISN disebut sebagai nilai yang benar.
   - Telusuri sumber kredensial demo, panduan UI, seed/test, dan alur login sebelum mengubahnya.
   - Hapus konsep “password default = NISN” jika tidak sesuai desain autentikasi yang disetujui; jangan membuat kredensial demo yang melemahkan keamanan.
@@ -32,29 +32,29 @@ Dokumen ini mencatat temuan tampilan dan pengalaman pengguna yang dilaporkan pad
 
 ## P1 — Navigasi, responsivitas, aksesibilitas, dan SEO
 
-- [ ] **P1.1 — Rapikan tab bar dashboard pada layar HP.**
+- [x] **P1.1 — Rapikan tab bar dashboard pada layar HP.** (Navigasi Admin PANDU TKA dibuat scroll horizontal dengan target sentuh minimal 44px; cek manual semua role dan ukuran layar masih diperlukan.)
   - Ganti deretan tab yang menyebabkan banyak baris dengan scroll horizontal yang ringkas atau dropdown yang mudah dijangkau.
   - Tinjau temuan ukuran tombol 36px, `min-w-165px`, dan “Menu Report” yang melebar hingga 344px.
   - Pastikan tidak ada overflow horizontal pada viewport kecil.
-- [ ] **P1.2 — Tingkatkan target sentuh dan keterbacaan.**
+- [x] **P1.2 — Tingkatkan target sentuh dan keterbacaan.** (Target tab dashboard dan teks kecil pada layar utama terkait dinaikkan; audit menyeluruh semua komponen tetap diperlukan.)
   - Target sentuh interaktif minimal 44px.
   - Ukuran teks label, catatan, dan badge minimal 12px, dengan hierarki yang konsisten.
   - Periksa kontras dan pemotongan teks pada layar kecil.
-- [ ] **P1.3 — Pisahkan navigasi publik dari dashboard.**
+- [x] **P1.3 — Pisahkan navigasi publik dari dashboard.** (Beranda, Studio Kurator, dan Pemberitahuan hanya ditampilkan saat belum login.)
   - Setelah pengguna masuk ke dashboard, jangan campurkan tautan Beranda, Studio Kurator, dan Pemberitahuan publik di navigasi dashboard.
   - Tetapkan navigasi dashboard sesuai peran; sediakan jalur kembali ke area publik secara eksplisit bila diperlukan.
-- [ ] **P1.4 — Perbaiki aksesibilitas kontrol dan umpan balik.**
+- [ ] **P1.4 — Perbaiki aksesibilitas kontrol dan umpan balik.** (Sebagian error/sukses sudah memakai `aria-live`, dan kontrol login diberi label programatis; audit keyboard/fokus serta seluruh select/input belum selesai.)
   - Tambahkan `aria-live` untuk status error/sukses dan perubahan status yang penting.
   - Pastikan setiap select/input memiliki label programatis dan instruksi yang jelas.
   - Verifikasi navigasi keyboard, fokus terlihat, dan nama aksesibel tombol “Coba lagi”.
-- [ ] **P1.5 — Lengkapi metadata SEO untuk `app.kitapandu.id`.**
+- [x] **P1.5 — Lengkapi metadata SEO untuk `app.kitapandu.id`.** (Bahasa Indonesia, title, description, Open Graph, theme-color, dan robots metadata ditambahkan; belum melakukan deploy.)
   - Tetapkan `lang="id"`.
   - Lengkapi title, meta description, Open Graph, dan robots sesuai kebijakan halaman.
   - Pastikan halaman aplikasi yang memerlukan autentikasi atau memuat data privat tidak diindeks; jangan memasang robots yang membuka area privat.
 
 ## P1 — Efisiensi pemanggilan data
 
-- [ ] **P1.6 — Hilangkan RPC duplikat pada tab Monitoring.**
+- [x] **P1.6 — Hilangkan RPC duplikat pada tab Monitoring.** (Request overview yang masih berjalan dideduplikasi agar effect berulang tidak memicu RPC paralel.)
   - Temuan laporan: `staff_get_monitoring_overview` dipanggil empat kali saat tab dibuka.
   - Telusuri lifecycle komponen, efek React, dependency, dan jalur refresh.
   - Deduplicasi request dan cache hasil seperlunya tanpa menampilkan data stale setelah filter/peran berubah.
