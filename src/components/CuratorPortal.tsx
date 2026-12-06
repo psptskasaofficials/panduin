@@ -734,7 +734,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => setActiveTab('schedules')
+                onClick={() => setActiveTab('schedules')}
                 className={`py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition ${
                   activeTab === 'schedules'
                     ? 'bg-indigo-600 text-white shadow-2xs'
