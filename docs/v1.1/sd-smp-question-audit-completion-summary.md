@@ -444,3 +444,14 @@ Catatan ini menjadi sumber angka terbaru apabila bagian historis di atas menampi
 - Gate event log: 668. Tidak ada soal dihapus/dinonaktifkan atau riwayat jawaban siswa diubah.
 - Laporan: `docs/v1.1/question-revision-pass-batch-01-2026-12-06.md`.
 - Generator disabled; RPC V1 tidak disentuh; PR tetap Draft; tidak ada deployment production.
+
+
+## Status terkini setelah sembilan revisi soal — 6 Desember 2026
+
+- Butir SD Matematika `ad9cc7fd-a782-4687-9102-a9ca5e953a77` juga direvisi menjadi stimulus teks mandiri; jumlah tanaman yang sebelumnya hanya tampak pada diagram kini tersedia lengkap dan kunci diperiksa ulang.
+- Total batch revisi: **9 butir lulus recheck**.
+- Gate database: **207 content_pass**, 79 `hold_visual`, 4 `hold_evidence`, 10 `hold_source`, 4 `hold_safety`; total 304, 97 masih held.
+- Mapping primary belum direview: 24 sudah `content_pass`, 87 masih menunggu gate konten. Mapping approved tetap 0.
+- Gate event log: 670. Tidak ada soal dihapus/dinonaktifkan atau riwayat jawaban siswa diubah.
+- Laporan: `docs/v1.1/question-revision-pass-batch-01-2026-12-06.md`.
+- Generator disabled; RPC V1 tidak disentuh; PR tetap Draft; tidak ada deployment production.
