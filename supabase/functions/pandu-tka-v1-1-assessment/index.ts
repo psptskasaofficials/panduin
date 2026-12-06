@@ -120,7 +120,7 @@ Deno.serve(async (req: Request) => {
 
   if (action === "get_result") {
     const assessmentId = typeof body.assessmentId === "string" ? body.assessmentId : "";
-    if (!/^[0-9a-f-]{36}$/i.test(assessmentId)) {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(assessmentId)) {
       return json({ success: false, message: "ID asesmen tidak valid." }, 400);
     }
     const { data: result, error } = await db.from("tka_v1_1_diagnostic_results")
@@ -135,7 +135,7 @@ Deno.serve(async (req: Request) => {
   if (action === "submit_assessment") {
     const assessmentId = typeof body.assessmentId === "string" ? body.assessmentId : "";
     const answers = body.answers;
-    if (!/^[0-9a-f-]{36}$/i.test(assessmentId)) {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(assessmentId)) {
       return json({ success: false, message: "ID asesmen tidak valid." }, 400);
     }
     if (!Array.isArray(answers) || answers.length > 60) {
@@ -176,7 +176,7 @@ Deno.serve(async (req: Request) => {
 
   if (action === "get_assessment") {
     const assessmentId = typeof body.assessmentId === "string" ? body.assessmentId : "";
-    if (!/^[0-9a-f-]{36}$/i.test(assessmentId)) {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(assessmentId)) {
       return json({ success: false, message: "ID asesmen tidak valid." }, 400);
     }
     const { data: assessment, error } = await db.from("tka_v1_1_student_assessment_sessions")
