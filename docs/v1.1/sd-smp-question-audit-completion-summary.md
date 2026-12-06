@@ -278,3 +278,12 @@ Catatan:
 - Satu kandidat yang membutuhkan tabel jadwal tidak diputuskan karena tabel sumber tidak tersedia pada record yang diperiksa.
 - Tidak ada perubahan konten/kunci soal, status aktif, riwayat siswa, atau gate konten.
 - Laporan: `docs/v1.1/smp-bi-mapping-review-batch-01.md`.
+
+
+### SMP Bahasa Indonesia — pembaruan batch 02
+- Sembilan kandidat tambahan ditelaah: prediksi peristiwa, evaluasi kesesuaian isi dan kredibilitas sumber, gagasan pokok/pesan/sifat tokoh, hubungan antargagasan, serta informasi tersurat.
+- Seluruh sembilan mapping tetap `proposed`; 9 event review append-only tercatat; tidak ada approval.
+- Satu kandidat tabel jadwal tetap belum direview karena tabel sumber tidak tersedia.
+- Kumulatif SMP BI: **16/67** mapping `proposed` telah direview, 16 event, 0 approved. Tersisa 51 belum direview; 13 memiliki gate `content_pass`, 38 masih menunggu gate konten.
+- Tidak ada perubahan konten/kunci, status aktif, riwayat siswa, atau gate konten.
+- Laporan: `docs/v1.1/smp-bi-mapping-review-batch-02.md`.
