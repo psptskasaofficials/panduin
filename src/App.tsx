@@ -133,6 +133,34 @@ export function App() {
     return stored?.role === 'parent' ? stored.parentSession || null : null;
   });
   const [staffSession, setStaffSession] = useState<any | null>(null); // Wait for a fresh server-issued token before mounting staff data views.
+  // Login token is memory-only; never include it in the persisted student profile.
+  const [studentSessionToken, setStudentSessionToken] = useState<string | null>(null);
+  // A restored browser profile has no persisted login token. Re-authenticate once
+  // using the existing login flow to obtain a fresh, memory-only session token.
+  useEffect(() => {
+    if (!studentData || studentSessionToken || !studentData.activePassword) return;
+    let active = true;
+    const refreshStudentSession = async () => {
+      const { data, error } = await supabase.rpc('student_login_and_profile', {
+        p_nisn: studentData.student.nisn,
+        p_password: studentData.activePassword,
+      });
+      if (!active || error || !data?.success) return;
+      setStudentSessionToken(typeof data.student_session_token === 'string' ? data.student_session_token : null);
+      const updated = {
+        ...studentData,
+        student: data.student,
+        school: data.school,
+        sessions: data.sessions || [],
+        drill_summary: data.drill_summary || studentData.drill_summary,
+      };
+      setStudentData(updated);
+      writeStoredAuth({ role: 'student', studentData: updated });
+    };
+    void refreshStudentSession();
+    return () => { active = false; };
+  }, [studentData?.student?.nisn, studentData?.activePassword, studentSessionToken]);
+
 
   // Navigasi Menu Murid (Menu Test, Latihan Mandiri, Drill, Materi Fokus, Exit)
   const [studentMenu, setStudentMenuState] = useState<StudentMenuTab>(() => {
@@ -326,6 +354,7 @@ export function App() {
         activePassword: cleanPass,
       };
       setStudentData(nextStudentData);
+      setStudentSessionToken(typeof data.student_session_token === 'string' ? data.student_session_token : null);
       writeStoredAuth({ role: 'student', studentData: nextStudentData });
       setActiveOfficialExam(null);
       setLoginModalOpen(false);
@@ -348,6 +377,7 @@ export function App() {
         p_password: studentData.activePassword,
       });
       if (data?.success) {
+        setStudentSessionToken(typeof data.student_session_token === 'string' ? data.student_session_token : null);
         const updated = {
           ...studentData,
           student: data.student,
@@ -382,6 +412,7 @@ export function App() {
     }
     const updatedStudent = { ...studentData, activePassword: newPass.trim() };
     setStudentData(updatedStudent);
+    setStudentSessionToken(null); // Password changes may revoke old sessions; re-authenticate in memory.
     writeStoredAuth({ role: 'student', studentData: updatedStudent });
     setPassFeedback({ type: 'ok', text: data.message });
     setOldPass('');
@@ -555,6 +586,7 @@ export function App() {
     } catch {
       // ignore storage errors
     }
+    setStudentSessionToken(null);
     setStudentData(null);
     setParentSession(null);
     setParentCreds(null);
@@ -1517,6 +1549,7 @@ export function App() {
                     {V11_DIAGNOSTIC_UI_ENABLED && activeOfficialExam.mapel !== 'Bahasa Inggris' ? (
                       <V11StudentDiagnosticPortal
                         nisn={studentData.student.nisn}
+                        studentSessionToken={studentSessionToken}
                         examToken={activeOfficialExam.tokenCode}
                         mapel={activeOfficialExam.mapel}
                         schoolJenjang={studentData.school?.jenjang}
