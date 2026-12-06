@@ -32,11 +32,11 @@ Dokumen ini mencatat temuan tampilan dan pengalaman pengguna yang dilaporkan pad
 
 ## P1 — Navigasi, responsivitas, aksesibilitas, dan SEO
 
-- [x] **P1.1 — Rapikan tab bar dashboard pada layar HP.** (Navigasi Admin PANDU TKA dibuat scroll horizontal dengan target sentuh minimal 44px; cek manual semua role dan ukuran layar masih diperlukan.)
+- [x] **P1.1 — Rapikan tab bar dashboard pada layar HP.** (Navigasi Admin, Pengawas, Kepala Sekolah, dan Guru dibuat scroll horizontal dengan target sentuh minimal 44px; cek manual pada perangkat fisik masih diperlukan.)
   - Ganti deretan tab yang menyebabkan banyak baris dengan scroll horizontal yang ringkas atau dropdown yang mudah dijangkau.
   - Tinjau temuan ukuran tombol 36px, `min-w-165px`, dan “Menu Report” yang melebar hingga 344px.
   - Pastikan tidak ada overflow horizontal pada viewport kecil.
-- [x] **P1.2 — Tingkatkan target sentuh dan keterbacaan.** (Target tab dashboard dan teks kecil pada layar utama terkait dinaikkan; audit menyeluruh semua komponen tetap diperlukan.)
+- [x] **P1.2 — Tingkatkan target sentuh dan keterbacaan.** (Target tab dashboard minimal 44px dan semua kelas teks 10px/11px pada komponen aplikasi dinaikkan menjadi minimal 12px.)
   - Target sentuh interaktif minimal 44px.
   - Ukuran teks label, catatan, dan badge minimal 12px, dengan hierarki yang konsisten.
   - Periksa kontras dan pemotongan teks pada layar kecil.
