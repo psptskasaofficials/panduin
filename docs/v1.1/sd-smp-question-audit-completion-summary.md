@@ -707,3 +707,5 @@ Catatan ini menjadi sumber angka terbaru apabila bagian historis di atas menampi
 - Migration guard baru: `supabase/migrations/20261206120000_pandu_tka_v1_1_admin_mapping_approval_guard.sql`. Belum diterapkan ke database aktif.
 - Preflight read-only: 228 mapping memenuhi syarat tampil pada antrean Admin. Ini bukan approval; status approved database tetap 0 sampai Admin benar-benar memutuskan.
 - Belum ada hasil CI untuk head implementasi terbaru. PR #11 tetap Draft/unmerged, tidak ada deployment. Generator tetap disabled; V1 dan riwayat murid tidak diubah.
+
+- Tes PostgreSQL disposable untuk guard approval Admin ditambahkan pada `tests/sql/admin_mapping_approval_guard_test.sql` dan dihubungkan ke workflow `validate-v1-1.yml`; mencakup approval Admin aktif yang valid, penolakan role non-Admin, dan penolakan soal yang masih held.
