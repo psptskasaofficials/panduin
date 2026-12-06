@@ -67,6 +67,9 @@ jobs:
       - name: Test V1.1 scope and generator feature flags
         run: deno test tests/deno/v1_1_flags_test.ts
 
+      - name: Test V1.1 AI-assisted competency mapping analysis (no auto-approval)
+        run: deno test tests/deno/v1_1_mapping_assistant_test.ts
+
       - name: Test V1.1 Edge Function authentication and result ownership
         run: deno test tests/deno/v1_1_assessment_endpoint_test.ts
 
