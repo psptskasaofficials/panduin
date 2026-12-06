@@ -386,7 +386,9 @@ begin
     insert into public.tka_v1_1_student_responses
       (session_id, assessment_item_id, answer_payload, is_correct, answered_at)
     values (p_session_id, v_item_id, v_answer_payload, v_correct, v_now)
-    on conflict (session_id, assessment_item_id) do update\n      set answer_payload = excluded.answer_payload, is_correct = excluded.is_correct,\n          answered_at = excluded.answered_at, updated_at = excluded.updated_at;
+    on conflict (session_id, assessment_item_id) do update
+      set answer_payload = excluded.answer_payload, is_correct = excluded.is_correct,
+          answered_at = excluded.answered_at, updated_at = excluded.updated_at;
   end loop;
 
   with evidence as (
