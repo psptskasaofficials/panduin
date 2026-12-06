@@ -56,3 +56,13 @@ Changes on the V1.1 branch:
 The student's password remains available only in React memory for the current login. After a page reload, the saved student profile may still render, but an official exam requiring a refreshed session will ask the student to sign in again. This is intentional: the application must not recover a reusable password from browser storage.
 
 **Verification status:** source changes and test wiring were re-read from the branch. A GitHub Actions run for the latest commit was not yet returned at the time of this update, so this remediation is not marked CI-verified. Do not treat static regression checks as a substitute for browser/XSS review or server-side session hardening.
+## Additional finding and remediation — parent access-code persistence
+
+A second credential audit found that the parent portal's reusable access code was also being persisted in two places: `parentCreds` and `parentSession.student.parent_access_code`.
+
+- Commit `1d2bae900f0a4f271942953a6dae8b30f59e5fd1` extends the same storage sanitizer to remove both values before localStorage writes and during restoration, thereby cleaning legacy records too.
+- Commit `321333dddb45d95e4eabef3a8c8c677c878ad8bc` adds a regression check for both parent credential paths. The existing `test:v1.1` script already includes this test file.
+
+After reload, a parent may still see the persisted dashboard snapshot, but actions that need the access code require signing in again. This is intentional; reusable parent credentials must not be recovered from browser storage.
+
+CI verification for the follow-up commit is pending as workflow run #814. This is a source-level persistence fix, not a substitute for reviewing the parent RPC's server-side authorization and rate limiting.
