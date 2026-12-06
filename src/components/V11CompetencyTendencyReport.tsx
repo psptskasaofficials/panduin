@@ -38,8 +38,8 @@ export const V11CompetencyTendencyReport: React.FC<V11CompetencyTendencyReportPr
   description = 'Ringkasan ini membantu menentukan bagian yang perlu dipertahankan atau diperkuat.',
 }) => {
   const competencies = Array.isArray(result?.competencies) ? result.competencies : [];
-  const totalEvidence = Number.isFinite(result?.eligibleEvidence)
-    ? Math.max(0, Number(result?.eligibleEvidence))
+  const totalEvidence = typeof result?.eligibleEvidence === 'number' && Number.isFinite(result.eligibleEvidence)
+    ? Math.max(0, result.eligibleEvidence)
     : competencies.reduce((sum, item) => sum + Math.max(0, Number(item.total) || 0), 0);
 
   return (
