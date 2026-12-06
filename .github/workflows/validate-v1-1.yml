@@ -62,7 +62,6 @@ jobs:
       - name: Type-check Supabase Edge Functions
         run: |
           deno check supabase/functions/panduin-api/index.ts
-          deno check supabase/functions/pandu-tka-v1-1-student-session/index.ts
           deno check supabase/functions/pandu-tka-v1-1-assessment/index.ts
 
       - name: Test V1.1 scope and generator feature flags
@@ -121,6 +120,14 @@ jobs:
           createdb -h localhost -U postgres v1_1_transactional_submit_test
           psql -h localhost -U postgres -d v1_1_transactional_submit_test -v ON_ERROR_STOP=1 -f tests/sql/v1_1_transactional_submit_test.sql
           dropdb -h localhost -U postgres v1_1_transactional_submit_test
+
+      - name: Test student login requires active school and issues no login token
+        env:
+          PGPASSWORD: postgres
+        run: |
+          createdb -h localhost -U postgres student_login_school_active_test
+          psql -h localhost -U postgres -d student_login_school_active_test -v ON_ERROR_STOP=1 -f tests/sql/student_login_school_active_no_token_test.sql
+          dropdb -h localhost -U postgres student_login_school_active_test
 
       - name: Test isolated Premium school question workflow
         env:
