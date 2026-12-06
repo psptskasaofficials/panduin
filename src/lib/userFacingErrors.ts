@@ -20,7 +20,11 @@ const TECHNICAL_ERROR_PATTERNS = [
 ];
 
 export function toUserFacingError(error: unknown, fallback = 'Terjadi kendala saat memuat data. Silakan coba lagi.') {
-  const message = error instanceof Error\n    ? error.message\n    : error && typeof error === 'object' && 'message' in error\n      ? String((error as { message?: unknown }).message ?? '')\n      : String(error ?? '');
+  const message = error instanceof Error
+    ? error.message
+    : error && typeof error === 'object' && 'message' in error
+      ? String((error as { message?: unknown }).message ?? '')
+      : String(error ?? '');
   if (!message || TECHNICAL_ERROR_PATTERNS.some((pattern) => pattern.test(message))) {
     return fallback;
   }
