@@ -69,7 +69,7 @@ insert into public.tka_v1_1_student_assessment_items
  ('80000000-0000-4000-8000-000000000004','70000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000004','60000000-0000-4000-8000-000000000004','40000000-0000-4000-8000-000000000001',4,'{"competencyLabel":"Bilangan","options":["A","B","C","D"]}','0'),
  ('80000000-0000-4000-8000-000000000005','70000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000005','60000000-0000-4000-8000-000000000005','40000000-0000-4000-8000-000000000001',5,'{"competencyLabel":"Bilangan","options":["A","B","C","D"]}','0');
 
-do $
+do $$
 declare
   v jsonb;
   v_draft_count integer;
@@ -104,9 +104,9 @@ begin
       where assessment_item_id='80000000-0000-4000-8000-000000000001') <> '1'::jsonb then
     raise exception 'Updated draft answer must replace the previous answer';
   end if;
-end $;
+end $$;
 
-do $
+do $$
 declare
   v jsonb;
   v_correct integer;
