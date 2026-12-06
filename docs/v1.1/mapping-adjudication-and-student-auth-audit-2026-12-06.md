@@ -95,3 +95,20 @@ Temuan aplikasi:
 ## Batas pekerjaan audit ini
 
 Audit ini bersifat read-only terhadap database dan kode aplikasi. Tidak ada approval mapping, perubahan gate, perubahan kredensial, perubahan RPC V1, perubahan riwayat murid, merge, atau deployment.
+
+
+## Tambahan: kandidat identitas reviewer server-side
+
+Pemeriksaan lanjutan menemukan jalur autentikasi staf yang dapat menjadi dasar identitas reviewer:
+- `staff_login_with_pin` membuat token acak dengan masa berlaku 12 jam.
+- Digest token disimpan pada `staff_monitoring_sessions` bersama `staff_id`, waktu kedaluwarsa, dan status pencabutan.
+- Data akun staf menyediakan ID stabil dan role (`teacher`, `headmaster`, `supervisor`, `super_admin`).
+- Snapshot jumlah akun per role: 10 teacher, 7 headmaster, 2 supervisor, 1 super_admin.
+- Ini lebih kuat daripada `curator_auth_sessions`, yang hanya mengikat sesi ke sekolah dan tidak menyimpan identitas individu reviewer.
+
+Batas keamanan:
+- `staff_monitoring_sessions` saat ini tidak mengaktifkan RLS dan tidak memiliki policy. Karena itu tabel ini tidak boleh dibuka ke klien; validasi token hanya boleh dilakukan oleh Edge Function server-side dengan service role, lalu mengikat token ke `staff_id` dan role akun aktif.
+- Role yang berwenang menjadi reviewer pertama dan adjudikator independen belum ditetapkan secara formal. Jumlah akun saja tidak membuktikan kompetensi mata pelajaran atau kewenangan persetujuan.
+- Implementasi yang direkomendasikan: Edge Function khusus memvalidasi token staf, mencatat `staff_id` sebagai aktor, membatasi role sesuai kebijakan yang ditetapkan, dan menolak adjudikasi bila `staff_id` sama dengan reviewer pertama. Jangan gunakan label `reviewer_ref` bebas sebagai bukti identitas.
+
+Temuan ini memperjelas jalur teknis yang tersedia, tetapi belum mengubah status mapping dan belum memberi kewenangan approval pada role mana pun.
