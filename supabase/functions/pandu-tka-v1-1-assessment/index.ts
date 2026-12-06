@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { normalizeV11AnswerKey } from "../../../src/lib/v1_1AssessmentAnswers.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -290,9 +291,13 @@ Deno.serve(async (req: Request) => {
 
   const mappingByQuestion = new Map(eligibleMappings.map((m: any) => [m.question_id, m]));
   const nodeLabelById = new Map((nodes || []).map((n: any) => [n.id, n.label]));
-  const prepared = shuffle((questions || []).filter((q: any) =>
-    q.correct_answer !== null && safeOptions(q.options_json).length >= 2
-  )).slice(0, 20).map((q: any, index: number) => {
+  const supportedQuestions = (questions || []).filter((q: any) => {
+    const options = safeOptions(q.options_json);
+    return options.length >= 2 && options.length <= 12 &&
+      options.every((option) => typeof option === "string") &&
+      normalizeV11AnswerKey(q.question_type, q.correct_answer, options.length) !== null;
+  });
+  const prepared = shuffle(supportedQuestions).slice(0, 20).map((q: any, index: number) => {
       const mapping: any = mappingByQuestion.get(q.id);
       const node: any = mapping && nodeById.get(mapping.competency_node_id);
       const safePayload = {
@@ -303,7 +308,8 @@ Deno.serve(async (req: Request) => {
       };
       return {
         questionId: q.id, mappingId: mapping.id, competencyNodeId: mapping.competency_node_id,
-        position: index + 1, question_payload: safePayload, answer_key: q.correct_answer,
+        position: index + 1, question_payload: safePayload,
+        answer_key: normalizeV11AnswerKey(q.question_type, q.correct_answer, safeOptions(q.options_json).length),
       };
     });
   if (!prepared.length) {
