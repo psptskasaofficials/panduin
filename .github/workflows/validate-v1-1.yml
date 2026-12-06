@@ -138,9 +138,6 @@ jobs:
           psql -h localhost -U postgres -d student_login_school_active_test -v ON_ERROR_STOP=1 -f tests/sql/student_login_school_active_no_token_test.sql
           dropdb -h localhost -U postgres student_login_school_active_test
 
-      - name: Fail closed on incomplete V1.1 migration baseline or version collisions
-        run: node scripts/check-v1-1-migration-readiness.mjs
-
       - name: Test isolated Premium school question workflow
         env:
           PGPASSWORD: postgres
@@ -148,3 +145,6 @@ jobs:
           createdb -h localhost -U postgres school_premium_workflow_test
           psql -h localhost -U postgres -d school_premium_workflow_test -v ON_ERROR_STOP=1 -f tests/sql/school_premium_question_workflow_test.sql
           dropdb -h localhost -U postgres school_premium_workflow_test
+
+      - name: Fail closed on incomplete V1.1 migration baseline or version collisions
+        run: node scripts/check-v1-1-migration-readiness.mjs
