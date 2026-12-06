@@ -25,6 +25,7 @@ import type { TkaRubricEvaluation } from '../lib/tkaRubricCurator';
 import { StudentQuestionPreview } from './StudentQuestionPreview';
 import { MathNotationToolbar } from './MathNotationToolbar';
 import { MathText } from './MathText';
+import { PremiumSchoolQuestionsPanel } from './PremiumSchoolQuestionsPanel';
 
 interface CuratorPortalProps {
   initialNpsn?: string;
@@ -32,7 +33,7 @@ interface CuratorPortalProps {
   onBackToMain: () => void;
 }
 
-type CuratorTab = 'compose' | 'drafts' | 'ai_drafts' | 'schedules';
+type CuratorTab = 'compose' | 'drafts' | 'ai_drafts' | 'premium_questions' | 'schedules';
 
 const ELEMEN_MAP: Record<string, string[]> = {
   'Bahasa Indonesia': ['Teks Informasi', 'Teks Fiksi', 'Teks Sastra'],
@@ -682,7 +683,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
         ) : (
           <div className="space-y-5">
             {/* NAVIGASI TAB SUB-SISTEM KURATOR */}
-            <div className="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs grid grid-cols-1 sm:grid-cols-4 gap-1.5 text-xs font-bold">
+            <div className="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs grid grid-cols-1 sm:grid-cols-5 gap-1.5 text-xs font-bold">
               <button
                 type="button"
                 onClick={() => setActiveTab('compose')}
@@ -721,7 +722,19 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => setActiveTab('schedules')}
+                onClick={() => setActiveTab('premium_questions')}
+                className={`py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition ${
+                  activeTab === 'premium_questions'
+                    ? 'bg-indigo-600 text-white shadow-2xs'
+                    : 'text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                <ShieldAlert className="w-4 h-4" />
+                <span>Premium Privat</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('schedules')
                 className={`py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition ${
                   activeTab === 'schedules'
                     ? 'bg-indigo-600 text-white shadow-2xs'
@@ -1442,6 +1455,10 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
             )}
 
             {/* RUANG REVIEW AI V1.1 — TERPISAH DARI BANK LATIHAN V1 */}
+            {activeTab === 'premium_questions' && (
+              <PremiumSchoolQuestionsPanel sessionToken={sessionToken} authorName={authorNameInput} />
+            )}
+
             {activeTab === 'ai_drafts' && (
               <section className="bg-white rounded-2xl border border-indigo-200 p-5 space-y-4 shadow-2xs">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
