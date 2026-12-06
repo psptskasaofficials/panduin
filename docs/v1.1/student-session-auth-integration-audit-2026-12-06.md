@@ -73,3 +73,12 @@ Perbaikan berikut telah ditambahkan pada branch `feat/pandu-tka-v1-1`:
 - Tes Deno ditambahkan untuk sesi login wajib dan mismatch identitas. Hasil CI untuk commit terbaru harus diperiksa sebelum menyatakan tes lulus.
 - Pemeriksaan runtime terhadap tabel `student_auth_sessions` pada project Supabase V1.1 khusus belum dilakukan. Project tersebut harus memiliki tabel dan kolom dasar autentikasi murid yang sama; jika tidak tersedia, endpoint gagal tertutup dan tidak boleh diaktifkan.
 - Tidak ada migration yang diterapkan, secret yang dikonfigurasi, Edge Function yang dideploy, atau feature flag yang diaktifkan.
+
+### Hasil CI setelah integrasi autentikasi
+
+- Commit: `ab68602c8668b466318e0f4a5484296f72f07f5f`
+- GitHub Actions run: [47645344456](https://github.com/psptskasaofficials/panduin/actions/runs/47645344456) — **success**.
+- TypeScript/build, lint, Edge Function type-check, serta tes SQL disposable dalam workflow berhasil.
+- Tes Edge Function autentikasi/ownership: **12 passed, 0 failed**, termasuk token login wajib, storage validasi tidak tersedia (fail-closed), mismatch identitas, dan filter sesi dicabut/kedaluwarsa.
+- Keberhasilan CI ini menguji kode dengan mock dan database disposable; bukan bukti koneksi runtime ke project Supabase V1.1, bukan browser E2E, dan bukan persetujuan aktivasi feature flag.
+- PR #11 tetap Draft/unmerged. Tidak ada migrasi hosted, deployment, atau perubahan V1.
