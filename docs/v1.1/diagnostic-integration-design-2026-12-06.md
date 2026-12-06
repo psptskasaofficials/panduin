@@ -202,3 +202,11 @@ Tes PostgreSQL disposable ditambahkan pada `tests/sql/v1_1_transactional_submit_
 - Jawaban disimpan otomatis melalui RPC server setelah perubahan jawaban (debounce 650 ms). Draft disimpan tanpa penilaian (`is_correct = NULL`). Saat asesmen dibuka kembali, Edge Function mengirimkan jawaban tersimpan untuk dipulihkan ke antarmuka. Penilaian hanya dilakukan secara transaksional saat submit akhir.
 - Perubahan terkait: `src/App.tsx`, `src/components/V11StudentDiagnosticPortal.tsx`, `supabase/functions/pandu-tka-v1-1-assessment/index.ts`, `docs/v1.1/student-diagnostic-persistence-schema-draft.sql`, dan tes SQL/Deno terkait.
 - Semua perubahan masih berada di branch pengembangan. Draft SQL belum diterapkan ke Supabase aktif; feature flag tetap OFF; PR #11 tetap Draft dan belum merge. Runtime E2E masih menunggu lingkungan Supabase V1.1 yang terisolasi.
+
+
+## Validasi lanjutan untuk ketentuan login dan pemulihan jawaban
+
+- CI run 47609623700 pada commit 8f7dbfe56eee7d620682828e217fed338ca60169 selesai **SUCCESS**. Build, lint, Deno type-check, tes endpoint, tes autosave/submit SQL disposable, dan tes login sekolah aktif tanpa token login lulus.
+- Tes SQL memverifikasi jawaban draft tersimpan tanpa dihitung sebagai benar/salah, dapat diperbarui, lalu dinilai oleh transaksi submit; jawaban kosong tidak masuk ke bukti diagnosis.
+- Tes Edge Function memverifikasi token ujian di server, sekolah nonaktif ditolak, sesi tes dapat dilanjutkan dengan token ujian yang sama, dan operasi penyimpanan/pengambilan hasil terikat ke sesi tes yang tepat.
+- Belum ada branch Supabase khusus V1.1. Karena itu perubahan fungsi login dan skema sesi tes tetap berupa draft dan belum diterapkan ke database aktif. Tidak ada deployment atau perubahan V1/produksi. PR #11 tetap Draft dan belum merge.
