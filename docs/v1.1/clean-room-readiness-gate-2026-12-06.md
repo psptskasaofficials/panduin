@@ -98,3 +98,16 @@ Tidak ada perubahan database yang dilakukan. Project V1 production tetap tidak d
 ### Status gerbang
 
 CI lulus pada head terbaru, dan sambungan sesi murid ke UI diagnosis telah diverifikasi secara statis. Namun blocker clean-room tetap terbuka: baseline operasional otoritatif belum tersedia, kontrak RPC belum lengkap, konflik prefix migration belum diselesaikan secara deterministik, dan replay penuh 41 migration belum terbukti. Karena itu belum aman melakukan migration ke project target.
+
+
+### Addendum verifikasi lanjutan — 6 Desember 2026, 20:36 WIB
+
+- Head PR #11 terkonfirmasi: `90e077fec83c9a983b6d88864bf0dfc9fe7e9989`.
+- Workflow `Validate PANDU TKA V1.1 (no deployment)`, run `47655228945`, event `push`: **completed / success**; job `validate` selesai sukses.
+- Hasil tersebut memperbarui status CI untuk head dokumentasi terbaru. Cakupan bukti tetap terbatas pada workflow yang dijalankan; tidak membuktikan clean-room replay seluruh baseline + 41 migration secara berurutan.
+- Pemeriksaan definisi `staff_validate_monitoring_session(text)` pada migration `20261204200000_allow_edge_service_role_to_validate_staff_session.sql` menemukan bahwa file tersebut hanya memberikan `GRANT EXECUTE` kepada `service_role`; file itu **tidak mendefinisikan fungsi**. Karena itu gap definisi fungsi tetap terbuka.
+- Callsite UI pada `StaffHierarchyDashboard.tsx` masih mengirim `p_session_token` ke `staff_get_hierarchy_data` dan `staff_get_governance_data`, sementara sejumlah operasi hierarchy lama mengirim ID actor seperti `p_admin_id`, `p_supervisor_id`, `p_teacher_id`, atau `p_ks_id`. Nilai ID dari browser tidak boleh dianggap sebagai bukti autentikasi; setiap implementasi baseline harus mengikat actor ke sesi server dan role/scope yang tervalidasi.
+- Callsite parent check-in dikonfirmasi menggunakan `p_nisn`, `p_access_code`, `p_milestone_id`, `p_completed_activity`, dan `p_parent_note`. Kontrak ini harus dipertahankan saat rekonstruksi RPC.
+- PR #11 masih **open / Draft / unmerged**. Tidak ada perubahan pada Supabase target, V1 production, deployment, domain, atau generator.
+
+**Keputusan tetap:** jangan menerapkan migration parsial, membuat stub RPC, atau menjalankan cutover. Lanjutkan rekonstruksi kontrak schema/RPC yang dapat diverifikasi dan clean-room replay penuh.
