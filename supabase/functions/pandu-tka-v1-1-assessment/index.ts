@@ -105,6 +105,7 @@ export function createAssessmentHandler(deps: {
   let school: any;
   let jenjang: string;
   let assessmentToken: string | null = null;
+  let authenticatedAssessmentId: string | null = null;
   let examTokenId: string | null = null;
   let scheduleId: string | null = null;
   let cycleId: string | null = null;
@@ -113,7 +114,7 @@ export function createAssessmentHandler(deps: {
     const nisn = typeof body.nisn === "string" ? body.nisn.trim() : "";
     const examToken = typeof body.examToken === "string" ? body.examToken.trim().toUpperCase() : "";
     const requestedMapel = typeof body.mapel === "string" ? body.mapel.trim() : "";
-    if (!/^\\d{5,20}$/.test(nisn) || !examToken || !supportedSubjects.includes(requestedMapel as SupportedSubject)) {
+    if (!/^[0-9]{5,20}$/.test(nisn) || !examToken || !supportedSubjects.includes(requestedMapel as SupportedSubject)) {
       return json({ success: false, message: "NISN, token ujian, atau mata pelajaran tidak valid." }, 400);
     }
 
@@ -187,6 +188,10 @@ export function createAssessmentHandler(deps: {
     if (!["in_progress", "submitted"].includes(session.status)) {
       return json({ success: false, message: "Sesi tes tidak lagi aktif." }, 409);
     }
+    if (session.expires_at && new Date(session.expires_at).getTime() <= Date.now()) {
+      return json({ success: false, code: "ASSESSMENT_EXPIRED", message: "Sesi tes telah berakhir. Hubungi Guru jika perlu penjadwalan ulang." }, 409);
+    }
+    authenticatedAssessmentId = session.id;
     studentId = session.student_id;
     const { data: foundStudent, error: studentError } = await db.from("students")
       .select("id,school_id,kelas").eq("id", studentId).maybeSingle();
@@ -219,6 +224,10 @@ export function createAssessmentHandler(deps: {
   }
 
   if (action === "get_result") {
+    const requestedAssessmentId = typeof body.assessmentId === "string" ? body.assessmentId : "";
+    if (authenticatedAssessmentId && requestedAssessmentId !== authenticatedAssessmentId) {
+      return json({ success: false, message: "Asesmen tidak ditemukan untuk sesi tes ini." }, 404);
+    }
     const assessmentId = typeof body.assessmentId === "string" ? body.assessmentId : "";
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(assessmentId)) {
       return json({ success: false, message: "ID asesmen tidak valid." }, 400);
@@ -233,6 +242,10 @@ export function createAssessmentHandler(deps: {
   }
 
   if (action === "save_responses") {
+    const requestedAssessmentId = typeof body.assessmentId === "string" ? body.assessmentId : "";
+    if (authenticatedAssessmentId && requestedAssessmentId !== authenticatedAssessmentId) {
+      return json({ success: false, message: "Asesmen tidak ditemukan untuk sesi tes ini." }, 404);
+    }
     const assessmentId = typeof body.assessmentId === "string" ? body.assessmentId : "";
     const answers = body.answers;
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(assessmentId)) {
@@ -260,6 +273,10 @@ export function createAssessmentHandler(deps: {
   }
 
   if (action === "submit_assessment") {
+    const requestedAssessmentId = typeof body.assessmentId === "string" ? body.assessmentId : "";
+    if (authenticatedAssessmentId && requestedAssessmentId !== authenticatedAssessmentId) {
+      return json({ success: false, message: "Asesmen tidak ditemukan untuk sesi tes ini." }, 404);
+    }
     const assessmentId = typeof body.assessmentId === "string" ? body.assessmentId : "";
     const answers = body.answers;
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(assessmentId)) {
@@ -302,6 +319,10 @@ export function createAssessmentHandler(deps: {
   }
 
   if (action === "get_assessment") {
+    const requestedAssessmentId = typeof body.assessmentId === "string" ? body.assessmentId : "";
+    if (authenticatedAssessmentId && requestedAssessmentId !== authenticatedAssessmentId) {
+      return json({ success: false, message: "Asesmen tidak ditemukan untuk sesi tes ini." }, 404);
+    }
     const assessmentId = typeof body.assessmentId === "string" ? body.assessmentId : "";
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(assessmentId)) {
       return json({ success: false, message: "ID asesmen tidak valid." }, 400);
