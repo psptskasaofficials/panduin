@@ -79,7 +79,7 @@ Persetujuan mapping dilakukan Admin melalui alur ini; tidak perlu adjudikator ke
 
 ## Penyempurnaan laporan: indikasi kompetensi — 6 Desember 2026
 
-Label `insufficient_evidence` tetap dipakai sebagai status kecukupan data internal, tetapi tidak lagi menjadi satu-satunya informasi yang ditampilkan kepada murid. Laporan menampilkan kecenderungan berdasarkan proporsi jawaban benar yang tersedia, disertai jumlah bukti, tingkat keyakinan, dan penanda bahwa hasil masih sementara.
+Label `insufficient_evidence` tetap dipakai sebagai status kecukupan data internal, tetapi tidak lagi menjadi satu-satunya informasi yang ditampilkan kepada murid. Laporan menampilkan indikasi berdasarkan proporsi jawaban benar yang tersedia, disertai jumlah bukti, tingkat keyakinan, dan penanda bahwa hasil masih sementara.
 
 ### Label yang ditampilkan
 
@@ -104,7 +104,7 @@ Tingkat keyakinan ini hanya menggambarkan banyaknya bukti, bukan validitas psiko
 - Indikasi awal tetap ditampilkan selama ada setidaknya satu jawaban valid.
 - Rekomendasi untuk indikasi penguasaan adalah mempertahankan dan memperluas variasi latihan; untuk indikasi mulai berkembang adalah penguatan bertahap; untuk indikasi perlu penguatan adalah latihan terarah.
 - Semua hasil awal diberi catatan bahwa indikasi dapat berubah setelah bukti belajar bertambah.
-- Jika tidak ada bukti valid, jangan tampilkan persentase 0% seolah-olah murid menjawab semua soal salah. Tampilkan bahwa kecenderungan belum terlihat.
+- Jika tidak ada bukti valid, jangan tampilkan persentase 0% seolah-olah murid menjawab semua soal salah. Tampilkan bahwa belum ada indikasi yang cukup.
 - Soal yang held, mapping belum approved, framework belum verified, respons kosong, atau respons tidak valid tetap tidak boleh menjadi bukti.
 
-Implementasi awal pada `src/lib/v1_1DiagnosticAnalysis.mjs` menambahkan `tendencyStatus`, `tendencyLabel`, `confidence`, `confidenceLabel`, `isPreliminary`, `interpretationNote`, dan rekomendasi yang selaras. Unit test mencakup indikasi penguasaan/negatif dengan bukti terbatas, serta pemisahan status kecukupan bukti dari kecenderungan.
+Implementasi awal pada `src/lib/v1_1DiagnosticAnalysis.mjs` menambahkan `tendencyStatus`, `tendencyLabel`, `confidence`, `confidenceLabel`, `isPreliminary`, `interpretationNote`, dan rekomendasi yang selaras. Unit test mencakup indikasi penguasaan/perlu penguatan dengan bukti terbatas, serta pemisahan status kecukupan bukti dari indikasi.
