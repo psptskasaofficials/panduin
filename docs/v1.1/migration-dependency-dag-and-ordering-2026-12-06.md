@@ -110,3 +110,24 @@ Urutan pengujian yang wajib:
 - PR #11 tetap Draft dan belum merge.
 
 **Kesimpulan:** dependency map menunjukkan bahwa langkah berikut yang benar adalah menyusun baseline schema dan RPC inti berdasarkan kontrak aplikasi, sambil memperbaiki version collision. Belum aman menjalankan full migration ke target.
+
+
+## 7. Pemeriksaan artefak baseline di luar direktori migration
+
+Pencarian seluruh tree repository menemukan hanya dua SQL draft desain di luar `supabase/migrations/` (selain SQL test), bukan bootstrap schema lengkap:
+
+### `docs/v1.1/student-login-no-token-and-school-active-draft.sql`
+Draft ini mendefinisikan ulang wrapper `student_login_and_profile(varchar, varchar)`, tetapi mengasumsikan:
+- tabel `student_login_attempts` dengan `nisn_hash`, `attempt_count`, `window_started_at`, `locked_until`, dan `updated_at`;
+- fungsi `student_login_and_profile_legacy(varchar, varchar)`;
+- tabel `students` dengan `nisn` dan `school_id`;
+- tabel `schools` dengan `is_active`;
+- schema/extension `extensions.pgcrypto`.
+
+Draft tersebut bukan migration aktif. Test terkait membuat tabel dan fungsi stub khusus untuk menguji perilaku wrapper; stub test itu bukan implementasi autentikasi produksi dan tidak boleh dipakai sebagai baseline aplikasi.
+
+### `docs/v1.1/student-diagnostic-persistence-schema-draft.sql`
+Secara eksplisit diberi label DESIGN REFERENCE ONLY. Draft diagnosis bergantung pada tabel inti `students`, `schools`, `exam_tokens`, `school_exam_schedules`, `mapping_cycles`, `question_bank`, serta framework/mapping. Jangan menganggap file draft ini sebagai sumber bootstrap independen.
+
+### Implikasi
+Baseline schema yang lengkap tidak tersedia di repository saat ini. Menyalin fixture dari tes akan menghasilkan schema palsu yang hanya cukup untuk satu skenario dan tidak memiliki seluruh constraint, RPC, authorization, RLS, atau data operasional yang dibutuhkan UI. Karena sumber schema historis yang sah belum bisa diverifikasi dan project V1 production dikecualikan, baseline operasional harus menunggu artefak schema-only non-production yang dapat diakses atau rekonstruksi kontrak penuh yang dibuktikan satu per satu.
