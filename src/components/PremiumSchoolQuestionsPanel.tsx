@@ -12,6 +12,8 @@ interface Props { sessionToken: string; authorName?: string; }
 
 export const PremiumSchoolQuestionsPanel: React.FC<Props> = ({ sessionToken, authorName }) => {
   const [items, setItems] = useState<PremiumQuestion[]>([]);
+  const [premiumRequired, setPremiumRequired] = useState(false);
+  const [requestingPremium, setRequestingPremium] = useState(false);
   const [mapel, setMapel] = useState("Bahasa Indonesia");
   const [questionText, setQuestionText] = useState("");
   const [optionsText, setOptionsText] = useState("Pilihan A\nPilihan B\nPilihan C\nPilihan D");
@@ -32,7 +34,12 @@ export const PremiumSchoolQuestionsPanel: React.FC<Props> = ({ sessionToken, aut
         body: { action: "premium_list_school_questions", sessionToken },
       });
       if (invokeError) throw invokeError;
-      if (!data?.success) throw new Error(data?.message || "Ruang Premium belum dapat dimuat.");
+      if (!data?.success) {
+        const message = data?.message || "Ruang Premium belum dapat dimuat.";
+        if (message.toLowerCase().includes("paket premium")) setPremiumRequired(true);
+        throw new Error(message);
+      }
+      setPremiumRequired(false);
       setItems(data.items || []);
     } catch (err: any) {
       setError(err.message || "Gagal memuat ruang Premium.");
@@ -40,6 +47,19 @@ export const PremiumSchoolQuestionsPanel: React.FC<Props> = ({ sessionToken, aut
   }, [sessionToken]);
 
   useEffect(() => { void load(); }, [load]);
+
+  const requestPremium = async () => {
+    setRequestingPremium(true); setError(null); setMessage(null);
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke("panduin-api", {
+        body: { action: "school_request_premium", sessionToken },
+      });
+      if (invokeError) throw invokeError;
+      if (!data?.success) throw new Error(data?.message || "Pengajuan Premium gagal.");
+      setMessage(data.message || "Pengajuan Premium terkirim.");
+    } catch (err: any) { setError(err.message || "Pengajuan Premium gagal."); }
+    finally { setRequestingPremium(false); }
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setSubmitting(true); setError(null); setMessage(null);
@@ -102,7 +122,14 @@ export const PremiumSchoolQuestionsPanel: React.FC<Props> = ({ sessionToken, aut
         </button>
       </header>
 
-      <form onSubmit={submit} className="rounded-xl border border-indigo-100 bg-indigo-50/40 p-4 space-y-3">
+      {premiumRequired && <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 space-y-2">
+        <h4 className="font-bold text-sm text-amber-900">Paket Premium belum aktif</h4>
+        <p className="text-xs text-amber-800">Ajukan paket Premium dari sini. Fitur input soal akan terbuka setelah Admin Dinas memverifikasi pembayaran dan mengaktifkan masa langganan.</p>
+        <button type="button" onClick={() => void requestPremium()} disabled={requestingPremium} className="rounded-lg bg-amber-600 text-white px-4 py-2.5 text-xs font-bold disabled:opacity-50">
+          {requestingPremium ? "Mengirim pengajuan..." : "Ajukan Paket Premium"}
+        </button>
+      </div>}
+      {!premiumRequired && <form onSubmit={submit} className="rounded-xl border border-indigo-100 bg-indigo-50/40 p-4 space-y-3">
         <h4 className="font-bold text-sm text-slate-900">Input soal sendiri + review AI</h4>
         <select value={mapel} onChange={e => setMapel(e.target.value)} className="w-full border rounded-lg p-2 text-sm bg-white">
           <option>Bahasa Indonesia</option><option>Matematika</option>
@@ -116,7 +143,7 @@ export const PremiumSchoolQuestionsPanel: React.FC<Props> = ({ sessionToken, aut
         <button disabled={submitting} className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 text-white px-4 py-2.5 text-xs font-bold disabled:opacity-50">
           <Send className="w-4 h-4" /> {submitting ? "AI sedang mereview..." : "Kirim untuk Review AI"}
         </button>
-      </form>
+      </form>}
 
       {error && <div className="rounded-lg bg-rose-50 border border-rose-200 p-3 text-xs text-rose-800 flex gap-2"><ShieldAlert className="w-4 h-4 shrink-0" />{error}</div>}
       {message && <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-3 text-xs text-emerald-800">{message}</div>}
