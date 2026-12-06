@@ -139,3 +139,17 @@ Tidak ditemukan artefak schema-only bootstrap lain di repository. SQL test fixtu
 ### Keputusan
 
 Tidak ada SQL migration yang diubah dan tidak ada hosted database yang disentuh. Status tetap **BLOCKED — no hosted migration**. Lanjutkan audit kontrak aplikasi dan persiapan clean-room test hanya setelah sumber baseline schema-only otoritatif tersedia. Jangan merekonstruksi tabel/RPC inti dengan tebakan atau menggunakan project V1 production sebagai sumber.
+
+
+## Hardening akses RPC kurator legacy berbasis NPSN — 7 Desember 2026
+
+Audit source menemukan bahwa `20261202_curator_access_message_update.sql` membuat `curator_get_workspace(varchar)` sebagai `SECURITY DEFINER` tanpa mencabut EXECUTE default dari PUBLIC. Fungsi tersebut hanya menerima NPSN, padahal NPSN adalah identifier sekolah dan bukan bukti autentikasi. Fungsi `curator_login_by_npsn(varchar, varchar)` juga merupakan helper legacy tanpa penerbitan sesi token dan tidak dipakai oleh alur login aktif yang menggunakan `curator_login_with_access`.
+
+Perubahan repository-only pada branch V1.1:
+- Migration baru `20261207120000_revoke_legacy_npsn_curator_rpc.sql` mencabut seluruh EXECUTE dari PUBLIC, anon, dan authenticated untuk kedua fungsi legacy.
+- Test baru `tests/sql/legacy_curator_rpc_privileges_test.sql` membentuk fixture fungsi minimal, memberi grant browser role, menerapkan migration revocation, lalu memastikan anon/authenticated tidak lagi dapat menjalankannya. Fixture hanya menguji ACL; tidak mengklaim menguji semantik fungsi produksi atau menggantikan baseline.
+- Workflow CI diperbarui untuk menjalankan test privilege tersebut pada PostgreSQL 17 disposable.
+
+Commit perubahan: migration `12a8ade13d3d6935c7ae60af4ed1e60e48ff244c`, test `dfc08465cc478af08a8b235d439ac98f83da5487`, workflow `1241e9ce68eec246e6500efc96452d3df181d33c`.
+
+Batas: ini memperketat akses pada saat migration tersebut diterapkan; tidak mengubah hosted database dan tidak menyelesaikan kebutuhan schema baseline. RPC token-based `curator_get_workspace(p_session_token)`, `curator_manage_practice_schedule`, dan `curator_logout` tetap harus didefinisikan serta diuji dengan validasi digest, expiry, revocation, school ownership, dan role. Full-chain replay tetap wajib sebelum migrasi hosted.
