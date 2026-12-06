@@ -119,7 +119,68 @@ begin
   if exists (
     select 1 from jsonb_array_elements(p_items) x(value)
     where jsonb_typeof(x.value) is distinct from 'object'
-       or coalesce(x.value->>'question_id', '') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12} A submitted test is scored only by the
+       or coalesce(x.value->>'question_id', '') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+       or coalesce(x.value->>'mapping_id', '') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+       or coalesce(x.value->>'competency_node_id', '') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+       or coalesce(x.value->>'position', '') !~ '^[1-9][0-9]*$'
+       or (x.value->>'position')::integer > 60
+       or jsonb_typeof(x.value->'question_payload') is distinct from 'object'
+       or jsonb_typeof(x.value->'answer_key') is null
+   ) then
+     raise exception using errcode = '22023', message = 'invalid_assessment_item_payload';
+   end if;
+
+   insert into public.tka_v1_1_student_assessment_sessions (
+     student_id, school_id, jenjang, mapel, framework_version_id,
+     exam_token_id, schedule_id, cycle_id, session_token_hash, expires_at
+   ) values (
+     (p_session->>'student_id')::uuid,
+     (p_session->>'school_id')::uuid,
+     p_session->>'jenjang',
+     p_session->>'mapel',
+     (p_session->>'framework_version_id')::uuid,
+     nullif(p_session->>'exam_token_id', '')::uuid,
+     nullif(p_session->>'schedule_id', '')::uuid,
+     nullif(p_session->>'cycle_id', '')::uuid,
+     nullif(p_session->>'session_token_hash', ''),
+     (p_session->>'expires_at')::timestamptz
+   )
+   returning * into v_session;
+
+   insert into public.tka_v1_1_student_assessment_items (
+     session_id, question_id, mapping_id, competency_node_id,
+     position, question_payload, answer_key
+   )
+   select
+     v_session.id,
+     (x.value->>'question_id')::uuid,
+     (x.value->>'mapping_id')::uuid,
+     (x.value->>'competency_node_id')::uuid,
+     (x.value->>'position')::smallint,
+     x.value->'question_payload',
+     x.value->'answer_key'
+   from jsonb_array_elements(p_items) x(value);
+
+   get diagnostics v_inserted_count = row_count;
+   if v_inserted_count <> v_item_count then
+     raise exception using errcode = '23514', message = 'assessment_item_count_mismatch';
+   end if;
+
+   insert into public.tka_v1_1_diagnostic_events(session_id, student_id, event_type)
+   values (v_session.id, v_session.student_id, 'session_started');
+
+   select coalesce(jsonb_agg(to_jsonb(i) order by i.position), '[]'::jsonb)
+     into v_items
+   from public.tka_v1_1_student_assessment_items i
+   where i.session_id = v_session.id;
+
+   return jsonb_build_object('session', to_jsonb(v_session), 'items', v_items);
+end;
+$function$;
+
+revoke all on function public.tka_v1_1_create_student_assessment(jsonb, jsonb) from public, anon, authenticated;
+grant execute on function public.tka_v1_1_create_student_assessment(jsonb, jsonb) to service_role;
+
 -- transactional submit function below; draft rows always keep is_correct = NULL.
 create or replace function public.tka_v1_1_save_student_assessment_responses(
   p_session_id uuid,
