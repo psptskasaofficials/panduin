@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, RefreshCw, Send, ShieldAlert, XCircle } from "lucide-react";
 import { supabase } from "../lib/supabase";
+import { toUserFacingError } from "../lib/userFacingErrors";
 
 type PremiumQuestion = {
   id: string; mapel: string; jenjang: string; question_payload: any; ai_evaluation: any;
