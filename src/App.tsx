@@ -73,6 +73,11 @@ function readStoredAuth(): StoredAuthPayload | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed || !parsed.role) return null;
+    if (parsed.role === 'student' && parsed.studentData) {
+      const { activePassword: _discardedPassword, ...safeStudentData } = parsed.studentData;
+      parsed.studentData = safeStudentData;
+      window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(parsed));
+    }
     return parsed as StoredAuthPayload;
   } catch {
     return null;
@@ -84,7 +89,13 @@ function writeStoredAuth(payload: StoredAuthPayload | null) {
     if (!payload) {
       window.localStorage.removeItem(AUTH_STORAGE_KEY);
     } else {
-      window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(payload));
+      const safePayload = payload.role === 'student' && payload.studentData
+        ? {
+            ...payload,
+            studentData: (({ activePassword: _discardedPassword, ...safeStudentData }) => safeStudentData)(payload.studentData),
+          }
+        : payload;
+      window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(safePayload));
     }
   } catch {
     // ignore storage errors
@@ -123,13 +134,11 @@ export function App() {
     school: any;
     sessions: any[];
     drill_summary: { total_attempts?: number; correct_attempts?: number; total_stars?: number };
-    activePassword: string;
+    activePassword?: string;
   } | null>(() => {
     const stored = readStoredAuth();
     return stored?.role === 'student' ? stored.studentData || null : null;
   });
-  const [studentSessionToken, setStudentSessionToken] = useState<string | null>(null);
-  const [v11DiagnosticOpen, setV11DiagnosticOpen] = useState(false);
   const [parentSession, setParentSession] = useState<any | null>(() => {
     const stored = readStoredAuth();
     return stored?.role === 'parent' ? stored.parentSession || null : null;
@@ -251,30 +260,7 @@ export function App() {
     const stored = readStoredAuth();
     if (!stored) return;
 
-    if (stored.role === 'student' && stored.studentData?.student?.nisn && stored.studentData?.activePassword) {
-      supabase
-        .rpc('student_login_and_profile', {
-          p_nisn: stored.studentData.student.nisn,
-          p_password: stored.studentData.activePassword,
-        })
-        .then(({ data }) => {
-          if (data?.success) {
-            const refreshed = {
-              student: data.student,
-              school: data.school,
-              sessions: data.sessions || [],
-              drill_summary: data.drill_summary || { total_attempts: 0, correct_attempts: 0, total_stars: 0 },
-              activePassword: stored.studentData.activePassword,
-            };
-            setStudentData(refreshed);
-            setStudentSessionToken(typeof data.session_token === 'string' ? data.session_token : null);
-            writeStoredAuth({ role: 'student', studentData: refreshed });
-          } else if (data && data.success === false) {
-            writeStoredAuth(null);
-            setStudentData(null);
-          }
-        }, () => undefined);
-    } else if (stored.role === 'parent' && stored.parentCreds?.nisn && stored.parentCreds?.accessCode) {
+    if (stored.role === 'parent' && stored.parentCreds?.nisn && stored.parentCreds?.accessCode) {
       supabase
         .rpc('parent_get_dashboard', {
           p_nisn: stored.parentCreds.nisn,
@@ -343,7 +329,6 @@ export function App() {
         return;
       }
 
-      setStudentSessionToken(typeof data.session_token === 'string' ? data.session_token : null);
       const nextStudentData = {
         student: data.student,
         school: data.school,
@@ -368,21 +353,22 @@ export function App() {
       const doneKey = `${studentData.student.nisn}|${activeOfficialExam.mapel}|${activeOfficialExam.tokenCode}`;
       setCompletedPeriodKeys((prev) => (prev.includes(doneKey) ? prev : [...prev, doneKey]));
     }
-    const { data } = await supabase.rpc('student_login_and_profile', {
-      p_nisn: studentData.student.nisn,
-      p_password: studentData.activePassword,
-    });
-    if (data?.success) {
-      setStudentSessionToken(typeof data.session_token === 'string' ? data.session_token : null);
-      const updated = {
-        ...studentData,
-        student: data.student,
-        school: data.school,
-        sessions: data.sessions || [],
-        drill_summary: data.drill_summary || studentData.drill_summary,
-      };
-      setStudentData(updated);
-      writeStoredAuth({ role: 'student', studentData: updated });
+    if (studentData.activePassword) {
+      const { data } = await supabase.rpc('student_login_and_profile', {
+        p_nisn: studentData.student.nisn,
+        p_password: studentData.activePassword,
+      });
+      if (data?.success) {
+        const updated = {
+          ...studentData,
+          student: data.student,
+          school: data.school,
+          sessions: data.sessions || [],
+          drill_summary: data.drill_summary || studentData.drill_summary,
+        };
+        setStudentData(updated);
+        writeStoredAuth({ role: 'student', studentData: updated });
+      }
     }
     setActiveOfficialExam(null);
     setTokenInput('');
@@ -581,8 +567,6 @@ export function App() {
       // ignore storage errors
     }
     setStudentData(null);
-    setStudentSessionToken(null);
-    setV11DiagnosticOpen(false);
     setParentSession(null);
     setParentCreds(null);
     setStaffSession(null);
@@ -1435,25 +1419,6 @@ export function App() {
               </div>
             )}
 
-            {studentMenu === 'tes' && V11_DIAGNOSTIC_UI_ENABLED && !activeOfficialExam && (
-              <div className="mb-4">
-                {v11DiagnosticOpen ? (
-                  <V11StudentDiagnosticPortal
-                    sessionToken={studentSessionToken}
-                    onClose={() => setV11DiagnosticOpen(false)}
-                  />
-                ) : (
-                  <div className="rounded-2xl border border-blue-200 bg-blue-50/60 p-4 flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <p className="text-sm font-extrabold text-slate-900">Asesmen Diagnostik Kompetensi V1.1</p>
-                      <p className="mt-1 text-xs text-slate-600">Jalur uji terpisah; tidak mengubah ujian resmi V1.</p>
-                    </div>
-                    <button type="button" onClick={() => setV11DiagnosticOpen(true)} className="rounded-xl bg-blue-700 px-4 py-2.5 text-xs font-bold text-white">Buka asesmen V1.1</button>
-                  </div>
-                )}
-              </div>
-            )}
-
             {studentMenu === 'tes' && (
               <>
                 {!activeOfficialExam ? (
@@ -1560,14 +1525,24 @@ export function App() {
                       <span className="font-bold">{activeOfficialExam.mapel}</span>
                     </div>
 
-                    <StudentExamPortal
-                      student={studentData.student}
-                      mapel={activeOfficialExam.mapel}
-                      tokenCode={activeOfficialExam.tokenCode}
-                      schoolJenjang={studentData.school?.jenjang}
-                      onComplete={refreshStudentDashboard}
-                      onCancel={() => setActiveOfficialExam(null)}
-                    />
+                    {V11_DIAGNOSTIC_UI_ENABLED && activeOfficialExam.mapel !== 'Bahasa Inggris' ? (
+                      <V11StudentDiagnosticPortal
+                        nisn={studentData.student.nisn}
+                        examToken={activeOfficialExam.tokenCode}
+                        mapel={activeOfficialExam.mapel}
+                        schoolJenjang={studentData.school?.jenjang}
+                        onClose={() => setActiveOfficialExam(null)}
+                      />
+                    ) : (
+                      <StudentExamPortal
+                        student={studentData.student}
+                        mapel={activeOfficialExam.mapel}
+                        tokenCode={activeOfficialExam.tokenCode}
+                        schoolJenjang={studentData.school?.jenjang}
+                        onComplete={refreshStudentDashboard}
+                        onCancel={() => setActiveOfficialExam(null)}
+                      />
+                    )}
                   </div>
                 )}
               </>
