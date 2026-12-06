@@ -7,7 +7,6 @@
  * canonical schema-only bootstrap is absent or migration versions collide.
  */
 import { readdir, readFile } from "node:fs/promises";
-import { join } from "node:path";
 
 const migrationDir = "supabase/migrations";
 const baselinePath = "supabase/schema.sql";
@@ -24,6 +23,39 @@ try {
 
 if (migrationFiles.length === 0) {
   errors.push(`No SQL migration files found in ${migrationDir}.`);
+}
+
+// These active authentication/session contracts are required for a clean
+// V1.1 bootstrap. A GRANT statement is not a function implementation.
+const requiredFunctions = [
+  "staff_login_with_pin",
+  "staff_validate_monitoring_session",
+  "curator_manage_practice_schedule",
+  "curator_logout",
+];
+const sqlSources = [];
+for (const file of migrationFiles) {
+  sqlSources.push({
+    name: `${migrationDir}/${file}`,
+    content: await readFile(join(migrationDir, file), "utf8"),
+  });
+}
+try {
+  sqlSources.push({ name: baselinePath, content: await readFile(baselinePath, "utf8") });
+} catch {
+  // The missing baseline is reported below; continue checking migration-only definitions.
+}
+const sqlCorpus = sqlSources.map((source) => source.content).join("\\n");
+for (const functionName of requiredFunctions) {
+  const definition = new RegExp(
+    `\\\\bCREATE\\\\s+(?:OR\\\\s+REPLACE\\\\s+)?FUNCTION\\\\s+(?:public\\\\.)?${functionName}\\\\s*\\\\(`,
+    "i",
+  );
+  if (!definition.test(sqlCorpus)) {
+    errors.push(
+      `Required session RPC definition is absent from the baseline and migrations: ${functionName}(). Do not substitute a GRANT, stub, or UI-only check.`,
+    );
+  }
 }
 
 const versions = new Map();
