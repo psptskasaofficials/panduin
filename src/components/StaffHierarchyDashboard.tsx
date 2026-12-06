@@ -1505,7 +1505,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
           <button
             type="button"
             onClick={() => setActiveTab('laporan')}
-            className={`flex-1 min-w-[165px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
+            className={`shrink-0 min-w-[44px] min-h-[44px] px-3 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
               activeTab === 'laporan'
                 ? 'bg-[#1868DB] text-white shadow-2xs'
                 : 'text-slate-600 hover:bg-slate-50'
@@ -1536,7 +1536,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
           <button
             type="button"
             onClick={() => setActiveTab('premium_school_questions')}
-            className={`flex-1 min-w-[175px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
+            className={`shrink-0 min-w-[44px] min-h-[44px] px-3 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
               activeTab === 'premium_school_questions'
                 ? 'bg-[#1868DB] text-white shadow-2xs'
                 : 'text-slate-600 hover:bg-slate-50'
