@@ -560,3 +560,10 @@ Catatan ini menjadi sumber angka terbaru apabila bagian historis di atas menampi
 - Gate event log: 704. Tidak ada soal dihapus/dinonaktifkan atau riwayat jawaban siswa diubah.
 - Laporan: `docs/v1.1/sd-smp-question-revision-batch-05-2026-12-06.md`.
 - Generator disabled; RPC V1 tidak disentuh; PR tetap Draft; tidak ada deployment production.
+
+
+## Mapping Review SD Matematika batch 07 — 6 Desember 2026
+
+- Tiga kandidat direview setelah verifikasi stimulus dan pembahasan: konversi jarak antarkandang, pecahan/persen halaman buku, dan luas layang-layang.
+- Semua tetap `proposed`; tidak ada approval. Total mapping primary reviewed 212/394, approved 0; event review log 612.
+- Laporan: `docs/v1.1/sd-math-mapping-review-batch-07.md`.
