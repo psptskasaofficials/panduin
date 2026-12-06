@@ -141,3 +141,26 @@ Partisi tabel belum diperlukan pada skala awal. Pertimbangkan partisi hanya bila
 - Tidak ada penghapusan jawaban/hasil.
 - Uji beban menunjukkan jumlah operasi tulis per perubahan sebanding dengan jumlah butir yang berubah, bukan jumlah seluruh butir dalam sesi.
 - V1 dan production tidak berubah; V1.1 tetap OFF sampai runtime E2E terisolasi lulus.
+
+
+## 12. Implementasi pada branch V1.1 — 6 Desember 2026
+
+Perubahan awal yang mengikuti rancangan ini sudah dibuat pada branch `feat/pandu-tka-v1-1`:
+
+- `V11StudentDiagnosticPortal.tsx` menggunakan dirty set per `itemId`; autosave hanya mengirim jawaban yang berubah, bukan seluruh butir.
+- Debounce autosave diubah dari 650 ms menjadi 1.800 ms untuk menggabungkan perubahan cepat.
+- Autosave diserialkan melalui satu antrean per komponen agar request tidak saling mendahului. Dirty marker hanya dibersihkan jika nilai jawaban saat ini sama dengan nilai yang berhasil dikirim; perubahan baru selama request berlangsung tetap menunggu penyimpanan berikutnya.
+- Pemulihan jawaban dari server tidak ditandai sebagai perubahan baru.
+- Fungsi SQL draft tidak lagi menulis event `response_saved` setiap autosave. Event audit tetap untuk transisi penting seperti submit, kedaluwarsa, hasil dibuat, dan pembatalan.
+- Check constraint jenis event diselaraskan dengan penghapusan `response_saved`.
+- Indeks sesi sekolah yang belum terbukti dibutuhkan untuk query operasional diganti dengan indeks komposit untuk query resume yang benar-benar digunakan Edge Function: `student_id + mapel + exam_token_id + created_at DESC`, hanya untuk baris dengan `exam_token_id` terisi.
+- Tes SQL ditambah assertion bahwa autosave rutin tidak membuat event audit.
+
+Commit implementasi:
+- `4efcb2d4eb9d152333a3afbf55295ed1cef4b433` — autosave dirty-only
+- `200b3bd997de696296b336c99bf0d2dba7e99afc` — optimasi draft SQL dan indeks resume
+- `93c6ebc63bc369c419a0f65c8ffe3700a9dd23cf` — tes tanpa audit event autosave
+
+Validasi CI untuk commit terakhir berjalan sebagai run `47611268515`; status saat catatan ini ditulis masih berjalan. Hasil tidak boleh dinyatakan lulus sebelum workflow selesai.
+
+Belum ada migration yang diterapkan ke Supabase. Perubahan SQL masih berupa draft dokumentasi; project aktif/production tidak disentuh. Belum ada uji beban runtime pada database V1.1 terisolasi. Debounce 1.800 ms merupakan nilai awal yang harus dievaluasi dengan pengukuran kehilangan draft, jumlah request, dan p95 latency pada uji beban.
