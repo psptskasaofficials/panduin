@@ -311,7 +311,15 @@ Deno.serve(async (req: Request) => {
     return json({ success: false, message: "Sesi asesmen belum dapat dibuat. Periksa apakah masih ada sesi terbuka." }, 409);
   }
 
-  const itemRows = prepared.map((item) => ({ ...item, session_id: assessment.id }));
+  const itemRows = prepared.map((item) => ({
+    session_id: assessment.id,
+    question_id: item.questionId,
+    mapping_id: item.mappingId,
+    competency_node_id: item.competencyNodeId,
+    position: item.position,
+    question_payload: item.question_payload,
+    answer_key: item.answer_key,
+  }));
   const { data: insertedItems, error: insertError } = await db.from("tka_v1_1_student_assessment_items")
     .insert(itemRows).select("id,position,question_payload");
   if (insertError || !insertedItems) {
