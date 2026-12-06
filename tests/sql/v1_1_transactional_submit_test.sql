@@ -125,7 +125,7 @@ begin
   end if;
 end $;
 
-do $$
+do $
 declare
   v jsonb;
   v_correct integer;
