@@ -1,16 +1,26 @@
 const TECHNICAL_ERROR_PATTERNS = [
   /permission denied/i,
-  /edge function returned a non-2xx/i,
+  /edge function/i,
   /postgresterror/i,
+  /\bPGRST\d+\b/i,
+  /schema cache/i,
+  /column .* does not exist/i,
+  /function .* does not exist/i,
+  /relation .* does not exist/i,
+  /violates .* constraint/i,
+  /row-level security/i,
+  /duplicate key value/i,
+  /invalid input syntax/i,
   /failed to fetch/i,
   /fetch failed/i,
   /jwt/i,
   /sqlstate/i,
+  /http 5\d\d/i,
   /stack trace/i,
 ];
 
 export function toUserFacingError(error: unknown, fallback = 'Terjadi kendala saat memuat data. Silakan coba lagi.') {
-  const message = error instanceof Error ? error.message : String(error ?? '');
+  const message = error instanceof Error\n    ? error.message\n    : error && typeof error === 'object' && 'message' in error\n      ? String((error as { message?: unknown }).message ?? '')\n      : String(error ?? '');
   if (!message || TECHNICAL_ERROR_PATTERNS.some((pattern) => pattern.test(message))) {
     return fallback;
   }
