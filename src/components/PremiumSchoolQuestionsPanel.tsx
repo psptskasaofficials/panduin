@@ -42,7 +42,7 @@ export const PremiumSchoolQuestionsPanel: React.FC<Props> = ({ sessionToken, aut
       setPremiumRequired(false);
       setItems(data.items || []);
     } catch (err: any) {
-      setError(err.message || "Gagal memuat ruang Premium.");
+      setError(toUserFacingError(err, "Gagal memuat ruang Premium."));
     } finally { setLoading(false); }
   }, [sessionToken]);
 
@@ -57,7 +57,7 @@ export const PremiumSchoolQuestionsPanel: React.FC<Props> = ({ sessionToken, aut
       if (invokeError) throw invokeError;
       if (!data?.success) throw new Error(data?.message || "Pengajuan Premium gagal.");
       setMessage(data.message || "Pengajuan Premium terkirim.");
-    } catch (err: any) { setError(err.message || "Pengajuan Premium gagal."); }
+    } catch (err: any) { setError(toUserFacingError(err, "Pengajuan Premium gagal.")); }
     finally { setRequestingPremium(false); }
   };
 
@@ -84,7 +84,7 @@ export const PremiumSchoolQuestionsPanel: React.FC<Props> = ({ sessionToken, aut
       setMessage(data.message || "Soal dikirim untuk review.");
       setQuestionText(""); setCompetency("");
       await load();
-    } catch (err: any) { setError(err.message || "Gagal mengirim soal."); }
+    } catch (err: any) { setError(toUserFacingError(err, "Gagal mengirim soal.")); }
     finally { setSubmitting(false); }
   };
 
@@ -100,7 +100,7 @@ export const PremiumSchoolQuestionsPanel: React.FC<Props> = ({ sessionToken, aut
       if (!data?.success) throw new Error(data?.message || "Keputusan sekolah gagal disimpan.");
       setMessage(data.message || "Keputusan sekolah tersimpan.");
       await load();
-    } catch (err: any) { setError(err.message || "Keputusan sekolah gagal disimpan."); }
+    } catch (err: any) { setError(toUserFacingError(err, "Keputusan sekolah gagal disimpan.")); }
     finally { setBusyId(null); }
   };
 
