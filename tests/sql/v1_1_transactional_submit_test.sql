@@ -123,9 +123,9 @@ begin
       where session_id='70000000-0000-4000-8000-000000000001') <> 3 then
     raise exception 'Empty dirty set must not alter existing draft answers';
   end if;
-end $;
+end $$;
 
-do $
+do $$
 declare
   v jsonb;
   v_correct integer;
