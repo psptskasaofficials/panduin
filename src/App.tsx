@@ -726,6 +726,9 @@ export function App() {
           </div>
 
           <div className="flex items-center gap-4 text-xs font-bold">
+            {!isAuthenticated && (
+              <>
+
             <button
               type="button"
               onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
@@ -753,6 +756,8 @@ export function App() {
               <span>Pemberitahuan</span>
             </button>
 
+              </>
+            )}
             <div className="relative">
               <button
                 type="button"
