@@ -42,6 +42,7 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
       if (invokeError) throw invokeError;
       if (!data?.success) throw new Error(data?.message || "Antrean persetujuan gagal dimuat.");
       setItems(data.items || []);
+      setAnalysisById({});
     } catch (err: any) {
       setError(err.message || "Antrean persetujuan gagal dimuat.");
     } finally {
@@ -224,7 +225,7 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
                 </div>
               )}
               <div className="flex justify-end">
-                <button type="button" disabled={analyzingId === item.id} onClick={() => void analyzeMapping(item)}
+                <button type="button" disabled={Boolean(analyzingId)} onClick={() => void analyzeMapping(item)}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-violet-200 px-3 py-2 text-xs font-bold text-violet-800 disabled:opacity-50">
                   <Sparkles className="w-4 h-4" /> {analyzingId === item.id ? "Menganalisis..." : "Bantu Analisis AI"}
                 </button>
