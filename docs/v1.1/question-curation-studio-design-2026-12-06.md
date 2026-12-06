@@ -167,4 +167,6 @@ Status draf AI sekolah tidak sama dengan status release gate bank bersama. Statu
 
 Fondasi analisis pemetaan berbantuan AI untuk Admin kini ditambahkan pada branch V1.1 sebagai endpoint read-only dan panel rekomendasi. Perubahan ini belum dideploy; pemanggilan AI memerlukan konfigurasi Gemini yang sudah dipakai layanan kurasi, dan belum diuji di lingkungan Supabase non-produksi.
 
+Validasi CI pada commit `f847a5408c5bffbc7cf8c64243432d829e50cf50` berhasil (run `47638897544`), termasuk empat tes helper analisis mapping. Panel sudah terhubung ke tab `mapping_v1_1` yang hanya dirender untuk role `super_admin`. Label respons API diselaraskan menjadi Admin PANDU TKA. Validasi tersebut belum mencakup pemanggilan Gemini live, otorisasi melalui database Supabase non-produksi, atau browser E2E. Pengujian runtime tetap menunggu konfigurasi environment V1.1 dan secret Gemini; generator soal tetap disabled.
+
 Dokumen ini adalah rancangan implementasi, bukan klaim bahwa Studio Kurasi Bank Bersama sudah selesai. UI lama `CuratorPortal`, tab draf AI V1.1, dan workflow Premium sekolah tetap dipisahkan dari Studio kurasi bank bersama. Implementasi dilakukan bertahap pada branch `feat/pandu-tka-v1-1`; PR #11 tetap Draft dan belum digabung.
