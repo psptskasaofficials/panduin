@@ -455,3 +455,14 @@ Catatan ini menjadi sumber angka terbaru apabila bagian historis di atas menampi
 - Gate event log: 670. Tidak ada soal dihapus/dinonaktifkan atau riwayat jawaban siswa diubah.
 - Laporan: `docs/v1.1/question-revision-pass-batch-01-2026-12-06.md`.
 - Generator disabled; RPC V1 tidak disentuh; PR tetap Draft; tidak ada deployment production.
+
+
+## Pembaruan revisi Matematika SMP — batch 02 (6 Desember 2026)
+
+- Empat soal Matematika SMP berhasil direkonstruksi menjadi stimulus teks mandiri dan lulus recheck: fungsi linear, SPLDV konteks bazar, sudut berpelurus, dan model biaya air.
+- Semua angka yang diperlukan kini eksplisit; perhitungan, opsi/kunci, hint, pembahasan, dan mirror text/options/key diverifikasi setelah perubahan.
+- Total gate terbaru untuk 304 soal aktif SD/SMP BI/Matematika: **211 content_pass**, 75 `hold_visual`, 4 `hold_evidence`, 10 `hold_source`, 4 `hold_safety`; 93 masih held.
+- Mapping primary yang belum direview: 28 sudah `content_pass`, 83 masih menunggu gate konten. Empat mapping batch ini tetap `proposed` dan belum direview; total approved tetap 0.
+- Gate event log: 678. Tidak ada soal dihapus/dinonaktifkan atau riwayat jawaban siswa diubah.
+- Laporan: `docs/v1.1/smp-math-question-revision-batch-02-2026-12-06.md`.
+- Generator disabled; RPC V1 tidak disentuh; PR tetap Draft; tidak ada deployment production.
