@@ -212,3 +212,12 @@ Catatan:
 - Total SD Matematika hingga batch 07: **28/88** kandidat `proposed` telah direview, 28 event append-only, 0 approved. Tersisa 60 belum direview; 26 di antaranya memiliki gate `content_pass`, sedangkan 34 masih menunggu gate konten.
 - Tidak ada konten/kunci, status aktif, riwayat siswa, atau gate konten yang diubah dalam review mapping.
 - Laporan: `docs/v1.1/sd-math-mapping-review-batch-06.md` dan `docs/v1.1/sd-math-mapping-review-batch-07.md`.
+
+
+### SD Matematika — pembaruan batch 08
+
+- Tiga kandidat tambahan ditelaah: pengaruh perubahan dimensi terhadap volume bangun ruang, operasi campuran pecahan/desimal/persen, dan perbandingan berbagai representasi bilangan rasional.
+- Ketiganya tetap `proposed`; 3 event append-only tercatat.
+- Total SD Matematika hingga batch 08: **31/88** kandidat telah direview, 31 event, 0 approved. Tersisa 57 belum direview; 23 memiliki gate `content_pass`, 34 masih menunggu gate konten.
+- Item yang membutuhkan bukti visual/peta yang belum tersedia tetap belum direview. Tidak ada perubahan pada gate konten, isi/kunci soal, status aktif, atau riwayat siswa.
+- Laporan: `docs/v1.1/sd-math-mapping-review-batch-08.md`.
