@@ -471,7 +471,7 @@ Deno.serve(async (req: Request) => {
         .lte("starts_at", nowIso).or("ends_at.is.null,ends_at.gt." + nowIso)
         .order("starts_at", { ascending: false }).limit(1).maybeSingle();
       if (entitlementError || !entitlement) {
-        return response({ success: false, message: "Fitur ini memerlukan paket Premium sekolah yang aktif." }, 403);
+        return response({ success: false, message: "Fitur ini memerlukan paket Premium sekolah yang aktif." });
       }
 
       if (action === "premium_list_school_questions") {
