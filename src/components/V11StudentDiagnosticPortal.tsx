@@ -213,13 +213,13 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
       }));
       await invoke({
         action: 'submit_assessment',
-        sessionToken,
+        assessmentToken,
         assessmentId: assessment.id,
         answers: answerPayload,
       });
       const resultData = await invoke({
         action: 'get_result',
-        sessionToken,
+        assessmentToken,
         assessmentId: assessment.id,
       });
       const resultPayload = resultData.result?.result_payload;
