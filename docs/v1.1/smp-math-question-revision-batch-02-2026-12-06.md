@@ -41,3 +41,12 @@ Ketiga butir melewati `revised_pending_recheck` lalu `content_pass`. Total batch
 | `61789a55-2f91-4c4b-9950-ef0901d80a75` | Volume tangki A/B dan kapasitas jeriken yang sebelumnya berada pada gambar kini ditulis lengkap di stimulus. | Lulus; kondisi seluruh minyak habis, jeriken harus penuh, dan kedua pelanggan menerima kedua jenis minyak diverifikasi. Kunci [Tidak Mungkin, Mungkin, Tidak Mungkin]. |
 
 Butir ini melewati `revised_pending_recheck` lalu `content_pass`. Total batch 02 menjadi **8 soal lulus recheck**.
+
+
+## Revisi lanjutan — relasi dan fungsi
+
+| Question ID | Perbaikan | Hasil recheck |
+|---|---|---|
+| `750e5ef9-9171-43f2-b8d7-8ab4d823cffa` | Tiga diagram panah diganti dengan daftar domain, kodomain, dan pasangan relasi yang eksplisit. | Lulus; relasi 1 memiliki anggota domain dengan dua pasangan, relasi 2 memiliki anggota domain tanpa pasangan, relasi 3 memberi setiap anggota tepat satu pasangan. Kunci [Bukan Fungsi, Bukan Fungsi, Fungsi]. |
+
+Butir ini melewati `revised_pending_recheck` lalu `content_pass`. Total batch 02 menjadi **9 soal lulus recheck**.
