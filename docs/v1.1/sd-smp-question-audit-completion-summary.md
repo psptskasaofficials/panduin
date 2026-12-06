@@ -617,3 +617,13 @@ Catatan ini menjadi sumber angka terbaru apabila bagian historis di atas menampi
 - Semua tetap `proposed`; tidak ada approval. Total mapping primary reviewed 228/394, approved 0; event review log 628.
 - Antrean mapping belum direview: 7 sudah `content_pass`, 68 masih menunggu gate konten.
 - Laporan: `docs/v1.1/smp-math-mapping-review-batch-07.md`.
+
+
+## Triase bukti visual batch 01 — 6 Desember 2026
+
+- Sampel antrean `hold_visual` SD/SMP ditelaah dari record stem, stimulus, opsi, kunci, hint, dan pembahasan.
+- Pada sampel yang diperiksa, data visual atau tabel sumber belum cukup untuk merekonstruksi seluruh stimulus dan memverifikasi semua pernyataan. Sebagian pembahasan hanya menyimpan hasil/angka parsial; hal ini tidak cukup untuk mengesahkan kunci.
+- Tidak ada item yang dinaikkan gate-nya secara spekulatif. Tidak ada perubahan isi/kunci, status aktif, atau riwayat jawaban siswa dalam triase ini.
+- Snapshot database diverifikasi ulang: 233 `content_pass`, 57 `hold_visual`, 10 `hold_source`, 4 `hold_safety`; total 304. Mapping approved tetap 0.
+- Laporan: `docs/v1.1/visual-evidence-triage-batch-01-2026-12-06.md`.
+- Generator tetap disabled; RPC V1 tidak disentuh; PR #11 tetap Draft; tidak ada merge atau deployment production.
