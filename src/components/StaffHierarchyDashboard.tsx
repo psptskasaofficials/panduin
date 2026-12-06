@@ -28,6 +28,7 @@ import {
   School
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { toUserFacingError } from '../lib/userFacingErrors';
 import { BANNER_THEMES, getBannerTheme } from '../lib/bannerThemes';
 import { compressImageFileToDataUrl, isValidImageSrc } from '../lib/imageUpload';
 import { isEnglishHiddenForJenjang, isEnglishMapel } from '../lib/studentRank';
@@ -412,7 +413,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         fetchAllData();
       }
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message || 'Gagal menyimpan data Pengawas.' });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Gagal menyimpan data Pengawas.') });
     } finally {
       setSubmitting(false);
     }
@@ -508,7 +509,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       setGeneratedCuratorPin({ schoolName: data.school_name || sc.nama_sekolah, npsn: data.npsn || sc.npsn, pin: data.pin });
       setFeedback({ type: 'ok', text: data.message || 'PIN kurator berhasil dibuat.' });
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message || 'Gagal membuat PIN kurator.' });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Gagal membuat PIN kurator.') });
     } finally {
       setSubmitting(false);
     }
@@ -579,7 +580,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       });
       setAnnImageUrl(dataUrl);
     } catch (err: any) {
-      setAnnImgErr(err.message || 'Gagal mengunggah gambar banner.');
+      setAnnImgErr(toUserFacingError(err, 'Gagal mengunggah gambar banner.'));
     } finally {
       e.target.value = '';
     }
@@ -620,7 +621,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         fetchAllData();
       }
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message || 'Gagal menyimpan pengumuman banner.' });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Gagal menyimpan pengumuman banner.') });
     } finally {
       setSubmitting(false);
     }
@@ -699,7 +700,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         fetchAllData();
       }
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message || 'Gagal menyimpan data sekolah & KS.' });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Gagal menyimpan data sekolah & KS.') });
     } finally {
       setSubmitting(false);
     }
@@ -722,7 +723,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       setFeedback({ type: data.success ? 'ok' : 'err', text: data.message });
       if (data.success) fetchAllData();
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message || 'Gagal menghapus data sekolah.' });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Gagal menghapus data sekolah.') });
     } finally {
       setSubmitting(false);
     }
@@ -771,7 +772,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         fetchAllData();
       }
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message || 'Gagal menyimpan data guru.' });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Gagal menyimpan data guru.') });
     } finally {
       setSubmitting(false);
     }
@@ -844,7 +845,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         fetchAllData();
       }
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message || 'Gagal menyimpan data peserta TKA.' });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Gagal menyimpan data peserta TKA.') });
     } finally {
       setSubmitting(false);
     }
@@ -939,7 +940,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         fetchAllData();
       }
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message || 'Gagal mengimpor file CSV.' });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Gagal mengimpor file CSV.') });
     } finally {
       setSubmitting(false);
     }
@@ -1145,7 +1146,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       setFeedback({ type: data?.success ? 'ok' : 'err', text: data?.message || 'Jadwal diperbarui.' });
       if (data?.success) fetchAllData();
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message || 'Gagal menghapus jadwal.' });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Gagal menghapus jadwal.') });
     } finally {
       setSubmitting(false);
     }
@@ -1277,7 +1278,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         fetchAllData();
       }
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message || 'Gagal menyimpan catatan jurnal.' });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Gagal menyimpan catatan jurnal.') });
     } finally {
       setSubmitting(false);
     }
@@ -1308,7 +1309,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         fetchAllData();
       }
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message || 'Gagal mengirim laporan.' });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Gagal mengirim laporan.') });
     } finally {
       setSubmitting(false);
     }
@@ -1334,7 +1335,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         fetchAllData();
       }
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message || 'Gagal menyimpan tanggapan.' });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Gagal menyimpan tanggapan.') });
     } finally {
       setSubmitting(false);
     }
