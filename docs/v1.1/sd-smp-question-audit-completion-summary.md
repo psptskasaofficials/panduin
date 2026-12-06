@@ -230,3 +230,13 @@ Catatan:
 - Total SD Matematika hingga batch 09: **34/88** kandidat telah direview, 34 event, 0 approved. Tersisa 54 belum direview; 20 memiliki gate `content_pass`, 34 masih menunggu gate konten.
 - Item yang memerlukan visual yang belum tersedia tidak diputuskan. Tidak ada perubahan konten/kunci, status aktif, riwayat siswa, atau gate konten.
 - Laporan: `docs/v1.1/sd-math-mapping-review-batch-09.md`.
+
+
+### SD Matematika — pembaruan batch 10
+
+- Tiga kandidat ditelaah dan dipertahankan pada `SDM_BIL_RAS`: operasi pecahan/desimal pada resep, pengurangan-pembagian desimal untuk menentukan berat per buah, dan operasi campuran persen/bilangan bulat/desimal/pecahan.
+- Ketiganya tetap `proposed`; 3 event append-only tercatat.
+- Antrean batch memuat sembilan kandidat lain yang memerlukan gambar, grafik, tabel, peta, atau ilustrasi yang tidak tersedia pada record teks yang diperiksa. Kandidat tersebut tidak diberi catatan review dan tetap menunggu bukti sumber.
+- Total SD Matematika hingga batch 10: **37/88** kandidat telah direview, 37 event, 0 approved. Tersisa 51 belum direview; 17 memiliki gate `content_pass`, 34 masih menunggu gate konten.
+- Tidak ada perubahan konten/kunci, status aktif, riwayat siswa, atau gate konten.
+- Laporan: `docs/v1.1/sd-math-mapping-review-batch-10.md`.
