@@ -43,7 +43,7 @@ test("groups by canonical competency node and deduplicates question evidence", (
   assert.equal(result.competencies[0].total, 3);
   assert.equal(result.competencies[0].correct, 3);
   assert.equal(result.competencies[0].evidenceStatus, "strength");
-  assert.equal(result.competencies[0].tendencyLabel, "Cenderung sudah menguasai");
+  assert.equal(result.competencies[0].tendencyLabel, "Indikasi penguasaan");
   assert.equal(result.competencies[0].confidence, "moderate");
   assert.equal(result.competencies[0].isPreliminary, false);
 });
@@ -53,10 +53,10 @@ test("shows a preliminary tendency rather than stopping at insufficient evidence
   const competency = result.competencies[0];
   assert.equal(competency.evidenceStatus, "insufficient_evidence");
   assert.equal(competency.tendencyStatus, "likely_support");
-  assert.equal(competency.tendencyLabel, "Cenderung perlu penguatan");
+  assert.equal(competency.tendencyLabel, "Indikasi perlu penguatan");
   assert.equal(competency.confidence, "low");
   assert.equal(competency.isPreliminary, true);
-  assert.match(competency.interpretationNote, /kecenderungan awal/i);
+  assert.match(competency.interpretationNote, /indikasi awal/i);
   assert.match(competency.recommendation, /latihan terarah/i);
   assert.equal(result.hasSufficientEvidence, false);
 });
