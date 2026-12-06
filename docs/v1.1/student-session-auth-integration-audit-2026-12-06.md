@@ -56,3 +56,20 @@ Jalur ujian saat ini tetap memakai RPC V1 `student_get_official_exam_questions` 
 2. Siapkan action Edge Function diagnosis murid dengan validasi sesi server-side dan jawaban dihitung server.
 3. Tambahkan integrasi UI V1.1 yang terpisah dari alur ujian V1.
 4. Jalankan tes migration pada PostgreSQL disposable dan CI; setelah tersedia lingkungan Supabase V1.1 yang terisolasi, verifikasi integrasi database dan E2E sebelum mengaktifkan feature flag.
+
+## Implementasi pengikatan sesi login ke asesmen V1.1 — 6 Desember 2026
+
+Perbaikan berikut telah ditambahkan pada branch `feat/pandu-tka-v1-1`:
+
+1. Setelah login, aplikasi mengambil `student_session_token` dari RPC login dan menyimpannya hanya pada React state (memori). Token tidak dimasukkan ke objek profil yang ditulis ke localStorage.
+2. Profil murid yang dipulihkan dari localStorage melakukan autentikasi ulang melalui RPC login yang sama untuk memperoleh token baru. Perubahan password juga memicu autentikasi ulang.
+3. Portal diagnosis V1.1 meneruskan token login tersebut hanya pada permintaan `start_assessment`. Token sesi asesmen yang diterbitkan server tetap menjadi kredensial untuk autosave, submit, resume, dan pembacaan hasil.
+4. Edge Function menghitung SHA-256 token login, mencari digest pada `student_auth_sessions`, dan mensyaratkan `revoked_at IS NULL` serta `expires_at > now()`. Identitas student ID hasil pencarian kemudian harus sama dengan student ID yang cocok dengan NISN dan token ujian.
+5. Token login kosong/tidak valid/kedaluwarsa/dicabut ditolak; token login milik murid lain tidak dapat dipasangkan dengan NISN murid lain. Identitas dari klien tidak dipakai sebagai sumber otorisasi.
+
+### Batas verifikasi
+
+- Perubahan ini hanya pada branch V1.1. Tidak ada perubahan pada RPC login, RPC ujian V1, StudentExamPortal V1, atau riwayat ujian.
+- Tes Deno ditambahkan untuk sesi login wajib dan mismatch identitas. Hasil CI untuk commit terbaru harus diperiksa sebelum menyatakan tes lulus.
+- Pemeriksaan runtime terhadap tabel `student_auth_sessions` pada project Supabase V1.1 khusus belum dilakukan. Project tersebut harus memiliki tabel dan kolom dasar autentikasi murid yang sama; jika tidak tersedia, endpoint gagal tertutup dan tidak boleh diaktifkan.
+- Tidak ada migration yang diterapkan, secret yang dikonfigurasi, Edge Function yang dideploy, atau feature flag yang diaktifkan.
