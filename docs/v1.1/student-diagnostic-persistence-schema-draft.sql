@@ -200,7 +200,10 @@ begin
     from public.tka_v1_1_student_assessment_items
     where id = v_item_id and session_id = p_session_id;
 
-    v_option_count := jsonb_array_length(coalesce(v_item.question_payload->'options', '[]'::jsonb));
+    if jsonb_typeof(v_item.question_payload->'options') <> 'array' then
+      continue;
+    end if;
+    v_option_count := jsonb_array_length(v_item.question_payload->'options');
     if v_option_count < 2 or v_option_count > 12 then
       continue;
     end if;
