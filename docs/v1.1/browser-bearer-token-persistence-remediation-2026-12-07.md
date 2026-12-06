@@ -42,3 +42,17 @@ These changes do **not** complete server-side session lifecycle security:
 - No SQL or Supabase project changes were made.
 - The dedicated V1.1 Supabase target remains empty until the full clean-room replay gate passes.
 - V1 production, `main`, PR merge, deployment, domains and generator state remain untouched.
+
+## Additional finding and remediation — student password persistence
+
+A follow-up source scan found a separate persistence path not covered by the staff/curator remediation above: `studentData.activePassword` was included in the object written to `pandu_tka_auth_v1` localStorage.
+
+Changes on the V1.1 branch:
+
+- Commit `e69cd6f62d9ec261d61e62589abdd1e3c30dd3e8`: added a single sanitization function used by both auth restoration and auth persistence. It removes `activePassword` from student data before writing and rewrites legacy stored student records without that field when they are read.
+- Commit `a9ebfbafbc5c71b43b3e845aaf896a8382c8fab7`: added regression checks for student password stripping, legacy-record cleanup, staff credential exclusion, and curator memory-only token handling.
+- Commit `9b36b4f2920ef41ca4468c77ffb4c9f11b7a218e`: added the new regression test to `npm run test:v1.1`.
+
+The student's password remains available only in React memory for the current login. After a page reload, the saved student profile may still render, but an official exam requiring a refreshed session will ask the student to sign in again. This is intentional: the application must not recover a reusable password from browser storage.
+
+**Verification status:** source changes and test wiring were re-read from the branch. A GitHub Actions run for the latest commit was not yet returned at the time of this update, so this remediation is not marked CI-verified. Do not treat static regression checks as a substitute for browser/XSS review or server-side session hardening.
