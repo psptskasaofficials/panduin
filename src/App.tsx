@@ -159,7 +159,7 @@ export function App() {
     };
     void refreshStudentSession();
     return () => { active = false; };
-  }, [studentData?.student?.nisn, studentData?.activePassword, studentSessionToken]);
+  }, [studentData, studentSessionToken]);
 
 
   // Navigasi Menu Murid (Menu Test, Latihan Mandiri, Drill, Materi Fokus, Exit)
