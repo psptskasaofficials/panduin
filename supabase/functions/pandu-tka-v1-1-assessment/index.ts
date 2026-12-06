@@ -132,7 +132,10 @@ export function createAssessmentHandler(deps: {
       .is("revoked_at", null)
       .gt("expires_at", new Date().toISOString())
       .maybeSingle();
-    if (loginSessionError || !loginSession?.student_id) {
+    if (loginSessionError) {
+      return json({ success: false, code: "STUDENT_SESSION_VALIDATION_NOT_READY", message: "Validasi sesi login murid belum siap pada layanan V1.1." }, 503);
+    }
+    if (!loginSession?.student_id) {
       return json({ success: false, code: "STUDENT_LOGIN_REQUIRED", message: "Sesi login murid tidak ditemukan, sudah berakhir, atau telah dicabut. Silakan masuk kembali." }, 401);
     }
     const authenticatedStudentId = String(loginSession.student_id);
