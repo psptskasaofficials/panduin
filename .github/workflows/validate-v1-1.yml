@@ -70,6 +70,9 @@ jobs:
       - name: Test V1.1 Edge Function authentication and result ownership
         run: deno test tests/deno/v1_1_assessment_endpoint_test.ts
 
+      - name: Test V1.1 concurrent endpoint isolation at 1, 5, 10 and 20 synthetic students
+        run: deno test tests/deno/v1_1_concurrency_smoke_test.ts
+
       - name: Test V1.1 answer serialization and answer-key compatibility
         run: deno test tests/deno/v1_1_assessment_answers_test.ts
 
