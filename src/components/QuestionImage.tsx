@@ -37,7 +37,7 @@ export const QuestionImage: React.FC<QuestionImageProps> = ({ src, alt, classNam
       <div
         role="img"
         aria-label={alt + ' — gambar tidak tersedia'}
-        className={`inline-flex min-h-20 min-w-28 items-center justify-center gap-2 rounded-lg border border-dashed border-amber-300 bg-amber-50 px-3 py-4 text-center text-[11px] font-semibold text-amber-800 ${className}`}
+        className={`inline-flex min-h-20 min-w-28 items-center justify-center gap-2 rounded-lg border border-dashed border-amber-300 bg-amber-50 px-3 py-4 text-center text-xs font-semibold text-amber-800 ${className}`}
       >
         <ImageOff className="h-4 w-4 shrink-0" />
         <span>Gambar tidak tersedia</span>
