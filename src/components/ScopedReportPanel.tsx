@@ -42,7 +42,7 @@ function renderLevelPills(levels?: LevelDist) {
         return (
           <span
             key={it.key}
-            className={`px-1.5 py-0.5 rounded border text-[10px] font-bold ${it.badgeCls}`}
+            className={`px-1.5 py-0.5 rounded border text-xs font-bold ${it.badgeCls}`}
             title={`${it.label}: ${val} sesi`}
           >
             {it.short}:{val}
@@ -235,7 +235,7 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
       {/* KARTU METRIK RINGKAS */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
         <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-          <span className="text-[10px] font-bold uppercase text-slate-500 block">
+          <span className="text-xs font-bold uppercase text-slate-500 block">
             {role === 'headmaster' || role === 'teacher' ? 'Jumlah Kelas' : 'Sekolah Binaan'}
           </span>
           <span className="text-lg font-extrabold text-slate-900">
@@ -243,15 +243,15 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
           </span>
         </div>
         <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-          <span className="text-[10px] font-bold uppercase text-slate-500 block">Total Murid</span>
+          <span className="text-xs font-bold uppercase text-slate-500 block">Total Murid</span>
           <span className="text-lg font-extrabold text-slate-900">{totalStudents}</span>
         </div>
         <div className="p-3 rounded-xl bg-blue-50/70 border border-blue-200">
-          <span className="text-[10px] font-bold uppercase text-blue-700 block">Sudah Tes TKA</span>
+          <span className="text-xs font-bold uppercase text-blue-700 block">Sudah Tes TKA</span>
           <span className="text-lg font-extrabold text-blue-900">{totalAssessed} Murid</span>
         </div>
         <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200">
-          <span className="text-[10px] font-bold uppercase text-emerald-700 block">Total Sesi Tes</span>
+          <span className="text-xs font-bold uppercase text-emerald-700 block">Total Sesi Tes</span>
           <span className="text-lg font-extrabold text-emerald-900">{totalSessions} Sesi</span>
         </div>
       </div>
@@ -266,7 +266,7 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
                 <PieChart className="w-4 h-4 text-[#1868DB]" />
                 <span>Sebaran 5 Level Kesiapan (Doughnut Chart)</span>
               </p>
-              <span className="text-[10px] font-bold text-slate-500">
+              <span className="text-xs font-bold text-slate-500">
                 {totalLevelSessions} Sesi Tercatat
               </span>
             </div>
@@ -341,7 +341,7 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
               </p>
 
               {role === 'super_admin' && supervisorRows.length > 0 && (
-                <div className="inline-flex bg-slate-200/80 p-0.5 rounded-lg text-[10px] font-bold">
+                <div className="inline-flex bg-slate-200/80 p-0.5 rounded-lg text-xs font-bold">
                   <button
                     type="button"
                     onClick={() => setBarScope('school')}
@@ -378,13 +378,13 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
                     <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0">
                         <p className="font-bold text-slate-900 truncate">{item.label}</p>
-                        <p className="text-[10px] text-slate-500 truncate">{item.sublabel}</p>
+                        <p className="text-xs text-slate-500 truncate">{item.sublabel}</p>
                       </div>
                       <div className="text-right shrink-0">
-                        <span className="inline-block px-2 py-0.5 rounded-full bg-blue-50 text-[#1868DB] font-bold text-[10px]">
+                        <span className="inline-block px-2 py-0.5 rounded-full bg-blue-50 text-[#1868DB] font-bold text-xs">
                           {item.assessed}/{item.total} ({item.participationPct}%)
                         </span>
-                        <span className="block text-[10px] font-bold text-slate-600 mt-0.5">
+                        <span className="block text-xs font-bold text-slate-600 mt-0.5">
                           Skor: {item.avgScore !== null ? `${item.avgScore}%` : '-'}
                         </span>
                       </div>
@@ -427,7 +427,7 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
                   <tr key={sp.supervisor_id} className="hover:bg-slate-50">
                     <td className="p-2.5">
                       <p className="font-bold text-slate-900">{sp.supervisor_nama}</p>
-                      <p className="text-[10px] text-slate-500">{sp.active_cycle_name}</p>
+                      <p className="text-xs text-slate-500">{sp.active_cycle_name}</p>
                     </td>
                     <td className="p-2.5 text-center font-bold text-slate-700">{sp.school_count}</td>
                     <td className="p-2.5 text-center">
@@ -477,7 +477,7 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
                     <tr key={sc.school_id} className="hover:bg-slate-50">
                       <td className="p-2.5">
                         <p className="font-bold text-slate-900">{sc.nama_sekolah}</p>
-                        <p className="text-[10px] text-slate-500">
+                        <p className="text-xs text-slate-500">
                           NPSN {sc.npsn} • {sc.jenjang || 'SD'} {sc.kecamatan ? `• ${sc.kecamatan}` : ''}
                         </p>
                       </td>
