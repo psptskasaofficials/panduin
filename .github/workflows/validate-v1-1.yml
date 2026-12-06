@@ -1,4 +1,5 @@
 name: Validate PANDU TKA V1.1 (no deployment)
+# Includes isolated Premium school question workflow tests.
 
 on:
   push:
