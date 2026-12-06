@@ -314,7 +314,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
               {String(scopeInfo.scope_label || 'Pemantauan Aktif').replace(/\s*\(Fallback[^)]*\)/gi, '')}
             </p>
             {role === 'super_admin' && scopeInfo.active_cycle_names && (
-              <p className="text-[11px] text-slate-600 mt-0.5">
+              <p className="text-xs text-slate-600 mt-0.5">
                 Siklus aktif terpantau: <strong>{scopeInfo.active_cycle_names}</strong>
               </p>
             )}
@@ -456,7 +456,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                 <BarChart3 className="w-4 h-4 text-[#1D63DC]" />
                 <span>Chart Sebaran Tingkat Kesiapan Murid ({totalFiltered} Murid)</span>
               </h3>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-xs text-slate-500">
                 Proporsi penguasaan kompetensi berjenjang hasil diagnosis terakhir
               </p>
             </div>
@@ -521,7 +521,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
               <Users className="w-4 h-4 text-[#1D63DC]" />
               <span>Rekap 3 Kelompok Belajar</span>
             </h3>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-xs text-slate-500">
               Dasar pembagian pendampingan kelas
             </p>
           </div>
@@ -605,7 +605,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                     <tr key={st.id} className="hover:bg-slate-50">
                       <td className="p-3">
                         <p className="font-bold text-slate-900">{st.nama_siswa}</p>
-                        <p className="text-[11px] font-mono text-slate-500">
+                        <p className="text-xs font-mono text-slate-500">
                           NISN: {st.nisn} • Kelas {st.kelas}
                         </p>
                       </td>
@@ -704,28 +704,28 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                 {/* Identitas Murid & Ringkasan */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-200">
                   <div>
-                    <span className="text-[11px] text-slate-500 block">Identitas Peserta</span>
+                    <span className="text-xs text-slate-500 block">Identitas Peserta</span>
                     <strong className="text-slate-900 block">{reportData.student.nama_siswa}</strong>
-                    <span className="font-mono text-[11px] text-slate-600">
+                    <span className="font-mono text-xs text-slate-600">
                       NISN: {reportData.student.nisn} • Kelas {reportData.student.kelas}
                     </span>
                   </div>
                   <div>
-                    <span className="text-[11px] text-slate-500 block">Satuan Pendidikan</span>
+                    <span className="text-xs text-slate-500 block">Satuan Pendidikan</span>
                     <strong className="text-slate-900 block">
                       {reportData.student.nama_sekolah || '-'}
                     </strong>
-                    <span className="text-[11px] text-slate-600">
+                    <span className="text-xs text-slate-600">
                       Wali: {reportData.student.nama_orang_tua || '-'}
                     </span>
                   </div>
                   <div>
-                    <span className="text-[11px] text-slate-500 block">Aktivitas Drill Mandiri</span>
+                    <span className="text-xs text-slate-500 block">Aktivitas Drill Mandiri</span>
                     <strong className="text-cyan-800 block">
                       {reportData.drill_stats?.correct_attempts || 0} /{' '}
                       {reportData.drill_stats?.total_attempts || 0} Soal Tepat
                     </strong>
-                    <span className="text-[11px] text-amber-700 font-bold">
+                    <span className="text-xs text-amber-700 font-bold">
                       ★ {reportData.drill_stats?.total_stars || 0} Bintang Terkumpul
                     </span>
                   </div>
@@ -789,10 +789,10 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                       1. Analisis Kognitif &amp; Mastery Gate (5 Level PANDU TKA)
                     </h4>
                     <div className="flex items-center gap-2">
-                      <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 font-bold text-[11px]">
+                      <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 font-bold text-xs">
                         {cognitiveReport.learningGroup}
                       </span>
-                      <span className="px-2.5 py-0.5 rounded-full bg-blue-100 text-[#1D63DC] font-extrabold text-[11px]">
+                      <span className="px-2.5 py-0.5 rounded-full bg-blue-100 text-[#1D63DC] font-extrabold text-xs">
                         Level Aktif: {activeLevelMeta.label}
                       </span>
                     </div>
@@ -805,7 +805,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                   ) : (
                     <>
                       <div className="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200 text-slate-800 space-y-1.5">
-                        <p className="font-extrabold text-[#1D63DC] text-[11px]">
+                        <p className="font-extrabold text-[#1D63DC] text-xs">
                           Ringkasan Profil Kognitif Murid ({cognitiveReport.correctCount}/{cognitiveReport.totalCount} Butir • {cognitiveReport.scorePct}%)
                         </p>
                         <p className="leading-relaxed">{cognitiveReport.teacherDetail.summaryNarrative}</p>
@@ -840,12 +840,12 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                       {/* Rincian Domain Elemen & Bentuk Soal */}
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/60 space-y-2">
-                          <span className="font-extrabold text-slate-800 block text-[11px]">
+                          <span className="font-extrabold text-slate-800 block text-xs">
                             Capaian per Elemen / Domain Materi
                           </span>
                           <div className="space-y-1.5">
                             {cognitiveReport.elementBreakdown.map((el) => (
-                              <div key={el.elemen} className="flex items-center justify-between text-[11px]">
+                              <div key={el.elemen} className="flex items-center justify-between text-xs">
                                 <span className="text-slate-700 font-medium">{el.elemen}</span>
                                 <span className="font-mono font-bold text-slate-900">
                                   {el.correct}/{el.total} ({el.pct}%)
@@ -856,12 +856,12 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                         </div>
 
                         <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/60 space-y-2">
-                          <span className="font-extrabold text-slate-800 block text-[11px]">
+                          <span className="font-extrabold text-slate-800 block text-xs">
                             Capaian per Bentuk Soal TKA
                           </span>
                           <div className="space-y-1.5">
                             {cognitiveReport.questionTypeBreakdown.map((qt) => (
-                              <div key={qt.type} className="flex items-center justify-between text-[11px]">
+                              <div key={qt.type} className="flex items-center justify-between text-xs">
                                 <span className="text-slate-700 font-medium">{qt.label}</span>
                                 <span className="font-mono font-bold text-slate-900">
                                   {qt.correct}/{qt.total} ({qt.pct}%)
@@ -875,34 +875,34 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                       {/* Kekuatan & Indikator Prioritas Penguatan */}
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div className="p-3 rounded-xl bg-emerald-50/80 border border-emerald-200 space-y-1.5">
-                          <span className="font-extrabold text-emerald-900 block text-[11px]">
+                          <span className="font-extrabold text-emerald-900 block text-xs">
                             Kekuatan Kognitif Teramati
                           </span>
                           {cognitiveReport.strengths.length > 0 ? (
-                            <ul className="list-disc pl-4 space-y-1 text-[11px] text-emerald-950">
+                            <ul className="list-disc pl-4 space-y-1 text-xs text-emerald-950">
                               {cognitiveReport.strengths.map((s, idx) => (
                                 <li key={idx}>{s}</li>
                               ))}
                             </ul>
                           ) : (
-                            <p className="text-[11px] text-emerald-900">
+                            <p className="text-xs text-emerald-900">
                               Mulai membangun penguasaan konsep dasar dari butir yang dikerjakan.
                             </p>
                           )}
                         </div>
 
                         <div className="p-3 rounded-xl bg-rose-50/80 border border-rose-200 space-y-1.5">
-                          <span className="font-extrabold text-rose-900 block text-[11px]">
+                          <span className="font-extrabold text-rose-900 block text-xs">
                             Indikator Prioritas Penguatan / Miskonsepsi
                           </span>
                           {cognitiveReport.teacherDetail.priorityIndicators.length > 0 ? (
-                            <ul className="list-disc pl-4 space-y-1 text-[11px] text-rose-950">
+                            <ul className="list-disc pl-4 space-y-1 text-xs text-rose-950">
                               {cognitiveReport.teacherDetail.priorityIndicators.map((w, idx) => (
                                 <li key={idx}>{w}</li>
                               ))}
                             </ul>
                           ) : (
-                            <p className="text-[11px] text-rose-900">
+                            <p className="text-xs text-rose-900">
                               Tidak ditemukan indikator bermasalah pada sesi ini.
                             </p>
                           )}
@@ -919,7 +919,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                       2. Audit Jawaban Butir per Butir ({selectedSession?.score_percentage || 0}% Ketepatan)
                     </h4>
                     <div className="overflow-x-auto border border-slate-200 rounded-xl">
-                      <table className="w-full text-left border-collapse text-[11px]">
+                      <table className="w-full text-left border-collapse text-xs">
                         <thead>
                           <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
                             <th className="p-2.5 font-bold w-12">No</th>
@@ -950,7 +950,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                                 <button
                                   type="button"
                                   onClick={() => handleOpenItemReview(idx, auditItems)}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-[#1D63DC] hover:bg-blue-100 font-bold text-[11px] transition"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-[#1D63DC] hover:bg-blue-100 font-bold text-xs transition"
                                 >
                                   <Eye className="w-3.5 h-3.5" />
                                   <span>Tinjau</span>
@@ -1002,7 +1002,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                     {reportData?.student?.nama_siswa || 'Murid'} ({reportMapelTab})
                   </span>
                 </h4>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-xs text-slate-500">
                   Menampilkan stimulus &amp; soal versi murid, jawaban pilihan murid, kunci jawaban, dan pembahasan
                 </p>
               </div>
