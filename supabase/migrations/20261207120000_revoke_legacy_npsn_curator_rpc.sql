@@ -1,0 +1,12 @@
+-- Retire legacy NPSN-only curator RPCs.
+-- The V1.1 UI authenticates with curator_login_with_access and must use a
+-- digest-backed session token for workspace access. NPSN is an identifier,
+-- not an authentication factor. These SECURITY DEFINER functions must not
+-- remain executable by browser roles.
+revoke all privileges on function public.curator_get_workspace(character varying)
+  from public, anon, authenticated;
+
+-- The current UI uses curator_login_with_access; this legacy NPSN-only
+-- login helper is not an authenticated session issuer.
+revoke all privileges on function public.curator_login_by_npsn(character varying, character varying)
+  from public, anon, authenticated;
