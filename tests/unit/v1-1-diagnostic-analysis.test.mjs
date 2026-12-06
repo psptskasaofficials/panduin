@@ -132,3 +132,30 @@ test("held and unreviewed questions never contribute diagnostic evidence", () =>
   assert.equal(result.competencies.length, 1);
   assert.equal(result.competencies[0].total, 3);
 });
+
+test("uses the agreed tendency boundaries and evidence bands", () => {
+  const developing = buildV11Diagnostic([
+    row("d1", true), row("d2", true), row("d3", false),
+    row("d4", false), row("d5", false),
+  ]).competencies[0];
+  assert.equal(developing.accuracyPct, 40);
+  assert.equal(developing.tendencyStatus, "likely_support");
+  assert.equal(developing.confidence, "stronger");
+
+  const atDevelopingBoundary = buildV11Diagnostic([
+    row("b1", true), row("b2", true), row("b3", true),
+    row("b4", false), row("b5", false),
+  ]).competencies[0];
+  assert.equal(atDevelopingBoundary.accuracyPct, 60);
+  assert.equal(atDevelopingBoundary.tendencyStatus, "likely_developing");
+});
+
+test("does not manufacture a zero-percent tendency when no valid evidence exists", () => {
+  const result = buildV11Diagnostic([
+    row("q1", null),
+    row("q2", "invalid"),
+  ]);
+  assert.equal(result.eligibleEvidence, 0);
+  assert.equal(result.competencies.length, 0);
+  assert.equal(result.hasSufficientEvidence, false);
+});
