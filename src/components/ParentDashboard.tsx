@@ -13,6 +13,7 @@ import {
   Languages
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { toUserFacingError, withTimeout } from '../lib/userFacingErrors';
 import { buildCognitiveAnalysis } from '../lib/cognitiveAnalysis';
 
 interface ParentDashboardProps {
@@ -135,7 +136,7 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
     if (!effNisn || !effCode) return;
     setRefreshingJournal(true);
     try {
-      const { data: refreshed } = await supabase.rpc('parent_get_dashboard', {
+      const { data: refreshed, error } = await withTimeout(supabase.rpc('parent_get_dashboard', {
         p_nisn: effNisn,
         p_access_code: effCode,
       });
@@ -197,7 +198,7 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
         }
       }
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message || 'Gagal mengirim catatan pendampingan.' });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Catatan pendampingan belum berhasil dikirim. Silakan coba lagi.') });
     } finally {
       setSubmitting(false);
     }
