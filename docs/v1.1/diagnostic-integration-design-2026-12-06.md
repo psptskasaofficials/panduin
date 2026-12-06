@@ -61,3 +61,17 @@ Nama dan kolom final harus mengikuti audit skema/indeks dan kebijakan retensi se
 ## Keputusan saat ini
 
 Belum ada perubahan kode atau skema diagnosis murid dalam tahap desain ini. Implementasi langsung ditahan sampai mekanisme autentikasi murid dan kontrak sesi yang benar dapat dibuktikan. Ini mencegah endpoint baru tanpa otorisasi yang tepat dan mencegah pencampuran data V1/V1.1.
+
+
+## Keputusan alur approval mapping yang disederhanakan — 6 Desember 2026
+
+Atas arahan pemilik proyek, mekanisme dua reviewer/adjudikator independen tidak digunakan. Persetujuan akhir cukup oleh Admin Dinas (role staf `super_admin`) melalui tab `Approve Mapping V1.1`.
+
+- Admin melihat rekomendasi mapping, soal, opsi, stimulus, alasan, bukti, dan versi kerangka.
+- Tombol hanya memuat primary mapping `proposed` yang soal aktif SD/SMP BI/Matematika-nya `content_pass`, serta node berasal dari kerangka `verified` yang cocok.
+- Admin memilih Approve atau Tolak. Catatan tambahan opsional; keputusan tetap tercatat dengan identitas `staff_id` Admin dan timestamp.
+- Edge Function memvalidasi sesi staf aktif dan role `super_admin`; browser tidak dapat mengubah mapping langsung.
+- Migration guard tambahan akan menolak approval yang tidak berasal dari akun Admin aktif atau yang melanggar gerbang konten/kerangka.
+- Keputusan Admin tidak otomatis meluluskan soal: gate konten dan mapping approved tetap dua gerbang terpisah.
+
+Persetujuan mapping dilakukan Admin melalui alur ini; tidak perlu adjudikator kedua. Diagnosis V1.1 tetap OFF sampai ada soal yang lolos predicate rilis, autentikasi murid dan persistensi terisolasi selesai, serta pengujian E2E lulus.
