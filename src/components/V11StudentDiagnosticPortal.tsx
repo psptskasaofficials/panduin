@@ -28,7 +28,10 @@ interface ActiveAssessment {
 }
 
 interface V11StudentDiagnosticPortalProps {
-  sessionToken: string | null;
+  nisn: string;
+  examToken: string;
+  mapel: SupportedSubject;
+  schoolJenjang?: string;
   onClose: () => void;
 }
 
@@ -50,10 +53,13 @@ const displayStimulus = (stimulus: unknown): string => {
  * are enforced by the V1.1 Edge Function/database path. This component never scores locally.
  */
 export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProps> = ({
-  sessionToken,
+  nisn,
+  examToken,
+  mapel,
+  schoolJenjang,
   onClose,
 }) => {
-  const [mapel, setMapel] = useState<SupportedSubject>('Bahasa Indonesia');
+  const [assessmentToken, setAssessmentToken] = useState<string | null>(null);
   const [assessment, setAssessment] = useState<ActiveAssessment | null>(null);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [result, setResult] = useState<any>(null);
@@ -92,7 +98,7 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
   }, []);
 
   const loadAssessment = async (assessmentId: string, token: string) => {
-    const data = await invoke({ action: 'get_assessment', sessionToken: token, assessmentId });
+    const data = await invoke({ action: 'get_assessment', assessmentToken: token, assessmentId });
     setAssessment(data.assessment as ActiveAssessment);
     const restoredAnswers = Array.isArray(data.savedAnswers)
       ? Object.fromEntries(data.savedAnswers.map((entry: any) => [entry.itemId, JSON.stringify(entry.answer)]))
@@ -104,39 +110,41 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
   };
 
   const startAssessment = async () => {
-    if (!sessionToken || !/^[a-f0-9]{64}$/i.test(sessionToken)) {
-      setError('Sesi murid belum tersedia. Silakan keluar lalu masuk kembali agar sesi diperbarui.');
+    if (!nisn || !examToken || !mapel) {
+      setError('Data murid atau token ujian belum lengkap. Masukkan kembali token ujian.');
       return;
     }
     setBusy(true);
     setError(null);
     setNotice(null);
     try {
-      const data = await invoke({ action: 'start_assessment', sessionToken, mapel });
+      const data = await invoke({ action: 'start_assessment', nisn, examToken, mapel });
+      const token = data.assessmentToken;
       const assessmentId = data.assessment?.id || data.assessmentId;
-      if (!assessmentId) throw new Error('Server tidak mengembalikan identitas asesmen.');
-      await loadAssessment(assessmentId, sessionToken);
-      if (data.resumed) setNotice('Asesmen yang belum selesai berhasil dibuka kembali.');
-    } catch (err) {
-      const payload = (err as Error & { payload?: any }).payload;
-      if (payload?.code === 'ASSESSMENT_ALREADY_OPEN' && payload.assessmentId) {
-        try {
-          await loadAssessment(payload.assessmentId, sessionToken);
-          setNotice('Asesmen yang belum selesai berhasil dibuka kembali.');
-          return;
-        } catch (resumeError) {
-          setError(resumeError instanceof Error ? resumeError.message : 'Asesmen yang terbuka belum dapat dilanjutkan.');
-        }
-      } else {
-        setError(err instanceof Error ? err.message : 'Asesmen belum dapat dimulai.');
+      if (!token || !/^[a-f0-9]{64}$/i.test(token) || !assessmentId) {
+        throw new Error('Sesi tes belum dapat disiapkan oleh server.');
       }
+      setAssessmentToken(token);
+      if (data.alreadySubmitted) {
+        const resultData = await invoke({ action: 'get_result', assessmentToken: token, assessmentId });
+        const resultPayload = resultData.result?.result_payload;
+        if (!resultPayload) throw new Error('Hasil tes yang sudah selesai belum dapat dimuat.');
+        setResult(resultPayload);
+        setResultMapel(mapel);
+        setNotice('Tes ini sudah selesai. Hasil tersimpan berhasil dibuka kembali.');
+        return;
+      }
+      await loadAssessment(assessmentId, token);
+      if (data.resumed) setNotice('Tes sebelumnya ditemukan. Jawaban tersimpan berhasil dipulihkan.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Tes belum dapat dimulai.');
     } finally {
       setBusy(false);
     }
   };
 
   useEffect(() => {
-    if (!assessment || !sessionToken || busy || !Object.keys(answers).length) return;
+    if (!assessment || !assessmentToken || busy || !Object.keys(answers).length) return;
     const snapshot = assessment.items.map((item) => ({
       itemId: item.itemId,
       answer: serializeV11Answer(
@@ -150,7 +158,7 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
       autosaveQueue.current = autosaveQueue.current
         .catch(() => undefined)
         .then(async () => {
-          await invoke({ action: 'save_responses', sessionToken, assessmentId: assessment.id, answers: snapshot });
+          await invoke({ action: 'save_responses', assessmentToken, assessmentId: assessment.id, answers: snapshot });
           setNotice('Jawaban tersimpan otomatis. Anda dapat melanjutkan jika terjadi kendala.');
         })
         .catch((err) => {
@@ -160,18 +168,18 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
         });
     }, 650);
     return () => window.clearTimeout(timer);
-  }, [assessment, answers, sessionToken, busy, invoke]);
+  }, [assessment, answers, assessmentToken, busy, invoke]);
   const updateAnswer = (itemId: string, value: unknown) => {
     setAnswers((current) => ({ ...current, [itemId]: JSON.stringify(value) }));
   };
 
   const loadLatestResult = async () => {
-    if (!sessionToken || busy) return;
+    if (!assessmentToken || busy) return;
     setBusy(true);
     setError(null);
     setNotice(null);
     try {
-      const data = await invoke({ action: 'get_latest_result', sessionToken });
+      const data = await invoke({ action: 'get_latest_result', assessmentToken });
       const payload = data.result?.result_payload;
       if (!payload) throw new Error('Hasil diagnosis terakhir belum memiliki laporan.');
       setResult(payload);
@@ -191,7 +199,7 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
   };
 
   const submitAssessment = async () => {
-    if (!assessment || !sessionToken || busy) return;
+    if (!assessment || !assessmentToken || busy) return;
     setBusy(true);
     setError(null);
     try {
@@ -227,23 +235,13 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
     }
   };
 
-  if (!sessionToken) {
-    return (
-      <section className="rounded-2xl border border-amber-200 bg-amber-50 p-4 space-y-2" aria-label="Asesmen diagnostik V1.1">
-        <h3 className="font-extrabold text-sm text-amber-950">Sesi murid belum siap</h3>
-        <p className="text-xs leading-relaxed text-amber-900">Masuk kembali diperlukan untuk memperoleh sesi murid yang tervalidasi. Token sesi tidak disimpan di penyimpanan browser.</p>
-        <button type="button" onClick={onClose} className="rounded-lg bg-white border border-amber-300 px-3 py-2 text-xs font-bold text-amber-950">Kembali</button>
-      </section>
-    );
-  }
-
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-4" aria-label="Asesmen diagnostik V1.1">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-[10px] font-extrabold uppercase tracking-wide text-blue-700">Jalur terpisah V1.1</p>
           <h3 className="mt-1 text-base font-extrabold text-slate-900">Asesmen Diagnostik Kompetensi</h3>
-          <p className="mt-1 max-w-xl text-xs leading-relaxed text-slate-600">Jawaban dinilai oleh server. Hasil merupakan indikasi awal berdasarkan bukti jawaban yang tersedia.</p>
+          <p className="mt-1 max-w-xl text-xs leading-relaxed text-slate-600">Tes menggunakan token resmi. Sesi pengerjaan hanya dibuat setelah token terverifikasi; jawaban disimpan otomatis dan dapat dilanjutkan.</p>
         </div>
         <button type="button" onClick={onClose} disabled={busy} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-50">Tutup</button>
       </header>
@@ -365,15 +363,8 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
         </div>
       ) : (
         <div className="space-y-4">
-          <div className="space-y-2">
-            <p className="text-xs font-bold text-slate-700">Pilih mata pelajaran</p>
-            <div className="grid grid-cols-2 gap-2">
-              {(['Bahasa Indonesia', 'Matematika'] as SupportedSubject[]).map((subject) => (
-                <button key={subject} type="button" onClick={() => setMapel(subject)} className={`rounded-xl border px-3 py-3 text-xs font-bold ${mapel === subject ? 'border-blue-600 bg-blue-50 text-blue-800' : 'border-slate-200 text-slate-700'}`}>
-                  {subject}
-                </button>
-              ))}
-            </div>
+          <div className="rounded-xl bg-slate-50 p-3 text-xs font-bold text-slate-800">
+            {schoolJenjang || 'SD/SMP'} • {mapel} • Token ujian terverifikasi
           </div>
           <button type="button" disabled={busy} onClick={startAssessment} className="w-full rounded-xl bg-blue-700 px-4 py-3 text-sm font-extrabold text-white disabled:opacity-50">
             {busy ? 'Menyiapkan asesmen...' : 'Mulai asesmen V1.1'}
