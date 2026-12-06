@@ -141,7 +141,7 @@ const StimulusPreviewBox: React.FC<{ type: string; data: any }> = ({ type, data 
             const pct = Math.round(((Number(b.value) || 0) / maxVal) * 100);
             return (
               <div key={i} className="space-y-0.5">
-                <div className="flex justify-between text-[11px] font-semibold text-slate-700">
+                <div className="flex justify-between text-xs font-semibold text-slate-700">
                   <span>{b.label}</span>
                   <span>
                     {b.value} {data.unit || ''}
@@ -493,7 +493,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
                 Pemetaan Analis Bank Soal (Kesiapan Paket 30 Soal: {bankAnalysis.readinessPct}%)
               </span>
             </div>
-            <span className="text-[11px] font-bold text-purple-800 bg-purple-100 px-2.5 py-0.5 rounded-full">
+            <span className="text-xs font-bold text-purple-800 bg-purple-100 px-2.5 py-0.5 rounded-full">
               {bankAnalysis.topGap.reason}
             </span>
           </div>
@@ -516,7 +516,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
             ))}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-[11px]">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs">
             <div className="p-2.5 rounded-xl bg-white border border-slate-200">
               <span className="font-extrabold text-slate-700 block mb-1">Sebaran Elemen:</span>
               <div className="flex flex-wrap gap-1">
@@ -549,7 +549,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
             </div>
           </div>
 
-          <div className="p-3 rounded-xl bg-white border border-purple-200 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <div className="p-3 rounded-xl bg-white border border-purple-200 flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="text-slate-700">
               <strong className="text-purple-900">Pola Pusmendik ({bankAnalysis.topGap.jenjang}):</strong>{' '}
               {bankAnalysis.topGap.difficultyGuide}
@@ -581,7 +581,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
               <span className="rounded-full bg-blue-100 text-blue-800 px-2 py-1">{bankAuditIssues.filter((item) => item.severity === 'review').length} telaah</span>
             </div>
           </div>
-          <p className="text-[11px] leading-relaxed text-slate-600">
+          <p className="text-xs leading-relaxed text-slate-600">
             Audit mencakup pemetaan, jenjang, level, kunci, opsi duplikat, stimulus yang dirujuk, URL gambar pada stimulus maupun opsi, placeholder, notasi matematika, dan pembahasan. Kemiripan kalimat umum tidak otomatis dianggap duplikat; saran pemetaan tidak mengubah soal otomatis.
           </p>
           {bankAuditIssues.length === 0 ? (
@@ -643,7 +643,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
       ) : questions.length === 0 ? (
         <div className="p-8 text-center border border-dashed border-slate-200 rounded-2xl space-y-2">
           <p className="text-xs font-bold text-slate-700">Belum ada butir soal di Bank Soal terstandar</p>
-          <p className="text-[11px] text-slate-500">
+          <p className="text-xs text-slate-500">
             Penyusunan, analisis kurasi rubrik AI, dan latihan penyusunan soal berpusat di Sub-sistem Kurator &amp; Bank Soal Latihan TKA.
           </p>
         </div>
@@ -699,7 +699,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
                   <button
                     type="button"
                     onClick={() => setPreviewIndex(idx)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-50 text-[#1D63DC] hover:bg-blue-100 text-[11px] font-bold"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-50 text-[#1D63DC] hover:bg-blue-100 text-xs font-bold"
                     title="Lihat Soal versi murid 1 per 1"
                   >
                     <Eye className="w-3.5 h-3.5" />
@@ -728,7 +728,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
                 </div>
               </div>
 
-              <p className="text-[11px] font-semibold text-slate-500">
+              <p className="text-xs font-semibold text-slate-500">
                 <span className="text-slate-700">Indikator:</span>{' '}
                 <MathText text={q.competency_indicator} />
               </p>
@@ -750,7 +750,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
                   <Eye className="w-4 h-4 text-[#1D63DC]" />
                   <span>Pratinjau Butir Bank Soal (Tampilan Murid + Verifikasi Kunci)</span>
                 </h3>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-xs text-slate-500">
                   Menampilkan soal ke-{previewIndex + 1} dari {questions.length} butir terfilter
                 </p>
               </div>
@@ -980,10 +980,10 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
                           value={stimImageUrl}
                           onChange={(e) => setStimImageUrl(e.target.value)}
                           placeholder="Atau tempel URL gambar (https://...)"
-                          className="w-full border border-slate-300 rounded-xl px-3 py-1.5 text-[11px]"
+                          className="w-full border border-slate-300 rounded-xl px-3 py-1.5 text-xs"
                         />
                         {imageUploadError && (
-                          <p className="text-[11px] text-rose-600 font-semibold">{imageUploadError}</p>
+                          <p className="text-xs text-rose-600 font-semibold">{imageUploadError}</p>
                         )}
                       </div>
                     )}
