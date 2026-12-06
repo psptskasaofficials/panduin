@@ -191,31 +191,6 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
     setAnswers((current) => ({ ...current, [itemId]: JSON.stringify(value) }));
   };
 
-  const loadLatestResult = async () => {
-    if (!assessmentToken || busy) return;
-    setBusy(true);
-    setError(null);
-    setNotice(null);
-    try {
-      const data = await invoke({ action: 'get_latest_result', assessmentToken });
-      const payload = data.result?.result_payload;
-      if (!payload) throw new Error('Hasil diagnosis terakhir belum memiliki laporan.');
-      setResult(payload);
-      setResultMapel(data.result?.mapel || null);
-      setAssessment(null);
-      dirtyAnswerIds.current.clear();
-      setAnswers({});
-    } catch (err) {
-      const payload = (err as Error & { payload?: any }).payload;
-      if (payload?.code === 'NO_DIAGNOSTIC_RESULT') {
-        setNotice('Belum ada hasil diagnosis yang tersimpan pada akun ini.');
-      } else {
-        setError(err instanceof Error ? err.message : 'Hasil diagnosis terakhir belum dapat dimuat.');
-      }
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const submitAssessment = async () => {
     if (!assessment || !assessmentToken || busy) return;
@@ -390,10 +365,7 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
           <button type="button" disabled={busy} onClick={startAssessment} className="w-full rounded-xl bg-blue-700 px-4 py-3 text-sm font-extrabold text-white disabled:opacity-50">
             {busy ? 'Menyiapkan asesmen...' : 'Mulai asesmen V1.1'}
           </button>
-          <button type="button" disabled={busy} onClick={loadLatestResult} className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
-            Lihat hasil diagnosis terakhir
-          </button>
-          <p className="text-[10px] leading-relaxed text-slate-500">Fitur hanya berjalan jika layanan V1.1 dan skema khususnya telah diaktifkan pada lingkungan terpisah. Jika belum siap, sistem akan menolak permintaan tanpa mengubah ujian V1.</p>
+          <p className="text-[10px] leading-relaxed text-slate-500">Jika tes dengan token ini sudah pernah diselesaikan, mulai kembali menggunakan token yang sama untuk membuka hasil tersimpan. Asesmen V1.1 hanya aktif pada lingkungan terpisah yang telah lolos pemeriksaan kesiapan; jika belum siap, sistem menolak permintaan tanpa mengubah ujian V1.</p>
         </div>
       )}
     </section>
