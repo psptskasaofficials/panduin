@@ -1462,11 +1462,11 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
 
       {/* NAVIGASI SUB-TAB ADMIN DINAS (DATA PENGAWAS, MONITORING, LAPORAN PENGAWAS, & PENGUMUMAN BANNER) */}
       {role === 'super_admin' && (
-        <div className="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs flex flex-wrap gap-1.5">
+        <div className="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs flex flex-nowrap gap-1.5 overflow-x-auto overscroll-x-contain">
           <button
             type="button"
             onClick={() => setActiveTab('master')}
-            className={`flex-1 min-w-[130px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
+            className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
               activeTab === 'master'
                 ? 'bg-[#1868DB] text-white shadow-2xs'
                 : 'text-slate-600 hover:bg-slate-50'
@@ -1479,7 +1479,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
           <button
             type="button"
             onClick={() => setActiveTab('sekolah_npsn')}
-            className={`flex-1 min-w-[150px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
+            className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
               activeTab === 'sekolah_npsn'
                 ? 'bg-[#1868DB] text-white shadow-2xs'
                 : 'text-slate-600 hover:bg-slate-50'
@@ -1492,7 +1492,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
           <button
             type="button"
             onClick={() => setActiveTab('monitoring')}
-            className={`flex-1 min-w-[130px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
+            className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
               activeTab === 'monitoring'
                 ? 'bg-[#1868DB] text-white shadow-2xs'
                 : 'text-slate-600 hover:bg-slate-50'
@@ -1514,7 +1514,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             <FileText className="w-4 h-4" />
             <span>Menu Report ({reportsList.length})</span>
             {unreviewedReportsCount > 0 && (
-              <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-amber-400 text-slate-900 font-extrabold">
+              <span className="px-1.5 py-0.5 rounded-full text-xs bg-amber-400 text-slate-900 font-extrabold">
                 {unreviewedReportsCount}
               </span>
             )}
@@ -1523,7 +1523,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
           <button
             type="button"
             onClick={() => setActiveTab('mapping_v1_1')}
-            className={`flex-1 min-w-[165px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
+            className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
               activeTab === 'mapping_v1_1'
                 ? 'bg-[#1868DB] text-white shadow-2xs'
                 : 'text-slate-600 hover:bg-slate-50'
@@ -1618,7 +1618,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
           <button
             type="button"
             onClick={() => setActiveTab('bank_soal')}
-            className={`flex-1 min-w-[130px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
+            className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
               activeTab === 'bank_soal'
                 ? 'bg-[#1868DB] text-white shadow-2xs'
                 : 'text-slate-600 hover:bg-slate-50'
@@ -1652,7 +1652,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
               <button
                 type="button"
                 onClick={() => setActiveTab('kelompok')}
-                className={`flex-1 min-w-[130px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
+                className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
                   activeTab === 'kelompok'
                     ? 'bg-[#1868DB] text-white shadow-2xs'
                     : 'text-slate-600 hover:bg-slate-50'
@@ -1665,7 +1665,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
               <button
                 type="button"
                 onClick={() => setActiveTab('checkin')}
-                className={`flex-1 min-w-[165px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
+                className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
                   activeTab === 'checkin'
                     ? 'bg-[#1868DB] text-white shadow-2xs'
                     : 'text-slate-600 hover:bg-slate-50'
@@ -1674,7 +1674,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                 <MessageSquareHeart className="w-4 h-4" />
                 <span>Jurnal Pendampingan</span>
                 {unansweredCheckinsCount > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-amber-400 text-slate-900 font-extrabold">
+                  <span className="px-1.5 py-0.5 rounded-full text-xs bg-amber-400 text-slate-900 font-extrabold">
                     {unansweredCheckinsCount}
                   </span>
                 )}
@@ -2206,23 +2206,23 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                               <span>{st.parent_access_code}</span>
                               <Copy className="w-3 h-3 ml-0.5" />
                               {copiedCode === st.parent_access_code && (
-                                <span className="text-[10px] text-emerald-700 ml-1">Tersalin!</span>
+                                <span className="text-xs text-emerald-700 ml-1">Tersalin!</span>
                               )}
                             </button>
                           </td>
                           <td className="p-3">
-                            <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${bIndo.cls}`}>
+                            <span className={`px-2 py-0.5 rounded-full font-bold text-xs ${bIndo.cls}`}>
                               {bIndo.label}
                             </span>
                           </td>
                           <td className="p-3">
-                            <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${bMtk.cls}`}>
+                            <span className={`px-2 py-0.5 rounded-full font-bold text-xs ${bMtk.cls}`}>
                               {bMtk.label}
                             </span>
                           </td>
                           {!hideEnglishForStaffSchool && (
                             <td className="p-3">
-                              <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${bBing.cls}`}>
+                              <span className={`px-2 py-0.5 rounded-full font-bold text-xs ${bBing.cls}`}>
                                 {bBing.label}
                               </span>
                             </td>
@@ -2453,14 +2453,14 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                       )}
                       <div className="space-y-0.5 min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${th.previewPillCls}`}>
+                          <span className={`px-2 py-0.5 rounded-md text-xs font-bold ${th.previewPillCls}`}>
                             {th.label}
                           </span>
                           <p className="font-extrabold text-slate-900 truncate">{a.title}</p>
                         </div>
                         <p className="text-[11px] text-slate-500">{a.subtitle || '-'}</p>
                         {a.cta_url && (
-                          <p className="text-[10px] text-[#1868DB] font-semibold truncate">
+                          <p className="text-xs text-[#1868DB] font-semibold truncate">
                             Link: {a.cta_url}
                           </p>
                         )}
@@ -2596,25 +2596,25 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                           <p className="font-mono text-[11px] text-blue-700 font-bold">
                             NPSN: {sc.npsn}
                           </p>
-                          <p className="text-[10px] text-slate-500">
+                          <p className="text-xs text-slate-500">
                             Kec. {sc.kecamatan || '-'}, {sc.kabupaten || 'Pacitan'}
                           </p>
                         </td>
                         <td className="p-3 text-center">
-                          <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-800 font-bold text-[10px]">
+                          <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-800 font-bold text-xs">
                             {sc.jenjang || 'SD'}
                           </span>
                         </td>
                         <td className="p-3">
                           <p className="font-semibold text-slate-800">{sc.supervisor_nama || 'Belum ditautkan'}</p>
-                          <p className="text-[10px] text-slate-500">KS: {sc.nama_kepsek || '-'}</p>
+                          <p className="text-xs text-slate-500">KS: {sc.nama_kepsek || '-'}</p>
                         </td>
                         <td className="p-3 text-center">
                           <button
                             type="button"
                             disabled={submitting}
                             onClick={() => handleToggleSchoolActive(sc)}
-                            className={`px-2.5 py-1 rounded-full font-bold text-[10px] transition ${
+                            className={`px-2.5 py-1 rounded-full font-bold text-xs transition ${
                               isSchoolActive
                                 ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200'
                                 : 'bg-rose-100 text-rose-700 hover:bg-rose-200'
@@ -2656,7 +2656,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                                 type="button"
                                 onClick={() => handleGenerateCuratorPin(sc)}
                                 disabled={submitting}
-                                className="px-2.5 py-1.5 rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-100 font-bold text-[10px] disabled:opacity-50"
+                                className="px-2.5 py-1.5 rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-100 font-bold text-xs disabled:opacity-50"
                                 title="Buat atau reset PIN login alternatif untuk sekolah tanpa NIP"
                               >
                                 Buat/Reset PIN
@@ -2666,7 +2666,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                               <button
                                 type="button"
                                 onClick={() => onOpenCuratorPortal(sc.npsn)}
-                                className="px-2.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 font-bold text-[10px]"
+                                className="px-2.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 font-bold text-xs"
                               >
                                 Buka Kurator
                               </button>
@@ -2895,7 +2895,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                             <div className="flex items-center gap-2">
                               <span className="font-bold text-sm text-slate-900">{cy.cycle_name}</span>
                               <span
-                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                                className={`px-2 py-0.5 rounded-full text-xs font-bold uppercase ${
                                   cy.status === 'active'
                                     ? 'bg-emerald-100 text-emerald-700'
                                     : 'bg-slate-200 text-slate-600'
@@ -3037,7 +3037,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                                 .map((m) => (
                                   <span
                                     key={m}
-                                    className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-800 border border-blue-100 font-bold text-[10px]"
+                                    className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-800 border border-blue-100 font-bold text-xs"
                                   >
                                     {m}
                                   </span>
@@ -3058,7 +3058,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                               <span>{isDetailOpen ? 'Tutup Detail' : 'Detail Jadwal'}</span>
                             </button>
                             <span
-                              className={`px-2.5 py-1 rounded-full font-bold text-[10px] ${
+                              className={`px-2.5 py-1 rounded-full font-bold text-xs ${
                                 isOutOfCycle
                                   ? 'bg-amber-100 text-amber-800'
                                   : isTodaySched
@@ -3163,7 +3163,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                     <div className="flex items-center justify-between">
                       <span className="text-[11px] font-bold text-slate-600">{tk.token_label}</span>
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        className={`px-2 py-0.5 rounded-full text-xs font-bold ${
                           tk.is_open
                             ? 'bg-emerald-100 text-emerald-700'
                             : 'bg-slate-200 text-slate-600'
@@ -3190,7 +3190,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                     <div className="text-[11px] text-slate-600 space-y-0.5">
                       <p>Mata Uji: <strong>{tk.mapel_scope}</strong></p>
                       <p>Terpakai: <strong>{tk.usage_count || 0} sesi murid</strong></p>
-                      <p className="text-[10px] text-slate-500">
+                      <p className="text-xs text-slate-500">
                         Batas Aktif: {new Date(tk.valid_until).toLocaleString('id-ID')}
                       </p>
                     </div>
@@ -3291,7 +3291,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                 {kelompokFokus.map((st) => (
                   <div key={st.id} className="py-2 flex items-center justify-between text-xs">
                     <span className="font-bold text-slate-800">{st.nama_siswa}</span>
-                    <span className="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 font-bold text-[10px]">
+                    <span className="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 font-bold text-xs">
                       {LEVEL_BADGE[st[levelKey] || 'level_0']?.label}
                     </span>
                   </div>
@@ -3313,7 +3313,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                 {kelompokTerbimbing.map((st) => (
                   <div key={st.id} className="py-2 flex items-center justify-between text-xs">
                     <span className="font-bold text-slate-800">{st.nama_siswa}</span>
-                    <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 font-bold text-[10px]">
+                    <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 font-bold text-xs">
                       Level 1–2
                     </span>
                   </div>
@@ -3335,7 +3335,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                 {kelompokMandiri.map((st) => (
                   <div key={st.id} className="py-2 flex items-center justify-between text-xs">
                     <span className="font-bold text-slate-800">{st.nama_siswa}</span>
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold text-[10px]">
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold text-xs">
                       {LEVEL_BADGE[st[levelKey]]?.label}
                     </span>
                   </div>
@@ -3583,7 +3583,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                           {new Date(rp.created_at).toLocaleDateString('id-ID')}
                         </p>
                       </div>
-                      <span className={`px-2.5 py-0.5 rounded-full font-bold text-[10px] uppercase ${statusBadge}`}>
+                      <span className={`px-2.5 py-0.5 rounded-full font-bold text-xs uppercase ${statusBadge}`}>
                         {rp.status}
                       </span>
                     </div>
@@ -3797,7 +3797,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                         </p>
                       </div>
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                        className={`px-2 py-0.5 rounded-full text-xs font-bold shrink-0 ${
                           ci.teacher_reply
                             ? 'bg-emerald-100 text-emerald-700'
                             : 'bg-amber-100 text-amber-800'
