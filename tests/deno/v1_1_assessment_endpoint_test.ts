@@ -4,135 +4,217 @@ function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
 }
 
-function makeRequest(body: Record<string, unknown>, headers: Record<string, string> = {}) {
+function makeRequest(body: Record<string, unknown>) {
   return new Request("https://example.test/functions/v1/pandu-tka-v1-1-assessment", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       "Authorization": "Bearer public-anon-jwt",
       "apikey": "public-anon-key",
-      ...headers,
     },
     body: JSON.stringify(body),
   });
 }
 
-function makeFakeClient() {
-  const queries: Array<{ table: string; filters: Array<[string, unknown]> }> = [];
-  const rows: Record<string, unknown> = {
-    students: { id: "student-owned-by-token", school_id: "school-1", kelas: "6" },
-    schools: { id: "school-1", jenjang: "SD", is_active: true },
-    tka_v1_1_diagnostic_results: {
-      id: "result-1",
-      session_id: "11111111-1111-4111-8111-111111111111",
-      student_id: "student-owned-by-token",
-      school_id: "school-1",
-      mapel: "Bahasa Indonesia",
-      result_payload: { evidence: 4, competencies: [] },
-    },
-  };
-
-  const client = {
-    rpc: async (name: string, args: Record<string, unknown>) => {
-      assert(name === "student_session_student_id", "Only the canonical student session resolver may identify the student");
-      assert(args.p_session_token === "a".repeat(64), "The opaque token must be passed to the server-side resolver");
-      return { data: "student-owned-by-token", error: null };
-    },
-    from: (table: string) => {
-      const query = {
-        filters: [] as Array<[string, unknown]>,
-        select: (_columns: string) => query,
-        eq: (column: string, value: unknown) => {
-          query.filters.push([column, value]);
-          return query;
-        },
-        order: (_column: string, _options?: unknown) => query,
-        limit: (_count: number) => query,
-        maybeSingle: async () => {
-          queries.push({ table, filters: [...query.filters] });
-          return { data: rows[table] ?? null, error: null };
-        },
-      };
-      return query;
-    },
-  };
-  return { client, queries };
-}
-
-const enabledEnv = (name: string) => ({
+const env = (name: string) => ({
   PANDU_TKA_V1_1_DIAGNOSTIC_ENABLED: "true",
   SUPABASE_ANON_KEY: "public-anon-key",
   SUPABASE_URL: "https://example.supabase.co",
   SUPABASE_SERVICE_ROLE_KEY: "server-only-secret",
 } as Record<string, string>)[name];
 
-Deno.test("V1.1 assessment endpoint stays disabled unless explicitly enabled", async () => {
+async function hashToken(token: string) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+  return Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, "0")).join("");
+}
+
+function makeFakeClient(options: {
+  schoolActive?: boolean;
+  existingSession?: Record<string, unknown> | null;
+  tokenSession?: Record<string, unknown> | null;
+  result?: Record<string, unknown> | null;
+} = {}) {
+  const queries: Array<{ table: string; filters: Array<[string, unknown]>; operation: string; payload?: unknown }> = [];
+  const rpcCalls: Array<{ name: string; args: Record<string, unknown> }> = [];
+  const updates: Array<{ table: string; payload: unknown; filters: Array<[string, unknown]> }> = [];
+  const student = { id: "student-from-server", school_id: "school-1", kelas: "6" };
+  const school = { id: "school-1", jenjang: "SD", is_active: options.schoolActive ?? true };
+  const result = options.result ?? {
+    id: "result-1",
+    session_id: "11111111-1111-4111-8111-111111111111",
+    student_id: student.id,
+    school_id: school.id,
+    mapel: "Matematika",
+    result_payload: { eligibleEvidence: 3, competencies: [] },
+  };
+
+  const client = {
+    rpc: async (name: string, args: Record<string, unknown>) => {
+      rpcCalls.push({ name, args });
+      if (name === "student_verify_exam_token") {
+        return {
+          data: { success: true, token_id: "exam-token-1", schedule_id: "schedule-1", cycle_id: "cycle-1" },
+          error: null,
+        };
+      }
+      if (name === "tka_v1_1_save_student_assessment_responses") {
+        return { data: { expired: false, savedCount: 2 }, error: null };
+      }
+      throw new Error("Unexpected RPC " + name);
+    },
+    from: (table: string) => {
+      let operation = "select";
+      let payload: unknown;
+      const filters: Array<[string, unknown]> = [];
+      const query: any = {
+        select: (_columns: string) => query,
+        eq: (column: string, value: unknown) => { filters.push([column, value]); return query; },
+        in: (column: string, value: unknown) => { filters.push([column, value]); return query; },
+        is: (column: string, value: unknown) => { filters.push([column, value]); return query; },
+        order: (_column: string, _options?: unknown) => query,
+        limit: (_count: number) => query,
+        update: (value: unknown) => { operation = "update"; payload = value; return query; },
+        insert: (value: unknown) => { operation = "insert"; payload = value; return query; },
+        maybeSingle: async () => {
+          queries.push({ table, filters: [...filters], operation, payload });
+          if (table === "students") return { data: student, error: null };
+          if (table === "schools") return { data: school, error: null };
+          if (table === "tka_v1_1_student_assessment_sessions") {
+            if (filters.some(([key]) => key === "session_token_hash")) return { data: options.tokenSession ?? null, error: null };
+            if (filters.some(([key]) => key === "exam_token_id")) return { data: options.existingSession ?? null, error: null };
+          }
+          if (table === "tka_v1_1_diagnostic_results") return { data: result, error: null };
+          return { data: null, error: null };
+        },
+        then: (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) => {
+          queries.push({ table, filters: [...filters], operation, payload });
+          if (operation === "update") updates.push({ table, payload, filters: [...filters] });
+          return Promise.resolve({ data: null, error: null }).then(resolve, reject);
+        },
+      };
+      return query;
+    },
+  };
+  return { client, queries, rpcCalls, updates };
+}
+
+Deno.test("V1.1 assessment endpoint remains disabled unless explicitly enabled", async () => {
   let clientCreated = false;
   const handler = createAssessmentHandler({
     getEnv: () => undefined,
     createClientFactory: () => {
       clientCreated = true;
-      throw new Error("database client must not be created while disabled");
+      throw new Error("Database client must not be created while disabled");
     },
   });
-  const response = await handler(makeRequest({ action: "get_latest_result", sessionToken: "a".repeat(64) }));
+  const response = await handler(makeRequest({ action: "start_assessment" }));
   const payload = await response.json();
   assert(response.status === 503, "Disabled endpoint must return 503");
-  assert(payload.code === "V11_DIAGNOSTIC_DISABLED", "Disabled endpoint must return the stable disabled code");
+  assert(payload.code === "V11_DIAGNOSTIC_DISABLED", "Disabled endpoint must return stable disabled code");
   assert(!clientCreated, "Disabled endpoint must not connect to Supabase");
 });
 
-Deno.test("V1.1 assessment endpoint rejects malformed student tokens before database access", async () => {
-  let clientCreated = false;
-  const handler = createAssessmentHandler({
-    getEnv: enabledEnv,
-    createClientFactory: () => {
-      clientCreated = true;
-      throw new Error("database client must not be created for an invalid token");
-    },
-  });
-  const response = await handler(makeRequest({ action: "get_latest_result", sessionToken: "not-a-session-token" }));
-  assert(response.status === 401, "Malformed student token must be rejected");
-  assert(!clientCreated, "Malformed student token must be rejected before database access");
+Deno.test("Normal login is not required to create or validate a student session token", async () => {
+  const { client, queries, rpcCalls } = makeFakeClient();
+  const handler = createAssessmentHandler({ getEnv: env, createClientFactory: () => client });
+  const response = await handler(makeRequest({ action: "get_latest_result", assessmentToken: "not-a-test-token" }));
+  assert(response.status === 401, "Malformed test token must be rejected");
+  assert(queries.length === 0, "Malformed test token must be rejected before data access");
+  assert(rpcCalls.length === 0, "No login-session RPC may be called");
 });
 
-Deno.test("V1.1 latest result is scoped to the student and school resolved from the opaque token", async () => {
-  const { client, queries } = makeFakeClient();
-  const handler = createAssessmentHandler({
-    getEnv: enabledEnv,
-    createClientFactory: () => client,
+Deno.test("Tokenized test start rejects schools that are not explicitly active", async () => {
+  const { client, queries, rpcCalls } = makeFakeClient({ schoolActive: false });
+  const handler = createAssessmentHandler({ getEnv: env, createClientFactory: () => client });
+  const response = await handler(makeRequest({
+    action: "start_assessment",
+    nisn: "1234567890",
+    examToken: "TKA-TEST-123",
+    mapel: "Matematika",
+  }));
+  assert(response.status === 403, "Inactive school must block test start");
+  assert(rpcCalls.some((call) => call.name === "student_verify_exam_token"), "Exam token must be verified server-side");
+  assert(!queries.some((query) => query.table === "tka_v1_1_student_assessment_sessions"), "No test session may be created for an inactive school");
+});
+
+Deno.test("A test-scoped opaque token is issued only after exam-token verification and resumes the same open test", async () => {
+  const { client, rpcCalls, updates } = makeFakeClient({
+    existingSession: {
+      id: "11111111-1111-4111-8111-111111111111",
+      status: "in_progress",
+      exam_token_id: "exam-token-1",
+    },
   });
+  const handler = createAssessmentHandler({ getEnv: env, createClientFactory: () => client });
+  const response = await handler(makeRequest({
+    action: "start_assessment",
+    nisn: "1234567890",
+    examToken: "TKA-TEST-123",
+    mapel: "Matematika",
+  }));
+  const payload = await response.json();
+  assert(response.status === 200 && payload.resumed === true, "Open test must resume instead of starting over");
+  assert(/^[a-f0-9]{64}$/.test(payload.assessmentToken), "A fresh opaque test-scoped token must be issued");
+  assert(payload.assessmentId === "11111111-1111-4111-8111-111111111111", "The same assessment must be resumed");
+  assert(rpcCalls.some((call) => call.name === "student_verify_exam_token"), "Exam token must be checked before session creation");
+  assert(updates.some((update) => update.table === "tka_v1_1_student_assessment_sessions" &&
+    (update.payload as any).session_token_hash !== payload.assessmentToken), "Only a hash of the test token may be stored");
+});
+
+Deno.test("Saved responses are written using the student identity resolved from the test-scoped token", async () => {
+  const assessmentToken = "a".repeat(64);
+  const { client, rpcCalls } = makeFakeClient({
+    tokenSession: {
+      id: "11111111-1111-4111-8111-111111111111",
+      student_id: "student-from-server",
+      school_id: "school-1",
+      jenjang: "SD",
+      mapel: "Matematika",
+      status: "in_progress",
+    },
+  });
+  const handler = createAssessmentHandler({ getEnv: env, createClientFactory: () => client });
+  const response = await handler(makeRequest({
+    action: "save_responses",
+    assessmentToken,
+    assessmentId: "11111111-1111-4111-8111-111111111111",
+    studentId: "attacker-selected-student",
+    answers: [{ itemId: "80000000-0000-4000-8000-000000000001", answer: 1 }],
+  }));
+  const payload = await response.json();
+  const saveCall = rpcCalls.find((call) => call.name === "tka_v1_1_save_student_assessment_responses");
+  assert(response.status === 200 && payload.savedCount === 2, "Draft responses should be persisted");
+  assert(saveCall?.args.p_student_id === "student-from-server", "Save RPC must use server-resolved student identity");
+  assert(saveCall?.args.p_session_id === "11111111-1111-4111-8111-111111111111", "Save RPC must be bound to the authenticated test session");
+});
+
+Deno.test("Latest result lookup is scoped to the student and school bound to the test token", async () => {
+  const assessmentToken = "b".repeat(64);
+  const tokenHash = await hashToken(assessmentToken);
+  const { client, queries } = makeFakeClient({
+    tokenSession: {
+      id: "11111111-1111-4111-8111-111111111111",
+      student_id: "student-from-server",
+      school_id: "school-1",
+      jenjang: "SD",
+      mapel: "Matematika",
+      status: "submitted",
+    },
+  });
+  const handler = createAssessmentHandler({ getEnv: env, createClientFactory: () => client });
   const response = await handler(makeRequest({
     action: "get_latest_result",
-    sessionToken: "a".repeat(64),
+    assessmentToken,
     studentId: "attacker-selected-student",
     schoolId: "attacker-selected-school",
   }));
   const payload = await response.json();
+  const sessionQuery = queries.find((query) => query.table === "tka_v1_1_student_assessment_sessions");
   const resultQuery = queries.find((query) => query.table === "tka_v1_1_diagnostic_results");
-  assert(response.status === 200, "Owned latest result should be returned");
-  assert(payload.result.student_id === "student-owned-by-token", "Returned result must belong to token owner");
-  assert(resultQuery?.filters.some(([column, value]) => column === "student_id" && value === "student-owned-by-token"), "Latest result query must filter by server-resolved student ID");
-  assert(resultQuery?.filters.some(([column, value]) => column === "school_id" && value === "school-1"), "Latest result query must filter by verified school ID");
+  assert(response.status === 200, "Latest result for the test token owner should be returned");
+  assert(payload.result.student_id === "student-from-server", "Returned result must belong to token owner");
+  assert(sessionQuery?.filters.some(([column, value]) => column === "session_token_hash" && value === tokenHash), "Session must be resolved from the token hash");
+  assert(resultQuery?.filters.some(([column, value]) => column === "student_id" && value === "student-from-server"), "Result query must filter by server-resolved student");
+  assert(resultQuery?.filters.some(([column, value]) => column === "school_id" && value === "school-1"), "Result query must filter by verified school");
   assert(!resultQuery?.filters.some(([column, value]) => column === "student_id" && value === "attacker-selected-student"), "Client-supplied identity must be ignored");
-});
-
-Deno.test("V1.1 individual result lookup includes session, student, and school ownership filters", async () => {
-  const { client, queries } = makeFakeClient();
-  const handler = createAssessmentHandler({
-    getEnv: enabledEnv,
-    createClientFactory: () => client,
-  });
-  const response = await handler(makeRequest({
-    action: "get_result",
-    sessionToken: "a".repeat(64),
-    assessmentId: "11111111-1111-4111-8111-111111111111",
-    studentId: "attacker-selected-student",
-  }));
-  const resultQuery = queries.find((query) => query.table === "tka_v1_1_diagnostic_results");
-  const filters = resultQuery?.filters ?? [];
-  assert(response.status === 200, "Owned assessment result should be returned");
-  assert(filters.some(([column, value]) => column === "session_id" && value === "11111111-1111-4111-8111-111111111111"), "Result lookup must bind to the requested assessment session");
-  assert(filters.some(([column, value]) => column === "student_id" && value === "student-owned-by-token"), "Result lookup must bind to the authenticated student");
-  assert(filters.some(([column, value]) => column === "school_id" && value === "school-1"), "Result lookup must bind to the verified school");
 });
