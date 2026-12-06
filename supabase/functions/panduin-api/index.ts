@@ -1,5 +1,6 @@
 import { isV11SupportedJenjang, V11_GENERATOR_ENABLED, V11_MAPPING_ASSIST_ENABLED } from "../_shared/v1_1Flags.ts";
 import { buildV11MappingAnalysisPrompt, normalizeV11MappingAnalysis, type V11MappingCandidate } from "../_shared/v1_1MappingAssistant.ts";
+import { runV11CloudflareMappingAnalysis } from "../_shared/v1_1CloudflareAI.ts";
 import { readV11GeneratorBudgetConfig } from "../_shared/v1_1GeneratorBudget.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -310,9 +311,15 @@ Deno.serve(async (req: Request) => {
           proposedNodeId,
         });
         if (prompt.length > 24000) return response({ success: false, message: "Konteks soal terlalu panjang untuk analisis aman. Ringkas stimulus dan coba kembali." }, 413);
-        const keys = geminiKeys();
-        if (!keys.length) return response({ success: false, message: "Layanan analisis AI belum dikonfigurasi. Tidak ada perubahan pada soal atau mapping." }, 503);
-        const rawAnalysis = await generate(prompt, keys, 1300);
+        const cloudflareAccountId = Deno.env.get("CLOUDFLARE_ACCOUNT_ID") || "";
+        const cloudflareApiToken = Deno.env.get("CLOUDFLARE_API_TOKEN") || "";
+        if (!cloudflareAccountId.trim() || !cloudflareApiToken.trim()) {
+          return response({ success: false, message: "Cloudflare Workers AI belum dikonfigurasi. Tidak ada perubahan pada soal atau mapping." }, 503);
+        }
+        const rawAnalysis = await runV11CloudflareMappingAnalysis(prompt, {
+          accountId: cloudflareAccountId,
+          apiToken: cloudflareApiToken,
+        });
         const analysis = normalizeV11MappingAnalysis(rawAnalysis, candidates, proposedNodeId);
         const proposedNode = proposedNodeId ? candidates.find((node) => node.id === proposedNodeId) || null : null;
         return response({
