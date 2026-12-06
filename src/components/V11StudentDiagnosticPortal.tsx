@@ -104,8 +104,10 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
     setNotice(null);
     try {
       const data = await invoke({ action: 'start_assessment', sessionToken, mapel });
-      if (!data.assessment?.id) throw new Error('Server tidak mengembalikan identitas asesmen.');
-      await loadAssessment(data.assessment.id, sessionToken);
+      const assessmentId = data.assessment?.id || data.assessmentId;
+      if (!assessmentId) throw new Error('Server tidak mengembalikan identitas asesmen.');
+      await loadAssessment(assessmentId, sessionToken);
+      if (data.resumed) setNotice('Asesmen yang belum selesai berhasil dibuka kembali.');
     } catch (err) {
       const payload = (err as Error & { payload?: any }).payload;
       if (payload?.code === 'ASSESSMENT_ALREADY_OPEN' && payload.assessmentId) {
