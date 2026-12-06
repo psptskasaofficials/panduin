@@ -16,7 +16,6 @@ import {
   Eye
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
-import { toUserFacingError } from '../lib/userFacingErrors';
 import { toUserFacingError, withTimeout } from '../lib/userFacingErrors';
 import { compressImageFileToDataUrl, isValidImageSrc } from '../lib/imageUpload';
 import {
