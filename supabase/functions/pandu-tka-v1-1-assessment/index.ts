@@ -75,7 +75,7 @@ export function createAssessmentHandler(deps: {
   }
 
   const action = body.action;
-  if (!["start_assessment", "get_assessment", "submit_assessment", "get_result", "get_latest_result"].includes(String(action))) {
+  if (!["start_assessment", "get_assessment", "save_responses", "submit_assessment", "get_result", "get_latest_result"].includes(String(action))) {
     return json({ success: false, message: "Aksi belum didukung." }, 400);
   }
 
@@ -147,6 +147,33 @@ export function createAssessmentHandler(deps: {
     if (error) return json({ success: false, message: "Hasil diagnosis belum dapat dimuat." }, 503);
     if (!result) return json({ success: false, message: "Hasil diagnosis belum tersedia." }, 404);
     return json({ success: true, result });
+  }
+
+  if (action === "save_responses") {
+    const assessmentId = typeof body.assessmentId === "string" ? body.assessmentId : "";
+    const answers = body.answers;
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(assessmentId)) {
+      return json({ success: false, message: "ID asesmen tidak valid." }, 400);
+    }
+    if (!Array.isArray(answers) || answers.length > 60) {
+      return json({ success: false, message: "Format jawaban belum valid." }, 400);
+    }
+    const { data: saved, error: saveError } = await db.rpc("tka_v1_1_save_student_assessment_responses", {
+      p_session_id: assessmentId,
+      p_student_id: studentId,
+      p_answers: answers,
+    });
+    if (saveError) {
+      const message = saveError.message || "";
+      if (message.includes("assessment_not_found")) return json({ success: false, message: "Asesmen tidak ditemukan." }, 404);
+      if (message.includes("assessment_not_in_progress")) return json({ success: false, message: "Asesmen tidak lagi dapat menerima jawaban." }, 409);
+      if (message.includes("expired")) return json({ success: false, code: "ASSESSMENT_EXPIRED", message: "Waktu asesmen telah berakhir." }, 409);
+      return json({ success: false, message: "Jawaban sementara belum dapat disimpan." }, 503);
+    }
+    if (saved?.expired) {
+      return json({ success: false, code: "ASSESSMENT_EXPIRED", message: "Waktu asesmen telah berakhir." }, 409);
+    }
+    return json({ success: true, savedCount: saved?.savedCount ?? 0, savedAt: new Date().toISOString() });
   }
 
   if (action === "submit_assessment") {
@@ -275,6 +302,14 @@ export function createAssessmentHandler(deps: {
       return json({ success: false, code: "ASSESSMENT_RELEASE_REVOKED", message: "Kelayakan salah satu butir berubah. Sesi dibatalkan dan soal tidak disajikan." }, 409);
     }
 
+    const { data: savedRows, error: savedRowsError } = await db.from("tka_v1_1_student_responses")
+      .select("assessment_item_id,answer_payload")
+      .eq("session_id", assessment.id);
+    if (savedRowsError) return json({ success: false, message: "Jawaban tersimpan belum dapat dipulihkan." }, 503);
+    const savedAnswers = (savedRows || [])
+      .filter((row: any) => row.answer_payload !== null)
+      .map((row: any) => ({ itemId: row.assessment_item_id, answer: row.answer_payload }));
+
     return json({
       success: true,
       assessment: {
@@ -282,6 +317,7 @@ export function createAssessmentHandler(deps: {
         startedAt: assessment.started_at, expiresAt: assessment.expires_at,
         items: itemRows.map((item: any) => ({ itemId: item.id, position: item.position, ...item.question_payload })),
       },
+      savedAnswers,
     });
   }
 
