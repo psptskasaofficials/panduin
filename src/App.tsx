@@ -145,8 +145,8 @@ export function App() {
         p_nisn: studentData.student.nisn,
         p_password: studentData.activePassword,
       });
-      if (!active || error || !data?.success) return;
-      setStudentSessionToken(typeof data.student_session_token === 'string' ? data.student_session_token : null);
+      if (!active || error || !data?.success || typeof data.student_session_token !== 'string') return;
+      setStudentSessionToken(data.student_session_token);
       const updated = {
         ...studentData,
         student: data.student,
