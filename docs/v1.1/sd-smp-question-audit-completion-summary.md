@@ -297,3 +297,13 @@ Catatan:
 - Kumulatif SMP BI: **24/67** mapping `proposed` telah direview, 24 event, 0 approved. Tersisa 43 belum direview; 5 memiliki gate `content_pass`, 38 masih menunggu gate konten.
 - Tidak ada perubahan konten/kunci, status aktif, riwayat siswa, atau gate konten.
 - Laporan: `docs/v1.1/smp-bi-mapping-review-batch-03.md`.
+
+
+### SMP Bahasa Indonesia — pembaruan batch 04
+- Dua kandidat tambahan ditelaah: sasaran pidato yang dinyatakan langsung dan manfaat ekonomi yang disebut eksplisit dalam teks.
+- Satu mapping dipertahankan; satu diperhalus dari `BI_EVA_01` ke `BI_TXT_04` karena tuntutan soal berupa penemuan informasi tersurat.
+- Keduanya tetap `proposed`; 2 event review append-only tercatat; tidak ada approval.
+- Tiga kandidat lain tetap belum diputuskan: satu menunggu tabel sumber dan dua ditunda untuk peninjauan khusus.
+- Kumulatif SMP BI: **26/67** mapping `proposed` telah direview, 26 event, 0 approved. Tersisa 41 belum direview; 3 memiliki gate `content_pass`, 38 masih menunggu gate konten.
+- Tidak ada perubahan konten/kunci, status aktif, riwayat siswa, atau gate konten.
+- Laporan: `docs/v1.1/smp-bi-mapping-review-batch-04.md`.
