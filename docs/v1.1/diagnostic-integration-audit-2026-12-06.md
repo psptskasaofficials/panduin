@@ -88,3 +88,19 @@ Langkah yang berhasil, relevan dengan jalur diagnosis:
 Hasil ini menambah bukti bahwa kode dan SQL draft lolos rangkaian CI tersebut. **Hasil ini tidak mengubah status draft SQL menjadi migration rilis**, tidak membuktikan kesiapan project Supabase V1.1, tidak menyelesaikan ketiadaan mapping approved, dan bukan uji browser end-to-end. Tidak ada deployment.
 
 Catatan lingkungan diperjelas: workspace lokal sesi ini tetap tidak memiliki Supabase CLI/Docker; runner CI menyediakan PostgreSQL disposable untuk tes yang tercantum di atas. Prosedur pembuatan migration resmi tetap belum dijalankan.
+
+## Peninjauan keamanan alur sesi dan pemulihan jawaban
+
+- Saat memulai, server memverifikasi token ujian melalui RPC V1 yang sudah ada, memeriksa identitas murid, sekolah aktif, jenjang SD/SMP, serta mata pelajaran yang didukung.
+- Token sesi diagnosis dibuat acak 256-bit; yang disimpan pada tabel sesi hanya hash SHA-256. Endpoint berikutnya mengikat token tersebut ke satu assessmentId dan studentId.
+- Pemulihan sesi terbuka menggunakan pembaruan hash token secara compare-and-swap terhadap hash lama. Ini mencegah dua permintaan pemulihan paralel sama-sama mengambil alih sesi.
+- get_assessment memeriksa ulang gate content_pass, primary mapping approved, status soal resmi/aktif, dan versi kerangka terverifikasi sebelum soal dikirim.
+- Payload soal yang dikirim ke browser dibentuk terpisah dari answer_key; kunci jawaban tetap di tabel server-side.
+- Autosave hanya menyimpan payload jawaban, tidak memberi skor. Submit melakukan validasi bentuk jawaban dan penilaian dalam satu transaksi SQL; pengiriman ulang pada sesi submitted mengembalikan hasil yang sudah tersimpan.
+- Pemanggilan hasil dibatasi oleh token sesi, ID asesmen, identitas murid, dan sekolah yang sama. Sekolah nonaktif ditolak pada permintaan sesi berikutnya.
+
+**Kesimpulan review statis:** tidak ditemukan jalur langsung yang mengirim kunci jawaban ke browser atau membolehkan token satu sesi membaca hasil sesi murid lain pada jalur yang ditinjau. Ini bukan pengganti penetration test atau pengujian browser nyata.
+
+**Catatan hardening tersisa:** pembuatan sesi dan penyisipan item saat ini merupakan dua operasi database terpisah. Jika penyisipan item gagal, endpoint mencoba menandai sesi sebagai cancelled, tetapi kegagalan operasi kompensasi tersebut tidak seluruhnya ditangani. Dampak potensialnya adalah sesi terbuka sementara yang dapat menghalangi percobaan ulang sampai dibersihkan/kedaluwarsa. Sebelum aktivasi, disarankan memindahkan pembuatan sesi + item ke satu RPC transaksional atau memastikan cleanup gagal ditangani dan diuji.
+
+Tidak ada perubahan kode aplikasi, skema, feature flag, atau database dalam peninjauan ini.
