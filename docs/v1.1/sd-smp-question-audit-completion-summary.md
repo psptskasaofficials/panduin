@@ -267,3 +267,14 @@ Catatan:
 - Total SD Matematika hingga batch 13: **42/88** kandidat telah direview, 42 event, 0 approved. Tersisa 46 belum direview; 12 memiliki gate `content_pass`, 34 masih menunggu gate konten.
 - Kandidat yang memerlukan bukti visual yang belum tersedia tetap tidak diputuskan. Tidak ada perubahan konten/kunci, status aktif, riwayat siswa, atau gate konten.
 - Laporan: `docs/v1.1/sd-math-mapping-review-batch-13.md`.
+
+
+## Telaah kandidat mapping SMP Bahasa Indonesia — pembaruan 6 Desember 2026
+
+### Batch 01
+- Tujuh kandidat ditelaah terhadap tuntutan soal, stimulus lengkap, opsi/kunci, dan definisi subkompetensi resmi.
+- Kandidat dipertahankan pada node semula: informasi tersurat, evaluasi keterpahaman melalui unsur kebahasaan, simpulan nilai teks fiksi, serta penggunaan istilah bidang teknologi/ekonomi.
+- Seluruh tujuh mapping tetap `proposed`; 7 event review append-only tercatat; tidak ada approval.
+- Satu kandidat yang membutuhkan tabel jadwal tidak diputuskan karena tabel sumber tidak tersedia pada record yang diperiksa.
+- Tidak ada perubahan konten/kunci soal, status aktif, riwayat siswa, atau gate konten.
+- Laporan: `docs/v1.1/smp-bi-mapping-review-batch-01.md`.
