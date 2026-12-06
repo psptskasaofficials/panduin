@@ -100,7 +100,7 @@ returns jsonb
 language plpgsql
 security invoker
 set search_path = pg_catalog
-as $
+as $function$
 declare
   v_session public.tka_v1_1_student_assessment_sessions%rowtype;
   v_answer jsonb;
@@ -138,7 +138,54 @@ begin
   if exists (
     select 1 from jsonb_array_elements(p_answers) x(value)
     where jsonb_typeof(x.value) <> 'object'
-       or coalesce(x.value->>'itemId', '') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
+       or coalesce(x.value->>'itemId', '') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+       or not (x.value ? 'answer')
+  ) or (
+    select count(*) <> count(distinct lower(x.value->>'itemId'))
+    from jsonb_array_elements(p_answers) x(value)
+  ) then
+    raise exception using errcode = '22023', message = 'malformed_draft_item';
+  end if;
+
+  if exists (
+    select 1
+    from jsonb_array_elements(p_answers) x(value)
+    left join public.tka_v1_1_student_assessment_items i
+      on i.id = (x.value->>'itemId')::uuid and i.session_id = p_session_id
+    where i.id is null
+  ) then
+    raise exception using errcode = '22023', message = 'draft_item_not_in_assessment';
+  end if;
+
+  for v_answer in select x.value from jsonb_array_elements(p_answers) x(value)
+  loop
+    v_item_id := (v_answer->>'itemId')::uuid;
+    v_answer_payload := v_answer->'answer';
+    if length(coalesce(v_answer_payload::text, 'null')) > 2000 then
+      raise exception using errcode = '22023', message = 'draft_answer_too_large';
+    end if;
+
+    insert into public.tka_v1_1_student_responses
+      (session_id, assessment_item_id, answer_payload, is_correct, answered_at, updated_at)
+    values (p_session_id, v_item_id, nullif(v_answer_payload, 'null'::jsonb), null, v_now, v_now)
+    on conflict (session_id, assessment_item_id) do update
+      set answer_payload = excluded.answer_payload,
+          is_correct = null,
+          answered_at = excluded.answered_at,
+          updated_at = excluded.updated_at;
+    v_saved := v_saved + 1;
+  end loop;
+
+  insert into public.tka_v1_1_diagnostic_events(session_id, student_id, event_type, event_payload)
+  values (p_session_id, p_student_id, 'response_saved', jsonb_build_object('itemCount', v_saved));
+
+  return jsonb_build_object('expired', false, 'savedCount', v_saved);
+end;
+$function$;
+
+revoke all on function public.tka_v1_1_save_student_assessment_responses(uuid, uuid, jsonb) from public, anon, authenticated;
+grant execute on function public.tka_v1_1_save_student_assessment_responses(uuid, uuid, jsonb) to service_role;
+
 -- SECURITY INVOKER: called only by the Edge Function using service_role.
 -- The browser never receives the answer key and never supplies correctness flags.
 create or replace function public.tka_v1_1_submit_student_assessment(
