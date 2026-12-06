@@ -30,8 +30,11 @@ create unique index tka_v11_one_open_session_per_student_subject
   on public.tka_v1_1_student_assessment_sessions(student_id, mapel)
   where status = 'in_progress';
 
-create index tka_v11_sessions_school_recent
-  on public.tka_v1_1_student_assessment_sessions(school_id, created_at desc);
+-- Supports the exact resume lookup: student + subject + exam token, newest first.
+create index tka_v11_sessions_resume_lookup
+  on public.tka_v1_1_student_assessment_sessions
+    (student_id, mapel, exam_token_id, created_at desc)
+  where exam_token_id is not null;
 
 create table public.tka_v1_1_student_assessment_items (
   id uuid primary key default gen_random_uuid(),
@@ -82,7 +85,7 @@ create table public.tka_v1_1_diagnostic_events (
   session_id uuid references public.tka_v1_1_student_assessment_sessions(id),
   student_id uuid references public.students(id),
   event_type text not null check (event_type in (
-    'session_started', 'response_saved', 'session_submitted',
+    'session_started', 'session_submitted',
     'session_expired', 'result_created', 'session_cancelled'
   )),
   event_payload jsonb not null default '{}'::jsonb,
@@ -154,8 +157,6 @@ begin
           answered_at = excluded.answered_at, updated_at = excluded.updated_at;
     v_saved := v_saved + 1;
   end loop;
-  insert into public.tka_v1_1_diagnostic_events(session_id, student_id, event_type, event_payload)
-  values (p_session_id, p_student_id, 'response_saved', jsonb_build_object('itemCount', v_saved));
   return jsonb_build_object('expired', false, 'savedCount', v_saved);
 end;
 $function$;
