@@ -1,0 +1,260 @@
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
+  status,
+  headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
+});
+
+const supportedSubjects = ["Bahasa Indonesia", "Matematika"] as const;
+type SupportedSubject = typeof supportedSubjects[number];
+
+function safeOptions(value: unknown): unknown[] {
+  if (Array.isArray(value)) return value.slice(0, 12);
+  if (value && typeof value === "object") {
+    const candidate = (value as Record<string, unknown>).options;
+    if (Array.isArray(candidate)) return candidate.slice(0, 12);
+  }
+  return [];
+}
+
+function publicQuestion(row: Record<string, any>) {
+  return {
+    questionId: row.id,
+    questionType: row.question_type,
+    stimulusType: row.stimulus_type,
+    stimulus: row.stimulus_content ?? row.stimulus_data ?? null,
+    questionText: row.question_text ?? row.pertanyaan ?? "",
+    options: safeOptions(row.options_json ?? row.opsi_kunci_json),
+    competencyNodeId: row.competency_node_id,
+    competencyLabel: row.competency_label,
+  };
+}
+
+/**
+ * Isolated V1.1 assessment delivery endpoint.
+ *
+ * This endpoint is intentionally disabled unless an operator explicitly enables
+ * PANDU_TKA_V1_1_DIAGNOSTIC_ENABLED in a dedicated V1.1 environment.
+ * It does not call or modify any V1 exam RPC or history table.
+ */
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return json({ success: false, message: "Method tidak didukung." }, 405);
+
+  if (Deno.env.get("PANDU_TKA_V1_1_DIAGNOSTIC_ENABLED") !== "true") {
+    return json({ success: false, code: "V11_DIAGNOSTIC_DISABLED", message: "Asesmen diagnosis V1.1 belum diaktifkan." }, 503);
+  }
+
+  const authorization = req.headers.get("Authorization") || "";
+  const apiKey = req.headers.get("apikey") || "";
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
+  if (!authorization.startsWith("Bearer ") || !apiKey || !anonKey || apiKey !== anonKey) {
+    return json({ success: false, message: "Kredensial aplikasi tidak valid." }, 401);
+  }
+
+  let body: Record<string, unknown>;
+  try {
+    const raw = await req.text();
+    if (raw.length > 4096) return json({ success: false, message: "Permintaan terlalu besar." }, 413);
+    body = JSON.parse(raw);
+    if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("invalid_body");
+  } catch {
+    return json({ success: false, message: "Format permintaan tidak valid." }, 400);
+  }
+
+  const action = body.action;
+  if (!["start_assessment", "get_assessment"].includes(String(action))) {
+    return json({ success: false, message: "Aksi belum didukung." }, 400);
+  }
+
+  const sessionToken = typeof body.sessionToken === "string" ? body.sessionToken.trim() : "";
+  if (!/^[a-f0-9]{64}$/i.test(sessionToken)) {
+    return json({ success: false, message: "Sesi murid tidak valid atau telah berakhir." }, 401);
+  }
+
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!supabaseUrl || !serviceRoleKey) {
+    return json({ success: false, message: "Layanan asesmen V1.1 belum dikonfigurasi." }, 503);
+  }
+
+  const db = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  const { data: studentId, error: authError } = await db.rpc("student_session_student_id", {
+    p_session_token: sessionToken,
+  });
+  if (authError) {
+    return json({ success: false, code: "V11_SESSION_VALIDATION_NOT_READY", message: "Validasi sesi V1.1 belum tersedia." }, 503);
+  }
+  if (typeof studentId !== "string" || !studentId) {
+    return json({ success: false, message: "Sesi murid tidak valid atau telah berakhir." }, 401);
+  }
+
+  const { data: student, error: studentError } = await db.from("students")
+    .select("id,school_id,kelas")
+    .eq("id", studentId)
+    .maybeSingle();
+  if (studentError || !student?.school_id) {
+    return json({ success: false, message: "Profil murid tidak dapat diverifikasi." }, 403);
+  }
+
+  const { data: school, error: schoolError } = await db.from("schools")
+    .select("id,jenjang,is_active")
+    .eq("id", student.school_id)
+    .maybeSingle();
+  if (schoolError || !school || school.is_active !== true) {
+    return json({ success: false, message: "Sekolah tidak aktif atau belum dapat diverifikasi." }, 403);
+  }
+
+  const jenjang = String(school.jenjang || "").trim().toUpperCase();
+  if (!["SD", "SMP"].includes(jenjang)) {
+    return json({ success: false, message: "Asesmen V1.1 hanya tersedia untuk SD dan SMP." }, 403);
+  }
+
+  if (action === "get_assessment") {
+    const assessmentId = typeof body.assessmentId === "string" ? body.assessmentId : "";
+    if (!/^[0-9a-f-]{36}$/i.test(assessmentId)) {
+      return json({ success: false, message: "ID asesmen tidak valid." }, 400);
+    }
+    const { data: assessment, error } = await db.from("tka_v1_1_student_assessment_sessions")
+      .select("id,student_id,jenjang,mapel,status,started_at,expires_at,submitted_at")
+      .eq("id", assessmentId).eq("student_id", studentId).maybeSingle();
+    if (error) return json({ success: false, message: "Data asesmen belum tersedia." }, 503);
+    if (!assessment) return json({ success: false, message: "Asesmen tidak ditemukan." }, 404);
+    if (assessment.status !== "in_progress" || new Date(assessment.expires_at).getTime() <= Date.now()) {
+      return json({ success: false, message: "Asesmen sudah berakhir." }, 409);
+    }
+    const { data: items, error: itemError } = await db.from("tka_v1_1_student_assessment_items")
+      .select("id,position,question_payload").eq("session_id", assessment.id).order("position");
+    if (itemError) return json({ success: false, message: "Butir asesmen belum dapat dimuat." }, 503);
+    return json({
+      success: true,
+      assessment: {
+        id: assessment.id, mapel: assessment.mapel, jenjang: assessment.jenjang,
+        startedAt: assessment.started_at, expiresAt: assessment.expires_at,
+        items: (items || []).map((item: any) => ({ itemId: item.id, position: item.position, ...item.question_payload })),
+      },
+    });
+  }
+
+  const mapel = typeof body.mapel === "string" ? body.mapel.trim() : "";
+  if (!supportedSubjects.includes(mapel as SupportedSubject)) {
+    return json({ success: false, message: "Mata pelajaran tidak didukung." }, 400);
+  }
+
+  const { data: existing } = await db.from("tka_v1_1_student_assessment_sessions")
+    .select("id").eq("student_id", studentId).eq("mapel", mapel).eq("status", "in_progress").limit(1).maybeSingle();
+  if (existing?.id) {
+    return json({ success: false, code: "ASSESSMENT_ALREADY_OPEN", assessmentId: existing.id, message: "Masih ada asesmen yang belum diselesaikan." }, 409);
+  }
+
+  // Start from approved primary mappings only. The release gate, framework provenance,
+  // official shared-bank status, and school/level/subject scope are all checked server-side.
+  const { data: mappings, error: mappingError } = await db.from("tka_question_competency_mappings")
+    .select("id,question_id,competency_node_id")
+    .eq("mapping_role", "primary").eq("mapping_status", "approved");
+  if (mappingError) return json({ success: false, message: "Pemetaan kompetensi belum dapat diverifikasi." }, 503);
+  if (!mappings?.length) return json({ success: false, code: "NO_ELIGIBLE_QUESTIONS", message: "Belum tersedia soal yang memenuhi seluruh syarat diagnosis." }, 409);
+
+  const nodeIds = [...new Set(mappings.map((m: any) => m.competency_node_id))];
+  const { data: nodes, error: nodeError } = await db.from("tka_competency_nodes")
+    .select("id,node_type,label,framework_version_id")
+    .in("id", nodeIds).in("node_type", ["subkompetensi", "subelemen"]);
+  if (nodeError) return json({ success: false, message: "Kerangka kompetensi belum dapat diverifikasi." }, 503);
+  const frameworkIds = [...new Set((nodes || []).map((n: any) => n.framework_version_id))];
+  const { data: frameworks, error: frameworkError } = await db.from("tka_framework_versions")
+    .select("id,jenjang,mapel,status").in("id", frameworkIds)
+    .eq("jenjang", jenjang).eq("mapel", mapel).eq("status", "verified");
+  if (frameworkError) return json({ success: false, message: "Status kerangka resmi belum dapat diverifikasi." }, 503);
+
+  const nodeById = new Map((nodes || []).map((n: any) => [n.id, n]));
+  const validFrameworkIds = new Set((frameworks || []).map((f: any) => f.id));
+  const validMappings = mappings.filter((m: any) => {
+    const node: any = nodeById.get(m.competency_node_id);
+    return node && validFrameworkIds.has(node.framework_version_id);
+  });
+  if (!validMappings.length) {
+    return json({ success: false, code: "NO_ELIGIBLE_QUESTIONS", message: "Belum tersedia soal yang memenuhi seluruh syarat diagnosis." }, 409);
+  }
+
+  const questionIds = [...new Set(validMappings.map((m: any) => m.question_id))];
+  const { data: gates, error: gateError } = await db.from("tka_v1_1_question_release_gate")
+    .select("question_id").in("question_id", questionIds).eq("review_status", "content_pass")
+    .eq("jenjang", jenjang).eq("mapel", mapel);
+  if (gateError) return json({ success: false, message: "Gate kelayakan soal belum dapat diverifikasi." }, 503);
+  const releasedIds = new Set((gates || []).map((g: any) => g.question_id));
+  const eligibleMappings = validMappings.filter((m: any) => releasedIds.has(m.question_id));
+  const eligibleQuestionIds = [...new Set(eligibleMappings.map((m: any) => m.question_id))];
+  if (!eligibleQuestionIds.length) {
+    return json({ success: false, code: "NO_ELIGIBLE_QUESTIONS", message: "Belum tersedia soal yang memenuhi seluruh syarat diagnosis." }, 409);
+  }
+
+  const { data: questions, error: questionError } = await db.from("question_bank")
+    .select("id,jenjang,mapel,question_type,stimulus_type,question_text,options_json,stimulus_content,correct_answer,explanation_text,is_active,is_official_exam,school_id")
+    .in("id", eligibleQuestionIds).eq("jenjang", jenjang).eq("mapel", mapel)
+    .eq("is_active", true).eq("is_official_exam", true).is("school_id", null);
+  if (questionError) return json({ success: false, message: "Bank soal belum dapat dimuat." }, 503);
+
+  const mappingByQuestion = new Map(eligibleMappings.map((m: any) => [m.question_id, m]));
+  const nodeLabelById = new Map((nodes || []).map((n: any) => [n.id, n.label]));
+  const prepared = (questions || []).filter((q: any) => q.correct_answer !== null && q.options_json !== null)
+    .slice(0, 20).map((q: any, index: number) => {
+      const mapping: any = mappingByQuestion.get(q.id);
+      const node: any = mapping && nodeById.get(mapping.competency_node_id);
+      const safePayload = {
+        questionId: q.id, questionType: q.question_type, stimulusType: q.stimulus_type,
+        stimulus: q.stimulus_content ?? null, questionText: q.question_text ?? "",
+        options: safeOptions(q.options_json), competencyNodeId: mapping?.competency_node_id,
+        competencyLabel: nodeLabelById.get(mapping?.competency_node_id) || "",
+      };
+      return {
+        questionId: q.id, mappingId: mapping.id, competencyNodeId: mapping.competency_node_id,
+        position: index + 1, question_payload: safePayload, answer_key: q.correct_answer,
+      };
+    });
+  if (!prepared.length) {
+    return json({ success: false, code: "NO_ELIGIBLE_QUESTIONS", message: "Belum tersedia soal siap pakai untuk asesmen." }, 409);
+  }
+
+  const frameworkId = (nodeById.get(prepared[0].competencyNodeId) as any)?.framework_version_id;
+  const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+  const { data: assessment, error: createError } = await db.from("tka_v1_1_student_assessment_sessions")
+    .insert({
+      student_id: studentId, school_id: student.school_id, jenjang, mapel,
+      framework_version_id: frameworkId, status: "in_progress", expires_at: expiresAt,
+    }).select("id,started_at,expires_at").single();
+  if (createError || !assessment) {
+    return json({ success: false, message: "Sesi asesmen belum dapat dibuat. Periksa apakah masih ada sesi terbuka." }, 409);
+  }
+
+  const itemRows = prepared.map((item) => ({ ...item, session_id: assessment.id }));
+  const { data: insertedItems, error: insertError } = await db.from("tka_v1_1_student_assessment_items")
+    .insert(itemRows).select("id,position,question_payload");
+  if (insertError || !insertedItems) {
+    await db.from("tka_v1_1_student_assessment_sessions")
+      .update({ status: "cancelled" }).eq("id", assessment.id).eq("student_id", studentId);
+    return json({ success: false, message: "Butir asesmen gagal disiapkan. Tidak ada hasil yang disimpan." }, 503);
+  }
+
+  await db.from("tka_v1_1_diagnostic_events").insert({
+    session_id: assessment.id, student_id: studentId, event_type: "session_started",
+    event_payload: { mapel, jenjang, itemCount: insertedItems.length },
+  });
+
+  return json({
+    success: true,
+    assessment: {
+      id: assessment.id, mapel, jenjang, startedAt: assessment.started_at, expiresAt: assessment.expires_at,
+      items: insertedItems.sort((a: any, b: any) => a.position - b.position)
+        .map((item: any) => ({ itemId: item.id, position: item.position, ...item.question_payload })),
+    },
+  }, 201);
+});
