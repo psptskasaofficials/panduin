@@ -181,7 +181,7 @@ Deno.serve(async (req: Request) => {
       return json({ success: false, message: "ID asesmen tidak valid." }, 400);
     }
     const { data: assessment, error } = await db.from("tka_v1_1_student_assessment_sessions")
-      .select("id,student_id,school_id,jenjang,mapel,status,started_at,expires_at,submitted_at")
+      .select("id,student_id,school_id,jenjang,mapel,framework_version_id,status,started_at,expires_at,submitted_at")
       .eq("id", assessmentId).eq("student_id", studentId).maybeSingle();
     if (error) return json({ success: false, message: "Data asesmen belum tersedia." }, 503);
     if (!assessment || assessment.school_id !== student.school_id) {
@@ -201,14 +201,70 @@ Deno.serve(async (req: Request) => {
       return json({ success: false, message: "Asesmen sudah berakhir." }, 409);
     }
     const { data: items, error: itemError } = await db.from("tka_v1_1_student_assessment_items")
-      .select("id,position,question_payload").eq("session_id", assessment.id).order("position");
+      .select("id,position,question_id,mapping_id,competency_node_id,question_payload").eq("session_id", assessment.id).order("position");
     if (itemError) return json({ success: false, message: "Butir asesmen belum dapat dimuat." }, 503);
+    const itemRows = items || [];
+    if (!itemRows.length) {
+      return json({ success: false, message: "Paket asesmen tidak memiliki butir yang dapat disajikan." }, 409);
+    }
+
+    // Recheck every release predicate immediately before question delivery. A gate,
+    // mapping, framework, or question-status change cancels the whole undelivered session.
+    const questionIds = [...new Set(itemRows.map((item: any) => item.question_id))];
+    const mappingIds = [...new Set(itemRows.map((item: any) => item.mapping_id))];
+    const nodeIds = [...new Set(itemRows.map((item: any) => item.competency_node_id))];
+    const [gatesResult, mappingsResult, questionsResult, nodesResult, frameworkResult] = await Promise.all([
+      db.from("tka_v1_1_question_release_gate").select("question_id")
+        .in("question_id", questionIds).eq("review_status", "content_pass")
+        .eq("jenjang", assessment.jenjang).eq("mapel", assessment.mapel),
+      db.from("tka_question_competency_mappings").select("id,question_id,competency_node_id")
+        .in("id", mappingIds).eq("mapping_role", "primary").eq("mapping_status", "approved"),
+      db.from("question_bank").select("id")
+        .in("id", questionIds).eq("jenjang", assessment.jenjang).eq("mapel", assessment.mapel)
+        .eq("is_active", true).eq("is_official_exam", true).is("school_id", null),
+      db.from("tka_competency_nodes").select("id,framework_version_id")
+        .in("id", nodeIds).in("node_type", ["subkompetensi", "subelemen"]),
+      db.from("tka_framework_versions").select("id")
+        .eq("id", assessment.framework_version_id).eq("jenjang", assessment.jenjang)
+        .eq("mapel", assessment.mapel).eq("status", "verified").maybeSingle(),
+    ]);
+    if (gatesResult.error || mappingsResult.error || questionsResult.error ||
+        nodesResult.error || frameworkResult.error) {
+      return json({ success: false, message: "Status kelayakan paket belum dapat diverifikasi." }, 503);
+    }
+
+    const releasedSet = new Set((gatesResult.data || []).map((row: any) => row.question_id));
+    const mappingById = new Map((mappingsResult.data || []).map((row: any) => [row.id, row]));
+    const activeQuestionSet = new Set((questionsResult.data || []).map((row: any) => row.id));
+    const nodeById = new Map((nodesResult.data || []).map((row: any) => [row.id, row]));
+    const packageStillEligible = Boolean(frameworkResult.data) && itemRows.every((item: any) => {
+      const mapping: any = mappingById.get(item.mapping_id);
+      const node: any = nodeById.get(item.competency_node_id);
+      return releasedSet.has(item.question_id) &&
+        activeQuestionSet.has(item.question_id) &&
+        mapping?.question_id === item.question_id &&
+        mapping?.competency_node_id === item.competency_node_id &&
+        node?.framework_version_id === assessment.framework_version_id;
+    });
+
+    if (!packageStillEligible) {
+      const { error: cancelError } = await db.from("tka_v1_1_student_assessment_sessions")
+        .update({ status: "cancelled" }).eq("id", assessment.id).eq("student_id", studentId)
+        .eq("status", "in_progress");
+      if (cancelError) return json({ success: false, message: "Paket asesmen tidak dapat disajikan." }, 503);
+      await db.from("tka_v1_1_diagnostic_events").insert({
+        session_id: assessment.id, student_id: studentId, event_type: "session_cancelled",
+        event_payload: { reason: "eligibility_changed_before_delivery" },
+      });
+      return json({ success: false, code: "ASSESSMENT_RELEASE_REVOKED", message: "Kelayakan salah satu butir berubah. Sesi dibatalkan dan soal tidak disajikan." }, 409);
+    }
+
     return json({
       success: true,
       assessment: {
         id: assessment.id, mapel: assessment.mapel, jenjang: assessment.jenjang,
         startedAt: assessment.started_at, expiresAt: assessment.expires_at,
-        items: (items || []).map((item: any) => ({ itemId: item.id, position: item.position, ...item.question_payload })),
+        items: itemRows.map((item: any) => ({ itemId: item.id, position: item.position, ...item.question_payload })),
       },
     });
   }
@@ -353,8 +409,6 @@ Deno.serve(async (req: Request) => {
     success: true,
     assessment: {
       id: assessment.id, mapel, jenjang, startedAt: assessment.started_at, expiresAt: assessment.expires_at,
-      items: insertedItems.sort((a: any, b: any) => a.position - b.position)
-        .map((item: any) => ({ itemId: item.id, position: item.position, ...item.question_payload })),
     },
   }, 201);
 });
