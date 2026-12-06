@@ -75,3 +75,34 @@ Perubahan di branch telah menghapus password murid dari payload auth yang disimp
 ### Keputusan
 
 Status tetap **BLOCKED — no hosted migration**. Lanjutkan pekerjaan repository-only. Jangan membuat definisi RPC berdasarkan tebakan, mengubah versi migrasi tanpa dependency/provenance review, atau menyusun baseline dari test fixtures. Target Supabase V1.1 tetap tidak disentuh.
+
+
+## Hasil CI #819 dan koreksi blocker RPC — 7 Desember 2026
+
+Workflow run [47716236130](https://github.com/psptskasaofficials/panduin/actions/runs/47716236130) pada commit `ea29f9d9eeeedc596642b61cdd2dff69fe334e57` selesai dengan conclusion **failure** hanya pada readiness gate terakhir. Build produksi, TypeScript, lint, Deno Edge Function type-check, seluruh tes scope/mapping/provider, endpoint authentication/ownership, concurrency, serialization, diagnosis, SQL fixture tests, dan lima regression test persistensi browser lulus.
+
+Kelima regression test yang terkonfirmasi lulus:
+- password murid dibuang sebelum auth payload disimpan;
+- password murid pada payload legacy dibersihkan ketika auth dipulihkan;
+- kontrak payload auth tersimpan tidak memuat kredensial staf;
+- token kurator tidak dipulihkan/disimpan di sessionStorage;
+- sesi dashboard orang tua dan access code bersifat memory-only.
+
+Pemeriksaan ulang log readiness #819 mempersempit blocker fungsi menjadi dua nama:
+- `staff_login_with_pin()`;
+- `curator_logout()`.
+
+Dua nama lain yang sebelumnya dilaporkan oleh gate awal, `staff_validate_monitoring_session()` dan `curator_manage_practice_schedule()`, tidak lagi dilaporkan sebagai fungsi yang hilang pada hasil #819. Ini hanya berarti pemeriksaan struktural menemukan deklarasi CREATE FUNCTION pada corpus SQL saat ini; belum membuktikan bahwa definisi tersebut benar secara semantik, aman, cocok dengan callsite, atau memiliki grants yang tepat. Perlu audit isi definisi dan signature sebelum dianggap selesai.
+
+Blocker lain tidak berubah:
+- empat kelompok benturan versi migrasi (`20261202`, `20261203`, `20261204193000`, `20261204194500`);
+- baseline `supabase/schema.sql` belum ada;
+- full-chain clean-room replay dua kali belum tersedia.
+
+### Pembersihan jalur pemulihan sesi orang tua
+
+Commit `3ee7e80163ad7dd930646ec954867fbc55c80b8e` menghapus pembacaan parent credentials dari inisialisasi state dan menghapus cabang effect yang sebelumnya mencoba memanggil ulang `parent_get_dashboard` dari kredensial tersimpan. State orang tua sekarang hanya dibuat setelah login interaktif. Regression test diperkuat pada commit `ea29f9d9eeeedc596642b61cdd2dff69fe334e57` untuk memastikan jalur restore lama tidak muncul kembali.
+
+### Keputusan
+
+Tetap **BLOCKED — no hosted migration**. Tidak membuat stub RPC, tidak mengubah SQL migrasi, dan tidak mengubah database hosted. Langkah berikutnya adalah audit semantik definisi `staff_validate_monitoring_session` dan `curator_manage_practice_schedule`, kemudian rekonstruksi kontrak `staff_login_with_pin` dan `curator_logout` dari bukti otoritatif. Jangan menurunkan gate hanya agar CI hijau.
