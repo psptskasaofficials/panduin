@@ -50,17 +50,17 @@ Deno.test("quota reservation rejects invalid inputs before calling RPC", async (
 });
 
 Deno.test("settle uses provider token counts and fails closed on errors", async () => {
-  let seen: Record<string, unknown> | null = null;
+  const seen: { value: Record<string, unknown> | null } = { value: null };
   const client: V11GeneratorQuotaRpcClient = {
     rpc: async (name, args) => {
       if (name !== "settle_ai_generator_quota") throw new Error("Unexpected RPC");
-      seen = args;
+      seen.value = args;
       return { data: { settled: true }, error: null };
     },
   };
   const reservation = { requestId: input.requestId, reservationId: "reservation-001", estimatedTokens: 900 };
   if (!await settleV11GeneratorQuota(client, reservation, 400, 250)) throw new Error("Expected settlement");
-  if (seen?.p_actual_input_tokens !== 400 || seen?.p_actual_output_tokens !== 250) {
+  if (seen.value?.p_actual_input_tokens !== 400 || seen.value?.p_actual_output_tokens !== 250) {
     throw new Error("Provider token counts were not forwarded");
   }
   if (await settleV11GeneratorQuota(client, reservation, -1, 0)) throw new Error("Negative usage must be rejected");
