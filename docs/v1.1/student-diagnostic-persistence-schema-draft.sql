@@ -119,7 +119,7 @@ begin
   if p_session_id is null or p_student_id is null then
     raise exception using errcode = '22023', message = 'invalid_assessment_identity';
   end if;
-  if jsonb_typeof(p_answers) <> 'array' or jsonb_array_length(p_answers) > 60 then
+  if p_answers is null or jsonb_typeof(p_answers) is distinct from 'array' or jsonb_array_length(p_answers) > 60 then
     raise exception using errcode = '22023', message = 'invalid_answers_payload';
   end if;
 
@@ -288,8 +288,8 @@ commit;
       'correct', correct,
       'accuracyPct', accuracy_pct,
       'evidenceStatus', case when total < 3 then 'insufficient_evidence'
-                             when accuracy_pct >= 80 then 'strength'
-                             when accuracy_pct < 60 then 'needs_support'
+                             when correct::numeric / nullif(total,0) >= 0.8 then 'strength'
+                             when correct::numeric / nullif(total,0) < 0.6 then 'needs_support'
                              else 'developing' end,
       'tendencyStatus', tendency_status,
       'tendencyLabel', case tendency_status
