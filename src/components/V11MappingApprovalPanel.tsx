@@ -44,7 +44,7 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
       setItems(data.items || []);
       setAnalysisById({});
     } catch (err: any) {
-      setError(err.message || "Antrean persetujuan gagal dimuat.");
+      setError(toUserFacingError(err, "Antrean persetujuan gagal dimuat."));
     } finally {
       setLoading(false);
     }
@@ -75,7 +75,7 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
       if (!data?.success) throw new Error(data?.message || "Analisis AI gagal dijalankan.");
       setAnalysisById((current) => ({ ...current, [item.id]: data }));
     } catch (err: any) {
-      setError(err.message || "Analisis AI gagal dijalankan.");
+      setError(toUserFacingError(err, "Analisis AI gagal dijalankan."));
     } finally {
       setAnalyzingId(null);
     }
@@ -102,7 +102,7 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
       setMessage(data.message || "Keputusan berhasil disimpan.");
       setItems((current) => current.filter((row) => row.id !== item.id));
     } catch (err: any) {
-      setError(err.message || "Keputusan Admin gagal disimpan.");
+      setError(toUserFacingError(err, "Keputusan Admin gagal disimpan."));
     } finally {
       setBusyId(null);
     }
