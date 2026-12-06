@@ -1,5 +1,25 @@
 # Desain integrasi diagnosis V1.1 — 6 Desember 2026
 
+## Pembaruan integrasi — 6 Desember 2026
+
+Bagian ini adalah status terkini dan mengungguli snapshot desain historis di bawahnya.
+
+- Jalur UI murid V1.1 sudah dibuat terpisah dari StudentExamPortal; UI hanya muncul bila VITE_PANDU_TKA_V1_1_DIAGNOSTIC_UI=true.
+- Token login murid disimpan dalam state memori aplikasi, tidak dimasukkan ke localStorage, URL, atau payload log.
+- Edge Function pandu-tka-v1-1-assessment memiliki action start_assessment, get_assessment, submit_assessment, dan get_result. Endpoint tetap menolak seluruh permintaan kecuali PANDU_TKA_V1_1_DIAGNOSTIC_ENABLED=true.
+- Bentuk jawaban sudah disejajarkan dengan skema bank soal: pg_tunggal memakai indeks angka, pgk_mcma memakai array indeks angka yang dikanonisasi, dan pgk_kategori memakai array boolean. Jawaban kategori yang belum lengkap dikirim sebagai kosong dan tidak dihitung sebagai bukti.
+- Server hanya menyertakan soal dengan tipe jawaban yang didukung, opsi valid, dan kunci yang lolos validasi tipe/rentang. Kunci jawaban tidak dikirim ke browser.
+- Hasil tetap dihitung dan disimpan di server melalui fungsi SQL transaksional; laporan UI menerima payload hasil server saja.
+- Tes Deno baru mencakup normalisasi jawaban dan kunci untuk ketiga tipe soal. Tes PostgreSQL disposable mencakup ketiga tipe jawaban, jawaban kosong, hasil tunggal, dan idempotensi submit ulang.
+- CI run 47606845131 pada commit 97ed07e249ae2a47445248e9305b004491ea2d84 selesai SUCCESS: TypeScript/build, lint, Edge Function type-check, unit tests, dan seluruh tes SQL disposable lulus.
+- Untuk diagnosis, 228 primary mapping yang memenuhi batas persetujuan sementara telah di-approve; 164 tetap proposed dan 2 rejected. Soal yang ditahan gate visual/source/safety tetap dikecualikan. Persetujuan sementara ini tidak mengaktifkan ujian murid.
+- Skema SQL V1.1 masih draft dan belum diterapkan ke Supabase aktif. Belum ada E2E runtime terhadap lingkungan V1.1 khusus. Feature flag tetap OFF, generator tetap nonaktif, PR #11 tetap Draft/unmerged, dan tidak ada deployment.
+
+**Batas klaim validasi:** CI membuktikan build, type-check, aturan normalisasi, dan transaksi SQL pada database disposable. CI belum membuktikan seluruh alur login → start → delivery → submit → report pada Supabase terisolasi yang sudah dikonfigurasi. Pengujian runtime tersebut tetap menjadi gerbang sebelum aktivasi.
+
+---
+
+
 ## Status validasi awal
 
 - CI run `47594455586` pada head `ca07c561334fa07dc4cc91c177588974b438d94b` selesai **success**: build/type-check, lint, Edge Function type-check, scope/generator checks, unit diagnosis, dan migrasi PostgreSQL terkait seluruh lulus.
