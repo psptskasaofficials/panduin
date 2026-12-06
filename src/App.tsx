@@ -44,6 +44,7 @@ import { PanduLogo } from './components/PanduLogo';
 import { StudentRankBadge } from './components/StudentRankBadge';
 import { StaffHierarchyDashboard } from './components/StaffHierarchyDashboard';
 import { StudentExamPortal } from './components/StudentExamPortal';
+import { V11StudentDiagnosticPortal } from './components/V11StudentDiagnosticPortal';
 import { MicroDrillPortal } from './components/MicroDrillPortal';
 import { FocusMaterialView } from './components/FocusMaterialView';
 import { ParentDashboard } from './components/ParentDashboard';
@@ -55,6 +56,7 @@ type StudentMenuTab = 'tes' | 'latihan' | 'drill' | 'fokus';
 
 const AUTH_STORAGE_KEY = 'pandu_tka_auth_v1';
 const STUDENT_MENU_KEY = 'pandu_tka_student_menu_v1';
+const V11_DIAGNOSTIC_UI_ENABLED = import.meta.env.VITE_PANDU_TKA_V1_1_DIAGNOSTIC_UI === 'true';
 
 interface StoredAuthPayload {
   role: ActiveRoleTab;
@@ -126,6 +128,8 @@ export function App() {
     const stored = readStoredAuth();
     return stored?.role === 'student' ? stored.studentData || null : null;
   });
+  const [studentSessionToken, setStudentSessionToken] = useState<string | null>(null);
+  const [v11DiagnosticOpen, setV11DiagnosticOpen] = useState(false);
   const [parentSession, setParentSession] = useState<any | null>(() => {
     const stored = readStoredAuth();
     return stored?.role === 'parent' ? stored.parentSession || null : null;
@@ -263,6 +267,7 @@ export function App() {
               activePassword: stored.studentData.activePassword,
             };
             setStudentData(refreshed);
+            setStudentSessionToken(typeof data.session_token === 'string' ? data.session_token : null);
             writeStoredAuth({ role: 'student', studentData: refreshed });
           } else if (data && data.success === false) {
             writeStoredAuth(null);
@@ -338,6 +343,7 @@ export function App() {
         return;
       }
 
+      setStudentSessionToken(typeof data.session_token === 'string' ? data.session_token : null);
       const nextStudentData = {
         student: data.student,
         school: data.school,
@@ -367,6 +373,7 @@ export function App() {
       p_password: studentData.activePassword,
     });
     if (data?.success) {
+      setStudentSessionToken(typeof data.session_token === 'string' ? data.session_token : null);
       const updated = {
         ...studentData,
         student: data.student,
@@ -574,6 +581,8 @@ export function App() {
       // ignore storage errors
     }
     setStudentData(null);
+    setStudentSessionToken(null);
+    setV11DiagnosticOpen(false);
     setParentSession(null);
     setParentCreds(null);
     setStaffSession(null);
@@ -1423,6 +1432,25 @@ export function App() {
                   <LogOut className="w-4 h-4 shrink-0" />
                   <span>Exit</span>
                 </button>
+              </div>
+            )}
+
+            {studentMenu === 'tes' && V11_DIAGNOSTIC_UI_ENABLED && !activeOfficialExam && (
+              <div className="mb-4">
+                {v11DiagnosticOpen ? (
+                  <V11StudentDiagnosticPortal
+                    sessionToken={studentSessionToken}
+                    onClose={() => setV11DiagnosticOpen(false)}
+                  />
+                ) : (
+                  <div className="rounded-2xl border border-blue-200 bg-blue-50/60 p-4 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-extrabold text-slate-900">Asesmen Diagnostik Kompetensi V1.1</p>
+                      <p className="mt-1 text-xs text-slate-600">Jalur uji terpisah; tidak mengubah ujian resmi V1.</p>
+                    </div>
+                    <button type="button" onClick={() => setV11DiagnosticOpen(true)} className="rounded-xl bg-blue-700 px-4 py-2.5 text-xs font-bold text-white">Buka asesmen V1.1</button>
+                  </div>
+                )}
               </div>
             )}
 
