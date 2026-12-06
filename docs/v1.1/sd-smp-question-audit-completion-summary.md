@@ -661,3 +661,12 @@ Catatan ini menjadi sumber angka terbaru apabila bagian historis di atas menampi
 - Tidak ada lagi primary mapping in-scope berstatus `content_pass` yang belum memiliki catatan review.
 - Snapshot database: 233 `content_pass`, 57 `hold_visual`, 10 `hold_source`, 4 `hold_safety`; primary mapping 392 `proposed`, 2 `rejected`, 0 `approved`; 233 catatan review; 635 review events.
 - Laporan: `docs/v1.1/mapping-review-batch-09-2026-12-06.md`.
+
+
+## Audit integrasi diagnosis V1.1 — 6 Desember 2026
+
+- Modul `src/lib/v1_1DiagnosticAnalysis.mjs` dan unit tests tersedia, tetapi alur submit ujian pada `StudentExamPortal.tsx` yang diperiksa masih memakai `buildCognitiveAnalysis` berbasis label kompetensi teks.
+- Integrasi diagnosis kompetensi V1.1 end-to-end belum terbukti. Jalur V1 tidak diubah.
+- Tindak lanjut wajib: jalur ujian V1.1 terisolasi, filter soal dengan gate/mapping/framework sah, bawa ID node kompetensi kanonis, persistensi terpisah, dan tes integrasi end-to-end.
+- Generator tetap nonaktif; tidak ada perubahan jawaban/riwayat siswa, soal, kunci, mapping, gate, RPC, merge, atau deployment.
+- Laporan: `docs/v1.1/diagnostic-integration-audit-2026-12-06.md`.
