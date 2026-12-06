@@ -203,3 +203,12 @@ Catatan:
 - Inventaris review per 6 Desember: 88 proposed, 23 reviewed, 65 belum direview. Dari 65 yang belum direview, 31 memiliki gate `content_pass` dan 34 masih menunggu penyelesaian gate konten.
 - Semua review tetap non-approval. Mapping `proposed` tidak dipakai sebagai bukti diagnosis.
 - Laporan: `docs/v1.1/sd-math-mapping-review-batch-01.md` sampai `docs/v1.1/sd-math-mapping-review-batch-05.md`.
+
+
+### SD Matematika — pembaruan batch 06–07
+
+- Batch 06: satu kandidat skala peta diperhalus dari `SDM_GEO` ke `SDM_GEO_PEN` karena inti tugasnya pengukuran panjang/skala; tetap `proposed`.
+- Batch 07: empat kandidat dipertahankan: pengukuran volume, waktu, jarak-kecepatan-waktu, dan pengolahan frekuensi suara; semuanya tetap `proposed`.
+- Total SD Matematika hingga batch 07: **28/88** kandidat `proposed` telah direview, 28 event append-only, 0 approved. Tersisa 60 belum direview; 26 di antaranya memiliki gate `content_pass`, sedangkan 34 masih menunggu gate konten.
+- Tidak ada konten/kunci, status aktif, riwayat siswa, atau gate konten yang diubah dalam review mapping.
+- Laporan: `docs/v1.1/sd-math-mapping-review-batch-06.md` dan `docs/v1.1/sd-math-mapping-review-batch-07.md`.
