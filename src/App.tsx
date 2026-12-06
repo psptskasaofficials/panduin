@@ -135,33 +135,7 @@ export function App() {
   const [staffSession, setStaffSession] = useState<any | null>(null); // Wait for a fresh server-issued token before mounting staff data views.
   // Login token is memory-only; never include it in the persisted student profile.
   const [studentSessionToken, setStudentSessionToken] = useState<string | null>(null);
-  // A restored browser profile has no persisted login token. Re-authenticate once
-  // using the existing login flow to obtain a fresh, memory-only session token.
-  useEffect(() => {
-    if (!studentData || studentSessionToken || !studentData.activePassword) return;
-    let active = true;
-    const refreshStudentSession = async () => {
-      const { data, error } = await supabase.rpc('student_login_and_profile', {
-        p_nisn: studentData.student.nisn,
-        p_password: studentData.activePassword,
-      });
-      if (!active || error || !data?.success || typeof data.student_session_token !== 'string') return;
-      setStudentSessionToken(data.student_session_token);
-      const updated = {
-        ...studentData,
-        student: data.student,
-        school: data.school,
-        sessions: data.sessions || [],
-        drill_summary: data.drill_summary || studentData.drill_summary,
-      };
-      setStudentData(updated);
-      writeStoredAuth({ role: 'student', studentData: updated });
-    };
-    void refreshStudentSession();
-    return () => { active = false; };
-  }, [studentData, studentSessionToken]);
-
-
+  const [studentSessionExpiresAt, setStudentSessionExpiresAt] = useState<string | null>(null);
   // Navigasi Menu Murid (Menu Test, Latihan Mandiri, Drill, Materi Fokus, Exit)
   const [studentMenu, setStudentMenuState] = useState<StudentMenuTab>(() => {
     try {
@@ -355,6 +329,7 @@ export function App() {
       };
       setStudentData(nextStudentData);
       setStudentSessionToken(typeof data.student_session_token === 'string' ? data.student_session_token : null);
+      setStudentSessionExpiresAt(typeof data.student_session_expires_at === 'string' ? data.student_session_expires_at : null);
       writeStoredAuth({ role: 'student', studentData: nextStudentData });
       setActiveOfficialExam(null);
       setLoginModalOpen(false);
@@ -378,6 +353,7 @@ export function App() {
       });
       if (data?.success) {
         setStudentSessionToken(typeof data.student_session_token === 'string' ? data.student_session_token : null);
+        setStudentSessionExpiresAt(typeof data.student_session_expires_at === 'string' ? data.student_session_expires_at : null);
         const updated = {
           ...studentData,
           student: data.student,
@@ -412,7 +388,8 @@ export function App() {
     }
     const updatedStudent = { ...studentData, activePassword: newPass.trim() };
     setStudentData(updatedStudent);
-    setStudentSessionToken(null); // Password changes may revoke old sessions; re-authenticate in memory.
+    setStudentSessionToken(null); // Password changes may revoke old sessions; re-authenticate at next test start.
+    setStudentSessionExpiresAt(null);
     writeStoredAuth({ role: 'student', studentData: updatedStudent });
     setPassFeedback({ type: 'ok', text: data.message });
     setOldPass('');
@@ -481,6 +458,26 @@ export function App() {
           `Anda sudah mengikuti Tes Resmi ${effectiveSelectedMapel} pada periode jadwal ini (maksimal 1 kali per jadwal dari KS / Guru).`
         );
         return;
+      }
+
+      const expiryMs = studentSessionExpiresAt ? Date.parse(studentSessionExpiresAt) : 0;
+      let currentStudentSessionToken = studentSessionToken;
+      if (!currentStudentSessionToken || !Number.isFinite(expiryMs) || expiryMs <= Date.now()) {
+        if (!studentData.activePassword) {
+          setErrorMsg('Sesi login murid perlu diperbarui. Silakan masuk kembali.');
+          return;
+        }
+        const { data: refreshedLogin, error: refreshedLoginError } = await supabase.rpc('student_login_and_profile', {
+          p_nisn: studentData.student.nisn,
+          p_password: studentData.activePassword,
+        });
+        if (refreshedLoginError || !refreshedLogin?.success || typeof refreshedLogin.student_session_token !== 'string') {
+          setErrorMsg('Sesi login murid belum dapat diperbarui. Silakan keluar dan masuk kembali.');
+          return;
+        }
+        currentStudentSessionToken = refreshedLogin.student_session_token;
+        setStudentSessionToken(currentStudentSessionToken);
+        setStudentSessionExpiresAt(typeof refreshedLogin.student_session_expires_at === 'string' ? refreshedLogin.student_session_expires_at : null);
       }
 
       setActiveOfficialExam({
@@ -587,6 +584,7 @@ export function App() {
       // ignore storage errors
     }
     setStudentSessionToken(null);
+    setStudentSessionExpiresAt(null);
     setStudentData(null);
     setParentSession(null);
     setParentCreds(null);
