@@ -67,6 +67,7 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
           action: "admin_analyze_v1_1_mapping",
           adminSessionToken,
           questionId: item.question?.id,
+          mappingId: item.id,
         },
       });
       if (invokeError) throw invokeError;
