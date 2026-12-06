@@ -21,7 +21,7 @@ export function toUserFacingError(error: unknown, fallback = 'Terjadi kendala sa
   return message;
 }
 
-export function withTimeout<T>(promise: Promise<T>, timeoutMs = 15000): Promise<T> {
+export function withTimeout<T>(promise: PromiseLike<T>, timeoutMs = 15000): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const timeout = window.setTimeout(
       () => reject(new Error('Permintaan melewati batas waktu. Silakan coba lagi.')),
