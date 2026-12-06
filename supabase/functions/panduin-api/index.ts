@@ -225,7 +225,8 @@ Deno.serve(async (req: Request) => {
       if (action === "admin_analyze_v1_1_mapping") {
         if (!V11_MAPPING_ASSIST_ENABLED) return response({ success: false, message: "Asisten pemetaan AI belum diaktifkan." }, 503);
         const questionId = str(body?.questionId, 64);
-        if (!uuidPattern.test(questionId)) return response({ success: false, message: "ID soal tidak valid." }, 400);
+        const mappingId = str(body?.mappingId, 64);
+        if (!uuidPattern.test(questionId) || !uuidPattern.test(mappingId)) return response({ success: false, message: "ID soal atau mapping tidak valid." }, 400);
 
         const { data: question, error: questionError } = await admin.from("question_bank")
           .select("id,jenjang,mapel,elemen,sub_elemen,competency_indicator,question_text,pertanyaan,options_json,opsi_kunci_json,correct_answer,stimulus_data,stimulus_payload,stimulus_content,hint_text,explanation_text,is_active")
@@ -268,10 +269,10 @@ Deno.serve(async (req: Request) => {
         }));
 
         const { data: proposedMapping, error: proposedError } = await admin.from("tka_question_competency_mappings")
-          .select("id,competency_node_id,mapping_status")
-          .eq("question_id", questionId).eq("mapping_role", "primary").eq("mapping_status", "proposed")
-          .order("created_at", { ascending: true }).limit(1).maybeSingle();
-        if (proposedError) return response({ success: false, message: "Mapping yang sedang diajukan gagal dimuat." }, 503);
+          .select("id,question_id,competency_node_id,mapping_role,mapping_status")
+          .eq("id", mappingId).eq("question_id", questionId)
+          .eq("mapping_role", "primary").eq("mapping_status", "proposed").maybeSingle();
+        if (proposedError || !proposedMapping) return response({ success: false, message: "Mapping tidak lagi tersedia untuk dianalisis." }, 409);
 
         const rawStimulus = question.stimulus_data ?? question.stimulus_payload ?? question.stimulus_content ?? null;
         let stimulusForAnalysis: any = null;
