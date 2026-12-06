@@ -1,4 +1,5 @@
 import { isV11SupportedJenjang, V11_GENERATOR_ENABLED } from "../_shared/v1_1Flags.ts";
+import { readV11GeneratorBudgetConfig } from "../_shared/v1_1GeneratorBudget.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -33,7 +34,7 @@ function geminiKeys(): string[] {
   return raw.split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean);
 }
 
-async function generate(prompt: string, keys: string[]) {
+async function generate(prompt: string, keys: string[], maxOutputTokens?: number) {
   let last = "Layanan Gemini tidak tersedia.";
   for (const key of keys) {
     try {
@@ -42,7 +43,7 @@ async function generate(prompt: string, keys: string[]) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           contents: [{ role: "user", parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 0.2, responseMimeType: "application/json" },
+          generationConfig: { temperature: 0.2, responseMimeType: "application/json", ...(maxOutputTokens ? { maxOutputTokens } : {}) },
         }),
       });
       const payload = await res.json().catch(() => ({}));
@@ -679,7 +680,11 @@ Deno.serve(async (req: Request) => {
         if (!cognitiveNode) return response({ success: false, message: "Level kognitif resmi tidak ditemukan pada kerangka tersebut." }, 400);
         cognitiveLevel = cognitiveNode;
       }
-      const generated = await generate(frameworkDraftPrompt({
+      const budget = readV11GeneratorBudgetConfig((name) => Deno.env.get(name) ?? undefined);
+      if (!budget) {
+        return response({ success: false, message: "Batas penggunaan generator V1.1 belum dikonfigurasi lengkap. Permintaan AI ditolak." }, 503);
+      }
+      const prompt = frameworkDraftPrompt({
         jenjang, mapel, framework: {
           version: framework.version_label, source: framework.source_name, sourceUrl: framework.source_url,
         },
@@ -687,7 +692,11 @@ Deno.serve(async (req: Request) => {
         targetCompetency: { code: competency.code, label: competency.label, description: competency.description },
         officialCognitiveLevel: cognitiveLevel ? { code: cognitiveLevel.code, label: cognitiveLevel.label } : null,
         masteryTargetLevel: targetLevel, questionType,
-      }), keys);
+      });
+      if (prompt.length > budget.maxPromptChars) {
+        return response({ success: false, message: "Konteks soal terlalu panjang untuk batas generator. Ringkas stimulus lalu coba kembali." }, 413);
+      }
+      const generated = await generate(prompt, keys, budget.maxOutputTokens);
       const validated = questionInput({
         ...generated, mapel, elemen: parent?.label || competency.label, targetLevel,
         questionType, competencyIndicator: competency.label,
