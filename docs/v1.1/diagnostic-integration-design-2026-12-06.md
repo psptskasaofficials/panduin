@@ -108,3 +108,23 @@ Tingkat keyakinan ini hanya menggambarkan banyaknya bukti, bukan validitas psiko
 - Soal yang held, mapping belum approved, framework belum verified, respons kosong, atau respons tidak valid tetap tidak boleh menjadi bukti.
 
 Implementasi awal pada `src/lib/v1_1DiagnosticAnalysis.mjs` menambahkan `tendencyStatus`, `tendencyLabel`, `confidence`, `confidenceLabel`, `isPreliminary`, `interpretationNote`, dan rekomendasi yang selaras. Unit test mencakup indikasi penguasaan/perlu penguatan dengan bukti terbatas, serta pemisahan status kecukupan bukti dari indikasi.
+
+
+## Komponen laporan indikasi kompetensi V1.1
+
+Komponen presentasi khusus V1.1 ditambahkan pada `src/components/V11CompetencyTendencyReport.tsx`. Komponen menerima keluaran diagnosis V1.1 yang sudah divalidasi server dan menampilkan:
+- label indikasi kompetensi;
+- jumlah jawaban benar dibandingkan jumlah jawaban valid;
+- persentase ketepatan dan tingkat keyakinan;
+- penanda indikasi awal bila bukti belum mencapai ambang minimum;
+- rekomendasi belajar dan catatan interpretasi;
+- keadaan kosong yang menyatakan belum ada indikasi yang cukup, tanpa membuat nilai 0% palsu.
+
+Komponen ini sengaja belum dipasang pada laporan V1 atau dashboard yang sudah berjalan. Integrasi baru dilakukan setelah endpoint dan persistensi V1.1 tersedia serta otorisasi per peran dapat dibuktikan. Batas akses yang harus dipenuhi:
+- murid hanya membaca hasil miliknya sendiri;
+- guru hanya membaca murid pada kelas/sekolah yang menjadi kewenangannya;
+- kepala sekolah hanya membaca agregat dan detail dalam sekolahnya;
+- Pengawas (Korwil) hanya membaca sekolah binaan yang ditetapkan;
+- Admin PANDU TKA mengikuti hak akses administrasi platform.
+
+Jangan mengirim `student_id`, `school_id`, atau cakupan wilayah dari browser sebagai bukti otorisasi. Server harus menentukan identitas dan cakupan berdasarkan sesi serta relasi kewenangan yang tervalidasi. Komponen UI bukan pengganti kontrol akses server.
