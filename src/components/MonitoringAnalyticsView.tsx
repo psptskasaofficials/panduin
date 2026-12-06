@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   BarChart3,
   Filter,
@@ -16,6 +16,7 @@ import {
   Eye
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { toUserFacingError, withTimeout } from '../lib/userFacingErrors';
 import { buildCognitiveAnalysis, COGNITIVE_LEVELS } from '../lib/cognitiveAnalysis';
 import { findCuratedPreviewQuestion } from '../lib/questionPackage';
 import { isEnglishHiddenForJenjang } from '../lib/studentRank';
@@ -42,6 +43,8 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
   const [students, setStudents] = useState<any[]>([]);
   const [scopeInfo, setScopeInfo] = useState<any | null>(null);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const overviewRequestRef = useRef<Promise<void> | null>(null);
 
   // Filter Pengawas (Admin), Sekolah & Jenjang (Admin/Pengawas; KS & Guru terkunci ke sekolahnya)
   const [selectedSupervisorId, setSelectedSupervisorId] = useState<string>('ALL');
@@ -61,27 +64,34 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
   const [previewQuestionsMap, setPreviewQuestionsMap] = useState<Record<string, PreviewQuestionData>>({});
   const [loadingPreview, setLoadingPreview] = useState(false);
 
-  const fetchMonitoringData = async () => {
+  const fetchMonitoringData = async (force = false) => {
     if (!staff?.id || !sessionToken) return;
+    if (overviewRequestRef.current && !force) return overviewRequestRef.current;
     setLoading(true);
-    try {
-      const { data, error } = await supabase.rpc('staff_get_monitoring_overview', {
-        p_session_token: sessionToken,
-      });
-      if (error) throw error;
-      if (data?.success) {
+    setLoadError(null);
+    const request = (async () => {
+      try {
+        const { data, error } = await withTimeout(supabase.rpc('staff_get_monitoring_overview', {
+          p_session_token: sessionToken,
+        }), 15000);
+        if (error) throw error;
+        if (!data?.success) throw new Error(data?.message || 'Data pemantauan belum dapat dimuat.');
         setSchools(data.schools || []);
         setStudents(data.students || []);
         setScopeInfo(data.scope_info || null);
         if (role !== 'supervisor' && role !== 'super_admin' && data.schools?.length > 0) {
           setSelectedSchoolId(data.schools[0].id);
         }
+      } catch (err) {
+        console.error('Gagal memuat data monitoring:', err);
+        setLoadError(toUserFacingError(err, 'Data pemantauan belum dapat dimuat. Periksa koneksi atau hak akses, lalu coba lagi.'));
+      } finally {
+        setLoading(false);
+        overviewRequestRef.current = null;
       }
-    } catch (err) {
-      console.error('Gagal memuat data monitoring:', err);
-    } finally {
-      setLoading(false);
-    }
+    })();
+    overviewRequestRef.current = request;
+    return request;
   };
 
   useEffect(() => {
