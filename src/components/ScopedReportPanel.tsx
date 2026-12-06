@@ -88,7 +88,7 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
       });
       if (error) throw error;
       if (!data?.success) {
-        setErrorMsg(data?.message || 'Gagal memuat laporan teragregasi.');
+        setErrorMsg(toUserFacingError(data?.message, 'Gagal memuat laporan teragregasi.'));
       } else {
         setReport(data);
       }
@@ -203,7 +203,7 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
                   : 'Rekap Per Kelas dalam Jadwal Ujian')}
             </span>
           </h4>
-          <p className="text-[11px] text-slate-500 mt-0.5">
+          <p className="text-xs text-slate-500 mt-0.5">
             {subtitle ||
               (role === 'headmaster' || role === 'teacher'
                 ? `${cleanSessionLabel}${meta.exam_date ? ` • ${meta.exam_date}` : ''}`
@@ -219,7 +219,7 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
           type="button"
           onClick={loadReport}
           disabled={loading}
-          className="inline-flex items-center gap-1.5 text-[11px] font-bold px-3 py-1.5 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50"
+          className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
           <span>Muat Ulang</span>
@@ -319,7 +319,7 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
                       <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${arc.dotCls}`} />
                       <span className="font-bold text-slate-800 truncate">{arc.label}</span>
                     </div>
-                    <div className="font-mono text-[11px] font-bold text-slate-700 shrink-0">
+                    <div className="font-mono text-xs font-bold text-slate-700 shrink-0">
                       {arc.count} <span className="text-slate-400">({arc.pct}%)</span>
                     </div>
                   </div>
@@ -488,7 +488,7 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
                         <span className="font-bold text-blue-700">{sc.assessed_students}</span>
                         <span className="text-slate-400"> / {sc.student_count}</span>
                       </td>
-                      <td className="p-2.5 text-center font-mono text-[11px] text-slate-700">
+                      <td className="p-2.5 text-center font-mono text-xs text-slate-700">
                         {sc.sessions_count} ({sc.bindo_count}/{sc.mtk_count}/{sc.bing_count})
                       </td>
                       <td className="p-2.5 text-center font-extrabold text-slate-900">
@@ -539,7 +539,7 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
                         <span className="font-bold text-blue-700">{cl.assessed_students}</span>
                         <span className="text-slate-400"> / {cl.student_count}</span>
                       </td>
-                      <td className="p-2.5 text-center font-mono text-[11px] text-slate-700">
+                      <td className="p-2.5 text-center font-mono text-xs text-slate-700">
                         {hideEnglishForSchool
                           ? `${cl.sessions_count} (${cl.bindo_count}/${cl.mtk_count})`
                           : `${cl.sessions_count} (${cl.bindo_count}/${cl.mtk_count}/${cl.bing_count})`}
