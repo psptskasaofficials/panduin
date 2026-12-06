@@ -25,3 +25,10 @@ Cakupan: enam kandidat primary mapping; telaah terhadap tuntutan soal, stimulus,
 ## Batasan
 
 Status `proposed` tidak digunakan sebagai bukti diagnosis. Pemeriksaan mapping tidak menggantikan verifikasi visual, recheck konten, atau persetujuan independen.
+
+
+## Rekonsiliasi audit log
+
+- Enam event tambahan `proposed → proposed` tercatat pada batch reference ini akibat pemanggilan ulang yang redundan atas enam mapping yang sama.
+- Pemanggilan ulang tersebut tidak mengubah status mapping, node kandidat, isi soal, kunci, atau gate konten; hanya menambah enam baris event append-only yang duplikatif secara substansi.
+- Karena event log bersifat append-only, baris tersebut dipertahankan dan dihitung transparan. Dengan demikian, batch ini mencakup enam keputusan unik tetapi 12 event log.
