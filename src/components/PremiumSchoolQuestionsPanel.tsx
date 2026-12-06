@@ -35,7 +35,7 @@ export const PremiumSchoolQuestionsPanel: React.FC<Props> = ({ sessionToken, aut
       });
       if (invokeError) throw invokeError;
       if (!data?.success) {
-        const message = data?.message || "Ruang Premium belum dapat dimuat.";
+        const message = toUserFacingError(data?.message, "Ruang Premium belum dapat dimuat.");
         if (message.toLowerCase().includes("paket premium")) setPremiumRequired(true);
         throw new Error(message);
       }
@@ -55,7 +55,7 @@ export const PremiumSchoolQuestionsPanel: React.FC<Props> = ({ sessionToken, aut
         body: { action: "school_request_premium", sessionToken },
       });
       if (invokeError) throw invokeError;
-      if (!data?.success) throw new Error(data?.message || "Pengajuan Premium gagal.");
+      if (!data?.success) throw new Error(toUserFacingError(data?.message, "Pengajuan Premium gagal."));
       setMessage(data.message || "Pengajuan Premium terkirim.");
     } catch (err: any) { setError(toUserFacingError(err, "Pengajuan Premium gagal.")); }
     finally { setRequestingPremium(false); }
@@ -80,7 +80,7 @@ export const PremiumSchoolQuestionsPanel: React.FC<Props> = ({ sessionToken, aut
         },
       });
       if (invokeError) throw invokeError;
-      if (!data?.success) throw new Error(data?.message || "Review AI gagal dijalankan.");
+      if (!data?.success) throw new Error(toUserFacingError(data?.message, "Review AI gagal dijalankan."));
       setMessage(data.message || "Soal dikirim untuk review.");
       setQuestionText(""); setCompetency("");
       await load();
@@ -97,7 +97,7 @@ export const PremiumSchoolQuestionsPanel: React.FC<Props> = ({ sessionToken, aut
         body: { action: "premium_review_school_question", sessionToken, questionId: item.id, decision, reviewNote: note },
       });
       if (invokeError) throw invokeError;
-      if (!data?.success) throw new Error(data?.message || "Keputusan sekolah gagal disimpan.");
+      if (!data?.success) throw new Error(toUserFacingError(data?.message, "Keputusan sekolah gagal disimpan."));
       setMessage(data.message || "Keputusan sekolah tersimpan.");
       await load();
     } catch (err: any) { setError(toUserFacingError(err, "Keputusan sekolah gagal disimpan.")); }
@@ -139,7 +139,7 @@ export const PremiumSchoolQuestionsPanel: React.FC<Props> = ({ sessionToken, aut
         <textarea value={optionsText} onChange={e => setOptionsText(e.target.value)} rows={4} placeholder="Satu opsi per baris" className="w-full border rounded-lg p-3 text-sm bg-white" />
         <label className="block text-xs font-semibold text-slate-600">Nomor opsi yang benar (mulai dari 0)</label>
         <input type="number" min="0" max="4" value={answerIndex} onChange={e => setAnswerIndex(e.target.value)} className="w-28 border rounded-lg p-2 text-sm bg-white" />
-        <p className="text-[11px] text-slate-500">AI akan memeriksa kualitas soal. Setelah itu, soal menunggu keputusan sekolah dan tetap tercatat pada antrean Admin pusat.</p>
+        <p className="text-xs text-slate-500">AI akan memeriksa kualitas soal. Setelah itu, soal menunggu keputusan sekolah dan tetap tercatat pada antrean Admin pusat.</p>
         <button disabled={submitting} className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 text-white px-4 py-2.5 text-xs font-bold disabled:opacity-50">
           <Send className="w-4 h-4" /> {submitting ? "AI sedang mereview..." : "Kirim untuk Review AI"}
         </button>
@@ -152,7 +152,7 @@ export const PremiumSchoolQuestionsPanel: React.FC<Props> = ({ sessionToken, aut
         {items.map(item => {
           const q = item.question_payload || {}, ev = item.ai_evaluation || {};
           return <article key={item.id} className="border rounded-xl p-4 space-y-3">
-            <div className="flex flex-wrap gap-2 text-[11px]">
+            <div className="flex flex-wrap gap-2 text-xs">
               <span className="font-bold">{item.jenjang} • {item.mapel}</span>
               <span className="rounded-full bg-slate-100 px-2 py-1">{statusLabel(item.school_status)}</span>
               <span className="rounded-full bg-blue-50 text-blue-700 px-2 py-1">{statusLabel(item.central_status)}</span>
