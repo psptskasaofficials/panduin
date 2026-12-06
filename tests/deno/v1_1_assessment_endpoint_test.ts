@@ -33,6 +33,8 @@ function makeFakeClient(options: {
   existingSession?: Record<string, unknown> | null;
   tokenSession?: Record<string, unknown> | null;
   result?: Record<string, unknown> | null;
+  activeSession?: Record<string, unknown> | null;
+  rotateConflict?: boolean;
 } = {}) {
   const queries: Array<{ table: string; filters: Array<[string, unknown]>; operation: string; payload?: unknown }> = [];
   const rpcCalls: Array<{ name: string; args: Record<string, unknown> }> = [];
@@ -80,8 +82,14 @@ function makeFakeClient(options: {
           if (table === "students") return { data: student, error: null };
           if (table === "schools") return { data: school, error: null };
           if (table === "tka_v1_1_student_assessment_sessions") {
+            if (operation === "update") {
+              return { data: options.rotateConflict ? null : { id: options.existingSession?.id ?? "session-1" }, error: null };
+            }
             if (filters.some(([key]) => key === "session_token_hash")) return { data: options.tokenSession ?? null, error: null };
             if (filters.some(([key]) => key === "exam_token_id")) return { data: options.existingSession ?? null, error: null };
+            if (filters.some(([key, value]) => key === "status" && value === "in_progress")) {
+              return { data: options.activeSession ?? null, error: null };
+            }
           }
           if (table === "tka_v1_1_diagnostic_results") return { data: result, error: null };
           return { data: null, error: null };
@@ -159,6 +167,49 @@ Deno.test("A test-scoped opaque token is issued only after exam-token verificati
   assert(rpcCalls.some((call) => call.name === "student_verify_exam_token"), "Exam token must be checked before session creation");
   assert(updates.some((update) => update.table === "tka_v1_1_student_assessment_sessions" &&
     (update.payload as any).session_token_hash !== payload.assessmentToken), "Only a hash of the test token may be stored");
+});
+
+
+Deno.test("A different exam token cannot create a second open test for the same subject", async () => {
+  const { client, queries } = makeFakeClient({
+    activeSession: {
+      id: "22222222-2222-4222-8222-222222222222",
+      exam_token_id: "another-exam-token",
+      expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
+    },
+  });
+  const handler = createAssessmentHandler({ getEnv: env, createClientFactory: () => client });
+  const response = await handler(makeRequest({
+    action: "start_assessment",
+    nisn: "1234567890",
+    examToken: "TKA-TEST-123",
+    mapel: "Matematika",
+  }));
+  const payload = await response.json();
+  assert(response.status === 409 && payload.code === "OTHER_OPEN_ASSESSMENT", "A different open test must be reported as a recoverable conflict");
+  assert(!queries.some((query) => query.operation === "insert" && query.table === "tka_v1_1_student_assessment_sessions"), "No second session may be inserted");
+});
+
+Deno.test("Concurrent session recovery uses compare-and-swap and rejects a stale rotation", async () => {
+  const { client, updates } = makeFakeClient({
+    existingSession: {
+      id: "11111111-1111-4111-8111-111111111111",
+      status: "in_progress",
+      exam_token_id: "exam-token-1",
+      session_token_hash: "previous-token-hash",
+    },
+    rotateConflict: true,
+  });
+  const handler = createAssessmentHandler({ getEnv: env, createClientFactory: () => client });
+  const response = await handler(makeRequest({
+    action: "start_assessment",
+    nisn: "1234567890",
+    examToken: "TKA-TEST-123",
+    mapel: "Matematika",
+  }));
+  const payload = await response.json();
+  assert(response.status === 409 && payload.code === "SESSION_REFRESHED_RETRY", "A stale concurrent token rotation must not return an unusable token");
+  assert(updates.some((update) => update.filters.some(([column, value]) => column === "session_token_hash" && value === "previous-token-hash")), "Rotation must compare against the previously observed token hash");
 });
 
 Deno.test("Saved responses are written using the student identity resolved from the test-scoped token", async () => {
