@@ -42,3 +42,13 @@ Mapping yang belum direview kini terdiri atas 18 kandidat yang sudah `content_pa
 ## Langkah berikutnya
 
 Prioritaskan butir hold visual/source yang dapat dibuat mandiri dengan menulis ulang stimulus dan data secara lengkap, tanpa mengubah kompetensi yang diukur. Jika data sumber tidak cukup untuk merekonstruksi fakta/angka/konteks secara sahih, pertahankan hold dan siapkan butir orisinal pengganti sebagai kandidat baru; jangan menebak kunci atau menghapus riwayat item lama.
+
+
+## Revisi tambahan pada batch yang sama
+
+| Question ID | Perbaikan | Hasil recheck |
+|---|---|---|
+| `0f24f69e-a274-4c2b-aa92-282564382d20` | Mengganti diagram yang tidak tersedia dengan dua sudut segitiga yang dinyatakan langsung pada stimulus teks: A = 68° dan C = 47°. | Lulus; x = 65°, A sudut lancip, jumlah sudut segitiga 180°; kunci [Benar, Benar, Salah] cocok. |
+| `15d3cac6-5839-4628-b8c1-f42ea03d66f3` | Membuat ulang soal susunan kardus dengan ukuran bagian dalam kardus besar dan ukuran kardus kecil dinyatakan eksplisit; jumlah dan tampak atas dapat dihitung tanpa gambar. | Lulus; susunan 4 × 3 × 3 = 36 kardus, tinggi 3 lapis, tampak atas 12 kardus; opsi A (pernyataan 1 dan 2) benar. |
+
+Kedua butir juga melewati `revised_pending_recheck` lalu `content_pass`. Teks, opsi, kunci, stimulus, hint, dan pembahasan dibaca ulang. Total batch revisi kini 5 butir lulus recheck.
