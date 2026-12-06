@@ -524,3 +524,21 @@ Catatan ini menjadi sumber angka terbaru apabila bagian historis di atas menampi
 - Total mapping primary: 394; sudah direview 198; approved 0. Event review mapping append-only: 598.
 - Laporan: `docs/v1.1/smp-math-mapping-review-batch-05.md`.
 - Gate konten tidak berubah pada batch mapping ini; generator tetap disabled; V1 RPC tidak disentuh; tidak ada deployment.
+
+
+## Revisi visual batch 04 — status 6 Desember 2026
+
+- Dua soal SD direvisi menjadi stimulus mandiri dan lulus recheck: deskripsi kawasan jalan kota untuk Bahasa Indonesia serta data ukuran sepatu dan tabel frekuensi untuk Matematika.
+- Gate terbaru: **222 content_pass**, 68 `hold_visual`, 10 `hold_source`, 4 `hold_safety`; total 304, 82 masih held.
+- Mapping primary belum direview: 26 sudah content_pass, 76 masih menunggu gate. Approved tetap 0.
+- Gate event log: 700. Tidak ada soal dihapus/dinonaktifkan atau riwayat jawaban siswa diubah.
+- Laporan: `docs/v1.1/sd-smp-question-revision-batch-04-2026-12-06.md`.
+- Generator disabled; RPC V1 tidak disentuh; PR tetap Draft; tidak ada deployment production.
+
+## Mapping Review SD Matematika batch 06 — 6 Desember 2026
+
+- Sebelas mapping primary ditinjau terhadap tuntutan utama soal dan deskripsi subelemen framework.
+- Kandidat dipetakan lebih spesifik ke Pengukuran, Objek Geometri, Bilangan Rasional, dan Penyajian/Penggunaan Data.
+- Seluruh 11 mapping tetap `proposed`; tidak ada approval otomatis.
+- Total mapping primary: 394; reviewed 209; approved 0. Event review mapping append-only: 609.
+- Laporan: `docs/v1.1/sd-math-mapping-review-batch-06.md`.
