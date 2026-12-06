@@ -270,7 +270,7 @@ Deno.serve(async (req: Request) => {
         const { data: proposedMapping, error: proposedError } = await admin.from("tka_question_competency_mappings")
           .select("id,competency_node_id,mapping_status")
           .eq("question_id", questionId).eq("mapping_role", "primary").eq("mapping_status", "proposed")
-          .maybeSingle();
+          .order("created_at", { ascending: true }).limit(1).maybeSingle();
         if (proposedError) return response({ success: false, message: "Mapping yang sedang diajukan gagal dimuat." }, 503);
 
         const rawStimulus = question.stimulus_data ?? question.stimulus_payload ?? question.stimulus_content ?? null;
