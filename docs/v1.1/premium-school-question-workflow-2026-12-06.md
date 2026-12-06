@@ -34,3 +34,13 @@ Memberikan jalur input soal mandiri untuk sekolah berlangganan Premium, dengan r
 ## Pengujian
 - Ditambahkan `tests/sql/school_premium_question_workflow_test.sql` untuk entitlement unik, batasan RLS/grants, append-only audit, dan larangan delete soal.
 - Workflow `validate-v1-1.yml` menjalankan tes pada PostgreSQL disposable.
+
+
+## Integrasi portal KITAPANDU.ID — keputusan arsitektur
+KITAPANDU.ID ditetapkan sebagai portal katalog, pemesanan, pembayaran manual, dan status layanan. PANDU TKA tetap menjadi sumber kebenaran untuk data sekolah, seluruh akun pengguna, autentikasi, role, entitlement, dan fitur operasional. Tidak dibuat akun sekolah kedua atau penyimpanan password PANDU TKA di portal.
+
+Setelah pembayaran diverifikasi manual, backend portal meminta PANDU TKA mengaktifkan entitlement melalui API server-to-server yang terautentikasi dan idempotent. Browser tidak boleh mengaktifkan paket secara langsung. Untuk tahap awal, aktivasi Admin yang sudah ada di PANDU TKA tetap menjadi mekanisme operasional sampai integrasi portal selesai.
+
+Rancangan rinci: `docs/v1.1/kitapandu-portal-integration-architecture-2026-12-06.md`.
+
+Tidak ada perubahan kode portal KITAPANDU, database produksi, autentikasi, atau deployment sebagai bagian dari keputusan arsitektur ini.
