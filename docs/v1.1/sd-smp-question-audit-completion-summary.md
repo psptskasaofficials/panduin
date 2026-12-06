@@ -433,3 +433,14 @@ Catatan ini menjadi sumber angka terbaru apabila bagian historis di atas menampi
 - Event gate append-only: 662. Tidak ada perubahan status aktif soal atau riwayat siswa.
 - Laporan lengkap: `docs/v1.1/question-revision-pass-batch-01-2026-12-06.md`.
 - Generator disabled; RPC V1 tidak disentuh; PR tetap Draft; tidak ada deployment.
+
+
+## Rekap terbaru revisi mandiri soal — 6 Desember 2026
+
+- Tiga butir tambahan SD Matematika direvisi dan lulus recheck: `8f3d399d-90cd-40c9-aa24-8cf5e99ba06e` (data panen stroberi), `1d8c38bf-f044-454f-8d93-6cd760d9c23b` (jarak/kecepatan/waktu), dan `4429352c-ce3c-488a-89de-d50c3f4be8be` (skala peta).
+- Total keseluruhan batch revisi yang lulus recheck: **8 butir**. Semua stimulus yang sebelumnya bergantung pada visual eksternal kini dinyatakan lengkap dalam teks; opsi, kunci, hint, dan pembahasan dibaca ulang.
+- Gate database terbaru: **206 content_pass**, 80 `hold_visual`, 4 `hold_evidence`, 10 `hold_source`, 4 `hold_safety`; total 304 dan 98 masih held.
+- Mapping primary belum direview: 23 sudah `content_pass`, 88 masih menunggu gate konten. Mapping tetap 0 approved.
+- Gate event log: 668. Tidak ada soal dihapus/dinonaktifkan atau riwayat jawaban siswa diubah.
+- Laporan: `docs/v1.1/question-revision-pass-batch-01-2026-12-06.md`.
+- Generator disabled; RPC V1 tidak disentuh; PR tetap Draft; tidak ada deployment production.
