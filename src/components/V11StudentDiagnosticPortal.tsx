@@ -1,0 +1,252 @@
+import React, { useMemo, useState } from 'react';
+import { supabase } from '../lib/supabase';
+import { V11CompetencyTendencyReport } from './V11CompetencyTendencyReport';
+
+type SupportedSubject = 'Bahasa Indonesia' | 'Matematika';
+
+interface AssessmentItem {
+  itemId: string;
+  position: number;
+  questionId?: string;
+  questionType?: string;
+  stimulusType?: string;
+  stimulus?: unknown;
+  questionText?: string;
+  options?: unknown[];
+  competencyLabel?: string;
+}
+
+interface ActiveAssessment {
+  id: string;
+  mapel: SupportedSubject;
+  jenjang: string;
+  expiresAt: string;
+  items: AssessmentItem[];
+}
+
+interface V11StudentDiagnosticPortalProps {
+  sessionToken: string | null;
+  onClose: () => void;
+}
+
+const optionValue = (option: unknown): unknown => {
+  if (!option || typeof option !== 'object') return option;
+  const item = option as Record<string, unknown>;
+  return item.key ?? item.value ?? item.id ?? item.code ?? item.label ?? item.text ?? item.content ?? option;
+};
+
+const optionLabel = (option: unknown): string => {
+  if (!option || typeof option !== 'object') return String(option ?? '');
+  const item = option as Record<string, unknown>;
+  const label = item.text ?? item.content ?? item.label ?? item.value ?? item.name ?? item.key;
+  return typeof label === 'string' || typeof label === 'number' ? String(label) : JSON.stringify(option);
+};
+
+const displayStimulus = (stimulus: unknown): string => {
+  if (typeof stimulus === 'string') return stimulus;
+  if (stimulus == null) return '';
+  if (typeof stimulus === 'object') {
+    const value = stimulus as Record<string, unknown>;
+    const text = value.text ?? value.content ?? value.body ?? value.description;
+    if (typeof text === 'string') return text;
+    return JSON.stringify(stimulus);
+  }
+  return String(stimulus);
+};
+
+/**
+ * Isolated V1.1 student assessment UI.
+ * All question eligibility, student identity, answer keys, scoring and result ownership
+ * are enforced by the V1.1 Edge Function/database path. This component never scores locally.
+ */
+export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProps> = ({
+  sessionToken,
+  onClose,
+}) => {
+  const [mapel, setMapel] = useState<SupportedSubject>('Bahasa Indonesia');
+  const [assessment, setAssessment] = useState<ActiveAssessment | null>(null);
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [result, setResult] = useState<any>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const remainingLabel = useMemo(() => {
+    if (!assessment?.expiresAt) return null;
+    const remaining = Math.max(0, new Date(assessment.expiresAt).getTime() - Date.now());
+    const minutes = Math.floor(remaining / 60000);
+    const seconds = Math.floor((remaining % 60000) / 1000);
+    return `${minutes} menit ${seconds} detik`;
+  }, [assessment?.expiresAt]);
+
+  const invoke = async (body: Record<string, unknown>) => {
+    const { data, error: invokeError } = await supabase.functions.invoke('pandu-tka-v1-1-assessment', { body });
+    if (invokeError) throw invokeError;
+    if (!data?.success) {
+      const err = new Error(data?.message || 'Layanan asesmen V1.1 belum dapat memproses permintaan.');
+      (err as Error & { payload?: any }).payload = data;
+      throw err;
+    }
+    return data;
+  };
+
+  const loadAssessment = async (assessmentId: string, token: string) => {
+    const data = await invoke({ action: 'get_assessment', sessionToken: token, assessmentId });
+    setAssessment(data.assessment as ActiveAssessment);
+    setAnswers({});
+    setResult(null);
+    setNotice(null);
+  };
+
+  const startAssessment = async () => {
+    if (!sessionToken || !/^[a-f0-9]{64}$/i.test(sessionToken)) {
+      setError('Sesi murid belum tersedia. Silakan keluar lalu masuk kembali agar sesi diperbarui.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const data = await invoke({ action: 'start_assessment', sessionToken, mapel });
+      if (!data.assessment?.id) throw new Error('Server tidak mengembalikan identitas asesmen.');
+      await loadAssessment(data.assessment.id, sessionToken);
+    } catch (err) {
+      const payload = (err as Error & { payload?: any }).payload;
+      if (payload?.code === 'ASSESSMENT_ALREADY_OPEN' && payload.assessmentId) {
+        try {
+          await loadAssessment(payload.assessmentId, sessionToken);
+          setNotice('Asesmen yang belum selesai berhasil dibuka kembali.');
+          return;
+        } catch (resumeError) {
+          setError(resumeError instanceof Error ? resumeError.message : 'Asesmen yang terbuka belum dapat dilanjutkan.');
+        }
+      } else {
+        setError(err instanceof Error ? err.message : 'Asesmen belum dapat dimulai.');
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submitAssessment = async () => {
+    if (!assessment || !sessionToken || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const answerPayload = assessment.items.map((item) => ({
+        itemId: item.itemId,
+        answer: answers[item.itemId] === undefined ? null : JSON.parse(answers[item.itemId]),
+      }));
+      await invoke({
+        action: 'submit_assessment',
+        sessionToken,
+        assessmentId: assessment.id,
+        answers: answerPayload,
+      });
+      const resultData = await invoke({
+        action: 'get_result',
+        sessionToken,
+        assessmentId: assessment.id,
+      });
+      setResult(resultData.result?.result_payload ?? null);
+      setAssessment(null);
+      setAnswers({});
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Jawaban belum dapat dikirim.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!sessionToken) {
+    return (
+      <section className="rounded-2xl border border-amber-200 bg-amber-50 p-4 space-y-2" aria-label="Asesmen diagnostik V1.1">
+        <h3 className="font-extrabold text-sm text-amber-950">Sesi murid belum siap</h3>
+        <p className="text-xs leading-relaxed text-amber-900">Masuk kembali diperlukan untuk memperoleh sesi murid yang tervalidasi. Token sesi tidak disimpan di penyimpanan browser.</p>
+        <button type="button" onClick={onClose} className="rounded-lg bg-white border border-amber-300 px-3 py-2 text-xs font-bold text-amber-950">Kembali</button>
+      </section>
+    );
+  }
+
+  return (
+    <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-4" aria-label="Asesmen diagnostik V1.1">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-[10px] font-extrabold uppercase tracking-wide text-blue-700">Jalur terpisah V1.1</p>
+          <h3 className="mt-1 text-base font-extrabold text-slate-900">Asesmen Diagnostik Kompetensi</h3>
+          <p className="mt-1 max-w-xl text-xs leading-relaxed text-slate-600">Jawaban dinilai oleh server. Hasil merupakan indikasi awal berdasarkan bukti jawaban yang tersedia.</p>
+        </div>
+        <button type="button" onClick={onClose} disabled={busy} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-50">Tutup</button>
+      </header>
+
+      {error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">{error}</div>}
+      {notice && <div role="status" className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-xs text-blue-800">{notice}</div>}
+
+      {result ? (
+        <div className="space-y-3">
+          <V11CompetencyTendencyReport result={result} title="Hasil indikasi kompetensi" />
+          <button type="button" onClick={() => { setResult(null); setError(null); }} className="rounded-xl bg-blue-700 px-4 py-2.5 text-xs font-bold text-white">Kembali ke pilihan asesmen</button>
+        </div>
+      ) : assessment ? (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 p-3 text-xs">
+            <span className="font-bold text-slate-800">{assessment.jenjang} • {assessment.mapel} • {assessment.items.length} soal</span>
+            <span className="font-semibold text-slate-600">Sisa waktu: {remainingLabel}</span>
+          </div>
+          {assessment.items.map((item, index) => {
+            const options = Array.isArray(item.options) ? item.options : [];
+            return (
+              <article key={item.itemId} className="rounded-xl border border-slate-200 p-3.5 space-y-3">
+                <p className="text-xs font-extrabold text-blue-700">Soal {item.position || index + 1}</p>
+                {item.stimulus != null && (
+                  <div className="rounded-lg bg-slate-50 p-3 text-sm leading-relaxed text-slate-700 whitespace-pre-wrap">{displayStimulus(item.stimulus)}</div>
+                )}
+                <p className="text-sm font-semibold leading-relaxed text-slate-900 whitespace-pre-wrap">{item.questionText || 'Teks soal belum tersedia.'}</p>
+                <div className="space-y-2">
+                  {options.map((option, optionIndex) => {
+                    const value = optionValue(option);
+                    const encoded = JSON.stringify(value);
+                    const selected = answers[item.itemId] === encoded;
+                    return (
+                      <label key={optionIndex} className={`flex cursor-pointer items-start gap-2 rounded-lg border p-3 text-sm ${selected ? 'border-blue-500 bg-blue-50' : 'border-slate-200 hover:bg-slate-50'}`}>
+                        <input
+                          type="radio"
+                          name={`answer-${item.itemId}`}
+                          checked={selected}
+                          onChange={() => setAnswers((current) => ({ ...current, [item.itemId]: encoded }))}
+                          className="mt-0.5"
+                        />
+                        <span className="leading-relaxed text-slate-800">{optionLabel(option)}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </article>
+            );
+          })}
+          <button type="button" disabled={busy || assessment.items.length === 0} onClick={submitAssessment} className="w-full rounded-xl bg-blue-700 px-4 py-3 text-sm font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-50">
+            {busy ? 'Mengirim jawaban...' : 'Kirim jawaban dan lihat hasil'}
+          </button>
+          <p className="text-[10px] leading-relaxed text-slate-500">Setelah dikirim, jawaban dikunci. Jawaban kosong tidak dihitung sebagai bukti benar maupun salah.</p>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          <div className="space-y-2">
+            <p className="text-xs font-bold text-slate-700">Pilih mata pelajaran</p>
+            <div className="grid grid-cols-2 gap-2">
+              {(['Bahasa Indonesia', 'Matematika'] as SupportedSubject[]).map((subject) => (
+                <button key={subject} type="button" onClick={() => setMapel(subject)} className={`rounded-xl border px-3 py-3 text-xs font-bold ${mapel === subject ? 'border-blue-600 bg-blue-50 text-blue-800' : 'border-slate-200 text-slate-700'}`}>
+                  {subject}
+                </button>
+              ))}
+            </div>
+          </div>
+          <button type="button" disabled={busy} onClick={startAssessment} className="w-full rounded-xl bg-blue-700 px-4 py-3 text-sm font-extrabold text-white disabled:opacity-50">
+            {busy ? 'Menyiapkan asesmen...' : 'Mulai asesmen V1.1'}
+          </button>
+          <p className="text-[10px] leading-relaxed text-slate-500">Fitur hanya berjalan jika layanan V1.1 dan skema khususnya telah diaktifkan pada lingkungan terpisah. Jika belum siap, sistem akan menolak permintaan tanpa mengubah ujian V1.</p>
+        </div>
+      )}
+    </section>
+  );
+};
