@@ -108,6 +108,14 @@ jobs:
           psql -h localhost -U postgres -d admin_mapping_approval_test -v ON_ERROR_STOP=1 -f tests/sql/admin_mapping_approval_guard_test.sql
           dropdb -h localhost -U postgres admin_mapping_approval_test
 
+      - name: Test V1.1 transactional student assessment submit
+        env:
+          PGPASSWORD: postgres
+        run: |
+          createdb -h localhost -U postgres v1_1_transactional_submit_test
+          psql -h localhost -U postgres -d v1_1_transactional_submit_test -v ON_ERROR_STOP=1 -f tests/sql/v1_1_transactional_submit_test.sql
+          dropdb -h localhost -U postgres v1_1_transactional_submit_test
+
       - name: Test isolated Premium school question workflow
         env:
           PGPASSWORD: postgres
