@@ -88,11 +88,13 @@ Kelima regression test yang terkonfirmasi lulus:
 - token kurator tidak dipulihkan/disimpan di sessionStorage;
 - sesi dashboard orang tua dan access code bersifat memory-only.
 
-Pemeriksaan ulang log readiness #819 mempersempit blocker fungsi menjadi dua nama:
+Koreksi setelah pemeriksaan log mentah job #819 (job ID `146293037070`): log yang diunduh langsung dari GitHub Actions menunjukkan bahwa run #819 pada commit `ea29f9d9eeeedc596642b61cdd2dff69fe334e57` juga melaporkan **keempat** fungsi berikut tidak ditemukan:
 - `staff_login_with_pin()`;
+- `staff_validate_monitoring_session()`;
+- `curator_manage_practice_schedule()`;
 - `curator_logout()`.
 
-Dua nama lain yang sebelumnya dilaporkan oleh gate awal, `staff_validate_monitoring_session()` dan `curator_manage_practice_schedule()`, tidak lagi dilaporkan sebagai fungsi yang hilang pada hasil #819. Ini hanya berarti pemeriksaan struktural menemukan deklarasi CREATE FUNCTION pada corpus SQL saat ini; belum membuktikan bahwa definisi tersebut benar secara semantik, aman, cocok dengan callsite, atau memiliki grants yang tepat. Perlu audit isi definisi dan signature sebelum dianggap selesai.
+Dengan demikian, ringkasan sebelumnya yang menyebut hanya dua RPC hilang adalah keliru dan harus diabaikan. Pemeriksaan run berikutnya #820 (job ID `146294525200`, commit `94858dce03f1bb147bbaec4792fac94d02875182`) mengulang hasil yang sama: keempat RPC tidak ditemukan. Kedua run memakai isi readiness guard yang identik. Tidak ada bukti bahwa definisi RPC berubah atau bahwa checkout CI berbeda dari commit yang dimaksud.
 
 Blocker lain tidak berubah:
 - empat kelompok benturan versi migrasi (`20261202`, `20261203`, `20261204193000`, `20261204194500`);
