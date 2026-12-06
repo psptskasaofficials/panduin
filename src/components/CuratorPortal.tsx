@@ -65,9 +65,8 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
   const [credentialInput, setCredentialInput] = useState('');
   const [loginMethod, setLoginMethod] = useState<'nip' | 'pin'>('nip');
   const [authorNameInput, setAuthorNameInput] = useState(initialAuthorName);
-  const [sessionToken, setSessionToken] = useState<string>(() => {
-    try { return sessionStorage.getItem(CURATOR_SESSION_KEY) || ''; } catch { return ''; }
-  });
+  // Curator bearer token is memory-only; re-authentication is required after reload.
+  const [sessionToken, setSessionToken] = useState<string>('');
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
@@ -174,7 +173,6 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
         setAuthError(data?.message || 'Sesi kurator tidak valid. Silakan masuk kembali menggunakan NPSN dan NIP.');
         setSchoolInfo(null);
         setSessionToken('');
-        try { sessionStorage.removeItem(CURATOR_SESSION_KEY); } catch { /* ignore unavailable storage */ }
         return;
       }
       setSchoolInfo(data.school);
@@ -262,7 +260,6 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
         throw new Error('Server tidak mengembalikan token sesi kurator. Silakan coba kembali.');
       } else {
         setSessionToken(data.session_token);
-        try { sessionStorage.setItem(CURATOR_SESSION_KEY, data.session_token); } catch { /* session remains in memory */ }
         setSchoolInfo(data.school);
         await loadWorkspace(data.session_token);
       }
@@ -276,7 +273,8 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
   };
 
   useEffect(() => {
-    if (sessionToken) loadWorkspace(sessionToken);
+    // Remove bearer tokens persisted by older builds; never restore them into this page.
+    try { sessionStorage.removeItem(CURATOR_SESSION_KEY); } catch { /* ignore unavailable storage */ }
   }, []);
 
   const buildStimPayload = () => {
@@ -564,7 +562,6 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                 onClick={async () => {
                   if (sessionToken) await supabase.rpc('curator_logout', { p_session_token: sessionToken });
                   setSessionToken('');
-                  try { sessionStorage.removeItem(CURATOR_SESSION_KEY); } catch { /* ignore unavailable storage */ }
                   setSchoolInfo(null);
                   setDrafts([]);
                   setPracticeSchedules([]);
