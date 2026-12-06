@@ -1818,7 +1818,7 @@ export function App() {
               </div>
 
               {errorMsg && (
-                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-start gap-2">
+                <div role="alert" aria-live="assertive" className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-start gap-2">
                   <ShieldAlert className="w-4 h-4 shrink-0 text-rose-600 mt-0.5" />
                   <span>{errorMsg}</span>
                 </div>
@@ -1827,8 +1827,9 @@ export function App() {
               {loginTab === 'student' && (
                 <form onSubmit={handleStudentLogin} className="space-y-3.5 text-xs">
                   <div>
-                    <label className="block font-bold text-slate-700 mb-1">NISN Murid *</label>
+                    <label htmlFor="student-login-nisn" className="block font-bold text-slate-700 mb-1">NISN Murid *</label>
                     <input
+                      id="student-login-nisn"
                       type="text"
                       required
                       value={nisnInput}
@@ -1838,10 +1839,11 @@ export function App() {
                     />
                   </div>
                   <div>
-                    <label className="block font-bold text-slate-700 mb-1">
-                      Password (Default NISN) *
+                    <label htmlFor="student-login-password" className="block font-bold text-slate-700 mb-1">
+                      Kata sandi (akun awal: gunakan NISN) *
                     </label>
                     <input
+                      id="student-login-password"
                       type="password"
                       required
                       value={studentPassInput}
@@ -1863,8 +1865,9 @@ export function App() {
               {loginTab === 'parent' && (
                 <form onSubmit={handleParentLogin} className="space-y-3.5 text-xs">
                   <div>
-                    <label className="block font-bold text-slate-700 mb-1">NISN Murid *</label>
+                    <label htmlFor="parent-login-nisn" className="block font-bold text-slate-700 mb-1">NISN Murid *</label>
                     <input
+                      id="parent-login-nisn"
                       type="text"
                       required
                       value={parentNisnInput}
@@ -1874,8 +1877,9 @@ export function App() {
                     />
                   </div>
                   <div>
-                    <label className="block font-bold text-slate-700 mb-1">Kode Akses Wali *</label>
+                    <label htmlFor="parent-login-code" className="block font-bold text-slate-700 mb-1">Kode Akses Wali *</label>
                     <input
+                      id="parent-login-code"
                       type="text"
                       required
                       value={parentCodeInput}
@@ -1897,10 +1901,11 @@ export function App() {
               {loginTab === 'staff' && (
                 <form onSubmit={handleStaffLogin} className="space-y-3.5 text-xs">
                   <div>
-                    <label className="block font-bold text-slate-700 mb-1">
+                    <label htmlFor="staff-login-id" className="block font-bold text-slate-700 mb-1">
                       ID Login (NIP / NPSN / NUPTK) *
                     </label>
                     <input
+                      id="staff-login-id"
                       type="text"
                       required
                       value={staffLoginId}
@@ -1910,8 +1915,9 @@ export function App() {
                     />
                   </div>
                   <div>
-                    <label className="block font-bold text-slate-700 mb-1">PIN Keamanan *</label>
+                    <label htmlFor="staff-login-pin" className="block font-bold text-slate-700 mb-1">PIN Keamanan *</label>
                     <input
+                      id="staff-login-pin"
                       type="password"
                       required
                       value={staffPin}
