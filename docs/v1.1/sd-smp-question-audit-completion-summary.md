@@ -99,7 +99,7 @@ Lihat `docs/v1.1/question-release-gate-manifest-reconciliation.md` dan `docs/v1.
 
 - Batch 01 mendokumentasikan re-review lima kandidat (satu node kandidat diperbaiki, tiga dipertahankan setelah pembacaan ulang, satu borderline tetap provisional); seluruhnya masih `proposed`.
 - Batch 02 menelaah 12 kandidat tambahan dengan membaca tuntutan soal, stimulus, opsi/kunci, dan rumusan node. Seluruh 12 kandidat dipertahankan pada node semula dan tetap `proposed`; 12 event review append-only dicatat.
-- Inventaris SD BI masih 87 mapping `proposed`, 2 `rejected`, 0 `approved`. Di antara 87 kandidat proposed, 12 kini memiliki reviewer_ref batch 02; 49 baris masih tanpa reviewer_ref, sementara 5 kandidat memiliki catatan batch 01 dan 3 memakai ref audit-v1.1 sebelumnya.
+- Inventaris SD BI masih 87 mapping `proposed`, 2 `rejected`, 0 `approved`. Di antara 87 kandidat proposed, 12 kini memiliki reviewer_ref batch 02; 55 baris masih tanpa reviewer_ref, sementara 5 kandidat memiliki catatan batch 01 dan 3 memakai ref audit-v1.1 sebelumnya.
 - Batch 02 mencatat tiga tindak lanjut QA konten terpisah (ketidaksamaan versi stimulus, kejelasan redaksi opsi, dan kelengkapan/konfirmasi opsi). Telaah mapping tidak mengubah status gate konten, kunci, atau isi soal.
 - Tidak ada mapping disetujui; tidak ada soal, kunci, atau riwayat jawaban dihapus/diubah dalam pekerjaan mapping batch ini.
 
