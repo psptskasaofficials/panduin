@@ -32,3 +32,12 @@ Semua empat soal melewati status `revised_pending_recheck`, lalu dibaca ulang da
 | `212ece1c-8db2-4b8a-b25c-95ae3cfe70b1` | Stimulus juring disederhanakan menjadi dua sudut pusat yang eksplisit; opsi disusun ulang agar satu jawaban benar. | Lulus; 35°/70° = 1/2, sehingga luas juring C setengah luas juring A. |
 
 Ketiga butir melewati `revised_pending_recheck` lalu `content_pass`. Total batch 02 sekarang **7 soal lulus recheck**.
+
+
+## Revisi tambahan — pembagian persediaan minyak
+
+| Question ID | Perbaikan | Hasil recheck |
+|---|---|---|
+| `61789a55-2f91-4c4b-9950-ef0901d80a75` | Volume tangki A/B dan kapasitas jeriken yang sebelumnya berada pada gambar kini ditulis lengkap di stimulus. | Lulus; kondisi seluruh minyak habis, jeriken harus penuh, dan kedua pelanggan menerima kedua jenis minyak diverifikasi. Kunci [Tidak Mungkin, Mungkin, Tidak Mungkin]. |
+
+Butir ini melewati `revised_pending_recheck` lalu `content_pass`. Total batch 02 menjadi **8 soal lulus recheck**.
