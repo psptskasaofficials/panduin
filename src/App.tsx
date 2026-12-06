@@ -30,6 +30,7 @@ import {
   FileCheck2
 } from 'lucide-react';
 import { supabase } from './lib/supabase';
+import { toUserFacingError } from './lib/userFacingErrors';
 import { buildCognitiveAnalysis } from './lib/cognitiveAnalysis';
 import { getBannerTheme } from './lib/bannerThemes';
 import { isValidImageSrc } from './lib/imageUpload';
@@ -317,7 +318,7 @@ export function App() {
       setActiveOfficialExam(null);
       setLoginModalOpen(false);
     } catch (err: any) {
-      setErrorMsg(err.message || 'Gagal masuk ke portal murid.');
+      setErrorMsg(toUserFacingError(err, 'Gagal masuk ke portal murid. Silakan periksa data masuk dan coba lagi.'));
     } finally {
       setLoading(false);
     }
@@ -362,7 +363,7 @@ export function App() {
       p_new_password: newPass,
     });
     if (error) {
-      setPassFeedback({ type: 'err', text: error.message });
+      setPassFeedback({ type: 'err', text: toUserFacingError(error, 'Perubahan kata sandi belum berhasil. Silakan coba lagi.') });
       return;
     }
     if (!data?.success) {
@@ -468,7 +469,7 @@ export function App() {
         tokenCode: cleanToken,
       });
     } catch (err: any) {
-      setErrorMsg(err.message || 'Gagal memverifikasi token ujian.');
+      setErrorMsg(toUserFacingError(err, 'Gagal memverifikasi token ujian. Silakan coba lagi.'));
     } finally {
       setVerifyingToken(false);
     }
@@ -507,7 +508,7 @@ export function App() {
       writeStoredAuth({ role: 'parent', parentSession: data, parentCreds: creds });
       setLoginModalOpen(false);
     } catch (err: any) {
-      setErrorMsg(err.message || 'Gagal masuk ke portal orang tua.');
+      setErrorMsg(toUserFacingError(err, 'Gagal masuk ke portal orang tua. Periksa NISN dan Kode Akses, lalu coba lagi.'));
     } finally {
       setLoading(false);
     }
@@ -543,7 +544,7 @@ export function App() {
       writeStoredAuth(null);
       setLoginModalOpen(false);
     } catch (err: any) {
-      setErrorMsg(err.message || 'Gagal memverifikasi akun pendidik.');
+      setErrorMsg(toUserFacingError(err, 'Gagal memverifikasi akun pendidik. Periksa ID Login dan PIN, lalu coba lagi.'));
     } finally {
       setLoading(false);
     }
