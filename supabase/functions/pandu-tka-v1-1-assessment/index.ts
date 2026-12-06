@@ -560,19 +560,7 @@ export function createAssessmentHandler(deps: {
 
   const frameworkId = (nodeById.get(prepared[0].competencyNodeId) as any)?.framework_version_id;
   const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
-  const { data: assessment, error: createError } = await db.from("tka_v1_1_student_assessment_sessions")
-    .insert({
-      student_id: studentId, school_id: student.school_id, jenjang, mapel,
-      framework_version_id: frameworkId, status: "in_progress", expires_at: expiresAt,
-      exam_token_id: examTokenId, schedule_id: scheduleId, cycle_id: cycleId,
-      session_token_hash: assessmentToken ? await hashOpaqueToken(assessmentToken) : null,
-    }).select("id,started_at,expires_at").single();
-  if (createError || !assessment) {
-    return json({ success: false, message: "Sesi asesmen belum dapat dibuat. Periksa apakah masih ada sesi terbuka." }, 409);
-  }
-
   const itemRows = prepared.map((item) => ({
-    session_id: assessment.id,
     question_id: item.questionId,
     mapping_id: item.mappingId,
     competency_node_id: item.competencyNodeId,
@@ -580,18 +568,24 @@ export function createAssessmentHandler(deps: {
     question_payload: item.question_payload,
     answer_key: item.answer_key,
   }));
-  const { data: insertedItems, error: insertError } = await db.from("tka_v1_1_student_assessment_items")
-    .insert(itemRows).select("id,position,question_payload");
-  if (insertError || !insertedItems) {
-    await db.from("tka_v1_1_student_assessment_sessions")
-      .update({ status: "cancelled" }).eq("id", assessment.id).eq("student_id", studentId);
-    return json({ success: false, message: "Butir asesmen gagal disiapkan. Tidak ada hasil yang disimpan." }, 503);
-  }
-
-  await db.from("tka_v1_1_diagnostic_events").insert({
-    session_id: assessment.id, student_id: studentId, event_type: "session_started",
-    event_payload: { mapel, jenjang, itemCount: insertedItems.length },
+  const { data: created, error: createError } = await db.rpc("tka_v1_1_create_student_assessment", {
+    p_session: {
+      student_id: studentId, school_id: student.school_id, jenjang, mapel,
+      framework_version_id: frameworkId, expires_at: expiresAt,
+      exam_token_id: examTokenId, schedule_id: scheduleId, cycle_id: cycleId,
+      session_token_hash: assessmentToken ? await hashOpaqueToken(assessmentToken) : null,
+    },
+    p_items: itemRows,
   });
+  const assessment = created?.session;
+  const insertedItems = created?.items;
+  if (createError || !assessment || !Array.isArray(insertedItems) || insertedItems.length !== itemRows.length) {
+    const message = createError?.message || "";
+    if (message.includes("duplicate") || message.includes("unique") || createError?.code === "23505") {
+      return json({ success: false, message: "Sesi asesmen belum dapat dibuat. Periksa apakah masih ada sesi terbuka." }, 409);
+    }
+    return json({ success: false, message: "Sesi dan butir asesmen gagal disiapkan secara utuh. Silakan coba kembali." }, 503);
+  }
 
   return json({
     success: true,
