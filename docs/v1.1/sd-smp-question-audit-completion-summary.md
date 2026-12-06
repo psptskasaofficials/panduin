@@ -697,3 +697,13 @@ Catatan ini menjadi sumber angka terbaru apabila bagian historis di atas menampi
 - Ditemukan sesi staf terverifikasi melalui `staff_login_with_pin` dan `staff_monitoring_sessions`: token digest, `staff_id`, expiry, dan revoke status; role akun mencakup teacher, headmaster, supervisor, super_admin.
 - Tabel sesi staf tidak memiliki RLS/policy, sehingga validasi hanya boleh melalui Edge Function server-side; jangan beri akses langsung ke klien.
 - Role reviewer pertama dan adjudikator kedua belum ditetapkan secara kebijakan. Tidak ada mapping yang disetujui; independensi harus divalidasi dengan `staff_id` berbeda, bukan `reviewer_ref` teks.
+
+
+## Penyederhanaan approval mapping oleh Admin Dinas — 6 Desember 2026
+- Sesuai arahan pemilik proyek, tidak ada alur dua reviewer/adjudikator. Persetujuan akhir dilakukan satu pihak: Admin Dinas dengan akun aktif role `super_admin`.
+- Tab `Approve Mapping V1.1` ditambahkan pada dashboard Admin. Antrean hanya menampilkan primary mapping `proposed` yang soal aktif SD/SMP BI/Matematika berstatus `content_pass` dan node/kerangka resmi `verified` cocok.
+- Admin dapat Approve atau Tolak; catatan opsional. Server memvalidasi sesi staf + role Admin dan merekam `admin:<staff_id>` beserta event audit.
+- API: `admin_list_v1_1_mapping_approvals`, `admin_review_v1_1_mapping`; UI: `src/components/V11MappingApprovalPanel.tsx`.
+- Migration guard baru: `supabase/migrations/20261206120000_pandu_tka_v1_1_admin_mapping_approval_guard.sql`. Belum diterapkan ke database aktif.
+- Preflight read-only: 228 mapping memenuhi syarat tampil pada antrean Admin. Ini bukan approval; status approved database tetap 0 sampai Admin benar-benar memutuskan.
+- Belum ada hasil CI untuk head implementasi terbaru. PR #11 tetap Draft/unmerged, tidak ada deployment. Generator tetap disabled; V1 dan riwayat murid tidak diubah.
