@@ -112,11 +112,30 @@ export function createAssessmentHandler(deps: {
 
   if (action === "start_assessment") {
     const nisn = typeof body.nisn === "string" ? body.nisn.trim() : "";
+    const studentSessionToken = typeof body.studentSessionToken === "string" ? body.studentSessionToken.trim() : "";
     const examToken = typeof body.examToken === "string" ? body.examToken.trim().toUpperCase() : "";
     const requestedMapel = typeof body.mapel === "string" ? body.mapel.trim() : "";
     if (!/^[0-9]{5,20}$/.test(nisn) || !examToken || !supportedSubjects.includes(requestedMapel as SupportedSubject)) {
       return json({ success: false, message: "NISN, token ujian, atau mata pelajaran tidak valid." }, 400);
     }
+    if (!/^[a-f0-9]{64}$/i.test(studentSessionToken)) {
+      return json({ success: false, code: "STUDENT_LOGIN_REQUIRED", message: "Sesi login murid tidak valid. Silakan masuk kembali." }, 401);
+    }
+
+    // Resolve identity from the login session digest. Never trust a client-supplied
+    // student ID or NISN as proof of identity; the session token must be active.
+    const loginTokenHash = await hashOpaqueToken(studentSessionToken);
+    const { data: loginSession, error: loginSessionError } = await db
+      .from("student_auth_sessions")
+      .select("student_id")
+      .eq("token_hash", loginTokenHash)
+      .is("revoked_at", null)
+      .gt("expires_at", new Date().toISOString())
+      .maybeSingle();
+    if (loginSessionError || !loginSession?.student_id) {
+      return json({ success: false, code: "STUDENT_LOGIN_REQUIRED", message: "Sesi login murid tidak ditemukan, sudah berakhir, atau telah dicabut. Silakan masuk kembali." }, 401);
+    }
+    const authenticatedStudentId = String(loginSession.student_id);
 
     const { data: verified, error: verifyError } = await db.rpc("student_verify_exam_token", {
       p_nisn: nisn,
@@ -133,6 +152,9 @@ export function createAssessmentHandler(deps: {
       .maybeSingle();
     if (studentError || !foundStudent?.id || !foundStudent.school_id) {
       return json({ success: false, message: "Profil murid atau sekolah belum dapat diverifikasi." }, 403);
+    }
+    if (String(foundStudent.id) !== authenticatedStudentId) {
+      return json({ success: false, code: "STUDENT_SESSION_MISMATCH", message: "Login dan identitas pada token ujian tidak cocok." }, 403);
     }
     const { data: foundSchool, error: schoolError } = await db.from("schools")
       .select("id,jenjang,is_active")
