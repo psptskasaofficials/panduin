@@ -237,7 +237,7 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
     <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-4" aria-label="Asesmen diagnostik V1.1">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-[10px] font-extrabold uppercase tracking-wide text-blue-700">Jalur terpisah V1.1</p>
+          <p className="text-xs font-extrabold uppercase tracking-wide text-blue-700">Jalur terpisah V1.1</p>
           <h3 className="mt-1 text-base font-extrabold text-slate-900">Asesmen Diagnostik Kompetensi</h3>
           <p className="mt-1 max-w-xl text-xs leading-relaxed text-slate-600">Tes menggunakan token resmi. Sesi pengerjaan hanya dibuat setelah token terverifikasi; jawaban disimpan otomatis dan dapat dilanjutkan.</p>
         </div>
@@ -273,7 +273,7 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
               <article key={item.itemId} className="rounded-xl border border-slate-200 p-3.5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs font-extrabold text-blue-700">Soal {item.position || index + 1}</p>
-                  <span className="text-[10px] font-semibold text-slate-500">
+                  <span className="text-xs font-semibold text-slate-500">
                     {item.questionType === 'pgk_mcma' ? 'Pilih lebih dari satu' : item.questionType === 'pgk_kategori' ? 'Tentukan kategori tiap pernyataan' : 'Pilih satu jawaban'}
                   </span>
                 </div>
@@ -356,8 +356,8 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
           <button type="button" disabled={busy || assessment.items.length === 0} onClick={submitAssessment} className="w-full rounded-xl bg-blue-700 px-4 py-3 text-sm font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-50">
             {busy ? 'Mengirim jawaban...' : 'Kirim jawaban dan lihat hasil'}
           </button>
-          <p className="text-[10px] leading-relaxed text-slate-500">Pilihan tunggal, pilihan majemuk, dan kategori benar/salah mengikuti format jawaban resmi. Jawaban kosong atau kategori yang belum lengkap tidak dihitung sebagai bukti benar maupun salah.</p>
-          {notice && <p role="status" className="text-[11px] font-semibold text-blue-700">{notice}</p>}
+          <p className="text-xs leading-relaxed text-slate-500">Pilihan tunggal, pilihan majemuk, dan kategori benar/salah mengikuti format jawaban resmi. Jawaban kosong atau kategori yang belum lengkap tidak dihitung sebagai bukti benar maupun salah.</p>
+          {notice && <p role="status" className="text-xs font-semibold text-blue-700">{notice}</p>}
         </div>
       ) : (
         <div className="space-y-4">
@@ -367,7 +367,7 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
           <button type="button" disabled={busy} onClick={startAssessment} className="w-full rounded-xl bg-blue-700 px-4 py-3 text-sm font-extrabold text-white disabled:opacity-50">
             {busy ? 'Menyiapkan asesmen...' : 'Mulai asesmen V1.1'}
           </button>
-          <p className="text-[10px] leading-relaxed text-slate-500">Jika tes dengan token ini sudah pernah diselesaikan, mulai kembali menggunakan token yang sama untuk membuka hasil tersimpan. Asesmen V1.1 hanya aktif pada lingkungan terpisah yang telah lolos pemeriksaan kesiapan; jika belum siap, sistem menolak permintaan tanpa mengubah ujian V1.</p>
+          <p className="text-xs leading-relaxed text-slate-500">Jika tes dengan token ini sudah pernah diselesaikan, mulai kembali menggunakan token yang sama untuk membuka hasil tersimpan. Asesmen V1.1 hanya aktif pada lingkungan terpisah yang telah lolos pemeriksaan kesiapan; jika belum siap, sistem menolak permintaan tanpa mengubah ujian V1.</p>
         </div>
       )}
     </section>
