@@ -67,7 +67,44 @@ insert into public.tka_v1_1_student_assessment_items
  ('80000000-0000-4000-8000-000000000004','70000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000004','60000000-0000-4000-8000-000000000004','40000000-0000-4000-8000-000000000001',4,'{"competencyLabel":"Bilangan","options":["A","B","C","D"]}','0'),
  ('80000000-0000-4000-8000-000000000005','70000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000005','60000000-0000-4000-8000-000000000005','40000000-0000-4000-8000-000000000001',5,'{"competencyLabel":"Bilangan","options":["A","B","C","D"]}','0');
 
-do $$
+do $
+declare
+  v jsonb;
+  v_draft_count integer;
+  v_draft_scored integer;
+begin
+  v := public.tka_v1_1_save_student_assessment_responses(
+    '70000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000001',
+    '[{"itemId":"80000000-0000-4000-8000-000000000001","answer":0},
+      {"itemId":"80000000-0000-4000-8000-000000000002","answer":[0,2]},
+      {"itemId":"80000000-0000-4000-8000-000000000003","answer":[true,false,true]}]'::jsonb
+  );
+  if v->>'savedCount' <> '3' then raise exception 'Expected three draft answers to be saved'; end if;
+  select count(*), count(*) filter (where is_correct is not null)
+  into v_draft_count, v_draft_scored
+  from public.tka_v1_1_student_responses
+  where session_id='70000000-0000-4000-8000-000000000001';
+  if v_draft_count <> 3 or v_draft_scored <> 0 then
+    raise exception 'Draft answers must persist without scoring';
+  end if;
+  if (select answer_payload from public.tka_v1_1_student_responses
+      where assessment_item_id='80000000-0000-4000-8000-000000000001') <> '0'::jsonb then
+    raise exception 'Draft answer must be available for resume';
+  end if;
+  -- Simulate a later edit before submit; upsert must replace the earlier draft.
+  perform public.tka_v1_1_save_student_assessment_responses(
+    '70000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000001',
+    '[{"itemId":"80000000-0000-4000-8000-000000000001","answer":1}]'::jsonb
+  );
+  if (select answer_payload from public.tka_v1_1_student_responses
+      where assessment_item_id='80000000-0000-4000-8000-000000000001') <> '1'::jsonb then
+    raise exception 'Updated draft answer must replace the previous answer';
+  end if;
+end $;
+
+do $
 declare
   v jsonb;
   v_correct integer;
@@ -89,8 +126,8 @@ begin
   where session_id='70000000-0000-4000-8000-000000000001';
   if v_correct <> 1 then raise exception 'Expected exactly one correct response across all question types'; end if;
   select count(*) into v_responses from public.tka_v1_1_student_responses
-  where session_id='70000000-0000-4000-8000-000000000001';
-  if v_responses <> 3 then raise exception 'Blank and malformed answers must not be stored as evidence'; end if;
+  where session_id='70000000-0000-4000-8000-000000000001' and answer_payload is not null;
+  if v_responses <> 3 then raise exception 'Blank and malformed answers must not be counted as answered evidence'; end if;
   if (v->'result'->>'eligibleEvidence')::integer <> 3 then
     raise exception 'Blank answer must not count as evidence';
   end if;
@@ -117,4 +154,4 @@ begin
   end if;
 end $$;
 
-select 'V1.1 transactional submit tests passed' as result;
+select 'V1.1 autosave, resume, and transactional submit tests passed' as result;
