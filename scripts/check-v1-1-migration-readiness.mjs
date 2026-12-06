@@ -7,6 +7,7 @@
  * canonical schema-only bootstrap is absent or migration versions collide.
  */
 import { readdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
 
 const migrationDir = "supabase/migrations";
 const baselinePath = "supabase/schema.sql";
@@ -45,10 +46,10 @@ try {
 } catch {
   // The missing baseline is reported below; continue checking migration-only definitions.
 }
-const sqlCorpus = sqlSources.map((source) => source.content).join("\\n");
+const sqlCorpus = sqlSources.map((source) => source.content).join("\n");
 for (const functionName of requiredFunctions) {
   const definition = new RegExp(
-    `\\\\bCREATE\\\\s+(?:OR\\\\s+REPLACE\\\\s+)?FUNCTION\\\\s+(?:public\\\\.)?${functionName}\\\\s*\\\\(`,
+    `\\bCREATE\\s+(?:OR\\s+REPLACE\\s+)?FUNCTION\\s+(?:public\\.)?${functionName}\\s*\\(`,
     "i",
   );
   if (!definition.test(sqlCorpus)) {
