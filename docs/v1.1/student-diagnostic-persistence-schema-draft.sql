@@ -390,7 +390,7 @@ begin
     join public.tka_framework_versions f
       on f.id = n.framework_version_id and f.status = 'verified'
      and f.id = v_session.framework_version_id
-    where i.session_id = p_session_id
+    where i.session_id = p_session_id and r.is_correct is not null
     group by i.question_id, i.competency_node_id, i.question_payload, r.is_correct
   ),
   grouped as (
