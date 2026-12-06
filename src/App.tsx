@@ -66,13 +66,31 @@ interface StoredAuthPayload {
   parentCreds?: { nisn: string; accessCode: string };
 }
 
+function sanitizeStoredAuthPayload(payload: StoredAuthPayload | null): StoredAuthPayload | null {
+  if (!payload) return null;
+  if (payload.role !== 'student' || !payload.studentData || typeof payload.studentData !== 'object') {
+    return payload;
+  }
+
+  // Keep the student profile resumable, but never persist a reusable password.
+  const studentData = { ...payload.studentData };
+  delete studentData.activePassword;
+  return { ...payload, studentData };
+}
+
 function readStoredAuth(): StoredAuthPayload | null {
   try {
     const raw = window.localStorage.getItem(AUTH_STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed || !parsed.role) return null;
-    return parsed as StoredAuthPayload;
+    const safePayload = sanitizeStoredAuthPayload(parsed as StoredAuthPayload);
+    // Clean legacy records that may contain a plaintext student password.
+    if (JSON.stringify(safePayload) !== JSON.stringify(parsed)) {
+      if (safePayload) window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(safePayload));
+      else window.localStorage.removeItem(AUTH_STORAGE_KEY);
+    }
+    return safePayload;
   } catch {
     return null;
   }
@@ -80,10 +98,11 @@ function readStoredAuth(): StoredAuthPayload | null {
 
 function writeStoredAuth(payload: StoredAuthPayload | null) {
   try {
-    if (!payload) {
+    const safePayload = sanitizeStoredAuthPayload(payload);
+    if (!safePayload) {
       window.localStorage.removeItem(AUTH_STORAGE_KEY);
     } else {
-      window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(payload));
+      window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(safePayload));
     }
   } catch {
     // ignore storage errors
