@@ -83,6 +83,7 @@ function makeFakeClient(options: {
           if (table === "schools") return { data: school, error: null };
           if (table === "tka_v1_1_student_assessment_sessions") {
             if (operation === "update") {
+              updates.push({ table, payload, filters: [...filters] });
               return { data: options.rotateConflict ? null : { id: options.existingSession?.id ?? "session-1" }, error: null };
             }
             if (filters.some(([key]) => key === "session_token_hash")) return { data: options.tokenSession ?? null, error: null };
