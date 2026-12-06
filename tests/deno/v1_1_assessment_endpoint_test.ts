@@ -62,6 +62,19 @@ function makeFakeClient(options: {
       if (name === "tka_v1_1_save_student_assessment_responses") {
         return { data: { expired: false, savedCount: 2 }, error: null };
       }
+      if (name === "tka_v1_1_create_student_assessment") {
+        return {
+          data: {
+            session: {
+              id: "created-session-1",
+              started_at: new Date().toISOString(),
+              expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+            },
+            items: [{ id: "created-item-1", position: 1, question_payload: { questionText: "fixture" } }],
+          },
+          error: null,
+        };
+      }
       throw new Error("Unexpected RPC " + name);
     },
     from: (table: string) => {
@@ -196,7 +209,7 @@ Deno.test("A different exam token cannot create a second open test for the same 
   }));
   const payload = await response.json();
   assert(response.status === 409 && payload.code === "OTHER_OPEN_ASSESSMENT", "A different open test must be reported as a recoverable conflict");
-  assert(!queries.some((query) => query.operation === "insert" && query.table === "tka_v1_1_student_assessment_sessions"), "No second session may be inserted");
+  assert(!rpcCalls.some((call) => call.name === "tka_v1_1_create_student_assessment"), "No second session may be created through the atomic RPC");
 });
 
 Deno.test("Concurrent session recovery uses compare-and-swap and rejects a stale rotation", async () => {
