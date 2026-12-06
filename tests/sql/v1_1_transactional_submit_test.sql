@@ -90,6 +90,9 @@ begin
   if v_draft_count <> 3 or v_draft_scored <> 0 then
     raise exception 'Draft answers must persist without scoring';
   end if;
+  if exists (select 1 from public.tka_v1_1_diagnostic_events where session_id='70000000-0000-4000-8000-000000000001') then
+    raise exception 'Routine autosave must not create per-request audit events';
+  end if;
   if (select answer_payload from public.tka_v1_1_student_responses
       where assessment_item_id='80000000-0000-4000-8000-000000000001') <> '0'::jsonb then
     raise exception 'Draft answer must be available for resume';
