@@ -339,3 +339,20 @@ Catatan:
 - Kandidat yang memerlukan bukti pola, tabel, atau penawaran visual yang belum tersedia tidak diputuskan.
 - Tidak ada perubahan konten/kunci, status aktif, riwayat siswa, atau gate konten.
 - Laporan: `docs/v1.1/smp-math-mapping-review-batch-03.md`.
+
+
+## Rekap konsolidasi telaah mapping SD/SMP — 6 Desember 2026
+
+| Jenjang | Mapel | Kandidat `proposed` | Sudah direview | Belum direview | `content_pass` tetapi belum direview | Menunggu gate konten |
+|---|---|---:|---:|---:|---:|---:|
+| SD | Bahasa Indonesia | 87 | 87 | 0 | 0 | 0 |
+| SD | Matematika | 88 | 42 | 46 | 12 | 34 |
+| SMP | Bahasa Indonesia | 67 | 26 | 41 | 3 | 38 |
+| SMP | Matematika | 56 | 14 | 42 | 4 | 38 |
+| **Total** | | **298** | **169** | **129** | **19** | **110** |
+
+- Keempat kelompok masih memiliki **0 mapping approved**. Semua review yang dicatat hanya merupakan telaah kandidat; status tetap `proposed`.
+- Sebanyak 19 kandidat yang gate kontennya `content_pass` belum diputuskan karena memerlukan bukti visual/tabel yang belum tersedia atau peninjauan khusus. Tidak ada keputusan paksa dari teks yang tidak lengkap.
+- Sebanyak 110 kandidat lain menunggu penyelesaian gate konten sebelum dapat diprioritaskan untuk review mapping.
+- Semua perubahan mapping dibatasi pada kandidat node, `reviewer_ref`, dan catatan review; tidak ada perubahan konten/kunci soal, status aktif, riwayat siswa, atau status gate konten.
+- Generator V1.1 tetap disabled; RPC V1 tidak disentuh; PR #11 tetap Draft dan belum merge/deploy.
