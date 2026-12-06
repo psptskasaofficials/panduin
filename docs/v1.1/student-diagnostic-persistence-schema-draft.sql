@@ -109,6 +109,8 @@ declare
   v_item public.tka_v1_1_student_assessment_items%rowtype;
   v_item_id uuid;
   v_answer_payload jsonb;
+  v_normalized_answer jsonb;
+  v_option_count integer;
   v_correct boolean;
   v_now timestamptz := clock_timestamp();
   v_result jsonb;
@@ -198,6 +200,64 @@ begin
     from public.tka_v1_1_student_assessment_items
     where id = v_item_id and session_id = p_session_id;
 
+    v_option_count := jsonb_array_length(coalesce(v_item.question_payload->'options', '[]'::jsonb));
+    if v_option_count < 2 or v_option_count > 12 then
+      continue;
+    end if;
+
+    -- Validate the submitted JSON shape against the canonical answer-key type.
+    -- Malformed or incomplete payloads are excluded, not scored as incorrect.
+    if jsonb_typeof(v_item.answer_key) = 'number' then
+      if jsonb_typeof(v_answer_payload) <> 'number'
+         or (v_answer_payload #>> '{}')::numeric <> trunc((v_answer_payload #>> '{}')::numeric)
+         or (v_answer_payload #>> '{}')::numeric < 0
+         or (v_answer_payload #>> '{}')::numeric >= v_option_count then
+        continue;
+      end if;
+    elsif jsonb_typeof(v_item.answer_key) = 'array'
+       and jsonb_typeof(v_item.answer_key->0) = 'number' then
+      if jsonb_typeof(v_answer_payload) <> 'array'
+         or jsonb_array_length(v_answer_payload) = 0 then
+        continue;
+      end if;
+      if exists (
+        select 1 from jsonb_array_elements(v_answer_payload) as x(value)
+        where jsonb_typeof(x.value) <> 'number'
+           or (x.value #>> '{}')::numeric <> trunc((x.value #>> '{}')::numeric)
+           or (x.value #>> '{}')::numeric < 0
+           or (x.value #>> '{}')::numeric >= v_option_count
+      ) then
+        continue;
+      end if;
+      if (
+        select count(*) <> count(distinct (x.value #>> '{}')::integer)
+        from jsonb_array_elements(v_answer_payload) as x(value)
+      ) then
+        continue;
+      end if;
+      select jsonb_agg(to_jsonb(option_index) order by option_index)
+      into v_normalized_answer
+      from (
+        select distinct (x.value #>> '{}')::integer as option_index
+        from jsonb_array_elements(v_answer_payload) as x(value)
+      ) normalized;
+      v_answer_payload := v_normalized_answer;
+    elsif jsonb_typeof(v_item.answer_key) = 'array'
+       and jsonb_typeof(v_item.answer_key->0) = 'boolean' then
+      if jsonb_typeof(v_answer_payload) <> 'array'
+         or jsonb_array_length(v_answer_payload) <> v_option_count then
+        continue;
+      end if;
+      if exists (
+        select 1 from jsonb_array_elements(v_answer_payload) as x(value)
+        where jsonb_typeof(x.value) <> 'boolean'
+      ) then
+        continue;
+      end if;
+    else
+      continue;
+    end if;
+
     v_correct := (v_answer_payload = v_item.answer_key);
 
     insert into public.tka_v1_1_student_responses
@@ -219,6 +279,10 @@ begin
     join public.tka_v1_1_question_release_gate g
       on g.question_id = i.question_id and g.review_status = 'content_pass'
      and g.jenjang = v_session.jenjang and g.mapel = v_session.mapel
+    join public.question_bank q
+      on q.id = i.question_id and q.is_active is true
+     and q.is_official_exam is true and q.school_id is null
+     and q.jenjang = v_session.jenjang and q.mapel = v_session.mapel
     join public.tka_competency_nodes n
       on n.id = i.competency_node_id and n.node_type in ('subkompetensi','subelemen')
     join public.tka_framework_versions f
