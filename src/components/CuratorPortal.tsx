@@ -265,9 +265,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
         await loadWorkspace(data.session_token);
       }
     } catch (err: any) {
-      setAuthError(err.message?.includes('permission denied')
-        ? 'Izin login kurator belum sinkron. Muat ulang halaman setelah pembaruan sistem.'
-        : err.message || (loginMethod === 'nip' ? 'Gagal memverifikasi NPSN dan NIP.' : 'Gagal memverifikasi NPSN dan PIN.'));
+      setAuthError(toUserFacingError(err, loginMethod === 'nip' ? 'Gagal memverifikasi NPSN dan NIP.' : 'Gagal memverifikasi NPSN dan PIN.'));
     } finally {
       setAuthLoading(false);
     }
