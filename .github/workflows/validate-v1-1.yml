@@ -95,3 +95,11 @@ jobs:
           createdb -h localhost -U postgres framework_verification_test
           psql -h localhost -U postgres -d framework_verification_test -v ON_ERROR_STOP=1 -f tests/sql/framework_verification_test.sql
           dropdb -h localhost -U postgres framework_verification_test
+
+      - name: Test Admin-only V1.1 mapping approval guard
+        env:
+          PGPASSWORD: postgres
+        run: |
+          createdb -h localhost -U postgres admin_mapping_approval_test
+          psql -h localhost -U postgres -d admin_mapping_approval_test -v ON_ERROR_STOP=1 -f tests/sql/admin_mapping_approval_guard_test.sql
+          dropdb -h localhost -U postgres admin_mapping_approval_test
