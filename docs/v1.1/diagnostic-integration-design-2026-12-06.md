@@ -190,3 +190,15 @@ Tes PostgreSQL disposable ditambahkan pada `tests/sql/v1_1_transactional_submit_
 - Workflow CI menjalankan tes tersebut. Run 47607760507 pada commit 6bbe6da2e2125c54bdf2f0844885f2d70e517227 selesai SUCCESS, termasuk build, lint, Deno type-check, tes endpoint, dan seluruh tes SQL disposable.
 - Pemeriksaan daftar branch Supabase menunjukkan belum ada branch khusus V1.1. Karena itu, uji runtime end-to-end terhadap database nyata belum dilakukan dan migration draft tidak diterapkan.
 - Feature flag tetap OFF; tidak ada deployment, perubahan database aktif, perubahan V1, atau merge PR.
+
+
+## Update ketentuan login, tes bertoken, dan pemulihan jawaban — 2026-12-06
+
+- Login murid tidak lagi melakukan pemanggilan ulang RPC di setiap page refresh. Profil yang sudah diperoleh dipulihkan dari cache browser; password murid tidak disimpan ke localStorage.
+- Login hanya berhasil jika sekolah murid ditemukan dan `schools.is_active` bernilai tepat `true`. Nilai `false` maupun `NULL` harus menolak login.
+- Draft pengganti wrapper `student_login_and_profile` ada di `docs/v1.1/student-login-no-token-and-school-active-draft.sql`. Login biasa tidak menerbitkan token sesi murid.
+- Sesi/token V1.1 dibuat ketika murid memulai tes bertoken: Edge Function memverifikasi NISN + token ujian melalui RPC yang ada, memeriksa sekolah aktif secara ketat, lalu menerbitkan token acak khusus asesmen. Database hanya menyimpan hash token; token itu terikat ke satu sesi asesmen, bukan sesi login.
+- Jika browser ditutup atau koneksi terputus, murid dapat masuk kembali, memasukkan token ujian yang sama, lalu server mengembalikan sesi terbuka yang sama dan menerbitkan ulang token sesi tes. Sesi yang sudah dikirim tidak dibuat ulang; hasil tersimpan dibuka kembali.
+- Jawaban disimpan otomatis melalui RPC server setelah perubahan jawaban (debounce 650 ms). Draft disimpan tanpa penilaian (`is_correct = NULL`). Saat asesmen dibuka kembali, Edge Function mengirimkan jawaban tersimpan untuk dipulihkan ke antarmuka. Penilaian hanya dilakukan secara transaksional saat submit akhir.
+- Perubahan terkait: `src/App.tsx`, `src/components/V11StudentDiagnosticPortal.tsx`, `supabase/functions/pandu-tka-v1-1-assessment/index.ts`, `docs/v1.1/student-diagnostic-persistence-schema-draft.sql`, dan tes SQL/Deno terkait.
+- Semua perubahan masih berada di branch pengembangan. Draft SQL belum diterapkan ke Supabase aktif; feature flag tetap OFF; PR #11 tetap Draft dan belum merge. Runtime E2E masih menunggu lingkungan Supabase V1.1 yang terisolasi.
