@@ -637,3 +637,18 @@ Catatan ini menjadi sumber angka terbaru apabila bagian historis di atas menampi
 - Snapshot gate terverifikasi: 233 `content_pass`, 57 `hold_visual`, 10 `hold_source`, 4 `hold_safety`; total 304.
 - Laporan: `docs/v1.1/visual-evidence-triage-batch-02-2026-12-06.md`.
 - Mapping approved tetap 0; generator tetap disabled; V1/RPC V1 tidak disentuh; tidak ada merge atau deployment production.
+
+
+## Triase bukti sumber batch 01 — 6 Desember 2026
+- Sepuluh butir `hold_source` SD/SMP BI/Matematika ditelaah ulang pada record soal, stimulus, opsi/kunci, hint, pembahasan, dan metadata URL.
+- Aset resmi Pusmendik yang dicoba dibuka tidak dapat diakses melalui pemeriksa web; tidak ada bukti sumber lengkap yang cukup untuk mengesahkan kunci.
+- Seluruh 10 butir tetap `hold_source`; tidak ada perubahan soal/kunci/stimulus/status aktif/riwayat siswa.
+- Snapshot database terverifikasi: 233 `content_pass`, 57 `hold_visual`, 10 `hold_source`, 4 `hold_safety` (304 total).
+- Laporan: `docs/v1.1/source-evidence-triage-batch-01-2026-12-06.md`.
+
+## Mapping review lanjutan — batch 08
+- Tiga primary mapping direview setelah pemeriksaan ulang bukti: visualisasi sisi dadu SD, pecahan bagian kue SD, dan inferensi hubungan peristiwa pada teks SMP Bahasa Indonesia.
+- Ketiganya tetap `proposed`; tidak ada approval. Tiga event review append-only tercatat.
+- Tiga kandidat lain yang masih bergantung pada aset eksternal/visual atau data stimulus yang belum dapat diverifikasi tidak dipaksakan untuk direview.
+- Snapshot database: 229 primary mapping `proposed` telah memiliki catatan review; 0 approved. Total event mapping review: 631.
+- Gate konten tidak berubah. Generator tetap disabled; V1/RPC V1 tidak disentuh; PR #11 tetap Draft; tidak ada merge/deployment.
