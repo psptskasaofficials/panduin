@@ -203,6 +203,7 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
     setBusy(true);
     setError(null);
     try {
+      await autosaveQueue.current.catch(() => undefined);
       const answerPayload = assessment.items.map((item) => ({
         itemId: item.itemId,
         answer: serializeV11Answer(
