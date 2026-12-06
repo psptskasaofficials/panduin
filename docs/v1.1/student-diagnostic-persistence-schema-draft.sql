@@ -140,11 +140,15 @@ begin
     where jsonb_typeof(x.value) <> 'object'
        or coalesce(x.value->>'itemId', '') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
        or not (x.value ? 'answer')
-  ) or (
+  ) then
+    raise exception using errcode = '22023', message = 'malformed_draft_item';
+  end if;
+
+  if (
     select count(*) <> count(distinct lower(x.value->>'itemId'))
     from jsonb_array_elements(p_answers) x(value)
   ) then
-    raise exception using errcode = '22023', message = 'malformed_draft_item';
+    raise exception using errcode = '22023', message = 'duplicate_draft_item';
   end if;
 
   if exists (
