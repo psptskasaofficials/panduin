@@ -479,7 +479,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         p_curator_access_active: nextVal,
       });
       if (error) throw error;
-      setFeedback({ type: data?.success ? 'ok' : 'err', text: data?.message || 'Status diperbarui.' });
+      setFeedback({ type: data?.success ? 'ok' : 'err', text: toUserFacingError(data?.message, 'Status diperbarui.') });
       if (data?.success) fetchAllData();
     } catch (err: any) {
       setFeedback({ type: 'err', text: err.message });
@@ -503,7 +503,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       });
       if (error) throw error;
       if (!data?.success || !data?.pin) {
-        setFeedback({ type: 'err', text: data?.message || 'Gagal membuat PIN kurator.' });
+        setFeedback({ type: 'err', text: toUserFacingError(data?.message, 'Gagal membuat PIN kurator.') });
         return;
       }
       setGeneratedCuratorPin({ schoolName: data.school_name || sc.nama_sekolah, npsn: data.npsn || sc.npsn, pin: data.pin });
@@ -526,7 +526,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         p_is_active: nextVal,
       });
       if (error) throw error;
-      setFeedback({ type: data?.success ? 'ok' : 'err', text: data?.message || 'Status sekolah diperbarui.' });
+      setFeedback({ type: data?.success ? 'ok' : 'err', text: toUserFacingError(data?.message, 'Status sekolah diperbarui.') });
       if (data?.success) fetchAllData();
     } catch (err: any) {
       setFeedback({ type: 'err', text: err.message });
@@ -556,7 +556,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         p_curator_access_active: admSchoolCuratorActive,
       });
       if (error) throw error;
-      setFeedback({ type: data?.success ? 'ok' : 'err', text: data?.message || 'Tersimpan.' });
+      setFeedback({ type: data?.success ? 'ok' : 'err', text: toUserFacingError(data?.message, 'Tersimpan.') });
       if (data?.success) {
         setAdminSchoolModalOpen(false);
         fetchAllData();
@@ -1143,7 +1143,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         p_action: 'delete',
       });
       if (error) throw error;
-      setFeedback({ type: data?.success ? 'ok' : 'err', text: data?.message || 'Jadwal diperbarui.' });
+      setFeedback({ type: data?.success ? 'ok' : 'err', text: toUserFacingError(data?.message, 'Jadwal diperbarui.') });
       if (data?.success) fetchAllData();
     } catch (err: any) {
       setFeedback({ type: 'err', text: toUserFacingError(err, 'Gagal menghapus jadwal.') });
@@ -1244,7 +1244,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         setEditingReplyId(null);
         fetchAllData();
       } else {
-        setFeedback({ type: 'err', text: data?.message || 'Gagal menyimpan balasan.' });
+        setFeedback({ type: 'err', text: toUserFacingError(data?.message, 'Gagal menyimpan balasan.') });
       }
     } catch (err: any) {
       setFeedback({ type: 'err', text: err.message });
@@ -1270,7 +1270,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       });
       if (error) throw error;
       if (!data?.success) {
-        setFeedback({ type: 'err', text: data?.message || 'Gagal mengirim catatan jurnal.' });
+        setFeedback({ type: 'err', text: toUserFacingError(data?.message, 'Gagal mengirim catatan jurnal.') });
       } else {
         setFeedback({ type: 'ok', text: data.message });
         setNewJournalNote('');
@@ -1300,7 +1300,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       });
       if (error) throw error;
       if (!data?.success) {
-        setFeedback({ type: 'err', text: data?.message || 'Gagal mengirim laporan pengawas.' });
+        setFeedback({ type: 'err', text: toUserFacingError(data?.message, 'Gagal mengirim laporan pengawas.') });
       } else {
         setFeedback({ type: 'ok', text: data.message });
         setReportTitle('');
@@ -1329,7 +1329,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       });
       if (error) throw error;
       if (!data?.success) {
-        setFeedback({ type: 'err', text: data?.message || 'Gagal menanggapi laporan.' });
+        setFeedback({ type: 'err', text: toUserFacingError(data?.message, 'Gagal menanggapi laporan.') });
       } else {
         setFeedback({ type: 'ok', text: data.message });
         fetchAllData();
@@ -1411,7 +1411,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       {/* KARTU IDENTITAS PERAN AKTIF */}
       <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs flex flex-wrap items-center justify-between gap-4">
         <div>
-          <span className="inline-block text-[11px] font-bold uppercase tracking-wider bg-blue-50 text-[#1868DB] px-2.5 py-0.5 rounded-full mb-1">
+          <span className="inline-block text-xs font-bold uppercase tracking-wider bg-blue-50 text-[#1868DB] px-2.5 py-0.5 rounded-full mb-1">
             {role === 'super_admin'
               ? 'Admin Dinas Pendidikan'
               : role === 'supervisor'
@@ -1807,11 +1807,11 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                           >
                             <td className="p-3">
                               <p className="font-mono font-bold text-blue-700">{sp.login_id}</p>
-                              <p className="text-[11px] font-mono text-slate-500">PIN: {sp.pin_code}</p>
+                              <p className="text-xs font-mono text-slate-500">PIN: {sp.pin_code}</p>
                             </td>
                             <td className="p-3">
                               <p className="font-bold text-slate-800">{sp.nama_lengkap}</p>
-                              <p className="text-[11px] text-slate-500">{sp.jabatan}</p>
+                              <p className="text-xs text-slate-500">{sp.jabatan}</p>
                             </td>
                             <td className="p-3 text-center">
                               <button
@@ -1895,7 +1895,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                           : '(Seluruh Pengawas)'}
                       </span>
                     </h4>
-                    <p className="text-[11px] text-slate-600">
+                    <p className="text-xs text-slate-600">
                       Menampilkan {adminSupervisedSchools.length} satuan pendidikan binaan beserta kepala sekolah, guru, murid, dan progres pemetaan TKA.
                     </p>
                   </div>
@@ -1960,14 +1960,14 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                           <tr key={sc.id} className="hover:bg-slate-50">
                             <td className="p-3">
                               <p className="font-bold text-slate-900">{sc.nama_sekolah}</p>
-                              <p className="text-[11px] text-slate-500 font-mono">
+                              <p className="text-xs text-slate-500 font-mono">
                                 NPSN: {sc.npsn} • {sc.jenjang} • Kec. {sc.kecamatan || '-'}
                               </p>
                             </td>
                             <td className="p-3">
                               <p className="font-semibold text-slate-800">{sc.nama_kepsek || '-'}</p>
                               {sc.nip_kepsek && (
-                                <p className="text-[11px] font-mono text-slate-500">
+                                <p className="text-xs font-mono text-slate-500">
                                   NIP: {sc.nip_kepsek}
                                 </p>
                               )}
@@ -1975,7 +1975,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                             <td className="p-3">
                               <p className="font-semibold text-blue-800">{sc.supervisor_nama || '-'}</p>
                               {sc.supervisor_nip && (
-                                <p className="text-[11px] font-mono text-slate-500">
+                                <p className="text-xs font-mono text-slate-500">
                                   {sc.supervisor_nip}
                                 </p>
                               )}
@@ -2020,10 +2020,10 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
           {role === 'supervisor' && (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[11px] font-bold text-slate-600">
+                <span className="text-xs font-bold text-slate-600">
                   Filter Jenjang Sekolah Binaan:
                 </span>
-                <div className="flex flex-wrap gap-1.5 text-[11px] font-bold">
+                <div className="flex flex-wrap gap-1.5 text-xs font-bold">
                   {(['ALL', 'SD', 'SMP', 'SMA/SMK'] as const).map((jn) => (
                     <button
                       key={jn}
@@ -2069,14 +2069,14 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                             <td className="p-3 font-mono font-bold text-blue-700">{sc.npsn}</td>
                             <td className="p-3">
                               <p className="font-bold text-slate-800">{sc.nama_sekolah}</p>
-                              <p className="text-[11px] text-slate-500">
+                              <p className="text-xs text-slate-500">
                                 {sc.jenjang} • Kec. {sc.kecamatan || '-'}
                               </p>
                             </td>
                             <td className="p-3">
                               <p className="font-semibold text-slate-800">{sc.nama_kepsek || '-'}</p>
                               {sc.nip_kepsek && (
-                                <p className="text-[11px] font-mono text-slate-500">NIP: {sc.nip_kepsek}</p>
+                                <p className="text-xs font-mono text-slate-500">NIP: {sc.nip_kepsek}</p>
                               )}
                             </td>
                             <td className="p-3 text-right">
@@ -2131,7 +2131,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                       <tr key={tc.id} className="hover:bg-slate-50">
                         <td className="p-3">
                           <p className="font-mono font-bold text-indigo-700">{tc.login_id}</p>
-                          <p className="text-[11px] font-mono text-slate-500">PIN: {tc.pin_code}</p>
+                          <p className="text-xs font-mono text-slate-500">PIN: {tc.pin_code}</p>
                         </td>
                         <td className="p-3 font-semibold text-slate-800">{tc.nama_lengkap}</td>
                         <td className="p-3 text-slate-600">{tc.kelas_binaan || '-'}</td>
@@ -2192,7 +2192,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                         <tr key={st.id} className="hover:bg-slate-50">
                           <td className="p-3">
                             <p className="font-bold text-slate-800">{st.nama_siswa}</p>
-                            <p className="text-[11px] font-mono text-slate-500">
+                            <p className="text-xs font-mono text-slate-500">
                               NISN: {st.nisn} • Kls {st.kelas}
                             </p>
                           </td>
@@ -2201,7 +2201,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                             <button
                               type="button"
                               onClick={() => handleCopy(st.parent_access_code)}
-                              className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 font-mono font-bold text-[11px] hover:bg-purple-100"
+                              className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 font-mono font-bold text-xs hover:bg-purple-100"
                             >
                               <KeyRound className="w-3 h-3" />
                               <span>{st.parent_access_code}</span>
@@ -2389,9 +2389,9 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                 value={annImageUrl}
                 onChange={(e) => setAnnImageUrl(e.target.value)}
                 placeholder="Atau tempel URL gambar banner (https://...)"
-                className="w-full border border-slate-300 rounded-xl px-3 py-1.5 text-[11px]"
+                className="w-full border border-slate-300 rounded-xl px-3 py-1.5 text-xs"
               />
-              {annImgErr && <p className="text-[11px] text-rose-600 font-semibold">{annImgErr}</p>}
+              {annImgErr && <p className="text-xs text-rose-600 font-semibold">{annImgErr}</p>}
               {isValidImageSrc(annImageUrl) && (
                 <img
                   src={annImageUrl}
@@ -2459,7 +2459,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                           </span>
                           <p className="font-extrabold text-slate-900 truncate">{a.title}</p>
                         </div>
-                        <p className="text-[11px] text-slate-500">{a.subtitle || '-'}</p>
+                        <p className="text-xs text-slate-500">{a.subtitle || '-'}</p>
                         {a.cta_url && (
                           <p className="text-xs text-[#1868DB] font-semibold truncate">
                             Link: {a.cta_url}
@@ -2594,7 +2594,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                       <tr key={sc.id} className="hover:bg-slate-50">
                         <td className="p-3">
                           <p className="font-bold text-slate-900">{sc.nama_sekolah}</p>
-                          <p className="font-mono text-[11px] text-blue-700 font-bold">
+                          <p className="font-mono text-xs text-blue-700 font-bold">
                             NPSN: {sc.npsn}
                           </p>
                           <p className="text-xs text-slate-500">
@@ -2634,7 +2634,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                               className="w-4 h-4 accent-[#1868DB]"
                             />
                             <span
-                              className={`text-[11px] font-extrabold ${
+                              className={`text-xs font-extrabold ${
                                 isCuratorActive ? 'text-emerald-700' : 'text-slate-500'
                               }`}
                             >
@@ -2819,7 +2819,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
               <div className="w-full max-w-sm rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
                 <div className="px-5 py-4 bg-emerald-50 border-b border-emerald-100">
                   <h4 className="font-extrabold text-sm text-emerald-900">PIN Kurator Berhasil Dibuat</h4>
-                  <p className="text-[11px] text-emerald-800 mt-1">{generatedCuratorPin.schoolName} · NPSN {generatedCuratorPin.npsn}</p>
+                  <p className="text-xs text-emerald-800 mt-1">{generatedCuratorPin.schoolName} · NPSN {generatedCuratorPin.npsn}</p>
                 </div>
                 <div className="p-5 space-y-3">
                   <p className="text-xs text-slate-600">Sampaikan PIN ini kepada Kepala Sekolah. PIN hanya ditampilkan sekarang dan tidak dapat dilihat kembali. Pembuatan PIN baru akan membatalkan PIN dan sesi sebelumnya.</p>
@@ -2908,7 +2908,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                             <p className="text-xs text-slate-600 mt-0.5">
                               Periode: <strong>{cy.start_date}</strong> s.d. <strong>{cy.end_date}</strong>
                             </p>
-                            {cy.notes && <p className="text-[11px] text-slate-500 mt-1">{cy.notes}</p>}
+                            {cy.notes && <p className="text-xs text-slate-500 mt-1">{cy.notes}</p>}
                           </div>
 
                           <div className="flex flex-wrap items-center gap-1.5">
@@ -3049,7 +3049,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                             <button
                               type="button"
                               onClick={() => setDetailScheduleId(isDetailOpen ? null : sc.id)}
-                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold text-[11px] transition ${
+                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold text-xs transition ${
                                 isDetailOpen
                                   ? 'bg-[#1868DB] text-white'
                                   : 'bg-blue-50 text-[#1868DB] hover:bg-blue-100'
@@ -3162,7 +3162,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                     }`}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-bold text-slate-600">{tk.token_label}</span>
+                      <span className="text-xs font-bold text-slate-600">{tk.token_label}</span>
                       <span
                         className={`px-2 py-0.5 rounded-full text-xs font-bold ${
                           tk.is_open
@@ -3188,7 +3188,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                       </button>
                     </div>
 
-                    <div className="text-[11px] text-slate-600 space-y-0.5">
+                    <div className="text-xs text-slate-600 space-y-0.5">
                       <p>Mata Uji: <strong>{tk.mapel_scope}</strong></p>
                       <p>Terpakai: <strong>{tk.usage_count || 0} sesi murid</strong></p>
                       <p className="text-xs text-slate-500">
@@ -3285,7 +3285,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                   {kelompokFokus.length} Murid
                 </span>
               </div>
-              <p className="text-[11px] text-slate-600 bg-rose-50/70 p-2.5 rounded-xl">
+              <p className="text-xs text-slate-600 bg-rose-50/70 p-2.5 rounded-xl">
                 Pendampingan intensif prasyarat dasar & konsep konkret (Intervensi & Level 0).
               </p>
               <div className="divide-y divide-slate-100">
@@ -3307,7 +3307,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                   {kelompokTerbimbing.length} Murid
                 </span>
               </div>
-              <p className="text-[11px] text-slate-600 bg-amber-50/70 p-2.5 rounded-xl">
+              <p className="text-xs text-slate-600 bg-amber-50/70 p-2.5 rounded-xl">
                 Latihan terbimbing menghubungkan informasi & data sederhana (Level 1–2).
               </p>
               <div className="divide-y divide-slate-100">
@@ -3329,7 +3329,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                   {kelompokMandiri.length} Murid
                 </span>
               </div>
-              <p className="text-[11px] text-slate-600 bg-emerald-50/70 p-2.5 rounded-xl">
+              <p className="text-xs text-slate-600 bg-emerald-50/70 p-2.5 rounded-xl">
                 Pengayaan penalaran kompleks & soal HOTS multi-variabel (Cakap & Mahir).
               </p>
               <div className="divide-y divide-slate-100">
@@ -3577,7 +3577,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
                         <p className="font-extrabold text-sm text-slate-900">{rp.report_title}</p>
-                        <p className="text-[11px] text-slate-600">
+                        <p className="text-xs text-slate-600">
                           {rp.supervisor_nama ? `Pengawas: ${rp.supervisor_nama} • ` : ''}
                           Sekolah: <strong>{rp.nama_sekolah}</strong>
                           {rp.report_period ? ` • ${rp.report_period}` : ''} •{' '}
@@ -3604,7 +3604,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
 
                     {rp.admin_feedback && (
                       <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-950">
-                        <span className="font-bold block text-[11px] text-blue-800">
+                        <span className="font-bold block text-xs text-blue-800">
                           Tanggapan Admin Dinas:
                         </span>
                         {rp.admin_feedback}
@@ -3793,7 +3793,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                         <p className="font-bold text-xs text-slate-900">
                           {ci.nama_siswa} (Kls {ci.kelas || '-'})
                         </p>
-                        <p className="text-[11px] text-slate-500">
+                        <p className="text-xs text-slate-500">
                           NISN: {ci.nisn} • Wali: {ci.nama_orang_tua || '-'} • {ci.checkin_date}
                         </p>
                       </div>
@@ -3822,7 +3822,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                     {ci.teacher_reply && !isEditingThis ? (
                       <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-950 flex items-start justify-between gap-2">
                         <div>
-                          <span className="font-bold block text-[11px] text-blue-700">
+                          <span className="font-bold block text-xs text-blue-700">
                             Respon Guru{ci.teacher_nama ? ` (${ci.teacher_nama})` : ''}:
                           </span>
                           {ci.teacher_reply}
@@ -4245,7 +4245,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                     value={csvText}
                     onChange={(e) => setCsvText(e.target.value)}
                     placeholder="nisn,nama_siswa,kelas,nama_orang_tua,no_hp_ortu,kode_wali"
-                    className="w-full border border-slate-300 rounded-xl p-2.5 font-mono text-[11px]"
+                    className="w-full border border-slate-300 rounded-xl p-2.5 font-mono text-xs"
                   />
                 </div>
 
@@ -4337,7 +4337,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
 
             {modalType === 'schedule' && (
               <form onSubmit={handleCreateSchedule} className="p-5 space-y-3 text-xs">
-                <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-[11px]">
+                <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-xs">
                   <p className="font-bold">Batas Rentang Tanggal dari Pengawas:</p>
                   <p>
                     {activeCycle
@@ -4423,7 +4423,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                       );
                     })}
                   </div>
-                  <p className="text-[11px] text-slate-500 mt-1">
+                  <p className="text-xs text-slate-500 mt-1">
                     Guru hanya dapat menerbitkan token untuk mata pelajaran yang dicentang Kepala Sekolah di atas.
                   </p>
                 </div>
@@ -4457,7 +4457,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                 rawTokenMapels.length > 0 ? rawTokenMapels : ['Bahasa Indonesia', 'Matematika'];
               return (
               <form onSubmit={handleGenerateToken} className="p-5 space-y-3 text-xs">
-                <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-[11px]">
+                <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-xs">
                   <p className="font-bold">Aturan Rilis &amp; Penghapusan Token Otomatis:</p>
                   <p>
                     Token hanya dapat diterbitkan sesuai tanggal, jam, dan mata uji yang ditetapkan Kepala Sekolah hari ini ({todayJakarta} WIB) dan akan otomatis terhapus ketika melewati jadwal tersebut.
