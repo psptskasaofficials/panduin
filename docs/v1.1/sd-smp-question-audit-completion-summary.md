@@ -567,3 +567,10 @@ Catatan ini menjadi sumber angka terbaru apabila bagian historis di atas menampi
 - Tiga kandidat direview setelah verifikasi stimulus dan pembahasan: konversi jarak antarkandang, pecahan/persen halaman buku, dan luas layang-layang.
 - Semua tetap `proposed`; tidak ada approval. Total mapping primary reviewed 212/394, approved 0; event review log 612.
 - Laporan: `docs/v1.1/sd-math-mapping-review-batch-07.md`.
+
+
+## Mapping Review SD Matematika batch 17 — 6 Desember 2026
+
+- Tiga mapping direview setelah data stimulus dan pembahasan terverifikasi: volume akuarium, tabel jumlah siswa, serta konversi pecahan ke persen.
+- Semua tetap `proposed`; tidak ada approval. Total mapping primary reviewed 215/394, approved 0; event review log 615.
+- Laporan: `docs/v1.1/sd-math-mapping-review-batch-17.md`.
