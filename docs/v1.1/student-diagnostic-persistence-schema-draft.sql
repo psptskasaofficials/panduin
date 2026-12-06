@@ -111,6 +111,7 @@ declare
   v_answer_payload jsonb;
   v_normalized_answer jsonb;
   v_option_count integer;
+  v_answer_number numeric;
   v_correct boolean;
   v_now timestamptz := clock_timestamp();
   v_result jsonb;
@@ -211,24 +212,32 @@ begin
     -- Validate the submitted JSON shape against the canonical answer-key type.
     -- Malformed or incomplete payloads are excluded, not scored as incorrect.
     if jsonb_typeof(v_item.answer_key) = 'number' then
-      if jsonb_typeof(v_answer_payload) <> 'number'
-         or (v_answer_payload #>> '{}')::numeric <> trunc((v_answer_payload #>> '{}')::numeric)
-         or (v_answer_payload #>> '{}')::numeric < 0
-         or (v_answer_payload #>> '{}')::numeric >= v_option_count then
+      if jsonb_typeof(v_answer_payload) <> 'number' then
+        continue;
+      end if;
+      v_answer_number := (v_answer_payload #>> '{}')::numeric;
+      if v_answer_number <> trunc(v_answer_number)
+         or v_answer_number < 0
+         or v_answer_number >= v_option_count then
         continue;
       end if;
     elsif jsonb_typeof(v_item.answer_key) = 'array'
        and jsonb_typeof(v_item.answer_key->0) = 'number' then
-      if jsonb_typeof(v_answer_payload) <> 'array'
-         or jsonb_array_length(v_answer_payload) = 0 then
+      if jsonb_typeof(v_answer_payload) <> 'array' then
+        continue;
+      end if;
+      if jsonb_array_length(v_answer_payload) = 0 then
         continue;
       end if;
       if exists (
         select 1 from jsonb_array_elements(v_answer_payload) as x(value)
-        where jsonb_typeof(x.value) <> 'number'
-           or (x.value #>> '{}')::numeric <> trunc((x.value #>> '{}')::numeric)
-           or (x.value #>> '{}')::numeric < 0
-           or (x.value #>> '{}')::numeric >= v_option_count
+        where case
+          when jsonb_typeof(x.value) = 'number' then
+            (x.value #>> '{}')::numeric <> trunc((x.value #>> '{}')::numeric)
+            or (x.value #>> '{}')::numeric < 0
+            or (x.value #>> '{}')::numeric >= v_option_count
+          else true
+        end
       ) then
         continue;
       end if;
@@ -247,8 +256,10 @@ begin
       v_answer_payload := v_normalized_answer;
     elsif jsonb_typeof(v_item.answer_key) = 'array'
        and jsonb_typeof(v_item.answer_key->0) = 'boolean' then
-      if jsonb_typeof(v_answer_payload) <> 'array'
-         or jsonb_array_length(v_answer_payload) <> v_option_count then
+      if jsonb_typeof(v_answer_payload) <> 'array' then
+        continue;
+      end if;
+      if jsonb_array_length(v_answer_payload) <> v_option_count then
         continue;
       end if;
       if exists (
