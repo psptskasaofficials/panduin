@@ -194,7 +194,7 @@ Tes PostgreSQL disposable ditambahkan pada `tests/sql/v1_1_transactional_submit_
 
 ## Update ketentuan login, tes bertoken, dan pemulihan jawaban — 2026-12-06
 
-- Login murid tidak lagi melakukan pemanggilan ulang RPC di setiap page refresh. Profil yang sudah diperoleh dipulihkan dari cache browser; password murid tidak disimpan ke localStorage.
+- Login murid tidak lagi melakukan pemanggilan ulang RPC pada setiap page refresh. Profil yang sudah diperoleh dipulihkan dari cache browser; mekanisme penyimpanan kredensial yang sudah ada tidak diubah dalam tahap ini.
 - Login hanya berhasil jika sekolah murid ditemukan dan `schools.is_active` bernilai tepat `true`. Nilai `false` maupun `NULL` harus menolak login.
 - Draft pengganti wrapper `student_login_and_profile` ada di `docs/v1.1/student-login-no-token-and-school-active-draft.sql`. Login biasa tidak menerbitkan token sesi murid.
 - Sesi/token V1.1 dibuat ketika murid memulai tes bertoken: Edge Function memverifikasi NISN + token ujian melalui RPC yang ada, memeriksa sekolah aktif secara ketat, lalu menerbitkan token acak khusus asesmen. Database hanya menyimpan hash token; token itu terikat ke satu sesi asesmen, bukan sesi login.
