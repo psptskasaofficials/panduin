@@ -62,3 +62,39 @@ Tes `tests/sql/v1_1_transactional_submit_test.sql` membuat fixture minimal sendi
 - Domain, deployment, dan AI Generator tidak diubah; Generator tetap OFF.
 
 **Keputusan:** jangan menjalankan migration parsial atau membuat stub RPC. Lanjutkan audit dan susun baseline sampai clean-room replay penuh terbukti.
+
+
+## Addendum verifikasi terbaru — 6 Desember 2026
+
+### CI pada head terbaru
+
+- Head branch saat pemeriksaan: `cbd0e18a484d8c099608cb2a6cb26cbe7a5f8a76`.
+- Workflow run `47653250333`, event `push`, workflow `Validate PANDU TKA V1.1 (no deployment)`: **completed / success**.
+- Satu job `validate` dan seluruh 25 langkah kerja utama selesai dengan `success`, termasuk build, lint, Edge Function type-check, tes autentikasi/ownership, concurrency smoke test, serialisasi jawaban, aturan diagnosis, serta seluruh SQL test terpilih.
+- Pencarian event `pull_request` untuk SHA yang sama tidak mengembalikan run; hasil yang dipakai di sini adalah run `push` yang memang tercatat pada SHA tersebut.
+- Batas bukti tidak berubah: workflow belum menjalankan replay berurutan untuk baseline + seluruh 41 migration dari database kosong.
+
+### Verifikasi sambungan login murid ke portal diagnosis
+
+Audit kode pada head yang sama mengonfirmasi jalur berikut:
+
+1. `student_login_and_profile` mengembalikan `student_session_token` dan `student_session_expires_at`; aplikasi menyimpan token hanya dalam state memori, bukan pada payload localStorage.
+2. Ketika token ujian diverifikasi, aplikasi memeriksa masa berlaku sesi; bila token tidak ada/kedaluwarsa, login murid diperbarui melalui RPC.
+3. Ketika UI diagnosis V1.1 diaktifkan melalui feature flag, `App.tsx` meneruskan `studentSessionToken`, NISN, token ujian, dan mapel ke `V11StudentDiagnosticPortal`.
+4. Aksi `start_assessment` mengirim token sesi murid ke Edge Function. Server melakukan hash token dan mencocokkannya dengan `student_auth_sessions` yang belum dicabut dan belum kedaluwarsa, kemudian mencocokkan student ID hasil sesi dengan NISN, memverifikasi token ujian, dan memastikan sekolah aktif serta jenjang SD/SMP.
+5. Portal tidak menghitung skor di browser; penilaian dan kepemilikan hasil ditangani jalur server V1.1.
+
+Kesimpulan: **koneksi token sesi murid dari login aplikasi ke portal diagnosis sudah terhubung pada level kode**. Ini bukan bukti runtime/E2E pada environment V1.1, karena UI dan endpoint diagnosis tetap disabled secara default dan belum ada deployment V1.1.
+
+### Target Supabase khusus
+
+Pemeriksaan read-only terbaru pada project `mpigeujogzqahwtwojiu` mengembalikan:
+
+- `public` tables: **0**.
+- Migration ledger entries: **0**.
+
+Tidak ada perubahan database yang dilakukan. Project V1 production tetap tidak disentuh.
+
+### Status gerbang
+
+CI lulus pada head terbaru, dan sambungan sesi murid ke UI diagnosis telah diverifikasi secara statis. Namun blocker clean-room tetap terbuka: baseline operasional otoritatif belum tersedia, kontrak RPC belum lengkap, konflik prefix migration belum diselesaikan secara deterministik, dan replay penuh 41 migration belum terbukti. Karena itu belum aman melakukan migration ke project target.
