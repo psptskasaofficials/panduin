@@ -71,3 +71,20 @@ Pada portal, tombol “Lihat hasil diagnosis terakhir” memanggil `get_latest_r
 ## Pembatas lingkungan kerja saat tindak lanjut
 
 Pada sesi tindak lanjut 6 Desember 2026, workspace eksekusi tidak menyediakan Supabase CLI maupun Docker, dan akses jaringan dari container tidak tersedia. Karena prosedur resmi mensyaratkan pembuatan file dengan `supabase migration new`, migration baru belum dibuat. Tidak ada upaya mengganti prosedur itu dengan nama timestamp buatan atau menerapkan SQL pada project aktif. Tindak lanjut aman berikutnya adalah menyediakan workspace/runner yang memiliki Supabase CLI dan PostgreSQL disposable, lalu membuat migration, menjalankan seluruh tes, dan memeriksa hasil CI.
+
+## Validasi CI terbaru — 6 Desember 2026
+
+Setelah audit di atas, GitHub Actions menjalankan workflow **Validate PANDU TKA V1.1 (no deployment)** pada commit kode `04db96bebe6a43f1b9c53d382138be9a1dc9e3a4` (run **#642**, ID `47623627353`). Status run: **success**.
+
+Langkah yang berhasil, relevan dengan jalur diagnosis:
+- TypeScript dan production build; lint; type-check Supabase Edge Functions.
+- Uji autentikasi Edge Function V1.1 dan kepemilikan hasil.
+- Uji isolasi endpoint konkuren dengan 1, 5, 10, dan 20 murid sintetis.
+- Uji serialisasi jawaban dan kompatibilitas kunci jawaban.
+- Uji aturan diagnosis kompetensi terverifikasi.
+- Uji migration gate soal, framework resmi, dan persistensi submit asesmen transaksional pada PostgreSQL disposable.
+- Uji guard persetujuan mapping khusus Admin.
+
+Hasil ini menambah bukti bahwa kode dan SQL draft lolos rangkaian CI tersebut. **Hasil ini tidak mengubah status draft SQL menjadi migration rilis**, tidak membuktikan kesiapan project Supabase V1.1, tidak menyelesaikan ketiadaan mapping approved, dan bukan uji browser end-to-end. Tidak ada deployment.
+
+Catatan lingkungan diperjelas: workspace lokal sesi ini tetap tidak memiliki Supabase CLI/Docker; runner CI menyediakan PostgreSQL disposable untuk tes yang tercantum di atas. Prosedur pembuatan migration resmi tetap belum dijalankan.
