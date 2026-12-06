@@ -85,3 +85,23 @@ A read-only audit of 17 public tables with RLS disabled found:
 5. Browser end-to-end and operational V1 regression testing remain outstanding.
 
 No deployment to `main` has occurred. PR #11 remains draft. The Pages deployment is authorized by the project owner but will only be triggered after the remaining release gates are met.
+
+
+## 8. Progress update — 6 December 2026
+
+- Promoted the student diagnostic persistence SQL draft into the additive migration:
+  `supabase/migrations/20261206170000_pandu_tka_v1_1_student_diagnostic_persistence.sql`.
+- The transactional persistence test now includes the official migration file, rather than the documentation draft.
+- GitHub Actions run #47633753074 on branch head `b18c868b2cde8cb744fe7d20938658c66bab5157` completed successfully. PostgreSQL 17 disposable test passed for persistence creation, autosave, resume, server-side scoring, transactional submit, idempotency, and rollback.
+- This is a disposable PostgreSQL validation only. No migration was applied to any hosted Supabase project.
+- The draft SQL in `docs/v1.1/` is retained as design documentation; the versioned migration is the executable migration source.
+
+### Remaining release blockers after this progress update
+
+1. Run the complete V1.1 migration chain against a clean disposable Supabase-compatible baseline, including dependency ordering and all migration files; the current workflow tests several important migrations individually, not the entire chain.
+2. Complete server-side authorization review for the legacy Admin, Pengawas, Kepala Sekolah, and Guru RPCs. Their authoritative definitions/permissions are not yet sufficiently verified from the branch's migration source; UI restrictions and synthetic tests alone are not proof.
+3. Complete browser end-to-end tests and operational regression against the dedicated V1.1 environment.
+4. Complete question review and approve eligible primary mappings only after manual evidence-based curation. No mappings are approved by this change.
+5. Connect the diagnostic pipeline to trusted, approved evidence and complete end-to-end result verification.
+
+**Current decision remains: not ready for hosted migration.** The new persistence migration is ready for disposable testing, not for application to the hosted V1.1 Supabase project yet.
