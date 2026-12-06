@@ -681,3 +681,13 @@ Catatan ini menjadi sumber angka terbaru apabila bagian historis di atas menampi
 - Karena 0 mapping approved, belum ada soal yang memenuhi predicate rilis. Tidak ada paket ujian V1.1 yang boleh dibentuk.
 - Dokumen desain: `docs/v1.1/diagnostic-integration-design-2026-12-06.md`.
 - Belum ada perubahan kode diagnosis murid, skema, RPC V1, atau riwayat siswa pada tahap desain ini. Feature flag diagnosis harus tetap OFF sampai autentikasi, persistensi terisolasi, API, dan tes E2E lulus.
+
+
+## Audit adjudikasi mapping dan autentikasi murid — 6 Desember 2026
+
+- Audit skema menunjukkan `reviewer_ref` pada tabel mapping adalah teks bebas, bukan identitas akun/sesi terverifikasi. Trigger log mewajibkan catatan untuk status review, tetapi tidak memastikan reviewer independen atau dua tahap persetujuan. Event append-only menjaga jejak perubahan, bukan independensi.
+- Snapshot terbaru: 304 soal aktif SD/SMP BI/Matematika; gate 233 `content_pass`, 57 `hold_visual`, 10 `hold_source`, 4 `hold_safety`. Primary mapping 298 `proposed`, 2 `rejected`, 0 `approved`, 4 belum dipetakan. Predicate rilis tetap 0 soal eligible.
+- Keputusan: tidak ada mapping yang disetujui sampai identitas adjudikator terverifikasi dan berbeda dari reviewer sebelumnya. Label batch tidak dianggap identitas reviewer.
+- Fungsi login murid sudah membuat token sesi 12 jam dan menyimpan digest ke `student_auth_sessions` (RLS + FORCE RLS). Namun, `src/App.tsx` saat ini membuang token yang dikembalikan dan menyimpan kredensial aktif di localStorage; portal V1.1 harus melakukan autentikasi ulang dan menggunakan token di memori portal, bukan memakai sesi kurator atau NISN saja.
+- Tidak ada perubahan database, soal, mapping, gate, jawaban/riwayat siswa, RPC V1, generator, merge, atau deployment dalam audit ini.
+- Laporan: `docs/v1.1/mapping-adjudication-and-student-auth-audit-2026-12-06.md`.
