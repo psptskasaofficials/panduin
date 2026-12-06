@@ -330,3 +330,12 @@ Catatan:
 - Kumulatif SMP Matematika: **13/56** mapping `proposed` telah direview, 13 event, 0 approved. Tersisa 43 belum direview; 5 memiliki gate `content_pass`, 38 masih menunggu gate konten.
 - Tidak ada perubahan konten/kunci, status aktif, riwayat siswa, atau gate konten.
 - Laporan: `docs/v1.1/smp-math-mapping-review-batch-02.md`.
+
+
+### SMP Matematika — pembaruan batch 03
+- Satu kandidat tambahan ditelaah: penggunaan fungsi linear untuk menentukan nilai keluaran dari input tertentu.
+- Mapping `SMPM_ALJ_FUNGSI` dipertahankan; status tetap `proposed`; 1 event append-only tercatat.
+- Kumulatif SMP Matematika: **14/56** mapping `proposed` telah direview, 14 event, 0 approved. Tersisa 42 belum direview; 4 memiliki gate `content_pass`, 38 masih menunggu gate konten.
+- Kandidat yang memerlukan bukti pola, tabel, atau penawaran visual yang belum tersedia tidak diputuskan.
+- Tidak ada perubahan konten/kunci, status aktif, riwayat siswa, atau gate konten.
+- Laporan: `docs/v1.1/smp-math-mapping-review-batch-03.md`.
