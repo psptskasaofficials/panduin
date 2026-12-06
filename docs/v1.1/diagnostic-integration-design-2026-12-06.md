@@ -1,0 +1,63 @@
+# Desain integrasi diagnosis V1.1 — 6 Desember 2026
+
+## Status validasi awal
+
+- CI run `47594455586` pada head `ca07c561334fa07dc4cc91c177588974b438d94b` selesai **success**: build/type-check, lint, Edge Function type-check, scope/generator checks, unit diagnosis, dan migrasi PostgreSQL terkait seluruh lulus.
+- PR #11 tetap Draft, belum merge. Tidak ada deployment.
+- Snapshot Supabase: 233 `content_pass`, 57 `hold_visual`, 10 `hold_source`, 4 `hold_safety` (304 total).
+- Primary mapping aktif SD/SMP BI/Matematika: 298 `proposed`, 2 `rejected`, 0 `approved`.
+- Framework SD/SMP terverifikasi. Namun belum ada satu pun soal yang memenuhi predicate rilis karena tidak ada primary mapping approved.
+- Inventaris tabel menemukan tabel historis `assessment_sessions` dan `diagnostic_sessions`, tetapi tidak ditemukan tabel persistensi diagnosis V1.1 yang terisolasi. Tabel tersebut tidak boleh dipakai ulang untuk menyimpan diagnosis V1.1 karena berisiko mencampur riwayat V1.
+- Edge Function `panduin-api` saat ini mengautentikasi sesi kurator untuk tindakan V1.1. Itu bukan autentikasi murid; endpoint diagnosis murid tidak boleh memakai jalur otorisasi kurator.
+
+## Prinsip desain yang wajib
+
+1. Jalur V1.1 harus terpisah dari `StudentExamPortal` dan RPC V1. Jangan mengubah `buildCognitiveAnalysis`, RPC lama, `assessment_sessions`, atau `diagnostic_sessions`.
+2. Diagnosis hanya boleh memproses soal aktif SD/SMP Bahasa Indonesia/Matematika dengan gate `content_pass`, primary mapping `approved`, dan framework `verified`.
+3. Soal yang belum memenuhi seluruh syarat dikeluarkan dari paket ujian V1.1; tidak ada fallback ke label kompetensi teks, mapping `proposed`, atau riwayat drill/ujian lama.
+4. Paket soal harus membawa ID soal dan ID node kompetensi kanonis dari server. Klien tidak boleh menentukan status gate, mapping, kunci, atau hasil benar/salah.
+5. Pengumpulan jawaban harus memvalidasi sesi murid, kepemilikan sesi, waktu/masa berlaku, daftar soal yang memang diberikan, bentuk jawaban, dan duplikasi submit di server.
+6. Jawaban kosong/tidak valid tidak dihitung sebagai salah. Satu question ID hanya menyumbang satu bukti per sesi.
+7. Diagnosis per kompetensi harus menerapkan ambang bukti minimum; bila bukti belum cukup, hasilnya `insufficient_evidence`, bukan kelemahan.
+8. Hasil dan respons V1.1 disimpan pada tabel baru dengan RLS + FORCE RLS, akses klien langsung dicabut, dan akses server dibatasi. Audit perubahan hasil harus append-only.
+9. Feature flag diagnosis V1.1 harus tetap OFF sampai seluruh tes keamanan, integrasi, dan bukti soal eligible tersedia.
+
+## Arsitektur implementasi yang disarankan
+
+### A. Persistensi baru (belum dibuat)
+
+- `tka_v1_1_student_assessment_sessions`: pemilik murid, jenjang, mapel, jadwal/cycle referensi bila relevan, status sesi, waktu mulai/selesai, token/session digest, dan metadata versi.
+- `tka_v1_1_student_assessment_items`: snapshot daftar soal sesi, urutan, question ID, canonical competency node ID, framework version ID, serta fingerprint status gate/mapping saat paket dibuat. Jangan simpan kunci di payload yang dikirim ke klien.
+- `tka_v1_1_student_responses`: satu baris per sesi+soal, jawaban mentah tervalidasi, status valid/blank, correctness yang dihitung server, waktu jawab, dan constraint unik.
+- `tka_v1_1_diagnostic_results`: agregat per sesi+node, jumlah bukti valid, jumlah benar, persentase, status kecukupan bukti, serta rekomendasi.
+- `tka_v1_1_diagnostic_events`: log append-only untuk transisi sesi dan proses diagnosis.
+
+Nama dan kolom final harus mengikuti audit skema/indeks dan kebijakan retensi sebelum migration dibuat.
+
+### B. API terisolasi
+
+- Endpoint/action untuk memulai sesi harus memvalidasi sesi murid melalui mekanisme autentikasi murid yang sudah ada dan diverifikasi; jangan menganggap token kurator atau identitas NISN saja cukup.
+- Server membentuk paket hanya dari predicate rilis V1.1. Jika jumlah soal eligible tidak cukup, tolak pembuatan sesi dengan status konflik/layanan belum siap; jangan menyisipkan soal V1.
+- Endpoint submit menerima session ID dan jawaban saja. Server mengambil snapshot item sesi, memeriksa kepemilikan/masa berlaku/idempotensi, lalu menghitung correctness menggunakan kunci server.
+- Endpoint hasil hanya membaca hasil sesi milik murid yang terautentikasi. Akses guru/wali harus mengikuti otorisasi terpisah yang sudah diverifikasi, bukan membuka hasil melalui ID yang ditebak.
+
+### C. Diagnostik dan rekomendasi
+
+- Gunakan `buildV11Diagnostic` setelah evidence dibentuk server-side dari item sesi dan respons tervalidasi.
+- Group hanya berdasarkan `competencyNodeId`, bukan label teks.
+- Terapkan deduplikasi per question ID dan ambang bukti minimum per kompetensi.
+- Ambang klasifikasi saat ini adalah heuristik produk dan harus diberi label internal/provisional; bukan cut score resmi Pusmendik.
+- Rekomendasi belajar harus ditautkan ke node kompetensi resmi dan materi yang telah ditinjau; jika belum ada materi tervalidasi, tampilkan instruksi pengumpulan bukti/latihan umum yang tidak mengklaim diagnosis pasti.
+
+## Gerbang sebelum coding integrasi
+
+1. Petakan mekanisme autentikasi murid yang aktif pada jalur aplikasi dan Edge Function, termasuk validasi token server-side dan relasi ke student ID.
+2. Verifikasi apakah jadwal ujian dan daftar soal yang diberikan dapat diikat ke sesi V1.1 tanpa mengubah RPC V1.
+3. Buat migration baru melalui workflow Supabase yang berlaku, lalu uji RLS, FORCE RLS, grants, constraints, dan idempotensi pada PostgreSQL disposable.
+4. Tambahkan API dengan flag OFF, uji 401/403/409, akses lintas murid, replay submit, blank/invalid answers, duplicate item, serta paket tanpa soal eligible.
+5. Tambahkan browser E2E untuk alur V1.1 terisolasi; jalur V1 harus lulus regresi tanpa perubahan.
+6. Flag diagnosis tetap OFF dan paket soal tetap kosong sampai ada mapping approved melalui adjudikasi independen.
+
+## Keputusan saat ini
+
+Belum ada perubahan kode atau skema diagnosis murid dalam tahap desain ini. Implementasi langsung ditahan sampai mekanisme autentikasi murid dan kontrak sesi yang benar dapat dibuktikan. Ini mencegah endpoint baru tanpa otorisasi yang tepat dan mencegah pencampuran data V1/V1.1.
