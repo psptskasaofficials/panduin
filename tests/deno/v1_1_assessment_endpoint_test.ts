@@ -268,5 +268,6 @@ Deno.test("Latest result lookup is scoped to the student and school bound to the
   assert(sessionQuery?.filters.some(([column, value]) => column === "session_token_hash" && value === tokenHash), "Session must be resolved from the token hash");
   assert(resultQuery?.filters.some(([column, value]) => column === "student_id" && value === "student-from-server"), "Result query must filter by server-resolved student");
   assert(resultQuery?.filters.some(([column, value]) => column === "school_id" && value === "school-1"), "Result query must filter by verified school");
+  assert(resultQuery?.filters.some(([column, value]) => column === "session_id" && value === "11111111-1111-4111-8111-111111111111"), "Latest result lookup must remain bound to the exact assessment session token");
   assert(!resultQuery?.filters.some(([column, value]) => column === "student_id" && value === "attacker-selected-student"), "Client-supplied identity must be ignored");
 });
