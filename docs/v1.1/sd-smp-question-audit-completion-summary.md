@@ -221,3 +221,12 @@ Catatan:
 - Total SD Matematika hingga batch 08: **31/88** kandidat telah direview, 31 event, 0 approved. Tersisa 57 belum direview; 23 memiliki gate `content_pass`, 34 masih menunggu gate konten.
 - Item yang membutuhkan bukti visual/peta yang belum tersedia tetap belum direview. Tidak ada perubahan pada gate konten, isi/kunci soal, status aktif, atau riwayat siswa.
 - Laporan: `docs/v1.1/sd-math-mapping-review-batch-08.md`.
+
+
+### SD Matematika — pembaruan batch 09
+
+- Tiga kandidat tambahan ditelaah: aritmetika sosial diskon, konversi volume, dan operasi pecahan/persen dalam pembagian kuantitas.
+- Ketiganya tetap `proposed`; 3 event append-only tercatat.
+- Total SD Matematika hingga batch 09: **34/88** kandidat telah direview, 34 event, 0 approved. Tersisa 54 belum direview; 20 memiliki gate `content_pass`, 34 masih menunggu gate konten.
+- Item yang memerlukan visual yang belum tersedia tidak diputuskan. Tidak ada perubahan konten/kunci, status aktif, riwayat siswa, atau gate konten.
+- Laporan: `docs/v1.1/sd-math-mapping-review-batch-09.md`.
