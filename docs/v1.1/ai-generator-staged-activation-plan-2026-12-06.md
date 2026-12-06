@@ -3,6 +3,21 @@
 Tanggal: 6 Desember 2026  
 Branch: `feat/pandu-tka-v1-1`
 
+## Keputusan pemilik proyek — 6 Desember 2026 (berlaku)
+
+AI Generator **ditunda tanpa tanggal aktivasi dan dikeluarkan dari ruang lingkup rilis V1.1**. Ini menggantikan rencana tahapan aktivasi di bawah sampai ada keputusan baru yang eksplisit.
+
+- Generator harus tetap OFF; `V11_GENERATOR_ENABLED` harus tetap `false`.
+- Tidak boleh ada pemanggilan Gemini, billing/secret baru, pilot, allowlist pengguna, atau deployment untuk generator.
+- Pekerjaan kuota atomik dihentikan. Dokumen desain, adapter, dan unit test yang sudah ada dipertahankan sebagai arsip/persiapan dormant; tidak diintegrasikan ke endpoint dan tidak perlu dikembangkan lebih lanjut sekarang.
+- Tidak ada migration, tabel, RPC, atau perubahan pada Supabase aktif untuk fitur generator.
+- Jangan menghapus kode/dokumen persiapan yang sudah ada sebagai bagian keputusan ini.
+- Pengaktifan kembali memerlukan keputusan terpisah dan peninjauan ulang biaya, keamanan, kualitas akademik, serta kesiapan operasional.
+
+Prioritas V1.1 dialihkan ke kurasi bank soal SD/SMP Bahasa Indonesia dan Matematika, verifikasi mapping kompetensi, integrasi diagnosis, laporan hasil belajar, stabilitas aplikasi, dan efisiensi Supabase. Seluruh pekerjaan tetap di branch pengembangan; V1, `main`, dan produksi tidak disentuh.
+
+---
+
 ## Keputusan keselamatan
 
 Generator AI **belum diaktifkan**. Perubahan ini adalah rencana teknis untuk menyiapkan aktivasi terbatas setelah semua prasyarat lulus; bukan persetujuan untuk menyalakan generator pada produksi.
