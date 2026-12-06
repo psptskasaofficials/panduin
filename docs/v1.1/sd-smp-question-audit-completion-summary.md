@@ -58,6 +58,7 @@ Koreksi item-level diterapkan pada `public.question_bank` di Supabase. Tidak ada
 - `docs/v1.1/sd-bi-mapping-review-batch-01.md`
 - `docs/v1.1/sd-bi-mapping-review-batch-02.md`
 - `docs/v1.1/sd-bi-mapping-review-batch-03.md`
+- `docs/v1.1/sd-bi-mapping-review-batch-04.md`
 
 ### SMP Matematika
 - `docs/v1.1/question-item-audit-smp-math-batch-01.md` sampai `question-item-audit-smp-math-batch-05.md`
@@ -109,3 +110,11 @@ Lihat `docs/v1.1/question-release-gate-manifest-reconciliation.md` dan `docs/v1.
 - Semua enam mapping tetap `proposed`; enam event review append-only dicatat. Tidak ada approval.
 - Satu item yang memerlukan ilustrasi tetap `hold_visual`; mapping tidak boleh disetujui sebelum aset gambar persis diverifikasi.
 - Laporan: `docs/v1.1/sd-bi-mapping-review-batch-03.md`.
+
+
+### Telaah kandidat mapping SD Bahasa Indonesia — batch 04
+
+- Enam kandidat tambahan dibaca bersama stimulus dan opsi/kunci. Seluruh enam kandidat dipertahankan pada node semula dan tetap `proposed`.
+- Enam event review append-only dicatat; tidak ada approval atau perubahan gate konten.
+- Satu item tentang peribahasa masih `revised_pending_recheck`, sehingga tidak dapat masuk release gate walaupun kandidat node sesuai.
+- Laporan: `docs/v1.1/sd-bi-mapping-review-batch-04.md`.
