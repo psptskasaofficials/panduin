@@ -107,6 +107,6 @@ Catatan lingkungan diperjelas: workspace lokal sesi ini tetap tidak memiliki Sup
 - Edge Function kini memanggil RPC tersebut; operasi insert sesi, insert item, dan cleanup kompensasi terpisah telah dihapus dari jalur pembuatan.
 - Tes SQL disposable ditambah untuk memeriksa pembuatan berhasil, event awal tercatat, dan kegagalan foreign key item me-rollback sesi serta event.
 
-**Status verifikasi:** perubahan tersimpan di branch, tetapi tes PostgreSQL 17 dan CI untuk commit terbaru belum terkonfirmasi saat catatan ini dibuat. Lingkungan lokal belum memiliki Supabase CLI/Docker. SQL tetap berupa draft; belum dibuat migration resmi dan belum diterapkan ke database mana pun.
+**Status verifikasi:** fixture tes SQL telah diselaraskan dengan batas satu sesi aktif per murid/mapel; blok pengujian rollback memakai dollar-quote PostgreSQL yang valid. Mock Edge Function juga mengenali RPC baru, dan tes konflik sesi memastikan RPC tidak dipanggil untuk sesi kedua. Workflow CI untuk head terbaru sedang berjalan; hasil PostgreSQL 17 dan seluruh CI belum terkonfirmasi. Lingkungan lokal belum memiliki Supabase CLI/Docker. SQL tetap berupa draft; belum dibuat migration resmi dan belum diterapkan ke database mana pun.
 
 Tidak ada perubahan pada V1, `main`, feature flag, database aktif, atau deployment.
