@@ -8,7 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test:v1.1": "node --test tests/unit/v1-1-diagnostic-analysis.test.mjs tests/unit/v1-1-question-gate.test.mjs"
+    "test:v1.1": "node --test tests/unit/v1-1-diagnostic-analysis.test.mjs tests/unit/v1-1-question-gate.test.mjs tests/unit/browser-credential-persistence.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",
