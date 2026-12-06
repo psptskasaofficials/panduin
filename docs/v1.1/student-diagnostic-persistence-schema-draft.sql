@@ -16,6 +16,10 @@ create table public.tka_v1_1_student_assessment_sessions (
   jenjang text not null check (jenjang in ('SD', 'SMP')),
   mapel text not null check (mapel in ('Bahasa Indonesia', 'Matematika')),
   framework_version_id uuid not null references public.tka_framework_versions(id),
+  exam_token_id uuid references public.exam_tokens(id),
+  schedule_id uuid references public.school_exam_schedules(id),
+  cycle_id uuid references public.mapping_cycles(id),
+  session_token_hash text unique,
   status text not null default 'in_progress'
     check (status in ('in_progress', 'submitted', 'expired', 'cancelled')),
   started_at timestamptz not null default now(),
