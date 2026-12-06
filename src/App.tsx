@@ -101,7 +101,7 @@ export function App() {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Form Login Murid (NISN + Password Default NISN)
+  // Form Login Murid (NISN + kata sandi akun murid)
   const [nisnInput, setNisnInput] = useState('');
   const [studentPassInput, setStudentPassInput] = useState('');
 
@@ -719,7 +719,7 @@ export function App() {
               <span className="font-extrabold text-sm sm:text-base tracking-tight block leading-tight">
                 PANDU TKA • Ruang Pemetaan &amp; Pendampingan
               </span>
-              <span className="text-[10px] text-blue-100 hidden sm:block">
+              <span className="text-xs text-blue-100 hidden sm:block">
                 Kabupaten Pacitan • Jawa Timur
               </span>
             </div>
@@ -904,7 +904,7 @@ export function App() {
                       <div className="flex items-start justify-between gap-4">
                         <div className="space-y-2 flex-1 min-w-0">
                           <span
-                            className={`inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full ${theme.badgeCls}`}
+                            className={`inline-flex items-center gap-1 text-xs font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full ${theme.badgeCls}`}
                           >
                             <Megaphone className="w-3 h-3" /> Pengumuman
                           </span>
@@ -1032,7 +1032,7 @@ export function App() {
                   <UserCheck className="w-6 h-6" />
                 </div>
                 <div>
-                  <span className="inline-block text-[10px] font-extrabold uppercase tracking-wider bg-blue-50 text-[#1868DB] px-2.5 py-0.5 rounded-full mb-1">
+                  <span className="inline-block text-xs font-extrabold uppercase tracking-wider bg-blue-50 text-[#1868DB] px-2.5 py-0.5 rounded-full mb-1">
                     Profil Peserta Didik TKA
                   </span>
                   <h2 className="font-extrabold text-lg text-slate-900">
@@ -1142,7 +1142,7 @@ export function App() {
                       >
                         <History className="w-3.5 h-3.5" />
                         <span>Riwayat Test</span>
-                        <span className="px-1.5 py-0.2 rounded-full bg-white border border-slate-200 text-[10px] font-extrabold text-slate-700">
+                        <span className="px-1.5 py-0.2 rounded-full bg-white border border-slate-200 text-xs font-extrabold text-slate-700">
                           {visibleStudentSessions.length}
                         </span>
                         <ChevronDown
@@ -1211,7 +1211,7 @@ export function App() {
                                 {rankMeta.studentDesc}
                               </p>
                             </div>
-                            <div className="flex items-center justify-between pt-1 border-t border-slate-200/70 text-[10px] font-bold text-[#1868DB]">
+                            <div className="flex items-center justify-between pt-1 border-t border-slate-200/70 text-xs font-bold text-[#1868DB]">
                               <span>
                                 {isActive ? 'Tutup ringkasan belajar' : 'Lihat ringkasan belajar'}
                               </span>
@@ -1230,7 +1230,7 @@ export function App() {
                                   Ringkasan Belajar • {item.mapel}
                                 </span>
                                 {latestSession && (
-                                  <span className="text-[10px] font-bold text-slate-500">
+                                  <span className="text-xs font-bold text-slate-500">
                                     {new Date(latestSession.created_at).toLocaleDateString('id-ID')} •{' '}
                                     {latestSession.score_percentage}%
                                   </span>
@@ -1315,7 +1315,7 @@ export function App() {
                             >
                               <div>
                                 <p className="font-bold text-slate-800">{ses.mapel}</p>
-                                <p className="text-[10px] text-slate-500">
+                                <p className="text-xs text-slate-500">
                                   {new Date(ses.created_at).toLocaleDateString('id-ID')} • Ketepatan{' '}
                                   {ses.score_percentage}%
                                 </p>
@@ -1430,7 +1430,7 @@ export function App() {
                 {!activeOfficialExam ? (
                   <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-2xs max-w-xl mx-auto space-y-5">
                     <div className="space-y-1">
-                      <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase bg-amber-50 text-amber-800 px-2.5 py-0.5 rounded-full">
+                      <span className="inline-flex items-center gap-1 text-xs font-extrabold uppercase bg-amber-50 text-amber-800 px-2.5 py-0.5 rounded-full">
                         <Lock className="w-3 h-3" /> Sesi Resmi Terjadwal • 1 Kali Pakai per Jadwal
                       </span>
                       <h3 className="font-extrabold text-base text-slate-900">
@@ -1634,7 +1634,7 @@ export function App() {
       {/* MOBILE BOTTOM NAVIGATION BAR */}
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 shadow-[0_-2px_10px_rgba(0,0,0,0.05)]">
         {!isAuthenticated ? (
-          <div className="grid grid-cols-4 h-16 text-[10px] font-bold">
+          <div className="grid grid-cols-4 h-16 text-xs font-bold">
             <button
               type="button"
               onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
@@ -1669,7 +1669,7 @@ export function App() {
             </button>
           </div>
         ) : studentData ? (
-          <div className="grid grid-cols-5 h-16 text-[10px] font-bold">
+          <div className="grid grid-cols-5 h-16 text-xs font-bold">
             <button
               type="button"
               onClick={() => {
