@@ -27,5 +27,8 @@ test('curator bearer token is not restored from or written to browser storage', 
 
 test('parent dashboard sessions and reusable access codes are memory-only', () => {
   assert.match(app, /if \(payload\.role === 'parent'\)[\s\S]*?return null;/);
+  assert.match(app, /const \[parentCreds, setParentCreds\] = useState<\{ nisn: string; accessCode: string \} \| null>\(null\)/);
+  assert.match(app, /const \[parentSession, setParentSession\] = useState<any \| null>\(null\)/);
+  assert.doesNotMatch(app, /stored\.role === 'parent'|stored\.parentCreds/);
   assert.match(app, /const safePayload = sanitizeStoredAuthPayload\(payload\);[\s\S]*?if \(!safePayload\) \{[\s\S]*?localStorage\.removeItem\(AUTH_STORAGE_KEY\)/);
 });
