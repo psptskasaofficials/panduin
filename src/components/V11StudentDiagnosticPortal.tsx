@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { V11CompetencyTendencyReport } from './V11CompetencyTendencyReport';
 
@@ -71,13 +71,9 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const remainingLabel = useMemo(() => {
-    if (!assessment?.expiresAt) return null;
-    const remaining = Math.max(0, new Date(assessment.expiresAt).getTime() - Date.now());
-    const minutes = Math.floor(remaining / 60000);
-    const seconds = Math.floor((remaining % 60000) / 1000);
-    return `${minutes} menit ${seconds} detik`;
-  }, [assessment?.expiresAt]);
+  const deadlineLabel = assessment?.expiresAt
+    ? new Date(assessment.expiresAt).toLocaleString('id-ID')
+    : null;
 
   const invoke = async (body: Record<string, unknown>) => {
     const { data, error: invokeError } = await supabase.functions.invoke('pandu-tka-v1-1-assessment', { body });
@@ -191,7 +187,7 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 p-3 text-xs">
             <span className="font-bold text-slate-800">{assessment.jenjang} • {assessment.mapel} • {assessment.items.length} soal</span>
-            <span className="font-semibold text-slate-600">Sisa waktu: {remainingLabel}</span>
+            <span className="font-semibold text-slate-600">Batas waktu: {deadlineLabel}</span>
           </div>
           {assessment.items.map((item, index) => {
             const options = Array.isArray(item.options) ? item.options : [];
