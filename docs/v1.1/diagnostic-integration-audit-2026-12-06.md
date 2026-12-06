@@ -18,11 +18,13 @@ Namun integrasi tersebut **belum siap diaktifkan atau diuji end-to-end**. UI dan
 
 ## Temuan dan blocker
 
-### A. Skema asesmen belum terbukti sebagai migration rilis
+### A. Skema asesmen masih berupa draft, belum migration rilis
 
-Pemeriksaan daftar seluruh file pada `supabase/migrations/` di branch ini belum menemukan migration yang mendefinisikan tabel `tka_v1_1_student_assessment_sessions`, `tka_v1_1_student_assessment_items`, `tka_v1_1_student_responses`, `tka_v1_1_diagnostic_results`, event asesmen, dan RPC submit/simpan yang dipanggil Edge Function.
+File `docs/v1.1/student-diagnostic-persistence-schema-draft.sql` ternyata sudah memuat definisi lima tabel asesmen, tiga fungsi/RPC (dua fungsi persistensi dan submit, ditambah pemakaian fungsi token ujian yang sudah ada), indeks, RLS `FORCE ROW LEVEL SECURITY`, dan pembatasan akses tabel ke `service_role`. Draft ini secara eksplisit melarang penerapan ke project bersama/produksi.
 
-File tes SQL disposable bukan pengganti migration aplikasi: tes yang membuat fixture sendiri hanya membuktikan perilaku pada fixture tersebut. Sebelum demo atau aktivasi, skema dan RPC harus tersedia dalam migration V1.1 yang dibuat dan diuji pada database disposable/lingkungan V1.1 khusus. Jangan menerapkannya ke project Supabase aktif V1.
+Tes `tests/sql/v1_1_transactional_submit_test.sql` memuat draft tersebut dengan `\\ir`, lalu menguji autosave, resume jawaban, submit transaksional, idempotensi, dan penghitungan bukti. Ini bukti uji fixture SQL yang berguna, tetapi **belum membuktikan migration rilis sudah ada**: daftar `supabase/migrations/` belum memuat migration untuk lima tabel asesmen dan fungsi persistensinya. Tes SQL disposable bukan pengganti migration aplikasi.
+
+Sebelum demo atau aktivasi, draft perlu ditinjau lalu dimasukkan ke migration yang dibuat melalui `supabase migration new` pada workspace yang memiliki Supabase CLI. Migration harus diuji dengan seluruh rantai migration pada database lokal/disposable. Jangan menerapkannya ke project Supabase aktif V1.
 
 ### B. Belum ada soal yang memenuhi syarat diagnosis
 
@@ -34,9 +36,11 @@ Snapshot audit mapping terakhir mencatat belum ada primary mapping berstatus `ap
 - Server: `PANDU_TKA_V1_1_DIAGNOSTIC_ENABLED` tetap nonaktif pada environment yang belum memiliki migration, RPC, dan data layak.
 - Jika UI aktif tetapi server belum siap, permintaan ditolak; tidak boleh melakukan fallback diam-diam ke submit V1 setelah murid mulai mengerjakan asesmen V1.1.
 
-### D. Ada dua implementasi aturan diagnosis
+### D. Aturan diagnosis JS dan SQL telah dibandingkan secara statis; tes kontrak bersama masih diperlukan
 
-`src/lib/v1_1DiagnosticAnalysis.mjs` mempunyai unit tests untuk filter gate/framework/mapping, deduplikasi, dan minimum evidence. Akan tetapi Edge Function tidak memanggil modul tersebut; hasil submit dihitung melalui RPC SQL V1.1. Sebelum rilis, aturan pada modul JS dan SQL harus dibandingkan atau salah satunya ditetapkan sebagai sumber kebenaran agar ambang, deduplikasi, dan perlakuan jawaban kosong tidak berbeda. Unit tests modul JS saja tidak membuktikan perilaku RPC.
+`src/lib/v1_1DiagnosticAnalysis.mjs` dan fungsi submit SQL memakai ambang minimum tiga jawaban per kompetensi, batas kecenderungan 80%/60%, label rekomendasi, dan status indikasi awal yang selaras. SQL menghitung dari item unik per sesi (dibatasi `unique(session_id, question_id)`), sedangkan modul JS mendeduplikasi berdasarkan `questionId`. Edge Function memakai RPC SQL sebagai sumber hasil aktual; modul JS tidak dipanggil oleh Edge Function.
+
+Keselarasan ini baru hasil inspeksi kode, bukan pembuktian runtime. Sebelum rilis, tambahkan tes kontrak parity dengan fixture yang sama untuk kedua implementasi, termasuk jawaban kosong/tidak valid, satu kompetensi dengan bukti di bawah tiga, beberapa kompetensi, dan pengurutan hasil. Unit tests modul JS saja tidak membuktikan perilaku RPC.
 
 ### E. Tombol hasil terakhir sebelumnya tidak dapat bekerja
 
@@ -62,3 +66,8 @@ Pada portal, tombol “Lihat hasil diagnosis terakhir” memanggil `get_latest_r
 ## Status
 
 **BLOCKED — kode jalur UI dan Edge Function telah tersedia, tetapi kesiapan database, kelayakan bank soal, dan konsistensi aturan diagnosis belum terbukti.** UI/server flag tetap nonaktif. Audit ini merupakan inspeksi kode dan dokumen; bukan uji end-to-end terhadap Supabase.
+
+
+## Pembatas lingkungan kerja saat tindak lanjut
+
+Pada sesi tindak lanjut 6 Desember 2026, workspace eksekusi tidak menyediakan Supabase CLI maupun Docker, dan akses jaringan dari container tidak tersedia. Karena prosedur resmi mensyaratkan pembuatan file dengan `supabase migration new`, migration baru belum dibuat. Tidak ada upaya mengganti prosedur itu dengan nama timestamp buatan atau menerapkan SQL pada project aktif. Tindak lanjut aman berikutnya adalah menyediakan workspace/runner yang memiliki Supabase CLI dan PostgreSQL disposable, lalu membuat migration, menjalankan seluruh tes, dan memeriksa hasil CI.
