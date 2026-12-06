@@ -568,10 +568,19 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
         </div>
 
         {loading ? (
-          <p className="text-xs text-slate-400 py-8 text-center">Memuat data pemantauan murid...</p>
+          <div role="status" aria-live="polite" className="py-8 space-y-3">
+            <div className="h-3 w-2/3 mx-auto rounded bg-slate-100 animate-pulse" />
+            <div className="h-3 w-1/2 mx-auto rounded bg-slate-100 animate-pulse" />
+            <p className="text-xs text-slate-500 text-center">Memuat data pemantauan murid...</p>
+          </div>
+        ) : loadError ? (
+          <div role="alert" aria-live="assertive" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-center space-y-3">
+            <p className="text-sm text-rose-800">{loadError}</p>
+            <button type="button" onClick={() => void fetchMonitoringData(true)} className="min-h-11 px-4 rounded-lg bg-[#1868DB] text-white text-sm font-bold">Coba lagi</button>
+          </div>
         ) : filteredStudents.length === 0 ? (
-          <p className="text-xs text-slate-400 py-8 text-center">
-            Belum ada data murid pada filter sekolah/kelas ini.
+          <p className="text-xs text-slate-500 py-8 text-center">
+            Belum ada data pemantauan untuk filter sekolah/kelas ini.
           </p>
         ) : (
           <div className="overflow-x-auto border border-slate-200 rounded-xl">
