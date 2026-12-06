@@ -179,7 +179,8 @@ Deno.serve(async (req: Request) => {
     const body = await req.json();
     const action = body?.action;
     const token = str(body?.sessionToken, 256);
-    if (action !== "admin_generate_curator_pin" && !token) return response({ success: false, message: "Sesi kurator wajib ada." }, 401);
+    const adminMappingActions = ["admin_list_v1_1_mapping_approvals", "admin_review_v1_1_mapping"];
+    if (action !== "admin_generate_curator_pin" && !adminMappingActions.includes(String(action)) && !token) return response({ success: false, message: "Sesi kurator wajib ada." }, 401);
     const url = Deno.env.get("SUPABASE_URL");
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (!url || !serviceKey) return response({ success: false, message: "Konfigurasi backend belum lengkap." }, 500);
@@ -203,6 +204,130 @@ Deno.serve(async (req: Request) => {
       });
       if (pinError) return response({ success: false, message: "Gagal membuat PIN kurator." }, 400);
       return response(pinResult);
+    }
+
+
+    // Admin-only V1.1 mapping approval. This path is intentionally independent
+    // from curator sessions and validates the authenticated staff session server-side.
+    if (adminMappingActions.includes(String(action))) {
+      const adminSessionToken = str(body?.adminSessionToken, 256);
+      if (!adminSessionToken) return response({ success: false, message: "Sesi Admin wajib ada." }, 401);
+      const { data: adminSession, error: adminSessionError } = await admin.rpc("staff_validate_monitoring_session", {
+        p_session_token: adminSessionToken,
+      });
+      if (adminSessionError || !adminSession?.success || adminSession?.staff?.role !== "super_admin" || !adminSession?.staff?.id) {
+        return response({ success: false, message: "Hanya Admin Dinas dengan sesi aktif yang dapat mengelola persetujuan mapping." }, 403);
+      }
+      const adminStaffId = String(adminSession.staff.id);
+
+      if (action === "admin_list_v1_1_mapping_approvals") {
+        const { data: mappings, error: mappingsError } = await admin.from("tka_question_competency_mappings")
+          .select("id,question_id,competency_node_id,mapping_role,mapping_status,confidence,rationale,evidence_note,review_note")
+          .eq("mapping_role", "primary").eq("mapping_status", "proposed")
+          .order("created_at", { ascending: true }).limit(500);
+        if (mappingsError) return response({ success: false, message: "Antrean mapping belum dapat dimuat." }, 503);
+        const questionIds = [...new Set((mappings || []).map((m: any) => m.question_id))];
+        const nodeIds = [...new Set((mappings || []).map((m: any) => m.competency_node_id))];
+        if (!questionIds.length || !nodeIds.length) return response({ success: true, items: [] });
+
+        const [questionsResult, nodesResult, gatesResult] = await Promise.all([
+          admin.from("question_bank")
+            .select("id,jenjang,mapel,elemen,sub_elemen,competency_indicator,question_text,pertanyaan,options_json,opsi_kunci_json,correct_answer,stimulus_data,stimulus_payload,stimulus_content,is_active")
+            .in("id", questionIds).eq("is_active", true).in("jenjang", ["SD", "SMP"])
+            .in("mapel", ["Bahasa Indonesia", "Matematika"]),
+          admin.from("tka_competency_nodes")
+            .select("id,code,label,node_type,framework_version_id")
+            .in("id", nodeIds).in("node_type", ["subkompetensi", "subelemen"]),
+          admin.from("tka_v1_1_question_release_gate")
+            .select("question_id,review_status")
+            .in("question_id", questionIds).eq("review_status", "content_pass"),
+        ]);
+        if (questionsResult.error || nodesResult.error || gatesResult.error) {
+          return response({ success: false, message: "Detail soal atau status gerbang belum dapat diverifikasi." }, 503);
+        }
+        const questions = questionsResult.data || [];
+        const nodes = nodesResult.data || [];
+        const gates = gatesResult.data || [];
+        const frameworkIds = [...new Set(nodes.map((n: any) => n.framework_version_id))];
+        const { data: frameworks, error: frameworkError } = frameworkIds.length
+          ? await admin.from("tka_framework_versions").select("id,version_label,status,jenjang,mapel,source_name,source_url").in("id", frameworkIds).eq("status", "verified")
+          : { data: [], error: null };
+        if (frameworkError) return response({ success: false, message: "Status kerangka resmi gagal diverifikasi." }, 503);
+
+        const questionById = new Map(questions.map((q: any) => [q.id, q]));
+        const nodeById = new Map(nodes.map((n: any) => [n.id, n]));
+        const gateIds = new Set(gates.map((g: any) => g.question_id));
+        const frameworkById = new Map((frameworks || []).map((f: any) => [f.id, f]));
+        const items = (mappings || []).flatMap((mapping: any) => {
+          const question: any = questionById.get(mapping.question_id);
+          const node: any = nodeById.get(mapping.competency_node_id);
+          const framework: any = node ? frameworkById.get(node.framework_version_id) : null;
+          if (!question || !node || !framework || !gateIds.has(mapping.question_id)) return [];
+          return [{
+            ...mapping,
+            question,
+            competency: node,
+            framework: { version_label: framework.version_label, source_name: framework.source_name, source_url: framework.source_url },
+          }];
+        });
+        return response({ success: true, items });
+      }
+
+      if (action === "admin_review_v1_1_mapping") {
+        const mappingId = str(body?.mappingId, 64);
+        const decision = str(body?.decision, 20);
+        const reviewNote = str(body?.reviewNote, 2000);
+        if (!uuidPattern.test(mappingId) || !["approved", "rejected"].includes(decision)) {
+          return response({ success: false, message: "Mapping atau keputusan tidak valid." }, 400);
+        }
+        const { data: mapping, error: mappingError } = await admin.from("tka_question_competency_mappings")
+          .select("id,question_id,competency_node_id,mapping_role,mapping_status")
+          .eq("id", mappingId).maybeSingle();
+        if (mappingError || !mapping || mapping.mapping_role !== "primary" || mapping.mapping_status !== "proposed") {
+          return response({ success: false, message: "Mapping sudah diproses atau tidak tersedia untuk persetujuan." }, 409);
+        }
+        const { data: question, error: questionError } = await admin.from("question_bank")
+          .select("id,jenjang,mapel,is_active").eq("id", mapping.question_id).maybeSingle();
+        if (questionError || !question || question.is_active !== true ||
+            !["SD", "SMP"].includes(String(question.jenjang).toUpperCase()) ||
+            !["Bahasa Indonesia", "Matematika"].includes(question.mapel)) {
+          return response({ success: false, message: "Soal tidak termasuk cakupan aktif V1.1 SD/SMP." }, 409);
+        }
+        const { data: gate, error: gateError } = await admin.from("tka_v1_1_question_release_gate")
+          .select("review_status").eq("question_id", mapping.question_id).maybeSingle();
+        if (gateError || gate?.review_status !== "content_pass") {
+          return response({ success: false, message: "Soal belum lulus gerbang kualitas konten." }, 409);
+        }
+        const { data: node, error: nodeError } = await admin.from("tka_competency_nodes")
+          .select("id,framework_version_id,node_type").eq("id", mapping.competency_node_id).maybeSingle();
+        if (nodeError || !node || !["subkompetensi", "subelemen"].includes(node.node_type)) {
+          return response({ success: false, message: "Node kompetensi mapping tidak valid." }, 409);
+        }
+        const { data: framework, error: frameworkError } = await admin.from("tka_framework_versions")
+          .select("id,status,jenjang,mapel").eq("id", node.framework_version_id).eq("status", "verified").maybeSingle();
+        if (frameworkError || !framework || framework.jenjang !== String(question.jenjang).toUpperCase() || framework.mapel !== question.mapel) {
+          return response({ success: false, message: "Kerangka resmi belum terverifikasi atau tidak cocok dengan soal." }, 409);
+        }
+        const auditNote = reviewNote || (decision === "approved"
+          ? "Disetujui Admin Dinas setelah pemeriksaan mapping dan kesesuaian kerangka resmi."
+          : "Ditolak Admin Dinas setelah pemeriksaan mapping.");
+        const { data: updated, error: updateError } = await admin.from("tka_question_competency_mappings")
+          .update({
+            mapping_status: decision,
+            reviewer_ref: "admin:" + adminStaffId,
+            review_note: auditNote,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", mappingId).eq("mapping_status", "proposed")
+          .select("id,mapping_status,reviewer_ref,review_note,updated_at").maybeSingle();
+        if (updateError || !updated) return response({ success: false, message: "Keputusan tidak tersimpan; mapping mungkin sudah diproses admin lain." }, 409);
+        return response({
+          success: true, mapping: updated,
+          message: decision === "approved"
+            ? "Mapping disetujui Admin dan tercatat dalam riwayat audit."
+            : "Mapping ditolak Admin dan tercatat dalam riwayat audit.",
+        });
+      }
     }
 
     const { data: workspace, error: authError } = await admin.rpc("curator_get_workspace", { p_session_token: token });
