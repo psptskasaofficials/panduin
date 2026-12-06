@@ -1548,7 +1548,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
 
           <button
             type="button"
-            onClick={() => setActiveTab('pengumuman')
+            onClick={() => setActiveTab('pengumuman')}
             className={`flex-1 min-w-[155px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
               activeTab === 'pengumuman'
                 ? 'bg-[#1868DB] text-white shadow-2xs'
