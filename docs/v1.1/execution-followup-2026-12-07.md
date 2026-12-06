@@ -106,3 +106,12 @@ Commit `3ee7e80163ad7dd930646ec954867fbc55c80b8e` menghapus pembacaan parent cre
 ### Keputusan
 
 Tetap **BLOCKED — no hosted migration**. Tidak membuat stub RPC, tidak mengubah SQL migrasi, dan tidak mengubah database hosted. Langkah berikutnya adalah audit semantik definisi `staff_validate_monitoring_session` dan `curator_manage_practice_schedule`, kemudian rekonstruksi kontrak `staff_login_with_pin` dan `curator_logout` dari bukti otoritatif. Jangan menurunkan gate hanya agar CI hijau.
+
+
+### Koreksi hasil gate setelah verifikasi ulang
+
+Run #819 pada commit `ea29f9d9eeeedc596642b61cdd2dff69fe334e57` sempat menampilkan hanya dua RPC yang hilang. Hasil tersebut tidak dapat direproduksi pada verifikasi ulang branch yang sama setelah dokumentasi diperbarui: workflow run [47716696162](https://github.com/psptskasaofficials/panduin/actions/runs/47716696162) pada head `94858dce03f1bb147bbaec4792fac94d02875182` melaporkan kembali **keempat** definisi RPC yang tidak tersedia: `staff_login_with_pin()`, `staff_validate_monitoring_session()`, `curator_manage_practice_schedule()`, dan `curator_logout()`.
+
+Karena hasil dua-RPC tersebut tidak konsisten dan tidak terverifikasi ulang, jangan menganggap dua fungsi telah tersedia. Status yang dipakai untuk keputusan rilis adalah hasil terbaru yang dapat direproduksi: **empat RPC hilang**. Pemindaian statis ulang seluruh migration file juga belum menemukan definisi yang dapat dibuktikan untuk dua fungsi yang sebelumnya dianggap terdeteksi oleh gate. Investigasi perlu memeriksa apakah hasil dua-RPC berasal dari artefak/checkout yang berbeda atau dari false positive pada pemeriksaan struktural.
+
+Dengan demikian, gate terbaru tetap memblokir pada empat RPC, empat kelompok benturan versi, dan baseline kosong yang belum tersedia.
