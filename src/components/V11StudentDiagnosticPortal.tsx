@@ -203,7 +203,7 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
                 <div className="space-y-2">
                   {options.map((option, optionIndex) => {
                     const value = optionValue(option);
-                    const encoded = JSON.stringify(value);
+                    const encoded = JSON.stringify(value) ?? 'null';
                     const selected = answers[item.itemId] === encoded;
                     return (
                       <label key={optionIndex} className={`flex cursor-pointer items-start gap-2 rounded-lg border p-3 text-sm ${selected ? 'border-blue-500 bg-blue-50' : 'border-slate-200 hover:bg-slate-50'}`}>
