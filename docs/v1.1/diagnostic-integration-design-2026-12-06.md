@@ -142,3 +142,22 @@ Ditambahkan Edge Function terpisah `pandu-tka-v1-1-assessment` untuk memulai dan
 - Menggunakan feature flag `PANDU_TKA_V1_1_DIAGNOSTIC_ENABLED`; default tanpa konfigurasi adalah nonaktif.
 
 Batas tahap ini: endpoint baru menyediakan `start_assessment` dan `get_assessment`. Submit jawaban, penilaian server, pencegahan submit ganda secara transaksional, dan pembentukan hasil diagnosis belum diimplementasikan. Fitur tetap nonaktif sampai migrasi skema diterapkan dan tes integrasi keamanan lulus. File SQL skema tetap draft dan tidak diterapkan ke Supabase aktif.
+
+## Submit transaksional dan hasil diagnosis server-side
+
+Ditambahkan fungsi SQL draft `tka_v1_1_submit_student_assessment(uuid, uuid, jsonb)` dengan `SECURITY INVOKER`, yang hanya diberi hak eksekusi untuk `service_role`. Fungsi mengunci baris sesi dengan `FOR UPDATE`, memvalidasi kepemilikan dan status sesi, memeriksa bahwa setiap item berasal dari paket asesmen yang sama, menolak item duplikat dan payload jawaban tidak valid, serta menghitung benar/salah dengan membandingkan jawaban terhadap kunci yang tersimpan di server.
+
+Perilaku penting:
+- Jawaban kosong tidak dihitung sebagai salah dan tidak masuk bukti.
+- Jawaban yang dikirim tidak boleh membawa flag benar/salah atau identitas kompetensi.
+- Kunci jawaban tidak dikembalikan ke klien.
+- Submit bersamaan diserialisasi oleh row lock; submit ulang setelah status `submitted` mengembalikan hasil yang sama tanpa membuat hasil kedua.
+- Status gate, mapping primary, node kompetensi, dan framework diverifikasi ulang pada saat pembentukan hasil; bukti yang tidak lagi memenuhi syarat dikeluarkan.
+- Hasil dihitung per ID node kompetensi resmi dengan ambang minimum tiga jawaban; indikasi awal dan confidence mengikuti aturan di modul diagnosis V1.1.
+- Respons, status sesi, hasil diagnosis, dan event audit disimpan dalam satu transaksi database.
+
+Edge Function `pandu-tka-v1-1-assessment` kini memiliki action `submit_assessment` dan `get_result`. Keduanya memvalidasi token murid di server dan hanya mengizinkan hasil milik murid/sekolah yang sedang terautentikasi. Submit memanggil fungsi SQL transaksional; browser tidak pernah menjadi sumber kebenaran penilaian.
+
+Tes PostgreSQL disposable ditambahkan pada `tests/sql/v1_1_transactional_submit_test.sql` untuk memeriksa penilaian server, jawaban kosong, pembuatan satu hasil, dan idempotensi submit ulang. Workflow V1.1 diperluas agar menjalankan tes tersebut dan melakukan type-check Edge Function V1.1.
+
+**Batas validasi:** tes disposable belum boleh dianggap lulus sebelum workflow pada commit terbaru selesai. Skema SQL masih draft, belum diterapkan ke database Supabase mana pun. Feature flag tetap OFF; tidak ada perubahan V1 atau deployment produksi.
