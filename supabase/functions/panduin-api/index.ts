@@ -250,7 +250,7 @@ Deno.serve(async (req: Request) => {
         const now = new Date().toISOString();
         const { error: closeError } = await admin.from("school_premium_subscriptions")
           .update({ status: "cancelled", updated_at: now })
-          .eq("school_id", targetSchool.id).eq("status", "active");
+          .eq("school_id", targetSchool.id).in("status", ["active", "pending"]);
         if (closeError) return response({ success: false, message: "Status Premium sebelumnya gagal diperbarui." }, 500);
         if (status === "active") {
           const { data: created, error: createError } = await admin.from("school_premium_subscriptions").insert({
@@ -441,6 +441,26 @@ Deno.serve(async (req: Request) => {
       .is("revoked_at", null).gt("expires_at", new Date().toISOString()).maybeSingle();
     if (actorSessionError || !actorSession) {
       return response({ success: false, message: "Sesi kurator tidak dapat diverifikasi untuk tindakan ini." }, 401);
+    }
+
+    if (action === "school_request_premium") {
+      const now = new Date().toISOString();
+      const { data: existing, error: existingError } = await admin.from("school_premium_subscriptions")
+        .select("id,status,ends_at").eq("school_id", school.id)
+        .in("status", ["pending", "active"]).order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (existingError) return response({ success: false, message: "Status paket Premium belum dapat diperiksa." }, 503);
+      if (existing?.status === "active" && (!existing.ends_at || Date.parse(existing.ends_at) > Date.now())) {
+        return response({ success: true, message: "Paket Premium sekolah ini sudah aktif." });
+      }
+      if (existing?.status === "pending") {
+        return response({ success: true, message: "Pengajuan Premium sekolah ini sudah menunggu verifikasi Admin." });
+      }
+      const { data: request, error: requestError } = await admin.from("school_premium_subscriptions").insert({
+        school_id: school.id, plan_code: "premium", status: "pending",
+        activation_source: "admin_manual", internal_note: "Pengajuan paket Premium oleh sekolah melalui portal kurator.",
+      }).select("id,status,created_at").single();
+      if (requestError || !request) return response({ success: false, message: "Pengajuan paket Premium gagal disimpan." }, 500);
+      return response({ success: true, request, message: "Pengajuan Premium terkirim. Admin Dinas akan memverifikasi pembayaran dan mengaktifkan masa langganan." });
     }
 
     const premiumSchoolActions = ["premium_list_school_questions", "premium_submit_school_question", "premium_review_school_question"];
