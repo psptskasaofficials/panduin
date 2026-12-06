@@ -27,7 +27,6 @@ create table public.tka_question_competency_mappings (
 create table public.tka_v1_1_question_release_gate (
   question_id uuid primary key, jenjang text, mapel text, review_status text
 );
-create function public.student_session_student_id(text) returns uuid language sql as $$ select null::uuid $$;
 
 \ir ../../docs/v1.1/student-diagnostic-persistence-schema-draft.sql
 
