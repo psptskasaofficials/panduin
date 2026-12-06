@@ -107,7 +107,23 @@ begin
       where assessment_item_id='80000000-0000-4000-8000-000000000001') <> '1'::jsonb then
     raise exception 'Updated draft answer must replace the previous answer';
   end if;
-end $$;
+  if (select count(*) from public.tka_v1_1_student_responses
+      where session_id='70000000-0000-4000-8000-000000000001') <> 3 then
+    raise exception 'Dirty-only autosave must preserve answers for untouched items';
+  end if;
+  v := public.tka_v1_1_save_student_assessment_responses(
+    '70000000-0000-4000-8000-000000000001',
+    '20000000-0000-4000-8000-000000000001',
+    '[]'::jsonb
+  );
+  if v->>'savedCount' <> '0' then
+    raise exception 'Empty dirty set must perform zero response writes';
+  end if;
+  if (select count(*) from public.tka_v1_1_student_responses
+      where session_id='70000000-0000-4000-8000-000000000001') <> 3 then
+    raise exception 'Empty dirty set must not alter existing draft answers';
+  end if;
+end $;
 
 do $$
 declare
