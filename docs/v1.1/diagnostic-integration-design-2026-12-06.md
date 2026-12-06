@@ -181,3 +181,12 @@ Edge Function `pandu-tka-v1-1-assessment` kini memiliki action `submit_assessmen
 Tes PostgreSQL disposable ditambahkan pada `tests/sql/v1_1_transactional_submit_test.sql` untuk memeriksa penilaian server, jawaban kosong, pembuatan satu hasil, dan idempotensi submit ulang. Workflow V1.1 diperluas agar menjalankan tes tersebut dan melakukan type-check Edge Function V1.1.
 
 **Batas validasi:** tes disposable belum boleh dianggap lulus sebelum workflow pada commit terbaru selesai. Skema SQL masih draft, belum diterapkan ke database Supabase mana pun. Feature flag tetap OFF; tidak ada perubahan V1 atau deployment produksi.
+
+
+## Update implementasi endpoint dan pengujian batas akses — 2026-12-06
+
+- Handler pandu-tka-v1-1-assessment diekspor melalui factory agar dapat diuji tanpa koneksi ke Supabase aktif; deployment entrypoint tetap hanya berjalan saat file dieksekusi langsung.
+- Ditambahkan tes Deno untuk memastikan endpoint tetap OFF tanpa feature flag, token murid malformed ditolak sebelum koneksi database, dan pengambilan hasil selalu difilter dengan student ID serta school ID yang berasal dari validasi token server-side. Parameter identitas yang dikirim browser diabaikan.
+- Workflow CI menjalankan tes tersebut. Run 47607760507 pada commit 6bbe6da2e2125c54bdf2f0844885f2d70e517227 selesai SUCCESS, termasuk build, lint, Deno type-check, tes endpoint, dan seluruh tes SQL disposable.
+- Pemeriksaan daftar branch Supabase menunjukkan belum ada branch khusus V1.1. Karena itu, uji runtime end-to-end terhadap database nyata belum dilakukan dan migration draft tidak diterapkan.
+- Feature flag tetap OFF; tidak ada deployment, perubahan database aktif, perubahan V1, atau merge PR.
