@@ -146,5 +146,13 @@ jobs:
           psql -h localhost -U postgres -d school_premium_workflow_test -v ON_ERROR_STOP=1 -f tests/sql/school_premium_question_workflow_test.sql
           dropdb -h localhost -U postgres school_premium_workflow_test
 
+      - name: Test legacy NPSN-only curator RPC privilege revocation
+        env:
+          PGPASSWORD: postgres
+        run: |
+          createdb -h localhost -U postgres legacy_curator_rpc_test
+          psql -h localhost -U postgres -d legacy_curator_rpc_test -v ON_ERROR_STOP=1 -f tests/sql/legacy_curator_rpc_privileges_test.sql
+          dropdb -h localhost -U postgres legacy_curator_rpc_test
+
       - name: Fail closed on incomplete V1.1 migration baseline or version collisions
         run: node scripts/check-v1-1-migration-readiness.mjs
