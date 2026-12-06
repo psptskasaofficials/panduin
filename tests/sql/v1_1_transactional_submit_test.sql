@@ -58,7 +58,7 @@ insert into public.tka_v1_1_student_assessment_sessions
 insert into public.tka_v1_1_student_assessment_items
  (id,session_id,question_id,mapping_id,competency_node_id,position,question_payload,answer_key)
  values
- ('80000000-0000-4000-8000-000000000001','70000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000001','60000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000001',1,'{"competencyLabel":"Bilangan"}','"A"'),
+ ('80000000-0000-4000-8000-000000000001','70000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000001','60000000-0000-4000-8000-000000000001','40000000-0000-4000-8000-000000000001',1,'{"competencyLabel":"Bilangan"}','1'),
  ('80000000-0000-4000-8000-000000000002','70000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000002','60000000-0000-4000-8000-000000000002','40000000-0000-4000-8000-000000000001',2,'{"competencyLabel":"Bilangan"}','[0,2]'),
  ('80000000-0000-4000-8000-000000000003','70000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000003','60000000-0000-4000-8000-000000000003','40000000-0000-4000-8000-000000000001',3,'{"competencyLabel":"Bilangan"}','[true,false,true]'),
  ('80000000-0000-4000-8000-000000000004','70000000-0000-4000-8000-000000000001','50000000-0000-4000-8000-000000000004','60000000-0000-4000-8000-000000000004','40000000-0000-4000-8000-000000000001',4,'{"competencyLabel":"Bilangan"}','0');
@@ -86,7 +86,7 @@ begin
     raise exception 'Blank answer must not count as evidence';
   end if;
   if v->'result'->'competencies'->0->>'tendencyLabel' <> 'Indikasi perlu penguatan' then
-    raise exception 'Expected 50 percent accuracy to show an indication for reinforcement'; 
+    raise exception 'Expected one correct answer out of three to show an indication for reinforcement'; 
   end if;
   select count(*) into v_results from public.tka_v1_1_diagnostic_results
   where session_id='70000000-0000-4000-8000-000000000001';
