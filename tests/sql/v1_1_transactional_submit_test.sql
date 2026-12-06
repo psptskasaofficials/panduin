@@ -10,6 +10,9 @@ begin
 end $$;
 
 create table public.schools (id uuid primary key, jenjang text, is_active boolean);
+create table public.exam_tokens (id uuid primary key);
+create table public.school_exam_schedules (id uuid primary key);
+create table public.mapping_cycles (id uuid primary key);
 create table public.students (id uuid primary key, school_id uuid references public.schools(id), kelas text);
 create table public.tka_framework_versions (id uuid primary key, jenjang text, mapel text, status text);
 create table public.tka_competency_nodes (id uuid primary key, framework_version_id uuid references public.tka_framework_versions(id), node_type text, label text);
