@@ -84,3 +84,46 @@ Also run a full clean-room replay of the complete migration chain from a genuine
 No production or target SQL has been changed. The V1.1 target `mpigeujogzqahwtwojiu` remains empty (zero public tables and zero migration ledger entries at the last read-only check). This is intentional until the authoritative legacy schema and migration replay order are available.
 
 **Gate: BLOCKED.** The next safe prerequisite is obtaining an authoritative schema-only export of the V1 database (no student rows, credentials, or personal data), or equivalent canonical schema source. Do not copy production data. Do not run migrations against V1 production.
+
+## 7. Expanded call-site and full migration-definition recheck
+
+A second pass scanned all 41 SQL migrations on this branch and the active UI/Edge Function call sites. This confirms the following exact gaps in the tracked migration chain:
+
+| Active call / function | Evidence in tracked migrations | Finding |
+|---|---|---|
+| `staff_login_with_pin(p_login_id, p_pin)` | No function definition found | Staff login contract and token issuance are not reconstructable from this migration chain. |
+| `staff_validate_monitoring_session(p_session_token)` | Only an EXECUTE grant to `service_role` in `20261204200000_allow_edge_service_role_to_validate_staff_session.sql` | The grant references a function whose implementation is absent from the tracked migrations. |
+| `staff_get_hierarchy_data(p_session_token)` | No function definition found | Active staff UI has no matching tracked SQL definition. |
+| `staff_get_supervisor_reports(p_session_token)` | No function definition found | Active staff UI has no matching tracked SQL definition. |
+| `staff_get_student_diagnostic_report(p_session_token, ...)` | No function definition found | Active staff UI has no matching tracked SQL definition. |
+| `staff_get_governance_data(p_session_token)` | Only `(p_staff_id uuid)` is defined | Argument/signature mismatch; legacy function is `SECURITY DEFINER` and trusts the supplied staff ID. |
+| `staff_get_monitoring_overview(p_session_token)` | Only `(p_staff_id uuid)` is defined | Argument/signature mismatch; legacy function is `SECURITY DEFINER` and trusts the supplied staff ID. |
+| `staff_get_question_preview(p_session_token, ...)` | A legacy definition exists with `(p_staff_id uuid, p_question_ids text[])` | Not a token contract; legacy function is `SECURITY DEFINER` and resolves the supplied staff ID. |
+| `curator_manage_practice_schedule(p_session_token, ...)` | No function definition found | Schedule create/toggle cannot be validated or replayed from this migration chain. |
+| `curator_logout(p_session_token)` | No function definition found | UI attempts server logout, but no matching function definition exists in tracked migrations. |
+
+The above is a static scan of the current branch's 41 migration files, not a claim that the live V1 database has no such functions. Some functions may exist only in the pre-existing database baseline; that is precisely why the authoritative schema-only baseline is required.
+
+### Additional curator boundary finding
+
+Two older `SECURITY DEFINER` functions still use NPSN as the school selector rather than validating a curator session:
+
+- `curator_get_workspace(p_npsn varchar)`;
+- `curator_submit_draft(p_npsn varchar, ...)`.
+
+The current UI uses the token-shaped workspace call. The Edge Function path also validates a curator token before it invokes `curator_submit_draft`, but the SQL function itself accepts only NPSN and has no token parameter. The migration defining `curator_submit_draft` does not revoke its default function EXECUTE privilege or replace it with a token-bound signature. Consequently, the Edge Function's validation must not be treated as proof that direct RPC execution is protected. Before release, inspect effective grants on the real baseline and make the database function independently enforce session identity and school ownership; do not rely on the Edge Function as the only guard.
+
+### Additional staff write boundary finding
+
+The active staff UI sends browser-held actor identifiers to privileged RPCs, including `p_admin_id`, `p_supervisor_id`, `p_ks_id`, `p_teacher_id`, and `p_staff_id` across supervisor, school, teacher, student, schedule, and reporting operations. These parameters are caller claims, not authentication. Every privileged function must derive the actor and current role/scope from a validated server-side session and separately validate ownership of the target record. The relevant legacy function bodies and effective grants are not fully represented by the tracked migrations.
+
+### Corrective implementation order
+
+1. Recover the authoritative schema-only baseline and effective function grants for V1; exclude all student rows, credentials, PINs, access tokens, and personal data.
+2. Reconstruct the actual staff and curator session tables, credential verification, expiry, revocation, and account/school active-state rules from that baseline.
+3. Define one token-bound server contract for staff read/write RPCs and curator workspace, draft, schedule, and logout operations. Derive actor identity/scope inside SQL or a trusted server boundary; do not accept browser actor IDs as authority.
+4. Revoke direct execution of legacy NPSN/ID-trusting `SECURITY DEFINER` functions only in the isolated V1.1 migration set, after secure replacements and regression tests exist.
+5. Add negative tests proving direct anonymous/authenticated RPC calls cannot bypass the session checks, including forged NPSN, staff ID, school ID, and cross-school schedule IDs.
+6. Replay the complete migration set twice from a blank PostgreSQL database and verify grants, RLS, function signatures, and idempotency before any migration is applied to the dedicated V1.1 Supabase target.
+
+No SQL or production database changes were made during this recheck. The target remains intentionally empty.
