@@ -300,7 +300,7 @@ export function App() {
 
       if (error) throw error;
       if (!data?.success) {
-        setErrorMsg(data?.message || 'NISN atau Password murid tidak sesuai.');
+        setErrorMsg(toUserFacingError(data?.message, 'NISN atau kata sandi tidak sesuai.'));
         return;
       }
 
@@ -528,7 +528,7 @@ export function App() {
 
       if (error) throw error;
       if (!data?.success) {
-        setErrorMsg(data?.message || 'ID Login (NIP / NPSN / NUPTK) atau PIN salah.');
+        setErrorMsg(toUserFacingError(data?.message, 'ID Login atau PIN tidak sesuai.'));
         return;
       }
 
@@ -764,7 +764,7 @@ export function App() {
                 onClick={() => setProfileMenuOpen((o) => !o)}
                 className="inline-flex items-center gap-2 bg-white/15 hover:bg-white/25 px-3 py-1.5 rounded-full border border-white/25 transition"
               >
-                <div className="w-6 h-6 rounded-full bg-amber-400 text-slate-900 flex items-center justify-center font-extrabold text-[11px]">
+                <div className="w-6 h-6 rounded-full bg-amber-400 text-slate-900 flex items-center justify-center font-extrabold text-xs">
                   {isAuthenticated ? activeUserName.charAt(0).toUpperCase() : <User className="w-3.5 h-3.5" />}
                 </div>
                 <span className="hidden sm:inline max-w-[130px] truncate">
@@ -780,7 +780,7 @@ export function App() {
                       {isAuthenticated ? activeUserName.charAt(0).toUpperCase() : <User className="w-6 h-6" />}
                     </div>
                     <p className="font-extrabold text-sm text-slate-900 truncate">{activeUserName}</p>
-                    <p className="text-[11px] text-slate-500 mt-0.5 truncate">{activeUserSub}</p>
+                    <p className="text-xs text-slate-500 mt-0.5 truncate">{activeUserSub}</p>
                   </div>
 
                   {!isAuthenticated ? (
@@ -1046,7 +1046,7 @@ export function App() {
                       : ''}
                   </p>
                   {studentData.student.nama_orang_tua && (
-                    <p className="text-[11px] text-slate-500 mt-0.5">
+                    <p className="text-xs text-slate-500 mt-0.5">
                       Orang Tua / Wali: {studentData.student.nama_orang_tua}
                     </p>
                   )}
@@ -1124,7 +1124,7 @@ export function App() {
                         <Award className="w-4 h-4 text-[#1868DB]" />
                         <span>Rekam Pencapaian Belajar</span>
                       </h3>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
+                      <p className="text-xs text-slate-500 mt-0.5">
                         Klik kartu mata pelajaran untuk membuka detail ringkasan belajar
                       </p>
                     </div>
@@ -1152,7 +1152,7 @@ export function App() {
                         />
                       </button>
                     ) : (
-                      <span className="text-[11px] text-slate-500">
+                      <span className="text-xs text-slate-500">
                         Pembaruan otomatis setelah Tes Resmi &amp; Drill
                       </span>
                     )}
@@ -1207,7 +1207,7 @@ export function App() {
                                 </span>
                                 <StudentRankBadge level={item.level} size="sm" />
                               </div>
-                              <p className="text-[11px] text-slate-500 leading-relaxed">
+                              <p className="text-xs text-slate-500 leading-relaxed">
                                 {rankMeta.studentDesc}
                               </p>
                             </div>
@@ -1224,7 +1224,7 @@ export function App() {
                           </button>
 
                           {isActive && (
-                            <div className="px-4 pb-4 pt-3 border-t border-blue-200/80 bg-white/85 space-y-2.5 text-[11px]">
+                            <div className="px-4 pb-4 pt-3 border-t border-blue-200/80 bg-white/85 space-y-2.5 text-xs">
                               <div className="flex items-center justify-between gap-2">
                                 <span className="font-extrabold text-[#1868DB]">
                                   Ringkasan Belajar • {item.mapel}
@@ -1286,7 +1286,7 @@ export function App() {
                           ★ {studentData.drill_summary?.total_stars || 0}
                         </span>
                       </div>
-                      <p className="text-[11px] text-amber-800 leading-relaxed">
+                      <p className="text-xs text-amber-800 leading-relaxed">
                         Menjawab tepat <strong>{studentData.drill_summary?.correct_attempts || 0}</strong> dari{' '}
                         <strong>{studentData.drill_summary?.total_attempts || 0}</strong> soal latihan mandiri.
                       </p>
@@ -1295,7 +1295,7 @@ export function App() {
 
                   {showTestHistory && visibleStudentSessions.length > 0 && (
                     <div className="pt-2 border-t border-slate-100 space-y-2.5">
-                      <p className="text-[11px] font-bold text-slate-600 flex items-center gap-1.5">
+                      <p className="text-xs font-bold text-slate-600 flex items-center gap-1.5">
                         <History className="w-3.5 h-3.5 text-slate-400" />
                         <span>Riwayat Tes Diagnosis Resmi Terakhir (Klik sesi untuk detail):</span>
                       </p>
@@ -1328,7 +1328,7 @@ export function App() {
 
                       {chosenHistorySession && chosenHistorySimple && chosenHistoryRank && (
                         <div className="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200 text-xs space-y-1">
-                          <p className="font-extrabold text-[#1868DB] text-[11px] flex items-center gap-1.5 flex-wrap">
+                          <p className="font-extrabold text-[#1868DB] text-xs flex items-center gap-1.5 flex-wrap">
                             <span>
                               Detail Riwayat Tes ({chosenHistorySession.mapel} • Rank {chosenHistoryRank.rankName}):
                             </span>
@@ -1336,7 +1336,7 @@ export function App() {
                           <p className="text-slate-800">
                             {maskLevelTermsForStudent(chosenHistorySimple.studentSimple.message)}
                           </p>
-                          <p className="text-[11px] text-slate-600">
+                          <p className="text-xs text-slate-600">
                             {maskLevelTermsForStudent(chosenHistorySimple.studentSimple.strengthText)}{' '}
                             {maskLevelTermsForStudent(chosenHistorySimple.studentSimple.nextFocusText)}
                           </p>
@@ -1732,7 +1732,7 @@ export function App() {
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-2 h-16 text-[11px] font-bold">
+          <div className="grid grid-cols-2 h-16 text-xs font-bold">
             <button
               type="button"
               onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
@@ -2038,7 +2038,7 @@ export function App() {
                 <strong className="text-slate-900">{activeUserName}</strong>?
               </p>
               {activeOfficialExam && (
-                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 flex items-start gap-2 text-[11px]">
+                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 flex items-start gap-2 text-xs">
                   <ShieldAlert className="w-4 h-4 shrink-0 text-amber-600 mt-0.5" />
                   <span>
                     Perhatian: Sesi Tes Resmi sedang berlangsung ({activeOfficialExam.mapel}). Progres yang belum dikirim tidak akan tersimpan jika Anda keluar sekarang.
