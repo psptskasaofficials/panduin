@@ -63,8 +63,6 @@ interface StoredAuthPayload {
   studentData?: any;
   parentSession?: any;
   parentCreds?: { nisn: string; accessCode: string };
-  staffSession?: any;
-  staffCreds?: { loginId: string; pin: string };
 }
 
 function readStoredAuth(): StoredAuthPayload | null {
@@ -270,26 +268,11 @@ export function App() {
             setParentSession(null);
           }
         }, () => undefined);
-    } else if (stored.role === 'staff' && stored.staffCreds?.loginId && stored.staffCreds?.pin) {
-      supabase
-        .rpc('staff_login_with_pin', {
-          p_login_id: stored.staffCreds.loginId,
-          p_pin: stored.staffCreds.pin,
-        })
-        .then(({ data }) => {
-          if (data?.success) {
-            const refreshed = { staff: data.staff, school: data.school || null, session_token: data.session_token, session_expires_at: data.session_expires_at };
-            setStaffSession(refreshed);
-            writeStoredAuth({
-              role: 'staff',
-              staffSession: refreshed,
-              staffCreds: stored.staffCreds,
-            });
-          } else if (data && data.success === false) {
-            writeStoredAuth(null);
-            setStaffSession(null);
-          }
-        }, () => undefined);
+    } else if (stored.role === 'staff') {
+      // Legacy staff PINs and bearer tokens were persisted by older builds.
+      // Remove the entire legacy payload; staff sessions are memory-only.
+      writeStoredAuth(null);
+      setStaffSession(null);
     }
   }, []);
 
@@ -554,12 +537,10 @@ export function App() {
         session_token: data.session_token,
         session_expires_at: data.session_expires_at,
       };
+      // Keep the bearer token in React memory only. Re-authentication is
+      // required after reload until a reviewed server-managed refresh flow exists.
       setStaffSession(nextStaff);
-      writeStoredAuth({
-        role: 'staff',
-        staffSession: nextStaff,
-        staffCreds: { loginId: cleanLoginId, pin: cleanPin },
-      });
+      writeStoredAuth(null);
       setLoginModalOpen(false);
     } catch (err: any) {
       setErrorMsg(err.message || 'Gagal memverifikasi akun pendidik.');
