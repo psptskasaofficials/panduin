@@ -691,3 +691,9 @@ Catatan ini menjadi sumber angka terbaru apabila bagian historis di atas menampi
 - Fungsi login murid sudah membuat token sesi 12 jam dan menyimpan digest ke `student_auth_sessions` (RLS + FORCE RLS). Namun, `src/App.tsx` saat ini membuang token yang dikembalikan dan menyimpan kredensial aktif di localStorage; portal V1.1 harus melakukan autentikasi ulang dan menggunakan token di memori portal, bukan memakai sesi kurator atau NISN saja.
 - Tidak ada perubahan database, soal, mapping, gate, jawaban/riwayat siswa, RPC V1, generator, merge, atau deployment dalam audit ini.
 - Laporan: `docs/v1.1/mapping-adjudication-and-student-auth-audit-2026-12-06.md`.
+
+
+### Identitas reviewer independen — temuan teknis lanjutan
+- Ditemukan sesi staf terverifikasi melalui `staff_login_with_pin` dan `staff_monitoring_sessions`: token digest, `staff_id`, expiry, dan revoke status; role akun mencakup teacher, headmaster, supervisor, super_admin.
+- Tabel sesi staf tidak memiliki RLS/policy, sehingga validasi hanya boleh melalui Edge Function server-side; jangan beri akses langsung ke klien.
+- Role reviewer pertama dan adjudikator kedua belum ditetapkan secara kebijakan. Tidak ada mapping yang disetujui; independensi harus divalidasi dengan `staff_id` berbeda, bukan `reviewer_ref` teks.
