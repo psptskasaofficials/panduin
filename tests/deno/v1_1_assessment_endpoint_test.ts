@@ -92,7 +92,15 @@ function makeFakeClient(options: {
               return { data: options.activeSession ?? null, error: null };
             }
           }
-          if (table === "tka_v1_1_diagnostic_results") return { data: result, error: null };
+          if (table === "tka_v1_1_diagnostic_results") {
+            const studentFilter = filters.find(([key]) => key === "student_id");
+            const schoolFilter = filters.find(([key]) => key === "school_id");
+            const sessionFilter = filters.find(([key]) => key === "session_id");
+            const matches = (!studentFilter || studentFilter[1] === result.student_id) &&
+              (!schoolFilter || schoolFilter[1] === result.school_id) &&
+              (!sessionFilter || sessionFilter[1] === result.session_id);
+            return { data: matches ? result : null, error: null };
+          }
           return { data: null, error: null };
         },
         then: (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) => {
@@ -270,4 +278,34 @@ Deno.test("Latest result lookup is scoped to the student and school bound to the
   assert(resultQuery?.filters.some(([column, value]) => column === "school_id" && value === "school-1"), "Result query must filter by verified school");
   assert(resultQuery?.filters.some(([column, value]) => column === "session_id" && value === "11111111-1111-4111-8111-111111111111"), "Latest result lookup must remain bound to the exact assessment session token");
   assert(!resultQuery?.filters.some(([column, value]) => column === "student_id" && value === "attacker-selected-student"), "Client-supplied identity must be ignored");
+});
+
+Deno.test("A test token cannot retrieve a different assessment result for the same student", async () => {
+  const assessmentToken = "c".repeat(64);
+  const { client, queries } = makeFakeClient({
+    tokenSession: {
+      id: "11111111-1111-4111-8111-111111111111",
+      student_id: "student-from-server",
+      school_id: "school-1",
+      jenjang: "SD",
+      mapel: "Matematika",
+      status: "submitted",
+    },
+    result: {
+      id: "result-from-another-session",
+      session_id: "22222222-2222-4222-8222-222222222222",
+      student_id: "student-from-server",
+      school_id: "school-1",
+      mapel: "Matematika",
+      result_payload: { eligibleEvidence: 3, competencies: [] },
+    },
+  });
+  const handler = createAssessmentHandler({ getEnv: env, createClientFactory: () => client });
+  const response = await handler(makeRequest({ action: "get_latest_result", assessmentToken }));
+  const payload = await response.json();
+  const resultQuery = queries.find((query) => query.table === "tka_v1_1_diagnostic_results");
+  assert(resultQuery?.filters.some(([column, value]) => column === "session_id" && value === "11111111-1111-4111-8111-111111111111"),
+    "Result lookup must be scoped to the token's assessment session");
+  assert(response.status === 404 && payload.success === false,
+    "A token must not retrieve another assessment result, even for the same student");
 });
