@@ -627,3 +627,13 @@ Catatan ini menjadi sumber angka terbaru apabila bagian historis di atas menampi
 - Snapshot database diverifikasi ulang: 233 `content_pass`, 57 `hold_visual`, 10 `hold_source`, 4 `hold_safety`; total 304. Mapping approved tetap 0.
 - Laporan: `docs/v1.1/visual-evidence-triage-batch-01-2026-12-06.md`.
 - Generator tetap disabled; RPC V1 tidak disentuh; PR #11 tetap Draft; tidak ada merge atau deployment production.
+
+
+## Triase bukti visual batch 02 — 6 Desember 2026
+
+- Tujuh record `hold_visual` Matematika SMP ditelaah dengan membandingkan stem, opsi, kunci, hint, pembahasan, dan payload stimulus.
+- Data teks yang tersedia belum cukup untuk memulihkan dan memverifikasi keseluruhan visual/opsi pada kandidat yang diperiksa. Tidak ada butir yang memenuhi syarat untuk dinaikkan gate-nya.
+- Semua kandidat tetap `hold_visual`; tidak ada perubahan isi/kunci, status aktif, mapping, atau riwayat jawaban siswa.
+- Snapshot gate terverifikasi: 233 `content_pass`, 57 `hold_visual`, 10 `hold_source`, 4 `hold_safety`; total 304.
+- Laporan: `docs/v1.1/visual-evidence-triage-batch-02-2026-12-06.md`.
+- Mapping approved tetap 0; generator tetap disabled; V1/RPC V1 tidak disentuh; tidak ada merge atau deployment production.
