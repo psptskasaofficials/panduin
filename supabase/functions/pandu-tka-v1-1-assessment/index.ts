@@ -157,7 +157,7 @@ export function createAssessmentHandler(deps: {
     assessmentToken = createOpaqueToken();
     const tokenHash = await hashOpaqueToken(assessmentToken);
     const { data: existing, error: existingError } = await db.from("tka_v1_1_student_assessment_sessions")
-      .select("id,status,exam_token_id")
+      .select("id,status,exam_token_id,expires_at")
       .eq("student_id", studentId).eq("mapel", requestedMapel).eq("exam_token_id", examTokenId)
       .order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (existingError) return json({ success: false, message: "Status tes sebelumnya belum dapat diperiksa." }, 503);
@@ -167,6 +167,13 @@ export function createAssessmentHandler(deps: {
         .eq("id", existing.id).eq("student_id", studentId);
       if (rotateError) return json({ success: false, message: "Sesi tes sebelumnya belum dapat dipulihkan." }, 503);
       return json({ success: true, alreadySubmitted: true, resumed: true, assessmentId: existing.id, assessmentToken });
+    }
+    if (existing && existing.status === "in_progress" &&
+        existing.expires_at && new Date(existing.expires_at).getTime() <= Date.now()) {
+      await db.from("tka_v1_1_student_assessment_sessions")
+        .update({ status: "expired", updated_at: new Date().toISOString() })
+        .eq("id", existing.id).eq("student_id", studentId).eq("status", "in_progress");
+      return json({ success: false, code: "ASSESSMENT_EXPIRED", message: "Waktu tes sebelumnya telah berakhir." }, 409);
     }
     if (existing && existing.status === "in_progress") {
       const { error: rotateError } = await db.from("tka_v1_1_student_assessment_sessions")
@@ -188,7 +195,8 @@ export function createAssessmentHandler(deps: {
     if (!["in_progress", "submitted"].includes(session.status)) {
       return json({ success: false, message: "Sesi tes tidak lagi aktif." }, 409);
     }
-    if (session.expires_at && new Date(session.expires_at).getTime() <= Date.now()) {
+    if (session.status === "in_progress" && session.expires_at &&
+        new Date(session.expires_at).getTime() <= Date.now()) {
       return json({ success: false, code: "ASSESSMENT_EXPIRED", message: "Sesi tes telah berakhir. Hubungi Guru jika perlu penjadwalan ulang." }, 409);
     }
     authenticatedAssessmentId = session.id;
