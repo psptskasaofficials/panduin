@@ -104,3 +104,11 @@ Kontrak desain kuota atomik telah didokumentasikan di:
 Desain tersebut menetapkan reserve/settle/release yang idempotent, bucket global/sekolah/sesi, conditional update dalam satu transaksi, circuit breaker, dan pengujian paralel. **Ini masih dokumen desain; belum ada migration, tabel, RPC, atau integrasi runtime yang dibuat.**
 
 Implementasi database ditahan karena workspace yang tersedia tidak memiliki Supabase CLI, sedangkan prosedur proyek mewajibkan migration dibuat melalui `supabase migration new`. Tidak ada SQL yang dijalankan pada project Supabase aktif dan tidak ada branch database berbayar yang dibuat. Lanjut implementasi setelah workspace CLI dan target V1.1 non-produksi tersedia.
+
+
+### Adapter kuota atomik — 6 Desember 2026
+
+- Ditambahkan `supabase/functions/_shared/v1_1GeneratorQuota.ts` sebagai adapter fail-closed untuk kontrak RPC `reserve_ai_generator_quota`, `settle_ai_generator_quota`, dan `release_ai_generator_quota`.
+- Ditambahkan unit tests untuk RPC error/malformed response, input tidak valid, identitas reservasi, forwarding token aktual provider, dan release dengan alasan eksplisit.
+- Adapter belum dipanggil oleh endpoint generator. Integrasi runtime ditahan sampai RPC database tersedia dan telah diuji pada database V1.1 non-produksi; ini mencegah generator berjalan tanpa kontrol kuota yang benar-benar atomik.
+- Unit tests baru belum diklaim lulus karena workflow CI untuk head terbaru masih perlu diperiksa.
