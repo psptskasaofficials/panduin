@@ -43,17 +43,23 @@ function shuffle<T>(values: T[]): T[] {
  * PANDU_TKA_V1_1_DIAGNOSTIC_ENABLED in a dedicated V1.1 environment.
  * It does not call or modify any V1 exam RPC or history table.
  */
-Deno.serve(async (req: Request) => {
+export function createAssessmentHandler(deps: {
+  getEnv: (name: string) => string | undefined;
+  createClientFactory?: (...args: any[]) => any;
+}) {
+  const readEnv = deps.getEnv;
+  const makeClient = deps.createClientFactory ?? createClient;
+  return async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ success: false, message: "Method tidak didukung." }, 405);
 
-  if (Deno.env.get("PANDU_TKA_V1_1_DIAGNOSTIC_ENABLED") !== "true") {
+  if (readEnv("PANDU_TKA_V1_1_DIAGNOSTIC_ENABLED") !== "true") {
     return json({ success: false, code: "V11_DIAGNOSTIC_DISABLED", message: "Asesmen diagnosis V1.1 belum diaktifkan." }, 503);
   }
 
   const authorization = req.headers.get("Authorization") || "";
   const apiKey = req.headers.get("apikey") || "";
-  const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
+  const anonKey = readEnv("SUPABASE_ANON_KEY") || "";
   if (!authorization.startsWith("Bearer ") || !apiKey || !anonKey || apiKey !== anonKey) {
     return json({ success: false, message: "Kredensial aplikasi tidak valid." }, 401);
   }
@@ -78,13 +84,13 @@ Deno.serve(async (req: Request) => {
     return json({ success: false, message: "Sesi murid tidak valid atau telah berakhir." }, 401);
   }
 
-  const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const supabaseUrl = readEnv("SUPABASE_URL");
+  const serviceRoleKey = readEnv("SUPABASE_SERVICE_ROLE_KEY");
   if (!supabaseUrl || !serviceRoleKey) {
     return json({ success: false, message: "Layanan asesmen V1.1 belum dikonfigurasi." }, 503);
   }
 
-  const db = createClient(supabaseUrl, serviceRoleKey, {
+  const db = makeClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
@@ -421,4 +427,12 @@ Deno.serve(async (req: Request) => {
       id: assessment.id, mapel, jenjang, startedAt: assessment.started_at, expiresAt: assessment.expires_at,
     },
   }, 201);
+};
+}
+
+const assessmentHandler = createAssessmentHandler({
+  getEnv: (name) => Deno.env.get(name),
+  createClientFactory: createClient,
 });
+
+if (import.meta.main) Deno.serve(assessmentHandler);
