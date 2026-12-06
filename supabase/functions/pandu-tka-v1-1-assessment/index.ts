@@ -124,11 +124,23 @@ Deno.serve(async (req: Request) => {
       return json({ success: false, message: "ID asesmen tidak valid." }, 400);
     }
     const { data: assessment, error } = await db.from("tka_v1_1_student_assessment_sessions")
-      .select("id,student_id,jenjang,mapel,status,started_at,expires_at,submitted_at")
+      .select("id,student_id,school_id,jenjang,mapel,status,started_at,expires_at,submitted_at")
       .eq("id", assessmentId).eq("student_id", studentId).maybeSingle();
     if (error) return json({ success: false, message: "Data asesmen belum tersedia." }, 503);
-    if (!assessment) return json({ success: false, message: "Asesmen tidak ditemukan." }, 404);
-    if (assessment.status !== "in_progress" || new Date(assessment.expires_at).getTime() <= Date.now()) {
+    if (!assessment || assessment.school_id !== student.school_id) {
+      return json({ success: false, message: "Asesmen tidak ditemukan." }, 404);
+    }
+    if (assessment.status !== "in_progress") {
+      return json({ success: false, message: "Asesmen sudah berakhir." }, 409);
+    }
+    if (new Date(assessment.expires_at).getTime() <= Date.now()) {
+      await db.from("tka_v1_1_student_assessment_sessions")
+        .update({ status: "expired" }).eq("id", assessment.id).eq("student_id", studentId)
+        .eq("status", "in_progress");
+      await db.from("tka_v1_1_diagnostic_events").insert({
+        session_id: assessment.id, student_id: studentId, event_type: "session_expired",
+        event_payload: {},
+      });
       return json({ success: false, message: "Asesmen sudah berakhir." }, 409);
     }
     const { data: items, error: itemError } = await db.from("tka_v1_1_student_assessment_items")
