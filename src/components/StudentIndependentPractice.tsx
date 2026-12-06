@@ -180,7 +180,7 @@ export const StudentIndependentPractice: React.FC<StudentIndependentPracticeProp
         <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-2xs text-center space-y-4 max-w-xl mx-auto">
           <Award className="w-12 h-12 text-emerald-600 mx-auto" />
           <div className="space-y-1">
-            <span className="inline-block px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold uppercase">
+            <span className="inline-block px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold uppercase">
               Latihan Mandiri Selesai • Tanpa Token
             </span>
             <h3 className="font-extrabold text-lg text-slate-900">{activeSchedule.title}</h3>
@@ -191,12 +191,12 @@ export const StudentIndependentPractice: React.FC<StudentIndependentPracticeProp
             <p className="text-xs font-bold text-emerald-950">
               Menjawab benar {resultSummary.correct} dari {resultSummary.total} soal ({activeSchedule.mapel})
             </p>
-            <p className="text-[11px] text-slate-600">
+            <p className="text-xs text-slate-600">
               Peserta: <strong>{student?.nama_lengkap}</strong> (NISN {student?.nisn})
             </p>
           </div>
 
-          <p className="text-[11px] text-slate-500">
+          <p className="text-xs text-slate-500">
             Nilai latihan mandiri ini membantu kesiapan belajarmu dan tidak mengubah level tes diagnosis resmi.
           </p>
 
@@ -229,16 +229,16 @@ export const StudentIndependentPractice: React.FC<StudentIndependentPracticeProp
               <span className="font-extrabold text-sm text-slate-900">
                 Soal {currentIndex + 1} dari {questions.length}
               </span>
-              <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+              <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">
                 {activeSchedule.mapel} • Tanpa Token
               </span>
               {curQ.context_key?.startsWith('linked:') && (
-                <span className="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[10px] font-bold">
+                <span className="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-xs font-bold">
                   Soal Terkait (Urutan Terjaga)
                 </span>
               )}
             </div>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-xs text-slate-500">
               {activeSchedule.title} • {student?.nama_lengkap} ({student?.nisn})
             </p>
           </div>
@@ -267,7 +267,7 @@ export const StudentIndependentPractice: React.FC<StudentIndependentPracticeProp
                 key={q.id}
                 type="button"
                 onClick={() => setCurrentIndex(idx)}
-                className={`w-7 h-7 rounded-lg font-bold text-[11px] border transition ${
+                className={`w-7 h-7 rounded-lg font-bold text-xs border transition ${
                   idx === currentIndex
                     ? 'bg-[#1868DB] text-white border-[#1868DB]'
                     : answered
@@ -345,7 +345,7 @@ export const StudentIndependentPractice: React.FC<StudentIndependentPracticeProp
                                 [curQ.id]: { ...curObj, [i]: val },
                               }));
                             }}
-                            className={`px-2.5 py-1 rounded-lg border font-bold text-[11px] ${
+                            className={`px-2.5 py-1 rounded-lg border font-bold text-xs ${
                               curAns?.[i] === val
                                 ? 'bg-emerald-600 text-white border-emerald-600'
                                 : 'bg-white text-slate-600 border-slate-300'
@@ -401,13 +401,13 @@ export const StudentIndependentPractice: React.FC<StudentIndependentPracticeProp
     <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
         <div>
-          <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase bg-emerald-50 text-emerald-800 px-2.5 py-0.5 rounded-full">
+          <span className="inline-flex items-center gap-1 text-xs font-extrabold uppercase bg-emerald-50 text-emerald-800 px-2.5 py-0.5 rounded-full">
             <BookOpen className="w-3 h-3" /> Latihan Soal Mandiri • Tanpa Token
           </span>
           <h3 className="font-extrabold text-sm text-slate-900 mt-1">
             Paket Latihan Mandiri Sekolah ({school?.nama_sekolah || 'Sekolah Aktif'})
           </h3>
-          <p className="text-[11px] text-slate-500">
+          <p className="text-xs text-slate-500">
             Menggunakan akun aktif <strong>{student?.nama_lengkap}</strong> (NISN {student?.nisn}) tanpa perlu mengisi ulang data murid.
           </p>
         </div>
@@ -436,7 +436,7 @@ export const StudentIndependentPractice: React.FC<StudentIndependentPracticeProp
         <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 text-center space-y-2">
           <Lock className="w-7 h-7 text-slate-400 mx-auto" />
           <p className="font-bold text-slate-800">{disabledMessage}</p>
-          <p className="text-[11px] text-slate-500">
+          <p className="text-xs text-slate-500">
             Anda tetap dapat mengerjakan <strong>Menu Test</strong> (bertoken), <strong>Drill</strong> (10 soal adaptif), dan membaca <strong>Materi Fokus</strong>.
           </p>
         </div>
@@ -449,7 +449,7 @@ export const StudentIndependentPractice: React.FC<StudentIndependentPracticeProp
             <div className="p-6 rounded-2xl bg-slate-50 border border-dashed border-slate-200 text-center space-y-1.5">
               <Sparkles className="w-6 h-6 text-slate-400 mx-auto" />
               <p className="font-bold text-slate-700">Belum Ada Jadwal Latihan Mandiri Aktif</p>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-xs text-slate-500">
                 Sekolah Anda belum menerbitkan jadwal latihan mandiri (10–30 soal) untuk hari ini. Anda dapat berlatih lewat menu <strong>Drill</strong>.
               </p>
             </div>
@@ -466,20 +466,20 @@ export const StudentIndependentPractice: React.FC<StudentIndependentPracticeProp
               >
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-xs">
                       Tanpa Token • {sch.question_count} Soal
                     </span>
                     {done && (
-                      <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 font-bold text-[10px]">
+                      <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 font-bold text-xs">
                         Sudah Dikerjakan • Skor {done.score_percentage}%
                       </span>
                     )}
                   </div>
                   <p className="font-extrabold text-sm text-slate-900">{sch.title}</p>
-                  <p className="text-[11px] text-slate-600">
+                  <p className="text-xs text-slate-600">
                     {sch.mapel} ({sch.jenjang}) • <Clock className="w-3 h-3 inline mr-0.5" /> {sch.duration_minutes} Menit
                   </p>
-                  <p className="text-[10px] text-slate-400">
+                  <p className="text-xs text-slate-400">
                     Periode {sch.start_date} s.d. {sch.end_date}
                   </p>
                 </div>
