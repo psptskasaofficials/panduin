@@ -81,22 +81,22 @@ export const V11CompetencyTendencyReport: React.FC<V11CompetencyTendencyReportPr
                   <Target className="mt-0.5 h-4 w-4 shrink-0 text-blue-700" aria-hidden="true" />
                   <h4 className="text-sm font-bold text-slate-900">{item.competencyLabel}</h4>
                 </div>
-                <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-bold text-slate-700">
+                <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-bold text-slate-700">
                   {item.tendencyLabel}
                 </span>
               </div>
 
               <div className="grid grid-cols-3 gap-2 text-center">
                 <div className="rounded-lg bg-slate-50 p-2">
-                  <p className="text-[10px] font-semibold text-slate-500">Jawaban benar</p>
+                  <p className="text-xs font-semibold text-slate-500">Jawaban benar</p>
                   <p className="mt-0.5 text-sm font-extrabold text-slate-900">{item.correct}/{item.total}</p>
                 </div>
                 <div className="rounded-lg bg-slate-50 p-2">
-                  <p className="text-[10px] font-semibold text-slate-500">Ketepatan</p>
+                  <p className="text-xs font-semibold text-slate-500">Ketepatan</p>
                   <p className="mt-0.5 text-sm font-extrabold text-slate-900">{item.accuracyPct}%</p>
                 </div>
                 <div className="rounded-lg bg-slate-50 p-2">
-                  <p className="text-[10px] font-semibold text-slate-500">Keyakinan</p>
+                  <p className="text-xs font-semibold text-slate-500">Keyakinan</p>
                   <p className="mt-0.5 text-sm font-extrabold text-slate-900">{item.confidenceLabel}</p>
                 </div>
               </div>
@@ -111,12 +111,12 @@ export const V11CompetencyTendencyReport: React.FC<V11CompetencyTendencyReportPr
                 <p className="text-xs font-bold text-slate-800">Saran belajar</p>
                 <p className="mt-1 text-xs leading-relaxed text-slate-700">{item.recommendation}</p>
               </div>
-              <p className="text-[11px] leading-relaxed text-slate-500">{item.interpretationNote}</p>
+              <p className="text-xs leading-relaxed text-slate-500">{item.interpretationNote}</p>
             </article>
           ))}
         </div>
       )}
-      <p className="text-[10px] leading-relaxed text-slate-500">
+      <p className="text-xs leading-relaxed text-slate-500">
         Indikasi merupakan gambaran awal berdasarkan jawaban yang tersedia, bukan keputusan akhir atau penilaian permanen atas kemampuan murid.
       </p>
     </section>
