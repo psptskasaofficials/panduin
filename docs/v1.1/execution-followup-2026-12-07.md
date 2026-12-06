@@ -53,3 +53,25 @@ Semua harus lulus sebelum menjalankan DDL pada `mpigeujogzqahwtwojiu`:
 ## Keputusan saat ini
 
 **V1.1 belum siap migrasi hosted.** CI branch lulus untuk cakupan yang ada, tetapi baseline schema, migration chain replay, dan kontrak autentikasi/RPC masih menjadi blocker. Lanjutkan repository-only sampai semua gerbang di atas dapat dibuktikan.
+
+
+## Pembaruan CI dan persistensi kredensial — 7 Desember 2026
+
+Branch head yang diperiksa: `350eea70545c39f5e50efeb90dd1880c748f7b52`.
+
+Workflow run [47715885962](https://github.com/psptskasaofficials/panduin/actions/runs/47715885962) (run #818) telah selesai dengan conclusion **failure** pada step readiness terakhir. Seluruh 25 step validasi sebelumnya sukses, termasuk production build, TypeScript, lint, Deno Edge Function type-check, scope/feature flags, mapping/provider tests tanpa live API, endpoint authentication/result ownership, concurrency smoke tests, answer serialization, diagnostic rules, dan seluruh SQL fixture tests yang dijalankan.
+
+Gate terakhir memeriksa 41 file migrasi dan gagal secara fail-closed karena:
+- Definisi `staff_login_with_pin()`, `staff_validate_monitoring_session()`, `curator_manage_practice_schedule()`, dan `curator_logout()` belum ada pada baseline atau migration chain.
+- Benturan versi masih ada: `20261202` (4 file), `20261203` (4 file), `20261204193000` (2 file), dan `20261204194500` (2 file).
+- Baseline bootstrap schema-only `supabase/schema.sql` belum tersedia.
+
+Ini bukan regresi pada test suite yang sebelumnya lulus; step baru yang gagal adalah gate kelengkapan migrasi yang memang dirancang untuk memblokir rilis ketika bukti prasyarat belum lengkap. Tidak ada stub RPC atau penggantian GRANT yang dibuat untuk melewati gate.
+
+### Status remediasi persistensi browser
+
+Perubahan di branch telah menghapus password murid dari payload auth yang disimpan ke localStorage, termasuk pembersihan payload lama saat dibaca. Sesi dashboard orang tua sekarang sepenuhnya memory-only; data privat dashboard dan reusable access code tidak dipulihkan dari localStorage setelah reload sehingga orang tua harus login kembali. Sesi staf dan token kurator juga tetap memory-only. Regression tests ditambahkan dan dihubungkan ke `npm run test:v1.1`; seluruh rangkaian tersebut lulus pada run #818.
+
+### Keputusan
+
+Status tetap **BLOCKED — no hosted migration**. Lanjutkan pekerjaan repository-only. Jangan membuat definisi RPC berdasarkan tebakan, mengubah versi migrasi tanpa dependency/provenance review, atau menyusun baseline dari test fixtures. Target Supabase V1.1 tetap tidak disentuh.
