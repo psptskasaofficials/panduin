@@ -1,0 +1,75 @@
+#!/usr/bin/env node
+/**
+ * Fail-closed readiness guard for the PANDU TKA V1.1 migration chain.
+ *
+ * This is deliberately not a migration runner. It prevents a green validation
+ * workflow from being mistaken for hosted-migration readiness while the
+ * canonical schema-only bootstrap is absent or migration versions collide.
+ */
+import { readdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
+
+const migrationDir = "supabase/migrations";
+const baselinePath = "supabase/schema.sql";
+const errors = [];
+
+let migrationFiles = [];
+try {
+  migrationFiles = (await readdir(migrationDir))
+    .filter((name) => name.endsWith(".sql"))
+    .sort();
+} catch (error) {
+  errors.push(`Cannot read ${migrationDir}: ${error.message}`);
+}
+
+if (migrationFiles.length === 0) {
+  errors.push(`No SQL migration files found in ${migrationDir}.`);
+}
+
+const versions = new Map();
+for (const file of migrationFiles) {
+  const match = file.match(/^(\d+)_/);
+  if (!match) {
+    errors.push(`Migration filename has no numeric version prefix: ${file}`);
+    continue;
+  }
+  const version = match[1];
+  const files = versions.get(version) ?? [];
+  files.push(file);
+  versions.set(version, files);
+}
+
+for (const [version, files] of versions) {
+  if (files.length > 1) {
+    errors.push(`Duplicate migration version "${version}": ${files.join(", ")}`);
+  }
+}
+
+try {
+  const baseline = await readFile(baselinePath, "utf8");
+  if (!baseline.trim()) {
+    errors.push(`${baselinePath} exists but is empty.`);
+  } else if (!baseline.includes("PANDU TKA V1.1 canonical schema-only bootstrap")) {
+    errors.push(
+      `${baselinePath} is missing the required schema-only bootstrap header marker.`,
+    );
+  }
+} catch {
+  errors.push(
+    `Missing canonical schema-only bootstrap: ${baselinePath}. It must define the complete approved empty-database schema; test fixtures and upgrade migrations are not substitutes.`,
+  );
+}
+
+console.log(`Inspected ${migrationFiles.length} SQL migration files.`);
+if (errors.length) {
+  console.error("\nV1.1 MIGRATION READINESS: BLOCKED");
+  for (const error of errors) console.error(`- ${error}`);
+  console.error(
+    "\nDo not apply migrations to the hosted V1.1 target until the baseline is authoritative, versions are unique, and a separate full-chain PostgreSQL 17 replay passes twice on fresh databases.",
+  );
+  process.exitCode = 1;
+} else {
+  console.log(
+    "Structural preconditions passed. This check does NOT replace full-chain clean-room replay, security tests, or browser E2E.",
+  );
+}
