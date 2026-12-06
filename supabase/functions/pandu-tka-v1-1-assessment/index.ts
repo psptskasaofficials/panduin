@@ -409,12 +409,6 @@ export function createAssessmentHandler(deps: {
     return json({ success: false, message: "Mata pelajaran tidak didukung." }, 400);
   }
 
-  const { data: existing } = await db.from("tka_v1_1_student_assessment_sessions")
-    .select("id").eq("student_id", studentId).eq("mapel", mapel).eq("status", "in_progress").limit(1).maybeSingle();
-  if (existing?.id) {
-    return json({ success: true, resumed: true, assessmentId: existing.id }, 200);
-  }
-
   // Start from approved primary mappings only. The release gate, framework provenance,
   // official shared-bank status, and school/level/subject scope are all checked server-side.
   const { data: mappings, error: mappingError } = await db.from("tka_question_competency_mappings")
