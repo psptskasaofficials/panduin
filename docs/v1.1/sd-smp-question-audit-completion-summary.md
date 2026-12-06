@@ -670,3 +670,14 @@ Catatan ini menjadi sumber angka terbaru apabila bagian historis di atas menampi
 - Tindak lanjut wajib: jalur ujian V1.1 terisolasi, filter soal dengan gate/mapping/framework sah, bawa ID node kompetensi kanonis, persistensi terpisah, dan tes integrasi end-to-end.
 - Generator tetap nonaktif; tidak ada perubahan jawaban/riwayat siswa, soal, kunci, mapping, gate, RPC, merge, atau deployment.
 - Laporan: `docs/v1.1/diagnostic-integration-audit-2026-12-06.md`.
+
+
+## Desain integrasi diagnosis V1.1 — 6 Desember 2026
+
+- CI run `47594455586` pada head `ca07c561334fa07dc4cc91c177588974b438d94b` selesai **success** untuk build, lint, Edge Function type-check, scope/generator, tes diagnosis, dan migrasi PostgreSQL terkait.
+- Pemeriksaan skema menemukan tabel historis `assessment_sessions` dan `diagnostic_sessions`, tetapi tidak ada tabel persistensi diagnosis V1.1 terisolasi. Keduanya tidak akan dipakai ulang agar riwayat V1 tidak tercampur.
+- `panduin-api` saat ini memakai autentikasi sesi kurator; itu tidak cukup untuk endpoint diagnosis murid. Jalur murid harus memakai autentikasi murid server-side yang diverifikasi secara terpisah.
+- Snapshot gate saat pemeriksaan: 233 `content_pass`, 57 `hold_visual`, 10 `hold_source`, 4 `hold_safety`; mapping primary 298 `proposed`, 2 `rejected`, 0 `approved`.
+- Karena 0 mapping approved, belum ada soal yang memenuhi predicate rilis. Tidak ada paket ujian V1.1 yang boleh dibentuk.
+- Dokumen desain: `docs/v1.1/diagnostic-integration-design-2026-12-06.md`.
+- Belum ada perubahan kode diagnosis murid, skema, RPC V1, atau riwayat siswa pada tahap desain ini. Feature flag diagnosis harus tetap OFF sampai autentikasi, persistensi terisolasi, API, dan tes E2E lulus.
