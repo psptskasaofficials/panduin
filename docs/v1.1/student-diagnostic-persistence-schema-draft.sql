@@ -4,11 +4,6 @@
 
 begin;
 
--- The existing V1 login/session function body remains unchanged.
--- Only the isolated V1.1 server function may resolve the opaque student token.
-revoke all on function public.student_session_student_id(text) from public, anon, authenticated;
-grant execute on function public.student_session_student_id(text) to service_role;
-
 create table public.tka_v1_1_student_assessment_sessions (
   id uuid primary key default gen_random_uuid(),
   student_id uuid not null references public.students(id),
