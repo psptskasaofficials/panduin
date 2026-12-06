@@ -30,7 +30,7 @@ export const AdminPremiumQuestionQueue: React.FC<Props> = ({ adminSessionToken }
       if(!selectedNpsn && schoolResult.data.schools?.length) setSelectedNpsn(schoolResult.data.schools[0].npsn);
     } catch(e:any) { setError(e.message||"Gagal memuat antrean."); }
     finally { setLoading(false); }
-  },[adminSessionToken]);
+  },[adminSessionToken,selectedNpsn]);
   useEffect(()=>{void load();},[load]);
   const setEntitlement=async(status:"active"|"cancelled")=>{
     if(!selectedNpsn){setError("Pilih sekolah terlebih dahulu.");return;}
