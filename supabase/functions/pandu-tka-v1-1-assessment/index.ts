@@ -69,7 +69,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const action = body.action;
-  if (!["start_assessment", "get_assessment", "submit_assessment", "get_result"].includes(String(action))) {
+  if (!["start_assessment", "get_assessment", "submit_assessment", "get_result", "get_latest_result"].includes(String(action))) {
     return json({ success: false, message: "Aksi belum didukung." }, 400);
   }
 
@@ -117,6 +117,16 @@ Deno.serve(async (req: Request) => {
   const jenjang = String(school.jenjang || "").trim().toUpperCase();
   if (!["SD", "SMP"].includes(jenjang)) {
     return json({ success: false, message: "Asesmen V1.1 hanya tersedia untuk SD dan SMP." }, 403);
+  }
+
+  if (action === "get_latest_result") {
+    const { data: result, error } = await db.from("tka_v1_1_diagnostic_results")
+      .select("id,session_id,student_id,school_id,jenjang,mapel,eligible_evidence,is_preliminary,result_payload,created_at")
+      .eq("student_id", studentId).eq("school_id", student.school_id)
+      .order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if (error) return json({ success: false, message: "Hasil diagnosis terakhir belum dapat dimuat." }, 503);
+    if (!result) return json({ success: false, code: "NO_DIAGNOSTIC_RESULT", message: "Belum ada hasil diagnosis yang tersimpan." }, 404);
+    return json({ success: true, result });
   }
 
   if (action === "get_result") {
