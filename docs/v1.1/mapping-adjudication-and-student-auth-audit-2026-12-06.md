@@ -112,3 +112,23 @@ Batas keamanan:
 - Implementasi yang direkomendasikan: Edge Function khusus memvalidasi token staf, mencatat `staff_id` sebagai aktor, membatasi role sesuai kebijakan yang ditetapkan, dan menolak adjudikasi bila `staff_id` sama dengan reviewer pertama. Jangan gunakan label `reviewer_ref` bebas sebagai bukti identitas.
 
 Temuan ini memperjelas jalur teknis yang tersedia, tetapi belum mengubah status mapping dan belum memberi kewenangan approval pada role mana pun.
+
+
+## Keputusan baru: persetujuan mapping cukup oleh Admin Dinas — 6 Desember 2026
+
+Atas arahan pemilik proyek, alur dua reviewer/adjudikator dihapus. Alur final disederhanakan:
+1. Mapping disiapkan sebagai `proposed` beserta alasan dan bukti.
+2. Hanya akun staf aktif dengan role `super_admin` (Admin Dinas) yang dapat membuka antrean dan memutuskan.
+3. Admin memilih `Approve` atau `Tolak`; catatan Admin opsional, dengan catatan standar otomatis bila kosong.
+4. Server memvalidasi token sesi staf dan role Admin, lalu mencatat `admin:<staff_id>` pada `reviewer_ref` serta menulis event audit melalui trigger yang sudah ada.
+5. Tombol hanya menampilkan primary mapping untuk soal aktif SD/SMP Bahasa Indonesia/Matematika dengan gate `content_pass` dan kerangka resmi `verified` yang cocok dengan jenjang/mapel.
+
+Implementasi branch:
+- Edge Function `panduin-api`: action `admin_list_v1_1_mapping_approvals` dan `admin_review_v1_1_mapping`.
+- Komponen `src/components/V11MappingApprovalPanel.tsx`.
+- Tab Admin Dinas `Approve Mapping V1.1` pada `StaffHierarchyDashboard.tsx`.
+- Migration guard `20261206120000_pandu_tka_v1_1_admin_mapping_approval_guard.sql`: saat diterapkan, database menolak approval kecuali aktor adalah akun `super_admin` aktif dan semua gerbang soal/kerangka terpenuhi.
+
+Preflight database read-only menemukan 228 kandidat yang memenuhi syarat tampil pada antrean Admin (dari 231 mapping proposed dengan gate content_pass, setelah mencocokkan node dan versi kerangka verified). Angka ini adalah antrean review, bukan approval. Tidak ada mapping yang disetujui otomatis.
+
+Migration belum diterapkan ke database aktif. CI belum diverifikasi pada head implementasi terbaru. PR #11 tetap Draft/unmerged dan tidak ada deployment. Generator tetap disabled; tidak ada perubahan V1, soal, kunci, jawaban, atau riwayat murid.
