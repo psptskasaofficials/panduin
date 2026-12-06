@@ -68,14 +68,27 @@ interface StoredAuthPayload {
 
 function sanitizeStoredAuthPayload(payload: StoredAuthPayload | null): StoredAuthPayload | null {
   if (!payload) return null;
-  if (payload.role !== 'student' || !payload.studentData || typeof payload.studentData !== 'object') {
-    return payload;
+
+  if (payload.role === 'student' && payload.studentData && typeof payload.studentData === 'object') {
+    // Keep the student profile resumable, but never persist a reusable password.
+    const studentData = { ...payload.studentData };
+    delete studentData.activePassword;
+    return { ...payload, studentData };
   }
 
-  // Keep the student profile resumable, but never persist a reusable password.
-  const studentData = { ...payload.studentData };
-  delete studentData.activePassword;
-  return { ...payload, studentData };
+  if (payload.role === 'parent') {
+    // Parent access codes are reusable credentials, not session/profile data.
+    const safePayload = { ...payload };
+    delete safePayload.parentCreds;
+    if (safePayload.parentSession?.student && typeof safePayload.parentSession.student === 'object') {
+      const student = { ...safePayload.parentSession.student };
+      delete student.parent_access_code;
+      safePayload.parentSession = { ...safePayload.parentSession, student };
+    }
+    return safePayload;
+  }
+
+  return payload;
 }
 
 function readStoredAuth(): StoredAuthPayload | null {
