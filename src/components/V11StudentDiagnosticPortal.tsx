@@ -57,6 +57,7 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
   const [assessment, setAssessment] = useState<ActiveAssessment | null>(null);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [result, setResult] = useState<any>(null);
+  const [resultMapel, setResultMapel] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -81,6 +82,7 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
     setAssessment(data.assessment as ActiveAssessment);
     setAnswers({});
     setResult(null);
+    setResultMapel(null);
     setNotice(null);
   };
 
@@ -120,6 +122,31 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
     setAnswers((current) => ({ ...current, [itemId]: JSON.stringify(value) }));
   };
 
+  const loadLatestResult = async () => {
+    if (!sessionToken || busy) return;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const data = await invoke({ action: 'get_latest_result', sessionToken });
+      const payload = data.result?.result_payload;
+      if (!payload) throw new Error('Hasil diagnosis terakhir belum memiliki laporan.');
+      setResult(payload);
+      setResultMapel(data.result?.mapel || null);
+      setAssessment(null);
+      setAnswers({});
+    } catch (err) {
+      const payload = (err as Error & { payload?: any }).payload;
+      if (payload?.code === 'NO_DIAGNOSTIC_RESULT') {
+        setNotice('Belum ada hasil diagnosis yang tersimpan pada akun ini.');
+      } else {
+        setError(err instanceof Error ? err.message : 'Hasil diagnosis terakhir belum dapat dimuat.');
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const submitAssessment = async () => {
     if (!assessment || !sessionToken || busy) return;
     setBusy(true);
@@ -147,6 +174,7 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
       const resultPayload = resultData.result?.result_payload;
       if (!resultPayload) throw new Error('Jawaban sudah diterima, tetapi laporan belum dapat dimuat. Coba buka kembali hasil asesmen.');
       setResult(resultPayload);
+      setResultMapel(assessment.mapel);
       setAssessment(null);
       setAnswers({});
     } catch (err) {
@@ -182,8 +210,8 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
 
       {result ? (
         <div className="space-y-3">
-          <V11CompetencyTendencyReport result={result} title="Hasil indikasi kompetensi" />
-          <button type="button" onClick={() => { setResult(null); setError(null); }} className="rounded-xl bg-blue-700 px-4 py-2.5 text-xs font-bold text-white">Kembali ke pilihan asesmen</button>
+          <V11CompetencyTendencyReport result={result} title={`Hasil indikasi kompetensi${resultMapel ? ` — ${resultMapel}` : ''}`} />
+          <button type="button" onClick={() => { setResult(null); setResultMapel(null); setError(null); }} className="rounded-xl bg-blue-700 px-4 py-2.5 text-xs font-bold text-white">Kembali ke pilihan asesmen</button>
         </div>
       ) : assessment ? (
         <div className="space-y-4">
@@ -305,6 +333,9 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
           </div>
           <button type="button" disabled={busy} onClick={startAssessment} className="w-full rounded-xl bg-blue-700 px-4 py-3 text-sm font-extrabold text-white disabled:opacity-50">
             {busy ? 'Menyiapkan asesmen...' : 'Mulai asesmen V1.1'}
+          </button>
+          <button type="button" disabled={busy} onClick={loadLatestResult} className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+            Lihat hasil diagnosis terakhir
           </button>
           <p className="text-[10px] leading-relaxed text-slate-500">Fitur hanya berjalan jika layanan V1.1 dan skema khususnya telah diaktifkan pada lingkungan terpisah. Jika belum siap, sistem akan menolak permintaan tanpa mengubah ujian V1.</p>
         </div>
