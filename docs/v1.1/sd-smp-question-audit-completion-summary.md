@@ -506,3 +506,12 @@ Catatan ini menjadi sumber angka terbaru apabila bagian historis di atas menampi
 - Gate event log: 692. Tidak ada soal dihapus/dinonaktifkan atau riwayat jawaban siswa diubah.
 - Laporan: `docs/v1.1/sd-bi-question-revision-batch-02-2026-12-06.md`.
 - Generator disabled; RPC V1 tidak disentuh; PR tetap Draft; tidak ada deployment production.
+
+
+## Revisi SD batch 03 — status terbaru 6 Desember 2026
+
+- Dua soal tambahan berstatus hold-evidence berhasil direvisi menjadi stimulus mandiri dan lulus recheck: evaluasi kesesuaian judul bacaan serta perubahan jumlah kendaraan di area parkir.
+- Gate database terbaru: **220 content_pass**, 70 `hold_visual`, 10 `hold_source`, 4 `hold_safety`; total 304, 84 masih held. Tidak ada hold-evidence yang tersisa.
+- Gate event log: 696. Tidak ada soal dihapus/dinonaktifkan atau riwayat jawaban siswa diubah.
+- Laporan: `docs/v1.1/sd-question-revision-batch-03-2026-12-06.md`.
+- Mapping tetap perlu direview terpisah; generator disabled; RPC V1 tidak disentuh; PR tetap Draft; tidak ada deployment production.
