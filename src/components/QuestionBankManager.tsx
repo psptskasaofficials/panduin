@@ -620,6 +620,8 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
 
       {feedback && (
         <div
+          role={feedback.type === 'err' ? 'alert' : 'status'}
+          aria-live={feedback.type === 'err' ? 'assertive' : 'polite'}
           className={`p-3 rounded-xl text-xs font-medium flex items-center gap-2 ${
             feedback.type === 'ok' ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'
           }`}
