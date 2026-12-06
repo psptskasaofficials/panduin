@@ -90,7 +90,6 @@ create table public.tka_v1_1_diagnostic_events (
   created_at timestamptz not null default now()
 );
 
-
 -- Transactional submit and server-side scoring.
 -- SECURITY INVOKER: called only by the Edge Function using service_role.
 -- The browser never receives the answer key and never supplies correctness flags.
@@ -103,7 +102,7 @@ returns jsonb
 language plpgsql
 security invoker
 set search_path = pg_catalog
-as $
+as $$
 declare
   v_session public.tka_v1_1_student_assessment_sessions%rowtype;
   v_answer jsonb;
@@ -123,7 +122,6 @@ begin
     raise exception using errcode = '22023', message = 'invalid_answers_payload';
   end if;
 
-  -- Lock serializes simultaneous submits; status transition and result insert are atomic.
   select * into v_session
   from public.tka_v1_1_student_assessment_sessions
   where id = p_session_id and student_id = p_student_id
@@ -157,37 +155,10 @@ begin
 
   if exists (
     select 1
-    from jsonb_array_elements(p_answers) a
-    where jsonb_typeof(a) <> 'object'
-       or coalesce(a->>'itemId', '') !~* '^[0-9a-f-]{36}do $$
-declare
-  t text;
-begin
-  foreach t in array array[
-    'tka_v1_1_student_assessment_sessions',
-    'tka_v1_1_student_assessment_items',
-    'tka_v1_1_student_responses',
-    'tka_v1_1_diagnostic_results',
-    'tka_v1_1_diagnostic_events'
-  ] loop
-    execute format('alter table public.%I enable row level security', t);
-    execute format('alter table public.%I force row level security', t);
-    execute format('revoke all on table public.%I from public, anon, authenticated', t);
-    execute format('grant select, insert, update on table public.%I to service_role', t);
-    execute format(
-      'create policy %I on public.%I for all to service_role using (true) with check (true)',
-      t || '_service_role_only', t
-    );
-  end loop;
-end $$;
-
--- Audit events are append-only even for the server API role.
-revoke update, delete on table public.tka_v1_1_diagnostic_events from service_role;
-grant select, insert on table public.tka_v1_1_diagnostic_events to service_role;
-
-commit;
-
-       or not (a ? 'answer')
+    from jsonb_array_elements(p_answers) as x(value)
+    where jsonb_typeof(x.value) <> 'object'
+       or coalesce(x.value->>'itemId', '') !~* '^[0-9a-f-]{36}$'
+       or not (x.value ? 'answer')
   ) then
     raise exception using errcode = '22023', message = 'malformed_answer_item';
   end if;
@@ -199,7 +170,6 @@ commit;
     raise exception using errcode = '22023', message = 'duplicate_answer_item';
   end if;
 
-  -- Every submitted item must belong to this exact assessment. Unknown IDs fail closed.
   if exists (
     select 1
     from jsonb_array_elements(p_answers) as x(value)
@@ -215,7 +185,6 @@ commit;
     v_item_id := (v_answer->>'itemId')::uuid;
     v_answer_payload := v_answer->'answer';
 
-    -- Blank answers are not wrong answers and are not stored as evidence.
     if v_answer_payload is null or v_answer_payload = 'null'::jsonb
        or (jsonb_typeof(v_answer_payload) = 'string' and btrim(v_answer_payload #>> '{}') = '') then
       continue;
@@ -237,8 +206,6 @@ commit;
     on conflict (session_id, assessment_item_id) do nothing;
   end loop;
 
-  -- Revalidate current gate/mapping/framework. Items whose eligibility has since
-  -- been withdrawn are excluded from diagnosis, even though their response is retained.
   with evidence as (
     select i.question_id, i.competency_node_id, i.question_payload->>'competencyLabel' as competency_label,
            r.is_correct
@@ -317,8 +284,8 @@ commit;
     'hasSufficientEvidence', (
       jsonb_array_length(v_competencies) > 0
       and not exists (
-        select 1 from jsonb_array_elements(v_competencies) c
-        where (c->>'isPreliminary')::boolean
+        select 1 from jsonb_array_elements(v_competencies) as x(value)
+        where (x.value->>'isPreliminary')::boolean
       )
     ),
     'competencies', v_competencies
@@ -334,8 +301,8 @@ commit;
     p_session_id, p_student_id, v_session.school_id, v_session.jenjang, v_session.mapel,
     v_evidence,
     (v_evidence = 0 or exists (
-      select 1 from jsonb_array_elements(v_competencies) c
-      where (c->>'isPreliminary')::boolean
+      select 1 from jsonb_array_elements(v_competencies) as x(value)
+      where (x.value->>'isPreliminary')::boolean
     )),
     v_result
   );
@@ -349,7 +316,7 @@ commit;
 
   return jsonb_build_object('alreadySubmitted', false, 'result', v_result);
 end;
-$;
+$$;
 
 revoke all on function public.tka_v1_1_submit_student_assessment(uuid, uuid, jsonb) from public, anon, authenticated;
 grant execute on function public.tka_v1_1_submit_student_assessment(uuid, uuid, jsonb) to service_role;
