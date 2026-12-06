@@ -420,3 +420,16 @@ Catatan ini menjadi sumber angka terbaru apabila bagian historis di atas menampi
 - Dari mapping primary yang belum direview, 18 kini sudah `content_pass` dan 93 masih menunggu gate konten. Seluruh mapping hasil review tetap `proposed`; 0 approved.
 - Laporan: `docs/v1.1/question-revision-pass-batch-01-2026-12-06.md`.
 - Tidak ada perubahan pada riwayat siswa, RPC V1, generator flag, atau deployment production.
+
+
+## Pembaruan lanjutan revisi soal — status database terbaru 6 Desember 2026
+
+- Dua butir Matematika SD tambahan direvisi menjadi stimulus teks mandiri dan lulus recheck:
+  - `0f24f69e-a274-4c2b-aa92-282564382d20`: sudut segitiga A=68°, C=47°, sehingga x=65°; kunci [Benar, Benar, Salah].
+  - `15d3cac6-5839-4628-b8c1-f42ea03d66f3`: susunan kardus 4×3×3=36; tampak atas 12; kunci opsi A.
+- Total revisi yang berhasil lulus recheck pada batch ini: 5 soal SD Matematika.
+- Gate terbaru: **203 content_pass**, 83 `hold_visual`, 4 `hold_evidence`, 10 `hold_source`, 4 `hold_safety`; total 304, sehingga 101 masih held.
+- Dari mapping primary yang belum direview, 20 kini `content_pass` dan 91 masih menunggu gate konten. Semua mapping tetap non-approved.
+- Event gate append-only: 662. Tidak ada perubahan status aktif soal atau riwayat siswa.
+- Laporan lengkap: `docs/v1.1/question-revision-pass-batch-01-2026-12-06.md`.
+- Generator disabled; RPC V1 tidak disentuh; PR tetap Draft; tidak ada deployment.
