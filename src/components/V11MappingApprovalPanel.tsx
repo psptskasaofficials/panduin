@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { CheckCircle2, XCircle, RefreshCw, ShieldCheck, AlertCircle } from "lucide-react";
+import { CheckCircle2, XCircle, RefreshCw, ShieldCheck, AlertCircle, Sparkles } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
 type MappingItem = {
@@ -23,6 +23,8 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
   const [mapel, setMapel] = useState("ALL");
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [analyzingId, setAnalyzingId] = useState<string | null>(null);
+  const [analysisById, setAnalysisById] = useState<Record<string, any>>({});
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -54,6 +56,28 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
     return (jenjang === "ALL" || q.jenjang === jenjang) &&
       (mapel === "ALL" || q.mapel === mapel);
   }), [items, jenjang, mapel]);
+
+  const analyzeMapping = async (item: MappingItem) => {
+    setAnalyzingId(item.id);
+    setError(null);
+    setMessage(null);
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke("panduin-api", {
+        body: {
+          action: "admin_analyze_v1_1_mapping",
+          adminSessionToken,
+          questionId: item.question?.id,
+        },
+      });
+      if (invokeError) throw invokeError;
+      if (!data?.success) throw new Error(data?.message || "Analisis AI gagal dijalankan.");
+      setAnalysisById((current) => ({ ...current, [item.id]: data }));
+    } catch (err: any) {
+      setError(err.message || "Analisis AI gagal dijalankan.");
+    } finally {
+      setAnalyzingId(null);
+    }
+  };
 
   const decide = async (item: MappingItem, decision: "approved" | "rejected") => {
     const verb = decision === "approved" ? "menyetujui" : "menolak";
@@ -151,6 +175,58 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
                 <p className="text-sm font-bold text-slate-900">{item.competency?.code} — {item.competency?.label}</p>
                 <p className="text-xs text-slate-700">Alasan: {item.rationale || "Tidak ada alasan yang dicatat."}</p>
                 <p className="text-xs text-slate-600">Bukti: {item.evidence_note || "Tidak ada bukti tambahan yang dicatat."}</p>
+              </div>
+              {analysisById[item.id]?.analysis && (
+                <div className="rounded-lg border border-violet-200 bg-violet-50/60 p-3 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-[11px] font-bold text-violet-900">Hasil analisis AI — rekomendasi, bukan keputusan</p>
+                    <span className="text-[11px] font-bold text-violet-800">
+                      Keyakinan {(Number(analysisById[item.id].analysis.confidence || 0) * 100).toFixed(0)}%
+                    </span>
+                  </div>
+                  {analysisById[item.id].analysis.recommendedNode ? (
+                    <>
+                      <p className="text-sm font-bold text-slate-900">
+                        {analysisById[item.id].analysis.recommendedNode.code} — {analysisById[item.id].analysis.recommendedNode.label}
+                      </p>
+                      <p className="text-xs text-slate-700">
+                        {analysisById[item.id].analysis.assessment === "supports_proposed"
+                          ? "AI mendukung mapping yang sedang diajukan."
+                          : analysisById[item.id].analysis.assessment === "suggests_alternative"
+                            ? "AI menyarankan node berbeda dari mapping yang sedang diajukan. Jangan setujui mapping saat ini sebelum ditelaah."
+                            : "Bukti belum cukup untuk rekomendasi."}
+                      </p>
+                    </>
+                  ) : (
+                    <p className="text-xs font-semibold text-amber-800">Belum ada rekomendasi yang cukup kuat. Minta pemeriksaan manual atau bukti tambahan.</p>
+                  )}
+                  <p className="text-xs text-slate-700"><strong>Alasan:</strong> {analysisById[item.id].analysis.rationale}</p>
+                  <p className="text-xs text-slate-700"><strong>Bukti pada soal:</strong> {analysisById[item.id].analysis.evidenceNote || "Belum ada bukti spesifik."}</p>
+                  {analysisById[item.id].analysis.alternatives?.length > 0 && (
+                    <div className="text-xs text-slate-700">
+                      <strong>Alternatif:</strong>
+                      <ul className="list-disc pl-5 mt-1 space-y-1">
+                        {analysisById[item.id].analysis.alternatives.map((alt: any) => (
+                          <li key={alt.node.id}>{alt.node.code} — {alt.node.label}: {alt.rationale}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {analysisById[item.id].analysis.uncertaintyNotes?.length > 0 && (
+                    <ul className="list-disc pl-5 text-xs text-amber-800">
+                      {analysisById[item.id].analysis.uncertaintyNotes.map((note: string, index: number) => <li key={index}>{note}</li>)}
+                    </ul>
+                  )}
+                  <p className="text-[10px] text-violet-800">
+                    Kerangka: {analysisById[item.id].framework?.version_label || item.framework?.version_label}. Analisis tidak mengubah soal atau mapping.
+                  </p>
+                </div>
+              )}
+              <div className="flex justify-end">
+                <button type="button" disabled={analyzingId === item.id} onClick={() => void analyzeMapping(item)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-violet-200 px-3 py-2 text-xs font-bold text-violet-800 disabled:opacity-50">
+                  <Sparkles className="w-4 h-4" /> {analyzingId === item.id ? "Menganalisis..." : "Bantu Analisis AI"}
+                </button>
               </div>
               <textarea value={notes[item.id] || ""} onChange={(e) => setNotes((prev) => ({ ...prev, [item.id]: e.target.value }))}
                 rows={2} placeholder="Catatan Admin (opsional)" className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs" />
