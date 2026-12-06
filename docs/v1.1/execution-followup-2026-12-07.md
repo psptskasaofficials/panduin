@@ -117,3 +117,25 @@ Run #819 pada commit `ea29f9d9eeeedc596642b61cdd2dff69fe334e57` sempat menampilk
 Karena hasil dua-RPC tersebut tidak konsisten dan tidak terverifikasi ulang, jangan menganggap dua fungsi telah tersedia. Status yang dipakai untuk keputusan rilis adalah hasil terbaru yang dapat direproduksi: **empat RPC hilang**. Pemindaian statis ulang seluruh migration file juga belum menemukan definisi yang dapat dibuktikan untuk dua fungsi yang sebelumnya dianggap terdeteksi oleh gate. Investigasi perlu memeriksa apakah hasil dua-RPC berasal dari artefak/checkout yang berbeda atau dari false positive pada pemeriksaan struktural.
 
 Dengan demikian, gate terbaru tetap memblokir pada empat RPC, empat kelompok benturan versi, dan baseline kosong yang belum tersedia.
+
+
+## Verifikasi lanjutan CI #825 dan inventaris artefak SQL — 7 Desember 2026
+
+Branch head diverifikasi tetap `e2ef651c20e990afa5c8323ad2d85c5333de0c75`. Workflow run [47718150195](https://github.com/psptskasaofficials/panduin/actions/runs/47718150195) (run #825) telah selesai dengan conclusion **failure** pada step 26, `Fail closed on incomplete V1.1 migration baseline or version collisions`. Dua puluh lima step validasi sebelumnya selesai sukses, termasuk build, lint, Deno checks, endpoint/auth/ownership, concurrency, serialization, diagnostic rules, dan SQL fixture tests.
+
+Log mentah job ID `146299242612` mengonfirmasi gate masih melaporkan:
+- Empat definisi RPC belum tersedia: `staff_login_with_pin()`, `staff_validate_monitoring_session()`, `curator_manage_practice_schedule()`, dan `curator_logout()`.
+- Empat kelompok versi migrasi duplikat: `20261202` (4 file), `20261203` (4 file), `20261204193000` (2 file), dan `20261204194500` (2 file).
+- `supabase/schema.sql` belum tersedia.
+
+### Inventaris SQL repository
+
+Pemeriksaan recursive Git tree pada commit tersebut menemukan hanya dua SQL di luar `supabase/migrations/` dan `tests/sql/`:
+- `docs/v1.1/student-diagnostic-persistence-schema-draft.sql` — design reference only dan bergantung pada tabel inti yang belum dibangun.
+- `docs/v1.1/student-login-no-token-and-school-active-draft.sql` — wrapper login draft yang bergantung pada tabel, fungsi legacy, dan extension yang belum dibuktikan tersedia sebagai bootstrap.
+
+Tidak ditemukan artefak schema-only bootstrap lain di repository. SQL test fixtures juga tidak dapat menggantikan baseline karena hanya membentuk objek minimum untuk skenario tes tertentu.
+
+### Keputusan
+
+Tidak ada SQL migration yang diubah dan tidak ada hosted database yang disentuh. Status tetap **BLOCKED — no hosted migration**. Lanjutkan audit kontrak aplikasi dan persiapan clean-room test hanya setelah sumber baseline schema-only otoritatif tersedia. Jangan merekonstruksi tabel/RPC inti dengan tebakan atau menggunakan project V1 production sebagai sumber.
