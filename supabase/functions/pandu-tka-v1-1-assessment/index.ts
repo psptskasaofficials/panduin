@@ -12,6 +12,17 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
   headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
 });
 
+const createOpaqueToken = (): string => {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (value) => value.toString(16).padStart(2, "0")).join("");
+};
+
+const hashOpaqueToken = async (token: string): Promise<string> => {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+  return Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, "0")).join("");
+};
+
 const supportedSubjects = ["Bahasa Indonesia", "Matematika"] as const;
 type SupportedSubject = typeof supportedSubjects[number];
 
@@ -79,11 +90,6 @@ export function createAssessmentHandler(deps: {
     return json({ success: false, message: "Aksi belum didukung." }, 400);
   }
 
-  const sessionToken = typeof body.sessionToken === "string" ? body.sessionToken.trim() : "";
-  if (!/^[a-f0-9]{64}$/i.test(sessionToken)) {
-    return json({ success: false, message: "Sesi murid tidak valid atau telah berakhir." }, 401);
-  }
-
   const supabaseUrl = readEnv("SUPABASE_URL");
   const serviceRoleKey = readEnv("SUPABASE_SERVICE_ROLE_KEY");
   if (!supabaseUrl || !serviceRoleKey) {
@@ -94,33 +100,110 @@ export function createAssessmentHandler(deps: {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  const { data: studentId, error: authError } = await db.rpc("student_session_student_id", {
-    p_session_token: sessionToken,
-  });
-  if (authError) {
-    return json({ success: false, code: "V11_SESSION_VALIDATION_NOT_READY", message: "Validasi sesi V1.1 belum tersedia." }, 503);
-  }
-  if (typeof studentId !== "string" || !studentId) {
-    return json({ success: false, message: "Sesi murid tidak valid atau telah berakhir." }, 401);
+  let studentId: string;
+  let student: any;
+  let school: any;
+  let jenjang: string;
+  let assessmentToken: string | null = null;
+  let examTokenId: string | null = null;
+  let scheduleId: string | null = null;
+  let cycleId: string | null = null;
+
+  if (action === "start_assessment") {
+    const nisn = typeof body.nisn === "string" ? body.nisn.trim() : "";
+    const examToken = typeof body.examToken === "string" ? body.examToken.trim().toUpperCase() : "";
+    const requestedMapel = typeof body.mapel === "string" ? body.mapel.trim() : "";
+    if (!/^\\d{5,20}$/.test(nisn) || !examToken || !supportedSubjects.includes(requestedMapel as SupportedSubject)) {
+      return json({ success: false, message: "NISN, token ujian, atau mata pelajaran tidak valid." }, 400);
+    }
+
+    const { data: verified, error: verifyError } = await db.rpc("student_verify_exam_token", {
+      p_nisn: nisn,
+      p_token_code: examToken,
+      p_mapel: requestedMapel,
+    });
+    if (verifyError || !verified?.success) {
+      return json({ success: false, message: verified?.message || "Token ujian belum dapat diverifikasi." }, 403);
+    }
+
+    const { data: foundStudent, error: studentError } = await db.from("students")
+      .select("id,school_id,kelas")
+      .eq("nisn", nisn)
+      .maybeSingle();
+    if (studentError || !foundStudent?.id || !foundStudent.school_id) {
+      return json({ success: false, message: "Profil murid atau sekolah belum dapat diverifikasi." }, 403);
+    }
+    const { data: foundSchool, error: schoolError } = await db.from("schools")
+      .select("id,jenjang,is_active")
+      .eq("id", foundStudent.school_id)
+      .maybeSingle();
+    if (schoolError || !foundSchool || foundSchool.is_active !== true) {
+      return json({ success: false, message: "Sekolah tidak aktif. Murid tidak dapat memulai tes." }, 403);
+    }
+
+    studentId = foundStudent.id;
+    student = foundStudent;
+    school = foundSchool;
+    jenjang = String(school.jenjang || "").trim().toUpperCase();
+    examTokenId = typeof verified.token_id === "string" ? verified.token_id : null;
+    scheduleId = typeof verified.schedule_id === "string" ? verified.schedule_id : null;
+    cycleId = typeof verified.cycle_id === "string" ? verified.cycle_id : null;
+    if (!examTokenId) return json({ success: false, message: "Identitas token ujian belum dapat diverifikasi." }, 503);
+    if (!["SD", "SMP"].includes(jenjang)) {
+      return json({ success: false, message: "Asesmen V1.1 hanya tersedia untuk SD dan SMP." }, 403);
+    }
+
+    assessmentToken = createOpaqueToken();
+    const tokenHash = await hashOpaqueToken(assessmentToken);
+    const { data: existing, error: existingError } = await db.from("tka_v1_1_student_assessment_sessions")
+      .select("id,status,exam_token_id")
+      .eq("student_id", studentId).eq("mapel", requestedMapel).eq("exam_token_id", examTokenId)
+      .order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if (existingError) return json({ success: false, message: "Status tes sebelumnya belum dapat diperiksa." }, 503);
+    if (existing && existing.status === "submitted") {
+      const { error: rotateError } = await db.from("tka_v1_1_student_assessment_sessions")
+        .update({ session_token_hash: tokenHash, updated_at: new Date().toISOString() })
+        .eq("id", existing.id).eq("student_id", studentId);
+      if (rotateError) return json({ success: false, message: "Sesi tes sebelumnya belum dapat dipulihkan." }, 503);
+      return json({ success: true, alreadySubmitted: true, resumed: true, assessmentId: existing.id, assessmentToken });
+    }
+    if (existing && existing.status === "in_progress") {
+      const { error: rotateError } = await db.from("tka_v1_1_student_assessment_sessions")
+        .update({ session_token_hash: tokenHash, updated_at: new Date().toISOString() })
+        .eq("id", existing.id).eq("student_id", studentId).eq("status", "in_progress");
+      if (rotateError) return json({ success: false, message: "Jawaban tes sebelumnya belum dapat dipulihkan." }, 503);
+      return json({ success: true, resumed: true, assessmentId: existing.id, assessmentToken });
+    }
+  } else {
+    const suppliedToken = typeof body.assessmentToken === "string" ? body.assessmentToken.trim() : "";
+    if (!/^[a-f0-9]{64}$/i.test(suppliedToken)) {
+      return json({ success: false, message: "Sesi tes tidak valid. Masukkan kembali token ujian untuk melanjutkan." }, 401);
+    }
+    const tokenHash = await hashOpaqueToken(suppliedToken);
+    const { data: session, error: sessionError } = await db.from("tka_v1_1_student_assessment_sessions")
+      .select("id,student_id,school_id,jenjang,mapel,status,expires_at")
+      .eq("session_token_hash", tokenHash).maybeSingle();
+    if (sessionError || !session) return json({ success: false, message: "Sesi tes tidak ditemukan. Masukkan kembali token ujian." }, 401);
+    if (!["in_progress", "submitted"].includes(session.status)) {
+      return json({ success: false, message: "Sesi tes tidak lagi aktif." }, 409);
+    }
+    studentId = session.student_id;
+    const { data: foundStudent, error: studentError } = await db.from("students")
+      .select("id,school_id,kelas").eq("id", studentId).maybeSingle();
+    if (studentError || !foundStudent || foundStudent.school_id !== session.school_id) {
+      return json({ success: false, message: "Profil murid tidak dapat diverifikasi." }, 403);
+    }
+    const { data: foundSchool, error: schoolError } = await db.from("schools")
+      .select("id,jenjang,is_active").eq("id", session.school_id).maybeSingle();
+    if (schoolError || !foundSchool || foundSchool.is_active !== true) {
+      return json({ success: false, message: "Sekolah tidak aktif. Akses tes dihentikan." }, 403);
+    }
+    student = foundStudent;
+    school = foundSchool;
+    jenjang = String(foundSchool.jenjang || "").trim().toUpperCase();
+    assessmentToken = suppliedToken;
   }
 
-  const { data: student, error: studentError } = await db.from("students")
-    .select("id,school_id,kelas")
-    .eq("id", studentId)
-    .maybeSingle();
-  if (studentError || !student?.school_id) {
-    return json({ success: false, message: "Profil murid tidak dapat diverifikasi." }, 403);
-  }
-
-  const { data: school, error: schoolError } = await db.from("schools")
-    .select("id,jenjang,is_active")
-    .eq("id", student.school_id)
-    .maybeSingle();
-  if (schoolError || !school || school.is_active !== true) {
-    return json({ success: false, message: "Sekolah tidak aktif atau belum dapat diverifikasi." }, 403);
-  }
-
-  const jenjang = String(school.jenjang || "").trim().toUpperCase();
   if (!["SD", "SMP"].includes(jenjang)) {
     return json({ success: false, message: "Asesmen V1.1 hanya tersedia untuk SD dan SMP." }, 403);
   }
@@ -430,6 +513,8 @@ export function createAssessmentHandler(deps: {
     .insert({
       student_id: studentId, school_id: student.school_id, jenjang, mapel,
       framework_version_id: frameworkId, status: "in_progress", expires_at: expiresAt,
+      exam_token_id: examTokenId, schedule_id: scheduleId, cycle_id: cycleId,
+      session_token_hash: assessmentToken ? await hashOpaqueToken(assessmentToken) : null,
     }).select("id,started_at,expires_at").single();
   if (createError || !assessment) {
     return json({ success: false, message: "Sesi asesmen belum dapat dibuat. Periksa apakah masih ada sesi terbuka." }, 409);
@@ -462,6 +547,7 @@ export function createAssessmentHandler(deps: {
     assessment: {
       id: assessment.id, mapel, jenjang, startedAt: assessment.started_at, expiresAt: assessment.expires_at,
     },
+    assessmentToken,
   }, 201);
 };
 }
