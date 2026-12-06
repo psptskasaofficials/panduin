@@ -1441,6 +1441,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       {/* NOTIFIKASI STATUS */}
       {feedback && (
         <div
+          role={feedback.type === 'err' ? 'alert' : 'status'}
+          aria-live={feedback.type === 'err' ? 'assertive' : 'polite'}
           className={`p-4 rounded-2xl border text-xs font-medium flex items-center justify-between gap-3 ${
             feedback.type === 'ok'
               ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
