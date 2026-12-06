@@ -77,16 +77,16 @@ Atas arahan pemilik proyek, mekanisme dua reviewer/adjudikator independen tidak 
 Persetujuan mapping dilakukan Admin melalui alur ini; tidak perlu adjudikator kedua. Diagnosis V1.1 tetap OFF sampai ada soal yang lolos predicate rilis, autentikasi murid dan persistensi terisolasi selesai, serta pengujian E2E lulus.
 
 
-## Penyempurnaan laporan: kecenderungan kompetensi — 6 Desember 2026
+## Penyempurnaan laporan: indikasi kompetensi — 6 Desember 2026
 
 Label `insufficient_evidence` tetap dipakai sebagai status kecukupan data internal, tetapi tidak lagi menjadi satu-satunya informasi yang ditampilkan kepada murid. Laporan menampilkan kecenderungan berdasarkan proporsi jawaban benar yang tersedia, disertai jumlah bukti, tingkat keyakinan, dan penanda bahwa hasil masih sementara.
 
 ### Label yang ditampilkan
 
-- **Cenderung sudah menguasai**: jawaban benar >= 80%.
-- **Cenderung berkembang**: jawaban benar 60% sampai kurang dari 80%.
-- **Cenderung perlu penguatan**: jawaban benar kurang dari 60%.
-- **Kecenderungan belum terlihat**: belum ada jawaban valid yang dapat dipakai sebagai bukti.
+- **Indikasi penguasaan**: jawaban benar >= 80%.
+- **Indikasi mulai berkembang**: jawaban benar 60% sampai kurang dari 80%.
+- **Indikasi perlu penguatan**: jawaban benar kurang dari 60%.
+- **Belum ada indikasi yang cukup**: belum ada jawaban valid yang dapat dipakai sebagai bukti.
 
 Persentase tersebut merupakan heuristik produk awal, bukan standar kelulusan atau cut score resmi Pusmendik. Label tidak boleh disamakan dengan diagnosis psikometrik final.
 
@@ -101,10 +101,10 @@ Tingkat keyakinan ini hanya menggambarkan banyaknya bukti, bukan validitas psiko
 ### Perilaku sistem
 
 - Status internal `insufficient_evidence` tetap dipertahankan bila jumlah bukti di bawah ambang minimum.
-- Kecenderungan awal tetap ditampilkan selama ada setidaknya satu jawaban valid.
-- Rekomendasi untuk kecenderungan positif adalah mempertahankan dan memperluas variasi latihan; untuk kecenderungan berkembang adalah penguatan bertahap; untuk kecenderungan perlu penguatan adalah latihan terarah.
-- Semua hasil awal diberi catatan bahwa kecenderungan dapat berubah setelah bukti belajar bertambah.
+- Indikasi awal tetap ditampilkan selama ada setidaknya satu jawaban valid.
+- Rekomendasi untuk indikasi penguasaan adalah mempertahankan dan memperluas variasi latihan; untuk indikasi mulai berkembang adalah penguatan bertahap; untuk indikasi perlu penguatan adalah latihan terarah.
+- Semua hasil awal diberi catatan bahwa indikasi dapat berubah setelah bukti belajar bertambah.
 - Jika tidak ada bukti valid, jangan tampilkan persentase 0% seolah-olah murid menjawab semua soal salah. Tampilkan bahwa kecenderungan belum terlihat.
 - Soal yang held, mapping belum approved, framework belum verified, respons kosong, atau respons tidak valid tetap tidak boleh menjadi bukti.
 
-Implementasi awal pada `src/lib/v1_1DiagnosticAnalysis.mjs` menambahkan `tendencyStatus`, `tendencyLabel`, `confidence`, `confidenceLabel`, `isPreliminary`, `interpretationNote`, dan rekomendasi yang selaras. Unit test mencakup kecenderungan positif/negatif dengan bukti terbatas, serta pemisahan status kecukupan bukti dari kecenderungan.
+Implementasi awal pada `src/lib/v1_1DiagnosticAnalysis.mjs` menambahkan `tendencyStatus`, `tendencyLabel`, `confidence`, `confidenceLabel`, `isPreliminary`, `interpretationNote`, dan rekomendasi yang selaras. Unit test mencakup indikasi penguasaan/negatif dengan bukti terbatas, serta pemisahan status kecukupan bukti dari kecenderungan.
