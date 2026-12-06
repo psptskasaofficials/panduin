@@ -39,7 +39,7 @@ export const StimulusRenderer: React.FC<StimulusRendererProps> = ({ type, payloa
               />
             ))}
             {payload.caption && (
-              <span className="text-[11px] text-gray-500 mt-1 italic">{payload.caption}</span>
+              <span className="text-xs text-gray-500 mt-1 italic">{payload.caption}</span>
             )}
           </div>
         )}
@@ -127,7 +127,7 @@ export const StimulusRenderer: React.FC<StimulusRendererProps> = ({ type, payloa
         )}
         <div className="bg-white border border-gray-200 rounded-xl p-4">
           {(payload.y_label || payload.unit) && (
-            <div className="text-[11px] font-semibold text-gray-500 mb-2">
+            <div className="text-xs font-semibold text-gray-500 mb-2">
               {payload.y_label || `Satuan: ${payload.unit}`}
             </div>
           )}
@@ -153,7 +153,7 @@ export const StimulusRenderer: React.FC<StimulusRendererProps> = ({ type, payloa
             ))}
           </div>
           {payload.x_label && (
-            <div className="text-center text-[11px] font-semibold text-gray-500 mt-2">
+            <div className="text-center text-xs font-semibold text-gray-500 mt-2">
               {payload.x_label}
             </div>
           )}
