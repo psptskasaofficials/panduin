@@ -100,3 +100,26 @@ Jangan menulis stub RPC hanya agar build atau migration pass. Kontrak bisnis har
 - Tidak ada DDL/DML atau perubahan Supabase hosted.
 - Tidak ada perubahan RPC V1.
 - Target tetap `mpigeujogzqahwtwojiu`; project V1 production tetap tidak disentuh.
+
+
+## Addendum — audit callsite lanjutan UI (6 Desember 2026)
+
+Pemeriksaan langsung pada callsite UI di head branch setelah inventaris awal menemukan empat RPC yang belum tercantum pada daftar awal:
+
+- `parent_submit_checkin` — `src/components/ParentDashboard.tsx`
+- `staff_get_questions_v2` — `src/components/QuestionBankManager.tsx`
+- `staff_upsert_question_v3` — `src/components/QuestionBankManager.tsx`
+- `staff_delete_question` — `src/components/QuestionBankManager.tsx`
+
+Daftar awal juga perlu mempertahankan nama RPC lain yang sudah tercatat; temuan ini merupakan penambahan, bukan pengganti. Dengan demikian inventaris sebelumnya belum lengkap dan baseline belum boleh disusun hanya dari daftar RPC awal.
+
+### Kontrak yang terlihat pada callsite
+
+- `parent_submit_checkin` dipanggil dengan `p_nisn`, `p_access_code`, `p_student_id`, `p_checkin_type`, dan `p_note`. Karena identitas orang tua diberikan melalui NISN dan access code, implementasi harus memverifikasi pasangan kredensial dan kepemilikan murid di server.
+- `staff_get_questions_v2`, `staff_upsert_question_v3`, dan `staff_delete_question` dipanggil dengan `p_staff_id` serta parameter data soal/identitas soal. Mengirim `p_staff_id` dari browser bukan bukti autentikasi; fungsi harus mengikat ID itu ke sesi staf terverifikasi dan memeriksa cakupan peran/jenjang/mapel di server.
+
+### Batas audit ini
+
+Audit ini mengekstrak nama dan argumen yang tampak pada pemanggilan UI. Ini belum membuktikan signature SQL aktual, tipe PostgreSQL, return shape lengkap, privileges, RLS, maupun definisi fungsi pada lingkungan asal. Ketiga RPC pengelolaan bank soal dan RPC check-in orang tua harus tetap berstatus **kontrak belum terverifikasi** sampai implementasi otoritatif dan tes otorisasi ditemukan.
+
+File UI yang diperiksa mencakup `src/App.tsx`, `StaffHierarchyDashboard.tsx`, `StudentExamPortal.tsx`, `StudentIndependentPractice.tsx`, `CuratorPortal.tsx`, `MonitoringAnalyticsView.tsx`, `ScopedReportPanel.tsx`, `ParentDashboard.tsx`, `MicroDrillPortal.tsx`, dan `QuestionBankManager.tsx`.
