@@ -1967,7 +1967,7 @@ export function App() {
                 </div>
               )}
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Password Lama (Default NISN) *</label>
+                <label className="block font-bold text-slate-700 mb-1">Kata sandi lama *</label>
                 <input
                   type="password"
                   required
