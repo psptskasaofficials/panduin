@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { decodeV11Answer, serializeV11Answer } from '../lib/v1_1AssessmentAnswers';
 import { extractKategoriLabels, parseOptionContent } from '../lib/questionPackage';
@@ -61,12 +61,13 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const autosaveQueue = useRef<Promise<void>>(Promise.resolve());
 
   const deadlineLabel = assessment?.expiresAt
     ? new Date(assessment.expiresAt).toLocaleString('id-ID')
     : null;
 
-  const invoke = async (body: Record<string, unknown>) => {
+  const invoke = useCallback(async (body: Record<string, unknown>) => {
     const { data, error: invokeError } = await supabase.functions.invoke('pandu-tka-v1-1-assessment', { body });
     if (invokeError) {
       let payload: any = null;
@@ -88,12 +89,15 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
       throw err;
     }
     return data;
-  };
+  }, []);
 
   const loadAssessment = async (assessmentId: string, token: string) => {
     const data = await invoke({ action: 'get_assessment', sessionToken: token, assessmentId });
     setAssessment(data.assessment as ActiveAssessment);
-    setAnswers({});
+    const restoredAnswers = Array.isArray(data.savedAnswers)
+      ? Object.fromEntries(data.savedAnswers.map((entry: any) => [entry.itemId, JSON.stringify(entry.answer)]))
+      : {};
+    setAnswers(restoredAnswers);
     setResult(null);
     setResultMapel(null);
     setNotice(null);
@@ -131,6 +135,32 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
     }
   };
 
+  useEffect(() => {
+    if (!assessment || !sessionToken || busy || !Object.keys(answers).length) return;
+    const snapshot = assessment.items.map((item) => ({
+      itemId: item.itemId,
+      answer: serializeV11Answer(
+        item.questionType,
+        decodeV11Answer(answers[item.itemId]),
+        Array.isArray(item.options) ? item.options.length : 0,
+      ),
+    }));
+    const timer = window.setTimeout(() => {
+      setNotice('Menyimpan jawaban...');
+      autosaveQueue.current = autosaveQueue.current
+        .catch(() => undefined)
+        .then(async () => {
+          await invoke({ action: 'save_responses', sessionToken, assessmentId: assessment.id, answers: snapshot });
+          setNotice('Jawaban tersimpan otomatis. Anda dapat melanjutkan jika terjadi kendala.');
+        })
+        .catch((err) => {
+          setNotice(err instanceof Error
+            ? 'Penyimpanan otomatis tertunda: ' + err.message + '. Jawaban akan dicoba kembali saat ada perubahan.'
+            : 'Penyimpanan otomatis tertunda. Periksa koneksi internet Anda.');
+        });
+    }, 650);
+    return () => window.clearTimeout(timer);
+  }, [assessment, answers, sessionToken, busy, invoke]);
   const updateAnswer = (itemId: string, value: unknown) => {
     setAnswers((current) => ({ ...current, [itemId]: JSON.stringify(value) }));
   };
@@ -331,6 +361,7 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
             {busy ? 'Mengirim jawaban...' : 'Kirim jawaban dan lihat hasil'}
           </button>
           <p className="text-[10px] leading-relaxed text-slate-500">Pilihan tunggal, pilihan majemuk, dan kategori benar/salah mengikuti format jawaban resmi. Jawaban kosong atau kategori yang belum lengkap tidak dihitung sebagai bukti benar maupun salah.</p>
+          {notice && <p role="status" className="text-[11px] font-semibold text-blue-700">{notice}</p>}
         </div>
       ) : (
         <div className="space-y-4">
