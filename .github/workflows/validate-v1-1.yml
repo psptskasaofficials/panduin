@@ -68,6 +68,9 @@ jobs:
       - name: Test V1.1 scope and generator feature flags
         run: deno test tests/deno/v1_1_flags_test.ts
 
+      - name: Test V1.1 answer serialization and answer-key compatibility
+        run: deno test tests/deno/v1_1_assessment_answers_test.ts
+
       - name: Test V1.1 verified competency diagnostic rules
         run: npm run test:v1.1
 
