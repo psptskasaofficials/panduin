@@ -193,8 +193,8 @@ commit;
   end if;
 
   if (
-    select count(*) <> count(distinct lower(a->>'itemId'))
-    from jsonb_array_elements(p_answers) a
+    select count(*) <> count(distinct lower(x.value->>'itemId'))
+    from jsonb_array_elements(p_answers) as x(value)
   ) then
     raise exception using errcode = '22023', message = 'duplicate_answer_item';
   end if;
@@ -202,15 +202,15 @@ commit;
   -- Every submitted item must belong to this exact assessment. Unknown IDs fail closed.
   if exists (
     select 1
-    from jsonb_array_elements(p_answers) a
+    from jsonb_array_elements(p_answers) as x(value)
     left join public.tka_v1_1_student_assessment_items i
-      on i.id = (a->>'itemId')::uuid and i.session_id = p_session_id
+      on i.id = (x.value->>'itemId')::uuid and i.session_id = p_session_id
     where i.id is null
   ) then
     raise exception using errcode = '22023', message = 'answer_item_not_in_assessment';
   end if;
 
-  for v_answer in select value from jsonb_array_elements(p_answers)
+  for v_answer in select x.value from jsonb_array_elements(p_answers) as x(value)
   loop
     v_item_id := (v_answer->>'itemId')::uuid;
     v_answer_payload := v_answer->'answer';
