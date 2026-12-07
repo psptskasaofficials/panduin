@@ -35,7 +35,7 @@ insert into public.question_bank (id, jenjang, mapel, is_active) values
   ('22222222-2222-4222-8222-222222222222', 'SMP', 'Bahasa Indonesia', true),
   ('33333333-3333-4333-8333-333333333333', 'SMA', 'Matematika', true);
 
-\ir ../../supabase/migrations/20261205233107_v1_1_question_release_gate.sql
+\ir ../../supabase/archive/migrations/20261205233107_v1_1_question_release_gate.sql
 
 do $$
 declare
