@@ -184,3 +184,76 @@ Log job `146304604363` mengonfirmasi readiness guard masih menemukan:
 Pemeriksaan repository branch pada head yang sama juga memastikan direktori `supabase/` hanya berisi `functions/` dan `migrations/`; recursive tree migration memuat 42 file SQL dan tidak memuat artefak schema dump/baseline. Root repository juga tidak memiliki artefak backup/schema terpisah yang terlihat. File `.env` tidak dibuka atau diperiksa karena bukan sumber schema yang aman.
 
 Kesimpulan: kegagalan #831 berasal dari readiness gate yang memang menahan penerapan sampai baseline, definisi RPC, dan version order dibuktikan. Tidak ada alasan aman untuk menghapus guard atau menambahkan stub. Tidak ada migration hosted, perubahan V1 production, merge, deployment, atau perubahan domain.
+
+
+## Audit kontrak sesi kurator dan staf — bukti source-to-SQL — 7 Desember 2026
+
+Audit dilakukan pada source branch `feat/pandu-tka-v1-1`, tanpa menjalankan RPC atau mengakses data hosted.
+
+### 1. Kurator — jalur login dan verifikasi token
+
+Bukti kode:
+- `CuratorPortal.tsx` memanggil `curator_login_with_access(p_npsn, p_credential, p_login_method, p_author_name)`.
+- Migration `20261204193000_curator_nip_or_one_time_pin_login.sql` membuat token acak, menyimpan SHA-256 digest di `curator_auth_sessions.token_hash`, dan memberi expiry 8 jam.
+- Migration `20261204194500_curator_pin_generation_requires_admin_session.sql` memvalidasi sesi Admin melalui digest, expiry, revocation, status akun aktif, dan role `super_admin`.
+- `panduin-api` memvalidasi sesi kurator dengan menghitung SHA-256 token, lalu mencocokkan `token_hash`, `school_id`, `revoked_at IS NULL`, dan `expires_at > now` sebelum tindakan kurator pada Edge Function.
+
+### 2. Kurator — mismatch RPC workspace dan jadwal/logout
+
+Bukti aktif UI:
+- `CuratorPortal.tsx` memanggil `curator_get_workspace(p_session_token)`.
+- UI memanggil `curator_manage_practice_schedule(p_session_token, ...)` untuk create/toggle jadwal.
+- UI memanggil `curator_logout(p_session_token)` saat logout.
+- `panduin-api` juga memanggil `curator_get_workspace(p_session_token)` sebelum tindakan Edge Function.
+
+Bukti SQL:
+- Migration `20261202_curator_access_message_update.sql` mendefinisikan `curator_get_workspace(p_npsn varchar)`, bukan signature token.
+- Migration `20261207120000_revoke_legacy_npsn_curator_rpc.sql` mencabut EXECUTE browser role untuk fungsi legacy berbasis NPSN.
+- Tidak ditemukan definisi `curator_manage_practice_schedule` atau `curator_logout` pada migration chain yang diaudit.
+- Guard readiness juga masih mengonfirmasi definisi empat RPC kritis belum ada, termasuk `curator_manage_practice_schedule` dan `curator_logout`.
+
+Implikasi: setelah revocation migration diterapkan, jalur langsung UI untuk `curator_get_workspace(p_session_token)` tetap membutuhkan implementasi token-based yang benar. Jangan memulihkan akses fungsi NPSN lama atau membuat overload permissive sebagai workaround. Logout server-side juga belum terbukti; penghapusan token dari React state saja bukan revocation sesi.
+
+### 3. Kurator — jalur submit draft lama
+
+`panduin-api` terlebih dahulu memverifikasi sesi token dan mengambil sekolah dari workspace. Namun penyimpanan draft legacy berikutnya memanggil `curator_submit_draft(p_npsn, ...)`. Fungsi SQL tersebut berada di migration `20261202_curator_subsystem_npsn_and_independent_practice.sql` dan menerima NPSN sebagai parameter identitas sekolah.
+
+Edge Function saat ini melakukan validasi sesi sebelum pemanggilan tersebut, tetapi fungsi SQL legacy tetap harus dinilai dari sisi hak EXECUTE dan jalur pemanggilan langsung. Perbaikan yang aman adalah mengikat operasi database ke session ID/school ID yang tervalidasi server, bukan mengandalkan NPSN dari browser. Jangan menganggap validasi di satu Edge Function otomatis mengamankan semua jalur RPC langsung.
+
+### 4. Staf — ketidakcocokan token dan ID actor
+
+Bukti aktif UI pada `StaffHierarchyDashboard.tsx`:
+- Data dashboard memanggil `staff_get_hierarchy_data(p_session_token)`, `staff_get_governance_data(p_session_token)`, dan `staff_get_supervisor_reports(p_session_token)`.
+- Operasi administratif lain masih mengirim actor ID dari state browser, misalnya `p_admin_id`, `p_supervisor_id`, `p_ks_id`, dan `p_teacher_id` pada operasi create/update/delete sekolah, pengawas, guru, murid, siklus, jadwal, serta token ujian.
+- Pembuatan PIN kurator berbeda: UI mengirim `adminSessionToken` ke Edge Function, yang memvalidasi sesi Admin sebelum RPC.
+
+Bukti SQL:
+- Migration `20261201_hierarchical_reporting_monitoring_schedule_alignment.sql` mendefinisikan `staff_get_governance_data(p_staff_id uuid)`, bukan `p_session_token`.
+- Migration yang sama juga memiliki beberapa RPC hierarchy/report dengan pola parameter `p_supervisor_id` atau `p_staff_id`.
+- Migration `20261202_question_bank_security_and_preview_rpc.sql` mendefinisikan operasi bank soal dengan `p_staff_id uuid`.
+- Migration `20261204200000_allow_edge_service_role_to_validate_staff_session.sql` hanya memberikan GRANT EXECUTE untuk `staff_validate_monitoring_session(text)`; tidak mendefinisikan fungsi tersebut.
+- Guard readiness masih menandai `staff_login_with_pin()` dan `staff_validate_monitoring_session()` belum memiliki definisi.
+
+Implikasi: ID staf yang dikirim browser tidak boleh dipakai sebagai bukti autentikasi. Seluruh operasi privileged harus memperoleh actor ID, role, dan scope dari sesi server yang tervalidasi, kemudian memeriksa ownership/relasi record pada saat mutasi. Kontrak token dashboard juga harus konsisten antara UI, Edge Function, SQL signature, dan test.
+
+### 5. Catatan keamanan tambahan yang perlu ditutup
+
+- Fungsi legacy `curator_submit_draft(p_npsn, ...)` harus diaudit privilege EXECUTE-nya secara terpisah; validasi token Edge Function tidak melindungi pemanggilan SQL langsung bila browser role masih memiliki akses.
+- Fungsi `curator_get_workspace(p_npsn)` yang lama adalah `SECURITY DEFINER`; revocation migration menutup akses browser role saat diterapkan, tetapi tidak menggantikan fungsi token-based yang dibutuhkan UI.
+- Validasi PIN memakai hash bcrypt, sedangkan jalur NIP membandingkan input dengan nilai `nip_kepsek` pada tabel sekolah. Baseline dan desain credential harus memastikan penyimpanan kredensial serta rate-limit login memadai; jangan memindahkan nilai credential ke log atau laporan.
+- Logout harus mencabut sesi di server dan menghapus token dari client, dengan test bahwa token yang dicabut langsung ditolak.
+- Setiap fungsi `SECURITY DEFINER` perlu audit eksplisit untuk EXECUTE grants, search_path, identitas actor, scope sekolah/siklus, dan transaksi.
+
+### 6. Keputusan dan tindak lanjut
+
+Belum ada perubahan SQL aplikasi dalam audit ini karena baseline inti belum tersedia dan belum ada clean-room replay. Tidak dibuat stub atau overload baru.
+
+Urutan implementasi yang aman:
+1. Tetapkan kontrak sesi staf dan kurator: token input, digest lookup, expiry, revocation, active account, role, scope, return shape.
+2. Buat matriks seluruh RPC aktif: callsite UI/Edge Function, signature SQL, privileges, objek data, actor source, scope, dan test.
+3. Implementasikan ulang jalur kurator token-based (workspace, jadwal, logout, submit draft) dengan actor/session lookup dalam database dan revocation server-side.
+4. Ganti semua operasi staf privileged yang menerima actor ID browser dengan signature berbasis session token atau jalur Edge Function yang memvalidasi sesi; actor ID diambil server-side.
+5. Tambahkan tes positif/negatif untuk expired/revoked token, role salah, school ownership salah, actor spoofing, dan direct browser RPC access.
+6. Baru setelah baseline sah tersedia, jalankan full clean-room replay PostgreSQL 17 dua kali.
+
+Status tetap **BLOCKED — no hosted migration**. Tidak ada akses atau perubahan ke database V1 production, target V1.1, `main`, deployment, atau domain.
