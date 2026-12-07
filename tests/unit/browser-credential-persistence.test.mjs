@@ -32,3 +32,18 @@ test('parent dashboard sessions and reusable access codes are memory-only', () =
   assert.doesNotMatch(app, /stored\.role === 'parent'|stored\.parentCreds/);
   assert.match(app, /const safePayload = sanitizeStoredAuthPayload\(payload\);[\s\S]*?if \(!safePayload\) \{[\s\S]*?localStorage\.removeItem\(AUTH_STORAGE_KEY\)/);
 });
+
+test('staff logout revokes the server session before clearing local state', () => {
+  const start = app.indexOf('const handleLogout = async () => {');
+  const end = app.indexOf('\\n  };', start);
+  assert.notEqual(start, -1, 'staff logout handler must be present');
+  assert.notEqual(end, -1, 'staff logout handler must be closed');
+  const handler = app.slice(start, end);
+  const revokeCall = handler.indexOf("supabase.rpc('staff_revoke_monitoring_session'");
+  const localClear = handler.indexOf('setStaffSession(null)');
+  assert.ok(revokeCall >= 0, 'staff logout must call the server revocation RPC');
+  assert.ok(localClear > revokeCall, 'local staff state must clear after the revocation attempt');
+  assert.match(handler, /finally\\s*\\{/);
+  assert.match(handler, /catch\\s*\\{/);
+  assert.match(handler, /staffRevokeFailed/);
+});
