@@ -95,9 +95,18 @@ try {
 }
 
 const requiredSeedFiles = [
-  ...Array.from({ length: 9 }, (_, index) =>
-    `2026120523360${index}_seed_official_questions_batch_${index + 1}.sql`
-  ),
+  "20261205233600_seed_official_questions_batch_1.sql",
+  "20261205233601_seed_official_questions_batch_2.sql",
+  "20261205233602_seed_official_questions_batch_3.sql",
+  "20261205233603_seed_official_questions_batch_4.sql",
+  "20261205233604_seed_official_questions_batch_5.sql",
+  "20261205233605_seed_official_questions_batch_6.sql",
+  "20261205233606_seed_official_questions_batch_7a.sql",
+  "20261205233607_seed_official_questions_batch_7b.sql",
+  "20261205233608_seed_official_questions_batch_7c.sql",
+  "20261205233609_seed_official_questions_batch_7d.sql",
+  "20261205233610_seed_official_questions_batch_8.sql",
+  "20261205233611_seed_official_questions_batch_9.sql",
   "20261205233700_v1_1_framework_mapping_gate_seed.sql",
 ];
 for (const file of requiredSeedFiles) {
