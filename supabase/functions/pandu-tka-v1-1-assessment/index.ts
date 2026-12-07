@@ -64,13 +64,6 @@ export function createAssessmentHandler(deps: {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ success: false, message: "Method tidak didukung." }, 405);
 
-  const authorization = req.headers.get("Authorization") || "";
-  const apiKey = req.headers.get("apikey") || "";
-  const anonKey = readEnv("SUPABASE_ANON_KEY") || "";
-  if (!authorization.startsWith("Bearer ") || !apiKey || !anonKey || apiKey !== anonKey) {
-    return json({ success: false, message: "Kredensial aplikasi tidak valid." }, 401);
-  }
-
   let body: Record<string, unknown>;
   try {
     const raw = await req.text();
@@ -87,6 +80,13 @@ export function createAssessmentHandler(deps: {
   }
   if (action !== "verify_exam_token" && readEnv("PANDU_TKA_V1_1_DIAGNOSTIC_ENABLED") !== "true") {
     return json({ success: false, code: "V11_DIAGNOSTIC_DISABLED", message: "Asesmen diagnosis V1.1 belum diaktifkan." }, 503);
+  }
+
+  const authorization = req.headers.get("Authorization") || "";
+  const apiKey = req.headers.get("apikey") || "";
+  const anonKey = readEnv("SUPABASE_ANON_KEY") || "";
+  if (!authorization.startsWith("Bearer ") || !apiKey || !anonKey || apiKey !== anonKey) {
+    return json({ success: false, message: "Kredensial aplikasi tidak valid." }, 401);
   }
 
   const supabaseUrl = readEnv("SUPABASE_URL");
