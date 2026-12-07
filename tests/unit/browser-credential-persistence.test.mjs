@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 const app = await readFile(new URL('../../src/App.tsx', import.meta.url), 'utf8');
 const curator = await readFile(new URL('../../src/components/CuratorPortal.tsx', import.meta.url), 'utf8');
 const staffDashboard = await readFile(new URL('../../src/components/StaffHierarchyDashboard.tsx', import.meta.url), 'utf8');
+const questionBank = await readFile(new URL('../../src/components/QuestionBankManager.tsx', import.meta.url), 'utf8');
 
 test('student password is stripped before browser auth persistence', () => {
   assert.match(app, /function sanitizeStoredAuthPayload\([\s\S]*?delete studentData\.activePassword;[\s\S]*?return \{ \.\.\.payload, studentData \};/);
@@ -87,4 +88,18 @@ test('staff dashboard privileged writes use token-bound RPCs instead of browser 
     staffDashboard,
     /p_(?:admin_id|supervisor_id|ks_id|teacher_id):\s*staff\.id/,
   );
+});
+
+test('question bank privileged writes and reads use token-bound RPCs', () => {
+  const pairs = [
+    ['staff_get_questions_v2', 'staff_get_questions_v2_secure'],
+    ['staff_upsert_question_v3', 'staff_upsert_question_v3_secure'],
+    ['staff_delete_question', 'staff_delete_question_secure'],
+  ];
+  for (const [legacyName, secureName] of pairs) {
+    assert.ok(!questionBank.includes(`supabase.rpc('${legacyName}'`));
+    assert.ok(questionBank.includes(`supabase.rpc('${secureName}'`));
+  }
+  assert.match(questionBank, /p_session_token:\s*staffSession\?\.session_token/);
+  assert.doesNotMatch(questionBank, /p_staff_id:\s*staff\.id/);
 });
