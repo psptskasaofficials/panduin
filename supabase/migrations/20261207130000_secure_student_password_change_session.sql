@@ -37,7 +37,7 @@ begin
   end if;
 
   v_saved := coalesce(nullif(pg_catalog.btrim(v_student.student_password), ''), pg_catalog.btrim(v_student.nisn));
-  if v_saved ~ '^\\$2[aby]\\$' then
+  if v_saved ~ '^\$2[aby]\$' then
     if extensions.crypt(v_old, v_saved) is distinct from v_saved then
       return pg_catalog.jsonb_build_object('success', false, 'message', 'Password lama tidak sesuai.');
     end if;
