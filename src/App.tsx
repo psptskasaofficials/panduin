@@ -588,28 +588,47 @@ export function App() {
     setLogoutConfirmOpen(true);
   };
 
-  const handleLogout = () => {
-    writeStoredAuth(null);
+  const handleLogout = async () => {
+    const staffToken = staffSession?.session_token;
+    let staffRevokeFailed = false;
+
     try {
-      window.localStorage.removeItem(STUDENT_MENU_KEY);
-      if (staffSession?.staff?.id) {
-        window.localStorage.removeItem(`pandu_tka_staff_tab_${staffSession.staff.id}`);
+      if (staffToken) {
+        const { error } = await supabase.rpc('staff_revoke_monitoring_session', {
+          p_session_token: staffToken,
+        });
+        staffRevokeFailed = Boolean(error);
       }
     } catch {
-      // ignore storage errors
+      staffRevokeFailed = true;
+    } finally {
+      // Always clear local state, even if the server cannot be reached.
+      writeStoredAuth(null);
+      try {
+        window.localStorage.removeItem(STUDENT_MENU_KEY);
+        if (staffSession?.staff?.id) {
+          window.localStorage.removeItem(`pandu_tka_staff_tab_${staffSession.staff.id}`);
+        }
+      } catch {
+        // ignore storage errors
+      }
+      setStudentSessionToken(null);
+      setStudentSessionExpiresAt(null);
+      setStudentData(null);
+      setParentSession(null);
+      setParentCreds(null);
+      setStaffSession(null);
+      setActiveOfficialExam(null);
+      setErrorMsg(
+        staffRevokeFailed
+          ? 'Sesi lokal telah ditutup, tetapi pencabutan sesi server belum terkonfirmasi. Silakan masuk kembali dan hubungi Admin jika masalah berulang.'
+          : null,
+      );
+      setTokenInput('');
+      setProfileMenuOpen(false);
+      setLogoutConfirmOpen(false);
+      loadAnnouncements();
     }
-    setStudentSessionToken(null);
-    setStudentSessionExpiresAt(null);
-    setStudentData(null);
-    setParentSession(null);
-    setParentCreds(null);
-    setStaffSession(null);
-    setActiveOfficialExam(null);
-    setErrorMsg(null);
-    setTokenInput('');
-    setProfileMenuOpen(false);
-    setLogoutConfirmOpen(false);
-    loadAnnouncements();
   };
 
   const isAuthenticated = Boolean(studentData || parentSession || staffSession);
