@@ -55,10 +55,10 @@ BEGIN
     RAISE EXCEPTION 'Legacy NPSN-only curator login must not be browser-callable.';
   END IF;
 
-  IF to_regclass('public.school_premium_question_packages') IS NULL THEN
+  IF to_regclass('public.school_premium_questions') IS NULL THEN
     RAISE EXCEPTION 'Premium school question workflow migration is missing.';
   END IF;
-  IF to_regclass('public.student_diagnostic_attempts') IS NULL THEN
+  IF to_regclass('public.tka_v1_1_student_assessment_sessions') IS NULL THEN
     RAISE EXCEPTION 'Student diagnostic persistence migration is missing.';
   END IF;
 END
