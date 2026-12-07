@@ -98,8 +98,8 @@ insert into public.tka_competency_nodes(framework_version_id,node_type,code,labe
 select id,'subkompetensi','HISTORICAL_SMA_NODE','Historical SMA node',1
 from public.tka_framework_versions where jenjang='SMA';
 
-\ir ../../supabase/migrations/20261205184215_pandu_tka_v1_1_official_provenance_and_sd_math_levels.sql
-\ir ../../supabase/migrations/20261205184215_pandu_tka_v1_1_official_provenance_and_sd_math_levels.sql
+\ir ../../supabase/archive/migrations/20261205184215_pandu_tka_v1_1_official_provenance_and_sd_math_levels.sql
+\ir ../../supabase/archive/migrations/20261205184215_pandu_tka_v1_1_official_provenance_and_sd_math_levels.sql
 
 do $$
 declare
