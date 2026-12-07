@@ -153,3 +153,18 @@ Perubahan repository-only pada branch V1.1:
 Commit perubahan: migration `12a8ade13d3d6935c7ae60af4ed1e60e48ff244c`, test `dfc08465cc478af08a8b235d439ac98f83da5487`, workflow `1241e9ce68eec246e6500efc96452d3df181d33c`.
 
 Batas: ini memperketat akses pada saat migration tersebut diterapkan; tidak mengubah hosted database dan tidak menyelesaikan kebutuhan schema baseline. RPC token-based `curator_get_workspace(p_session_token)`, `curator_manage_practice_schedule`, dan `curator_logout` tetap harus didefinisikan serta diuji dengan validasi digest, expiry, revocation, school ownership, dan role. Full-chain replay tetap wajib sebelum migrasi hosted.
+
+
+## Verifikasi CI #826 — tes pencabutan RPC legacy lulus, readiness tetap terblokir — 7 Desember 2026
+
+Workflow run [47719193192](https://github.com/psptskasaofficials/panduin/actions/runs/47719193192) pada commit `8bd47b68313d12c90785828c12c1cbd51cffa20b` selesai dengan conclusion **failure** pada step readiness terakhir. Sebanyak 26 step sebelumnya berhasil, termasuk step baru `Test legacy NPSN-only curator RPC privilege revocation` pada PostgreSQL 17 disposable.
+
+Log job `146302592988` mengonfirmasi hasil tes:
+`legacy curator RPC privilege tests passed`.
+
+Readiness guard memindai 42 file migrasi dan masih menemukan kondisi berikut:
+- `staff_login_with_pin()`, `staff_validate_monitoring_session()`, `curator_manage_practice_schedule()`, dan `curator_logout()` belum memiliki definisi pada baseline/migrasi.
+- Empat kelompok nomor versi masih bentrok: `20261202` (4 file), `20261203` (4 file), `20261204193000` (2 file), dan `20261204194500` (2 file).
+- Baseline canonical `supabase/schema.sql` belum tersedia.
+
+Kesimpulan: tes ACL baru lulus; hasil ini tidak mengubah keputusan **BLOCKED — no hosted migration**. Tidak ada perubahan pada Supabase hosted, V1 production, branch `main`, atau deployment. Selanjutnya prioritaskan pencarian sumber skema-only non-production yang otoritatif dan pembuktian kontrak RPC dari definisi/server flow yang nyata. Jangan membuat stub RPC atau mengubah nomor migrasi untuk sekadar meluluskan gate.
