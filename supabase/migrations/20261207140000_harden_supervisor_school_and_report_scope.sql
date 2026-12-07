@@ -100,3 +100,36 @@ BEGIN
   );
 END;
 $$;
+
+-- Scoped report reads must also derive the actor from the validated browser session.
+CREATE OR REPLACE FUNCTION public.staff_get_scoped_report_secure(
+  p_session_token text,
+  p_cycle_id uuid DEFAULT NULL,
+  p_supervisor_id uuid DEFAULT NULL,
+  p_school_id uuid DEFAULT NULL,
+  p_schedule_id uuid DEFAULT NULL
+) RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $$
+DECLARE
+  v_staff_id uuid;
+BEGIN
+  v_staff_id := public.staff_require_any_role_session(
+    p_session_token,
+    ARRAY['super_admin', 'supervisor', 'headmaster', 'teacher']::text[]
+  );
+
+  RETURN public.staff_get_scoped_report(
+    v_staff_id,
+    p_cycle_id,
+    p_supervisor_id,
+    p_school_id,
+    p_schedule_id
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.staff_get_scoped_report_secure(text, uuid, uuid, uuid, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.staff_get_scoped_report_secure(text, uuid, uuid, uuid, uuid) TO anon, authenticated;
