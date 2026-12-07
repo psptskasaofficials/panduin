@@ -28,8 +28,10 @@ import { isEnglishHiddenForStudent, maskLevelTermsForStudent } from '../lib/stud
 
 interface MicroDrillPortalProps {
   student: any;
+  studentSessionToken: string | null;
   schoolJenjang?: string;
   initialMapel?: FocusMapel;
+  onDrillComplete?: () => void | Promise<void>;
 }
 
 const DrillStimulusBox: React.FC<{ type: string; data: any }> = ({ type, data }) => {
@@ -141,8 +143,10 @@ const DrillStimulusBox: React.FC<{ type: string; data: any }> = ({ type, data })
 
 export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
   student,
+  studentSessionToken,
   schoolJenjang,
   initialMapel,
+  onDrillComplete,
 }) => {
   const hideEnglish = isEnglishHiddenForStudent(schoolJenjang, student?.jenjang);
   const safeInitialMapel: 'Bahasa Indonesia' | 'Matematika' | 'Bahasa Inggris' =
@@ -180,7 +184,9 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
   const [drillAudit, setDrillAudit] = useState<AuditAnswerItem[]>([]);
   const [drillCompleted, setDrillCompleted] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [checkingAnswer, setCheckingAnswer] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [answerError, setAnswerError] = useState<string | null>(null);
 
   const resetQuestionState = () => {
     setSelectedSingle(null);
@@ -189,6 +195,7 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
     setShowHint(false);
     setChecked(false);
     setIsCorrect(false);
+    setAnswerError(null);
   };
 
   const loadDrill = async (nonceOverride?: number) => {
@@ -210,11 +217,15 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
         : student.active_level_mtk || 'level_0';
 
     try {
-      const { data, error } = await supabase.rpc('student_get_drill_questions', {
-        p_nisn: student.nisn,
+      if (!studentSessionToken) {
+        throw new Error('Sesi aman murid tidak tersedia. Silakan keluar lalu masuk kembali untuk melanjutkan Drill.');
+      }
+      const { data, error } = await supabase.rpc('student_get_drill_questions_secure', {
+        p_student_session_token: studentSessionToken,
         p_mapel: effectiveMapel,
       });
       if (error) throw error;
+      if (!data?.success) throw new Error(data?.message || 'Paket Drill belum dapat dimuat.');
       const resolvedLevel = data?.target_level || studentDefaultLevel;
       const rawList = data?.success && Array.isArray(data.questions) ? data.questions : [];
       const packaged = buildDrillPackage(rawList, {
@@ -240,12 +251,12 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
 
   useEffect(() => {
     loadDrill();
-  }, [student?.nisn, effectiveMapel]);
+  }, [student?.nisn, studentSessionToken, effectiveMapel]);
 
   const currentQ = questions[currentIndex];
 
   const handleCheckAnswer = async () => {
-    if (!currentQ || checked) return;
+    if (!currentQ || checked || checkingAnswer) return;
 
     const userAns =
       currentQ.question_type === 'pg_tunggal'
@@ -254,35 +265,54 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
         ? selectedMcma
         : selectedCat;
 
-    const correct = evaluateQuestionAnswer(currentQ, userAns);
+    setCheckingAnswer(true);
+    setAnswerError(null);
+    try {
+      let correct: boolean;
+      let earnedStars = 0;
 
-    setIsCorrect(correct);
-    setChecked(true);
-    if (correct) setTotalStars((s) => s + 2);
+      if (currentQ.db_question_id) {
+        if (!studentSessionToken) {
+          throw new Error('Sesi aman murid telah berakhir. Silakan masuk kembali sebelum mengirim jawaban.');
+        }
+        const { data, error } = await supabase.rpc('student_submit_drill_attempt_secure', {
+          p_student_session_token: studentSessionToken,
+          p_question_id: currentQ.db_question_id,
+          p_mapel: effectiveMapel,
+          p_level_code: currentQ.level_code,
+          p_user_answer: userAns,
+        });
+        if (error) throw error;
+        if (!data?.success) throw new Error(data?.message || 'Jawaban belum dapat diperiksa.');
+        correct = Boolean(data.is_correct);
+        earnedStars = Number(data.stars_earned) || 0;
+      } else {
+        // Starter questions are bundled with the app; their answer keys are not database records.
+        correct = evaluateQuestionAnswer(currentQ, userAns);
+        earnedStars = correct ? 2 : 0;
+      }
 
-    setDrillAudit((prev) => [
-      ...prev,
-      {
-        no: currentIndex + 1,
-        question_id: currentQ.db_question_id || currentQ.id,
-        elemen: currentQ.elemen,
-        sub_elemen: currentQ.sub_elemen,
-        level_code: currentQ.level_code,
-        question_type: currentQ.question_type,
-        competency: currentQ.competency_indicator,
-        user_answer: userAns,
-        is_correct: correct,
-      },
-    ]);
-
-    if (currentQ.db_question_id) {
-      await supabase.rpc('student_submit_drill_attempt', {
-        p_nisn: student.nisn,
-        p_question_id: currentQ.db_question_id,
-        p_mapel: effectiveMapel,
-        p_level_code: currentQ.level_code,
-        p_is_correct: correct,
-      });
+      setIsCorrect(correct);
+      setChecked(true);
+      if (earnedStars > 0) setTotalStars((s) => s + earnedStars);
+      setDrillAudit((prev) => [
+        ...prev,
+        {
+          no: currentIndex + 1,
+          question_id: currentQ.db_question_id || currentQ.id,
+          elemen: currentQ.elemen,
+          sub_elemen: currentQ.sub_elemen,
+          level_code: currentQ.level_code,
+          question_type: currentQ.question_type,
+          competency: currentQ.competency_indicator,
+          user_answer: userAns,
+          is_correct: correct,
+        },
+      ]);
+    } catch (err: any) {
+      setAnswerError(err?.message || 'Jawaban belum dapat diperiksa. Periksa koneksi lalu coba kembali.');
+    } finally {
+      setCheckingAnswer(false);
     }
   };
 
@@ -338,6 +368,8 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
           </div>
         </div>
       </div>
+
+      {answerError && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">{answerError}</div>}
 
       {loading ? (
         <p className="text-xs text-slate-400 py-8 text-center">Menyiapkan soal latihan adaptif sesuai jenjang dan level...</p>
@@ -542,9 +574,10 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
               <button
                 type="button"
                 onClick={handleCheckAnswer}
-                className="px-5 py-2.5 rounded-xl bg-[#1D63DC] text-white font-bold text-xs"
+                disabled={checkingAnswer}
+                className="px-5 py-2.5 rounded-xl bg-[#1D63DC] text-white font-bold text-xs disabled:opacity-60"
               >
-                Periksa Jawaban
+                {checkingAnswer ? 'Memeriksa...' : 'Periksa Jawaban'
               </button>
             ) : currentIndex + 1 < questions.length ? (
               <button
@@ -567,6 +600,7 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
                     auditList: drillAudit,
                   });
                   setDrillCompleted(true);
+                  void onDrillComplete?.();
                 }}
                 className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs"
               >
