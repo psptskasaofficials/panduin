@@ -17,3 +17,17 @@ revoke all privileges on function public.curator_manage_practice_schedule(
   character varying, character varying, uuid, character varying, character varying,
   character varying, integer, integer, date, date, character varying, boolean
 ) from public, anon, authenticated;
+
+-- Retire the older NPSN + NIP login overload; V1.1 uses the current
+-- login_with_access flow and digest-backed session tokens.
+revoke all privileges on function public.curator_login_by_npsn(
+  character varying, text, character varying
+) from public, anon, authenticated;
+
+-- The browser-facing draft submission must use the session-token overload.
+revoke all privileges on function public.curator_submit_draft(
+  character varying, uuid, character varying, character varying, character varying,
+  character varying, character varying, character varying, character varying,
+  character varying, character varying, text, character varying, jsonb, text,
+  jsonb, jsonb, text, text, uuid, integer, jsonb, integer, character varying, jsonb
+) from public, anon, authenticated;
