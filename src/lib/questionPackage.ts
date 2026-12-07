@@ -1620,7 +1620,9 @@ export function buildDrillPackage(
     for (const q of dbCandidates) {
       if (added >= slot.count) break;
       usedIds.add(q.id);
-      selected.push(permuteQuestionOptions(q, rng));
+      // Database-backed answers are checked by the server using the original option indexes.
+      // Only bundled starter questions may be permuted and checked locally.
+      selected.push(q.db_question_id ? q : permuteQuestionOptions(q, rng));
       added++;
     }
 
