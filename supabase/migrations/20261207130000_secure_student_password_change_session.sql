@@ -22,7 +22,17 @@ begin
     return pg_catalog.jsonb_build_object('success', false, 'message', 'Sesi murid tidak valid. Silakan masuk kembali.');
   end if;
 
-  v_student_id := public.student_session_student_id(p_student_session_token);
+  -- Lock the matching session row so concurrent revocation cannot race this change.
+  select s.student_id into v_student_id
+  from public.student_auth_sessions s
+  where s.token_hash = extensions.digest(
+      pg_catalog.convert_to(p_student_session_token, 'UTF8'), 'sha256'
+    )
+    and s.revoked_at is null
+    and s.expires_at > pg_catalog.now()
+  limit 1
+  for update;
+
   if v_student_id is null then
     return pg_catalog.jsonb_build_object('success', false, 'message', 'Sesi murid telah berakhir. Silakan masuk kembali.');
   end if;
