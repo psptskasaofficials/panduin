@@ -119,7 +119,10 @@ BEGIN
     'public.teacher_reply_checkin(uuid,uuid,text)',
     'public.teacher_create_journal_entry(uuid,uuid,text,text)',
     'public.supervisor_submit_report(uuid,uuid,uuid,text,text,text,text)',
-    'public.admin_review_supervisor_report(uuid,uuid,character varying,text)'
+    'public.admin_review_supervisor_report(uuid,uuid,character varying,text)',
+    'public.staff_get_questions_v2(uuid,character varying,character varying)',
+    'public.staff_upsert_question_v3(uuid,uuid,character varying,character varying,character varying,text,character varying,jsonb,text,jsonb,jsonb,text,text,boolean,boolean,character varying,character varying,character varying)',
+    'public.staff_delete_question(uuid,uuid)'
   ] LOOP
     v_proc := to_regprocedure(v_signature);
     IF v_proc IS NULL THEN
@@ -152,7 +155,10 @@ BEGIN
     'public.teacher_reply_checkin_secure(text,uuid,text)',
     'public.teacher_create_journal_entry_secure(text,uuid,text,text)',
     'public.supervisor_submit_report_secure(text,uuid,uuid,text,text,text,text)',
-    'public.admin_review_supervisor_report_secure(text,uuid,character varying,text)'
+    'public.admin_review_supervisor_report_secure(text,uuid,character varying,text)',
+    'public.staff_get_questions_v2_secure(text,character varying,character varying)',
+    'public.staff_upsert_question_v3_secure(text,uuid,character varying,character varying,character varying,text,character varying,jsonb,text,jsonb,jsonb,text,text,boolean,boolean,character varying,character varying,character varying)',
+    'public.staff_delete_question_secure(text,uuid)'
   ] LOOP
     v_proc := to_regprocedure(v_signature);
     IF v_proc IS NULL THEN
