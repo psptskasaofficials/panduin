@@ -183,7 +183,8 @@ Deno.serve(async (req: Request) => {
     const action = body?.action;
     const token = str(body?.sessionToken, 256);
     const adminMappingActions = ["admin_list_v1_1_mapping_approvals", "admin_review_v1_1_mapping", "admin_analyze_v1_1_mapping", "admin_list_school_premium_questions", "admin_review_school_premium_question", "admin_list_school_premium_subscriptions", "admin_set_school_premium_subscription"];
-    if (action !== "admin_generate_curator_pin" && !adminMappingActions.includes(String(action)) && !token) return response({ success: false, message: "Sesi kurator wajib ada." }, 401);
+    const adminManageSchoolActions = ["admin_manage_school_npsn"];
+    if (action !== "admin_generate_curator_pin" && !adminMappingActions.includes(String(action)) && !adminManageSchoolActions.includes(String(action)) && !token) return response({ success: false, message: "Sesi kurator wajib ada." }, 401);
     const url = Deno.env.get("SUPABASE_URL");
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (!url || !serviceKey) return response({ success: false, message: "Konfigurasi backend belum lengkap." }, 500);
@@ -209,6 +210,41 @@ Deno.serve(async (req: Request) => {
       return response(pinResult);
     }
 
+
+    if (adminManageSchoolActions.includes(String(action))) {
+      const adminSessionToken = str(body?.adminSessionToken, 256);
+      if (!adminSessionToken) return response({ success: false, message: "Sesi Admin wajib ada." }, 401);
+      const { data: staffSession, error: staffSessionError } = await admin.rpc("staff_validate_monitoring_session", {
+        p_session_token: adminSessionToken,
+      });
+      if (staffSessionError || !staffSession?.success || staffSession?.staff?.role !== "super_admin" || !staffSession?.staff?.id) {
+        return response({ success: false, message: "Hanya Admin PANDU TKA dengan sesi aktif yang dapat mengelola sekolah." }, 403);
+      }
+      const allowedSchoolActions = ["upsert", "toggle_active", "toggle_curator_access"];
+      const schoolAction = str(body?.schoolAction, 40);
+      const schoolId = body?.schoolId == null ? null : str(body.schoolId, 64);
+      if (!allowedSchoolActions.includes(schoolAction) ||
+          (schoolId !== null && !uuidPattern.test(schoolId))) {
+        return response({ success: false, message: "Aksi atau identitas sekolah tidak valid." }, 400);
+      }
+      const { data: result, error: manageError } = await admin.rpc("admin_manage_school_npsn", {
+        p_admin_id: staffSession.staff.id,
+        p_action: schoolAction,
+        p_school_id: schoolId,
+        p_npsn: body?.npsn ?? null,
+        p_nama_sekolah: body?.namaSekolah ?? null,
+        p_jenjang: body?.jenjang ?? "SD",
+        p_kecamatan: body?.kecamatan ?? "Pacitan",
+        p_kabupaten: body?.kabupaten ?? "Pacitan",
+        p_nama_kepsek: body?.namaKepsek ?? null,
+        p_nip_kepsek: body?.nipKepsek ?? null,
+        p_supervisor_id: body?.supervisorId ?? null,
+        p_is_active: body?.isActive ?? true,
+        p_curator_access_active: body?.curatorAccessActive ?? false,
+      });
+      if (manageError) return response({ success: false, message: "Pengelolaan sekolah gagal diproses." }, 400);
+      return response(result);
+    }
 
     // Admin-only V1.1 mapping approval. This path is intentionally independent
     // from curator sessions and validates the authenticated staff session server-side.
