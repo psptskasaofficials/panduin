@@ -359,9 +359,13 @@ export function App() {
   const handleChangeStudentPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!studentData) return;
+    if (!studentSessionToken) {
+      setPassFeedback({ type: 'err', text: 'Sesi murid tidak tersedia atau telah berakhir. Silakan keluar dan masuk kembali sebelum mengubah kata sandi.' });
+      return;
+    }
     setPassFeedback(null);
     const { data, error } = await supabase.rpc('student_change_password', {
-      p_nisn: studentData.student.nisn,
+      p_student_session_token: studentSessionToken,
       p_old_password: oldPass,
       p_new_password: newPass,
     });
@@ -378,7 +382,7 @@ export function App() {
     setStudentSessionToken(null); // Password changes may revoke old sessions; re-authenticate at next test start.
     setStudentSessionExpiresAt(null);
     writeStoredAuth({ role: 'student', studentData: updatedStudent });
-    setPassFeedback({ type: 'ok', text: data.message });
+    setPassFeedback({ type: 'ok', text: data.message || 'Password murid berhasil diperbarui. Silakan masuk kembali.' });
     setOldPass('');
     setNewPass('');
     setTimeout(() => {
