@@ -58,22 +58,22 @@ declare
   v_result jsonb;
   v_hash text;
 begin
-  v_result := public.student_change_password('not-a-session','oldpass88','newpass88');
+  v_result := public.student_change_password('not-a-session'::text,'oldpass88'::text,'newpass88'::text);
   if coalesce((v_result->>'success')::boolean,false) then
     raise exception 'Invalid session unexpectedly changed the password.';
   end if;
 
-  v_result := public.student_change_password('valid-session-token','wrongpass','newpass88');
+  v_result := public.student_change_password('valid-session-token'::text,'wrongpass'::text,'newpass88'::text);
   if coalesce((v_result->>'success')::boolean,false) then
     raise exception 'Wrong old password unexpectedly succeeded.';
   end if;
 
-  v_result := public.student_change_password('valid-session-token','oldpass88','short');
+  v_result := public.student_change_password('valid-session-token'::text,'oldpass88'::text,'short'::text);
   if coalesce((v_result->>'success')::boolean,false) then
     raise exception 'Short new password unexpectedly succeeded.';
   end if;
 
-  v_result := public.student_change_password('valid-session-token','oldpass88','newpass88');
+  v_result := public.student_change_password('valid-session-token'::text,'oldpass88'::text,'newpass88'::text);
   if not coalesce((v_result->>'success')::boolean,false) then
     raise exception 'Valid password change failed: %', v_result;
   end if;
