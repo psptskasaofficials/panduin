@@ -17,14 +17,14 @@ returns jsonb language sql security definer as $$ select '{}'::jsonb $$;
 
 
 create or replace function public.curator_login_by_npsn(character varying, text, character varying)
-returns jsonb language sql security definer as $ select '{}'::jsonb $;
+returns jsonb language sql security definer as $$ select '{}'::jsonb $$;
 
 create or replace function public.curator_submit_draft(
   character varying, uuid, character varying, character varying, character varying,
   character varying, character varying, character varying, character varying,
   character varying, character varying, text, character varying, jsonb, text,
   jsonb, jsonb, text, text, uuid, integer, jsonb, integer, character varying, jsonb
-) returns jsonb language sql security definer as $ select '{}'::jsonb $;
+) returns jsonb language sql security definer as $$ select '{}'::jsonb $$;
 
 create or replace function public.curator_manage_practice_schedule(
   character varying, character varying, uuid, character varying, character varying,
