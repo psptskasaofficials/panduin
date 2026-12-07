@@ -73,8 +73,6 @@ const V11_DIAGNOSTIC_UI_ENABLED = import.meta.env.VITE_PANDU_TKA_V1_1_DIAGNOSTIC
 interface StoredAuthPayload {
   role: ActiveRoleTab;
   studentData?: any;
-  parentSession?: any;
-  parentCreds?: { nisn: string; accessCode: string };
 }
 
 function sanitizeStoredAuthPayload(payload: StoredAuthPayload | null): StoredAuthPayload | null {
@@ -186,9 +184,6 @@ export function App() {
   // Form Login Orang Tua / Wali (kombinasi NISN Murid + Kode Akses Wali)
   const [parentNisnInput, setParentNisnInput] = useState('');
   const [parentCodeInput, setParentCodeInput] = useState('');
-  // Parent access credentials are session-only and never restored from browser storage.
-  const [parentCreds, setParentCreds] = useState<{ nisn: string; accessCode: string } | null>(null);
-
   // Form Login Staf
   const [staffLoginId, setStaffLoginId] = useState('');
   const [staffPin, setStaffPin] = useState('');
@@ -849,7 +844,7 @@ export function App() {
   const activeUserSub = studentData
     ? `NISN: ${studentData.student.nisn} • Kelas ${studentData.student.kelas}`
     : parentSession
-    ? `Kode Wali: ${parentStudent?.parent_access_code || parentCodeInput.trim().toUpperCase()}`
+    ? `NISN: ${parentStudent?.nisn || '-'}`
     : staffSession
     ? `ID: ${staffSession.staff.login_id}`
     : 'Masuk untuk mengakses layanan';
