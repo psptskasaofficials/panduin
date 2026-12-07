@@ -14,6 +14,7 @@ interface LevelDist {
 
 interface ScopedReportPanelProps {
   staffId: string;
+  sessionToken?: string | null;
   role: 'super_admin' | 'supervisor' | 'headmaster' | 'teacher' | string;
   cycleId?: string | null;
   supervisorId?: string | null;
@@ -56,6 +57,7 @@ function renderLevelPills(levels?: LevelDist) {
 /** Panel ringkas agregasi laporan berjenjang + visualisasi Pie/Doughnut & Bar Chart ringan. */
 export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
   staffId,
+  sessionToken,
   role,
   cycleId = null,
   supervisorId = null,
@@ -79,8 +81,8 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
     setLoading(true);
     setErrorMsg(null);
     try {
-      const { data, error } = await supabase.rpc('staff_get_scoped_report', {
-        p_staff_id: staffId,
+      const { data, error } = await supabase.rpc('staff_get_scoped_report_secure', {
+        p_session_token: sessionToken,
         p_cycle_id: cycleId || null,
         p_supervisor_id: supervisorId && supervisorId !== 'ALL' ? supervisorId : null,
         p_school_id: schoolId && schoolId !== 'ALL' ? schoolId : null,
