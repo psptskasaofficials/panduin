@@ -54,7 +54,7 @@ CREATE OR REPLACE FUNCTION public.supervisor_delete_school_ks_secure(
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path TO ''
-AS $
+AS $$
 DECLARE
   v_supervisor_id uuid;
 BEGIN
@@ -74,7 +74,7 @@ BEGIN
 
   RETURN public.supervisor_delete_school_ks(v_supervisor_id, p_school_id);
 END;
-$;
+$$;
 
 CREATE OR REPLACE FUNCTION public.supervisor_submit_report_secure(
   p_session_token text,
