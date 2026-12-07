@@ -31,7 +31,7 @@ interface MicroDrillPortalProps {
   studentSessionToken: string | null;
   schoolJenjang?: string;
   initialMapel?: FocusMapel;
-  onDrillComplete?: () => void | Promise<void>;
+  onDrillComplete?: (summary: { total_attempts: number; correct_attempts: number; total_stars: number }) => void;
 }
 
 const DrillStimulusBox: React.FC<{ type: string; data: any }> = ({ type, data }) => {
@@ -241,7 +241,7 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
     } catch (err) {
       console.error(err);
       // A network/RPC failure is not permission to substitute grade-agnostic local questions.
-      setLoadError('Tidak dapat memuat paket latihan dari server. Periksa koneksi lalu coba lagi.');
+      setLoadError(err instanceof Error ? err.message : 'Tidak dapat memuat paket latihan dari server. Periksa koneksi lalu coba lagi.');
       setTargetLevel(studentDefaultLevel);
       setQuestions([]);
     } finally {
@@ -600,7 +600,7 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
                     auditList: drillAudit,
                   });
                   setDrillCompleted(true);
-                  void onDrillComplete?.();
+                  onDrillComplete?.({ total_attempts: drillAudit.length, correct_attempts: drillAudit.filter((item) => item.is_correct).length, total_stars: totalStars });
                 }}
                 className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs"
               >
