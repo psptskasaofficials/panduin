@@ -1773,8 +1773,10 @@ export function App() {
               <div className="space-y-3">
                 <MicroDrillPortal
                   student={studentData.student}
+                  studentSessionToken={studentSessionToken}
                   schoolJenjang={studentData.school?.jenjang}
                   initialMapel={drillInitialMapel}
+                  onDrillComplete={refreshStudentDashboard}
                 />
               </div>
             )}
