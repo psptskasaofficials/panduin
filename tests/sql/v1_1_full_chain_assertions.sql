@@ -141,7 +141,8 @@ BEGIN
     'public.admin_review_supervisor_report(uuid,uuid,character varying,text)',
     'public.staff_get_questions_v2(uuid,character varying,character varying)',
     'public.staff_upsert_question_v3(uuid,uuid,character varying,character varying,character varying,text,character varying,jsonb,text,jsonb,jsonb,text,text,boolean,boolean,character varying,character varying,character varying)',
-    'public.staff_delete_question(uuid,uuid)'
+    'public.staff_delete_question(uuid,uuid)',
+    'public.staff_get_scoped_report(uuid,uuid,uuid,uuid,uuid)'
   ] LOOP
     v_proc := to_regprocedure(v_signature);
     IF v_proc IS NULL THEN
@@ -177,7 +178,8 @@ BEGIN
     'public.admin_review_supervisor_report_secure(text,uuid,character varying,text)',
     'public.staff_get_questions_v2_secure(text,character varying,character varying)',
     'public.staff_upsert_question_v3_secure(text,uuid,character varying,character varying,character varying,text,character varying,jsonb,text,jsonb,jsonb,text,text,boolean,boolean,character varying,character varying,character varying)',
-    'public.staff_delete_question_secure(text,uuid)'
+    'public.staff_delete_question_secure(text,uuid)',
+    'public.staff_get_scoped_report_secure(text,uuid,uuid,uuid,uuid)'
   ] LOOP
     v_proc := to_regprocedure(v_signature);
     IF v_proc IS NULL THEN
