@@ -73,20 +73,18 @@ test('staff dashboard privileged writes use token-bound RPCs instead of browser 
     'admin_review_supervisor_report',
   ];
   for (const name of legacyNames) {
-    assert.doesNotMatch(
-      staffDashboard,
-      new RegExp("supabase\\\\.rpc\\\\(['\\\"]" + name + "['\\\"]"),
+    assert.ok(
+      !staffDashboard.includes(`supabase.rpc('${name}'`),
       `legacy actor-ID RPC must not be called directly: ${name}`,
     );
-    assert.match(
-      staffDashboard,
-      new RegExp("supabase\\\\.rpc\\\\(['\\\"]" + name + "_secure['\\\"]"),
+    assert.ok(
+      staffDashboard.includes(`supabase.rpc('${name}_secure'`),
       `session-bound RPC must be used: ${name}_secure`,
     );
   }
-  assert.match(staffDashboard, /p_session_token:\\s*staffSession\\?\\.session_token/);
+  assert.match(staffDashboard, /p_session_token:\s*staffSession\?\.session_token/);
   assert.doesNotMatch(
     staffDashboard,
-    /p_(?:admin_id|supervisor_id|ks_id|teacher_id):\\s*staff\\.id/,
+    /p_(?:admin_id|supervisor_id|ks_id|teacher_id):\s*staff\.id/,
   );
 });
