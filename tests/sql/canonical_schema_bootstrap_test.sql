@@ -31,8 +31,10 @@ declare
   v_policy_count integer;
   v_rls_count integer;
   v_force_rls_count integer;
-  v_nonempty_tables integer;
+  v_nonempty_tables integer := 0;
   v_bad_browser_table_grants integer;
+  v_table record;
+  v_has_rows boolean;
 begin
   select count(*) into v_table_count
   from pg_class c join pg_namespace n on n.oid=c.relnamespace
@@ -62,16 +64,17 @@ begin
   if v_force_rls_count <> 10 then raise exception 'Expected 10 FORCE RLS tables, found %',v_force_rls_count; end if;
 
   -- The canonical snapshot is schema-only: all public tables must start empty.
-  select count(*) into v_nonempty_tables
-  from pg_class c join pg_namespace n on n.oid=c.relnamespace
-  where n.nspname='public' and c.relkind='r'
-    and coalesce(pg_catalog.pg_total_relation_size(c.oid),0) > 0
-    and exists (
-      select 1 from pg_stat_user_tables st
-      where st.relid=c.oid and st.n_live_tup > 0
-    );
+  for v_table in
+    select schemaname, tablename from pg_tables where schemaname='public'
+  loop
+    execute format('select exists (select 1 from %I.%I limit 1)',v_table.schemaname,v_table.tablename)
+      into v_has_rows;
+    if v_has_rows then
+      v_nonempty_tables := v_nonempty_tables + 1;
+    end if;
+  end loop;
   if v_nonempty_tables > 0 then
-    raise exception 'Canonical schema bootstrap unexpectedly contains table rows.';
+    raise exception 'Canonical schema bootstrap unexpectedly contains table rows in % table(s).',v_nonempty_tables;
   end if;
 
   -- No broad direct table grants to browser roles; one narrow published column is intentional.
@@ -102,7 +105,7 @@ begin
     raise exception 'Required browser session RPC EXECUTE grants are missing.';
   end if;
 
-  if not has_function_privilege('service_role','public.question_bank','SELECT') then
+  if not has_table_privilege('service_role','public.question_bank','SELECT') then
     raise exception 'service_role table access is missing.';
   end if;
 end
