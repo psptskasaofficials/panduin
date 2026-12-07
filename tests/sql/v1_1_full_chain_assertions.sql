@@ -10,6 +10,8 @@ DECLARE
   v_token_one text;
   v_token_two text;
   v_revoked_at timestamptz;
+  v_signature text;
+  v_proc regprocedure;
 BEGIN
   SELECT count(*) INTO v_count
   FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
@@ -95,6 +97,72 @@ BEGIN
   IF has_function_privilege('anon','public.curator_login_by_npsn(character varying,character varying)','EXECUTE') THEN
     RAISE EXCEPTION 'Legacy NPSN-only curator login must not be browser-callable.';
   END IF;
+
+  -- Browser roles must not call legacy privileged RPCs with actor IDs supplied by the client.
+  FOREACH v_signature IN ARRAY ARRAY[
+    'public.admin_upsert_supervisor(uuid,uuid,character varying,character varying,character varying,character varying)',
+    'public.admin_delete_supervisor(uuid,uuid)',
+    'public.admin_upsert_announcement_v2(uuid,uuid,character varying,text,character varying,character varying,character varying,integer,text,text)',
+    'public.admin_delete_announcement(uuid,uuid)',
+    'public.supervisor_upsert_school_ks(uuid,uuid,character varying,character varying,character varying,character varying,character varying,character varying,character varying)',
+    'public.supervisor_delete_school_ks(uuid,uuid)',
+    'public.ks_upsert_teacher(uuid,uuid,character varying,character varying,character varying,character varying)',
+    'public.ks_delete_teacher(uuid,uuid)',
+    'public.teacher_upsert_student(uuid,uuid,character varying,character varying,character varying,character varying,character varying,character varying)',
+    'public.teacher_delete_student(uuid,uuid)',
+    'public.teacher_bulk_import_students(uuid,jsonb)',
+    'public.supervisor_manage_cycle(uuid,character varying,character varying,date,date,text,uuid)',
+    'public.ks_create_exam_schedule_v2(uuid,uuid,character varying,date,time without time zone,time without time zone,jsonb)',
+    'public.ks_manage_exam_schedule(uuid,uuid,character varying)',
+    'public.teacher_generate_exam_token(uuid,uuid,character varying,character varying,integer)',
+    'public.teacher_toggle_exam_token(uuid,uuid,boolean)',
+    'public.teacher_reply_checkin(uuid,uuid,text)',
+    'public.teacher_create_journal_entry(uuid,uuid,text,text)',
+    'public.supervisor_submit_report(uuid,uuid,uuid,text,text,text,text)',
+    'public.admin_review_supervisor_report(uuid,uuid,character varying,text)'
+  ] LOOP
+    v_proc := to_regprocedure(v_signature);
+    IF v_proc IS NULL THEN
+      RAISE EXCEPTION 'Expected legacy staff RPC is missing: %', v_signature;
+    END IF;
+    IF has_function_privilege('anon', v_proc, 'EXECUTE')
+       OR has_function_privilege('authenticated', v_proc, 'EXECUTE') THEN
+      RAISE EXCEPTION 'Legacy actor-ID RPC must not be browser-callable: %', v_signature;
+    END IF;
+  END LOOP;
+
+  -- The corresponding secure wrappers are the only browser entrypoints for these writes.
+  FOREACH v_signature IN ARRAY ARRAY[
+    'public.admin_upsert_supervisor_secure(text,uuid,character varying,character varying,character varying,character varying)',
+    'public.admin_delete_supervisor_secure(text,uuid)',
+    'public.admin_upsert_announcement_v2_secure(text,uuid,character varying,text,character varying,character varying,character varying,integer,text,text)',
+    'public.admin_delete_announcement_secure(text,uuid)',
+    'public.supervisor_upsert_school_ks_secure(text,uuid,character varying,character varying,character varying,character varying,character varying,character varying,character varying)',
+    'public.supervisor_delete_school_ks_secure(text,uuid)',
+    'public.ks_upsert_teacher_secure(text,uuid,character varying,character varying,character varying,character varying)',
+    'public.ks_delete_teacher_secure(text,uuid)',
+    'public.teacher_upsert_student_secure(text,uuid,character varying,character varying,character varying,character varying,character varying,character varying)',
+    'public.teacher_delete_student_secure(text,uuid)',
+    'public.teacher_bulk_import_students_secure(text,jsonb)',
+    'public.supervisor_manage_cycle_secure(text,character varying,character varying,date,date,text,uuid)',
+    'public.ks_create_exam_schedule_v2_secure(text,uuid,character varying,date,time without time zone,time without time zone,jsonb)',
+    'public.ks_manage_exam_schedule_secure(text,uuid,character varying)',
+    'public.teacher_generate_exam_token_secure(text,uuid,character varying,character varying,integer)',
+    'public.teacher_toggle_exam_token_secure(text,uuid,boolean)',
+    'public.teacher_reply_checkin_secure(text,uuid,text)',
+    'public.teacher_create_journal_entry_secure(text,uuid,text,text)',
+    'public.supervisor_submit_report_secure(text,uuid,uuid,text,text,text,text)',
+    'public.admin_review_supervisor_report_secure(text,uuid,character varying,text)'
+  ] LOOP
+    v_proc := to_regprocedure(v_signature);
+    IF v_proc IS NULL THEN
+      RAISE EXCEPTION 'Expected session-bound staff RPC is missing: %', v_signature;
+    END IF;
+    IF NOT has_function_privilege('anon', v_proc, 'EXECUTE')
+       OR NOT has_function_privilege('authenticated', v_proc, 'EXECUTE') THEN
+      RAISE EXCEPTION 'Session-bound staff RPC must be callable by browser roles: %', v_signature;
+    END IF;
+  END LOOP;
 
   IF to_regclass('public.school_premium_questions') IS NULL THEN
     RAISE EXCEPTION 'Premium school question workflow migration is missing.';
