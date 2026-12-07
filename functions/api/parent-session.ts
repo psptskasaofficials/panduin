@@ -73,7 +73,8 @@ async function callSupabaseRpc(env: Env, rpc: string, args: Record<string, unkno
 
 function withoutSessionToken(session: any) {
   if (!session || typeof session !== 'object') return session;
-  const { parent_session_token: _token, ...safeSession } = session;
+  const safeSession = { ...session };
+  delete safeSession.parent_session_token;
   return safeSession;
 }
 
