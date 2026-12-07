@@ -4,6 +4,7 @@ import { decodeV11Answer, serializeV11Answer } from '../lib/v1_1AssessmentAnswer
 import { extractKategoriLabels, parseOptionContent } from '../lib/questionPackage';
 import { MathText } from './MathText';
 import { V11CompetencyTendencyReport } from './V11CompetencyTendencyReport';
+import { friendlyError } from '../lib/errors';
 
 type SupportedSubject = 'Bahasa Indonesia' | 'Matematika';
 
@@ -143,7 +144,7 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
       await loadAssessment(assessmentId, token);
       if (data.resumed) setNotice('Tes sebelumnya ditemukan. Jawaban tersimpan berhasil dipulihkan.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Tes belum dapat dimulai.');
+      setError(friendlyError(err, 'Tes belum dapat dimulai.'));
     } finally {
       setBusy(false);
     }
@@ -181,9 +182,11 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
           setNotice('Perubahan jawaban tersimpan otomatis. Anda dapat melanjutkan jika terjadi kendala.');
         })
         .catch((err) => {
-          setNotice(err instanceof Error
-            ? 'Penyimpanan otomatis tertunda: ' + err.message + '. Perubahan akan dicoba kembali pada penyimpanan berikutnya.'
-            : 'Penyimpanan otomatis tertunda. Periksa koneksi internet Anda.');
+          setNotice(
+            'Penyimpanan otomatis tertunda: ' +
+              friendlyError(err, 'gangguan koneksi') +
+              '. Perubahan akan dicoba kembali pada penyimpanan berikutnya.'
+          );
         });
     }, 1800);
     return () => window.clearTimeout(timer);
@@ -227,7 +230,7 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
       setAssessment(null);
       setAnswers({});
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Jawaban belum dapat dikirim.');
+      setError(friendlyError(err, 'Jawaban belum dapat dikirim.'));
     } finally {
       setBusy(false);
     }

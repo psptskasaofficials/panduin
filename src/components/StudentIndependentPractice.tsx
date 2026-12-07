@@ -12,6 +12,7 @@ import {
   ShieldAlert,
   Sparkles,
 } from 'lucide-react';
+import { friendlyError } from '../lib/errors';
 import { supabase } from '../lib/supabase';
 import { evaluateQuestionAnswer } from '../lib/cognitiveAnalysis';
 import {
@@ -87,7 +88,7 @@ export const StudentIndependentPractice: React.FC<StudentIndependentPracticeProp
         setMyAttempts(Array.isArray(data.my_attempts) ? data.my_attempts : []);
       }
     } catch (err: any) {
-      setErrorMsg(err.message || 'Gagal memuat jadwal latihan mandiri.');
+      setErrorMsg(friendlyError(err, 'Gagal memuat jadwal latihan mandiri.'));
     } finally {
       setLoading(false);
     }
@@ -125,7 +126,7 @@ export const StudentIndependentPractice: React.FC<StudentIndependentPracticeProp
       setActiveSchedule(sched);
       setQuestions(rawList.map((r, i) => normalizeQuestion(r, i)));
     } catch (err: any) {
-      setErrorMsg(err.message || 'Terjadi kesalahan saat memulai latihan mandiri.');
+      setErrorMsg(friendlyError(err, 'Terjadi kesalahan saat memulai latihan mandiri.'));
     } finally {
       setStartingId(null);
     }
@@ -167,7 +168,7 @@ export const StudentIndependentPractice: React.FC<StudentIndependentPracticeProp
       });
       await loadPracticeSchedules();
     } catch (err: any) {
-      setErrorMsg(err.message || 'Gagal menyimpan hasil latihan mandiri.');
+      setErrorMsg(friendlyError(err, 'Gagal menyimpan hasil latihan mandiri.'));
     } finally {
       setSubmitting(false);
     }
@@ -424,14 +425,21 @@ export const StudentIndependentPractice: React.FC<StudentIndependentPracticeProp
       </div>
 
       {errorMsg && (
-        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 flex items-start gap-2">
-          <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+        <div
+          role="alert"
+          className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 flex items-start gap-2"
+        >
+          <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" aria-hidden="true" />
           <span>{errorMsg}</span>
         </div>
       )}
 
       {loading ? (
         <p className="text-slate-400 py-8 text-center">Memeriksa jadwal latihan mandiri sekolah...</p>
+      ) : errorMsg ? (
+        <p className="text-xs text-slate-500 text-center py-2">
+          Jadwal belum dapat ditampilkan. Tekan <strong>Muat Ulang</strong> untuk mencoba lagi.
+        </p>
       ) : disabledMessage ? (
         <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 text-center space-y-2">
           <Lock className="w-7 h-7 text-slate-400 mx-auto" />

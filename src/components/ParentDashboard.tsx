@@ -471,6 +471,7 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
                 <button
                   key={idx}
                   type="button"
+                  aria-pressed={isSelected}
                   onClick={() => setSelectedActivity(act)}
                   className={`w-full text-left p-3.5 rounded-xl border-2 flex items-start gap-3 transition ${
                     isSelected
@@ -492,6 +493,7 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
 
             <button
               type="button"
+              aria-pressed={selectedActivity === '__custom__'}
               onClick={() => setSelectedActivity('__custom__')}
               className={`w-full text-left p-3.5 rounded-xl border-2 flex items-start gap-3 transition ${
                 selectedActivity === '__custom__'
@@ -525,10 +527,11 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
+            <label htmlFor="parent-note" className="block text-xs font-bold text-slate-700 mb-1">
               Catatan Singkat untuk Guru (Opsional)
             </label>
             <textarea
+              id="parent-note"
               rows={2}
               value={parentNote}
               onChange={(e) => setParentNote(e.target.value)}

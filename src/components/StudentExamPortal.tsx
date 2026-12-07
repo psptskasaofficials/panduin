@@ -12,6 +12,8 @@ import {
   X,
   Sparkles
 } from 'lucide-react';
+import { friendlyError } from '../lib/errors';
+import { useConfirm } from './ConfirmDialog';
 import { supabase } from '../lib/supabase';
 import {
   buildCognitiveAnalysis,
@@ -254,7 +256,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
         setQuestions(packaged);
         setCurrentIndex(0);
       } catch (err: any) {
-        setErrorMsg(err.message || 'Terjadi kesalahan saat mengambil soal.');
+        setErrorMsg(friendlyError(err, 'Terjadi kesalahan saat mengambil soal.'));
       } finally {
         setLoading(false);
       }
@@ -277,25 +279,30 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
     return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   };
 
+  const { confirm, node: confirmNode } = useConfirm();
+
   const handleSubmitExam = async () => {
     if (questions.length === 0 || submitting || resultSummary) return;
 
     const raguCount = questions.filter((q) => raguMap[q.id]).length;
     if (raguCount > 0) {
-      const proceedRagu = window.confirm(
-        `Masih ada ${raguCount} soal yang ditandai RAGU-RAGU (berwarna kuning). Tetap kumpulkan dan kunci hasil tes?`
-      );
+      const proceedRagu = await confirm({
+        title: 'Kumpulkan Hasil Tes?',
+        message: `Masih ada ${raguCount} soal yang ditandai RAGU-RAGU (berwarna kuning). Tetap kumpulkan dan kunci hasil tes?`,
+        confirmText: 'Ya, Kumpulkan',
+      });
       if (!proceedRagu) return;
     }
 
     const unanswered = questions.filter((q) => answersMap[q.id] === undefined).length;
-    if (
-      unanswered > 0 &&
-      !window.confirm(
-        `Masih ada ${unanswered} soal yang belum dijawab. Tetap kumpulkan dan kunci hasil ujian resmi?`
-      )
-    ) {
-      return;
+    if (unanswered > 0) {
+      const proceedSubmit = await confirm({
+        title: 'Kunci Hasil Tes?',
+        message: `Masih ada ${unanswered} soal yang belum dijawab. Tetap kumpulkan dan kunci hasil ujian resmi?`,
+        confirmText: 'Ya, Kunci',
+        danger: true,
+      });
+      if (!proceedSubmit) return;
     }
 
     setSubmitting(true);
@@ -346,7 +353,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
 
       setResultSummary({ analysis });
     } catch (err: any) {
-      setErrorMsg(err.message || 'Gagal menyelesaikan ujian resmi.');
+      setErrorMsg(friendlyError(err, 'Gagal menyelesaikan ujian resmi.'));
     } finally {
       setSubmitting(false);
     }
@@ -476,6 +483,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden flex flex-col">
+      {confirmNode}
       <div className="bg-slate-50 border-b border-slate-200 px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#1868DB] text-white font-extrabold text-xs">

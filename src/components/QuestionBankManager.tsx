@@ -15,6 +15,7 @@ import {
   Brain,
   Eye
 } from 'lucide-react';
+import { useConfirm } from './ConfirmDialog';
 import { supabase } from '../lib/supabase';
 import { toUserFacingError, withTimeout } from '../lib/userFacingErrors';
 import { compressImageFileToDataUrl, isValidImageSrc } from '../lib/imageUpload';
@@ -167,6 +168,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
   const { staff, school } = staffSession;
   const role: string = staff?.role || 'teacher';
   const canModifyExisting = role === 'super_admin' || role === 'supervisor';
+  const { confirm, node: confirmNode } = useConfirm();
   const [questions, setQuestions] = useState<any[]>([]);
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
   const [filterMapel, setFilterMapel] = useState<string>('Semua');
@@ -395,7 +397,8 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
       });
       return;
     }
-    if (!window.confirm('Hapus butir soal ini dari Bank Soal?')) return;
+    const proceedDelete = await confirm({ message: 'Hapus butir soal ini dari Bank Soal?' });
+    if (!proceedDelete) return;
     const { data, error } = await supabase.rpc('staff_delete_question', {
       p_staff_id: staff.id,
       p_question_id: qId,
@@ -425,6 +428,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
 
   return (
     <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
+      {confirmNode}
       <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
         <div>
           <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">

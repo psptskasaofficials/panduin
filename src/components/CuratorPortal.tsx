@@ -272,8 +272,18 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
   };
 
   useEffect(() => {
-    // Remove bearer tokens persisted by older builds; never restore them into this page.
-    try { sessionStorage.removeItem(CURATOR_SESSION_KEY); } catch { /* ignore unavailable storage */ }
+    const previous = document.title;
+    document.title = 'Studio Kurator & Bank Soal TKA \u2022 PANDU TKA Pacitan';
+
+    try {
+      sessionStorage.removeItem(CURATOR_SESSION_KEY);
+    } catch {
+      // Ignore unavailable storage.
+    }
+
+    return () => {
+      document.title = previous;
+    };
   }, []);
 
   const buildStimPayload = () => {
@@ -501,7 +511,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
       setFeedback({ type: data?.success ? 'ok' : 'err', text: toUserFacingError(data?.message, 'Status jadwal.') });
       if (data?.success) await loadWorkspace(sessionToken);
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Gagal menyimpan status jadwal.') });
     } finally {
       setSavingSched(false);
     }
@@ -616,17 +626,26 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
 
             <form onSubmit={(e) => handleCuratorNpsnLogin(e)} className="p-6 space-y-4 text-xs">
               {authError && (
-                <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 flex items-start gap-2 font-medium">
-                  <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                <div
+                  role="alert"
+                  className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 flex items-start gap-2 font-medium"
+                >
+                  <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" aria-hidden="true" />
                   <span>{authError}</span>
                 </div>
               )}
 
               <div>
-                <label className="block font-bold text-slate-700 mb-1">NPSN Sekolah *</label>
+                <label htmlFor="curator-npsn" className="block font-bold text-slate-700 mb-1">
+                  NPSN Sekolah *
+                </label>
                 <input
+                  id="curator-npsn"
+                  name="npsn"
                   type="text"
                   required
+                  inputMode="numeric"
+                  autoComplete="username"
                   value={npsnInput}
                   onChange={(e) => setNpsnInput(e.target.value)}
                   placeholder="Contoh: 20511257"
@@ -635,10 +654,15 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 mb-2">Metode Login *</label>
-                <div className="grid grid-cols-2 gap-2">
+                <span id="curator-method-label" className="block font-bold text-slate-700 mb-2">Metode Login *</span>
+                <div
+                  role="group"
+                  aria-labelledby="curator-method-label"
+                  className="grid grid-cols-2 gap-2"
+                >
                   <button
                     type="button"
+                    aria-pressed={loginMethod === 'nip'}
                     onClick={() => { setLoginMethod('nip'); setCredentialInput(''); setAuthError(null); }}
                     className={`rounded-xl border px-3 py-2.5 text-xs font-extrabold transition ${loginMethod === 'nip' ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}
                   >
@@ -646,14 +670,19 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                   </button>
                   <button
                     type="button"
+                    aria-pressed={loginMethod === 'pin'}
                     onClick={() => { setLoginMethod('pin'); setCredentialInput(''); setAuthError(null); }}
                     className={`rounded-xl border px-3 py-2.5 text-xs font-extrabold transition ${loginMethod === 'pin' ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}
                   >
                     PIN Akses (6 digit)
                   </button>
                 </div>
-                <label className="block font-bold text-slate-700 mt-3 mb-1">{loginMethod === 'nip' ? 'NIP Kepala Sekolah *' : 'PIN Akses Kurator *'}</label>
+                <label htmlFor="curator-credential" className="block font-bold text-slate-700 mt-3 mb-1">
+                  {loginMethod === 'nip' ? 'NIP Kepala Sekolah *' : 'PIN Akses Kurator *'}
+                </label>
                 <input
+                  id="curator-credential"
+                  name="credential"
                   type="password"
                   required
                   inputMode="numeric"
@@ -664,13 +693,13 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                   placeholder={loginMethod === 'nip' ? 'Masukkan NIP Kepala Sekolah' : 'Masukkan PIN 6 digit dari Admin'}
                   className="w-full border border-slate-300 rounded-xl px-4 py-2.5 font-mono text-sm focus:outline-none focus:border-indigo-600"
                 />
-                {loginMethod === 'pin' && <p className="mt-1 text-xs text-slate-500">Gunakan PIN yang diberikan Admin Panduin untuk sekolah ini.</p>}
+                <p className="mt-1 text-[11px] text-slate-500">{loginMethod === 'pin' ? 'Gunakan PIN 6 digit yang diberikan Admin Panduin untuk sekolah ini.' : 'NIP Kepala Sekolah yang terdaftar pada data sekolah.'}</p>
               </div>
 
               <button
                 type="submit"
                 disabled={authLoading}
-                className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm transition"
+                className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm transition disabled:opacity-60"
               >
                 {authLoading ? 'Memverifikasi akses...' : 'Masuk'}
               </button>

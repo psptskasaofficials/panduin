@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { CheckCircle2, XCircle, RefreshCw, ShieldCheck, AlertCircle, Sparkles } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { toUserFacingError } from "../lib/userFacingErrors";
+import { useConfirm } from "./ConfirmDialog";
 
 type MappingItem = {
   id: string;
@@ -82,9 +83,17 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
     }
   };
 
+  const { confirm } = useConfirm();
+
   const decide = async (item: MappingItem, decision: "approved" | "rejected") => {
     const verb = decision === "approved" ? "menyetujui" : "menolak";
-    if (!window.confirm(`Anda akan ${verb} mapping kompetensi ini. Lanjutkan?`)) return;
+    const proceed = await confirm({
+      title: decision === "approved" ? "Approve Mapping" : "Tolak Mapping",
+      message: `Anda akan ${verb} mapping kompetensi ini. Lanjutkan?`,
+      confirmText: decision === "approved" ? "Ya, Approve" : "Ya, Tolak",
+      danger: decision === "rejected",
+    });
+    if (!proceed) return;
     setBusyId(item.id);
     setError(null);
     setMessage(null);

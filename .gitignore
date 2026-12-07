@@ -26,3 +26,4 @@ dist-ssr
 # Environment files (keep only the template in Git)
 .env*
 !.env.example
+.env.local
