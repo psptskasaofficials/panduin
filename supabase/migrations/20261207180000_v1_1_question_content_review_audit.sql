@@ -57,6 +57,18 @@ begin
     raise exception 'Gerbang pemeriksaan soal tidak ditemukan';
   end if;
 
+  if not exists (
+    select 1 from public.question_bank q
+    where q.id = p_question_id
+      and q.jenjang = v_gate.jenjang
+      and q.mapel = v_gate.mapel
+      and q.is_active = true
+      and q.is_official_exam = true
+      and q.school_id is null
+  ) then
+    raise exception 'Soal tidak aktif atau di luar bank resmi bersama V1.1';
+  end if;
+
   update public.tka_v1_1_question_release_gate
   set review_status = p_decision,
       review_note = v_note,
@@ -86,3 +98,19 @@ $$;
 
 revoke all on function public.admin_review_v1_1_question_content(uuid,text,text,uuid) from public, anon, authenticated;
 grant execute on function public.admin_review_v1_1_question_content(uuid,text,text,uuid) to service_role;
+
+-- Audit records are append-only, including for service-role callers.
+create or replace function public.prevent_v1_1_question_review_audit_mutation()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  raise exception 'Riwayat pemeriksaan konten bersifat append-only';
+end;
+$$;
+
+drop trigger if exists tka_v1_1_question_review_audit_immutable on public.tka_v1_1_question_review_audit;
+create trigger tka_v1_1_question_review_audit_immutable
+before update or delete on public.tka_v1_1_question_review_audit
+for each row execute function public.prevent_v1_1_question_review_audit_mutation();
