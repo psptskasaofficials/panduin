@@ -37,6 +37,7 @@ import { QuestionBankManager } from './QuestionBankManager';
 import { MonitoringAnalyticsView } from './MonitoringAnalyticsView';
 import { ScopedReportPanel } from './ScopedReportPanel';
 import { V11MappingApprovalPanel } from './V11MappingApprovalPanel';
+import { V11ContentReviewPanel } from './V11ContentReviewPanel';
 import { AdminPremiumQuestionQueue } from './AdminPremiumQuestionQueue';
 
 interface StaffHierarchyDashboardProps {
@@ -117,6 +118,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     | 'kelompok'
     | 'checkin'
     | 'mapping_v1_1'
+    | 'content_review_v1_1'
     | 'premium_school_questions';
   const staffTabStorageKey = `pandu_tka_staff_tab_${staff?.id || 'default'}`;
   const [activeTab, setActiveTabState] = useState<StaffTab>(() => {
@@ -124,7 +126,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       const saved = window.localStorage.getItem(staffTabStorageKey);
       if (
         saved &&
-        ['master', 'sekolah_npsn', 'laporan', 'monitoring', 'jadwal_token', 'pengumuman', 'bank_soal', 'kelompok', 'checkin', 'mapping_v1_1', 'premium_school_questions'].includes(saved)
+        ['master', 'sekolah_npsn', 'laporan', 'monitoring', 'jadwal_token', 'pengumuman', 'bank_soal', 'kelompok', 'checkin', 'mapping_v1_1', 'content_review_v1_1', 'premium_school_questions'].includes(saved)
       ) {
         return saved as StaffTab;
       }
@@ -1605,6 +1607,20 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
 
           <button
             type="button"
+            aria-pressed={activeTab === 'content_review_v1_1'}
+            onClick={() => setActiveTab('content_review_v1_1')}
+            className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
+              activeTab === 'content_review_v1_1'
+                ? 'bg-[#1868DB] text-white shadow-2xs'
+                : 'text-slate-600 hover:bg-slate-50'
+            }`}
+          >
+            <ShieldAlert className="w-4 h-4" />
+            <span>Review Konten V1.1</span>
+          </button>
+
+          <button
+            type="button"
             aria-pressed={activeTab === 'mapping_v1_1'}
             onClick={() => setActiveTab('mapping_v1_1')}
             className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
@@ -1772,6 +1788,10 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             </>
           )}
         </div>
+      )}
+
+      {activeTab === 'content_review_v1_1' && role === 'super_admin' && (
+        <V11ContentReviewPanel adminSessionToken={staffSession?.session_token || ''} />
       )}
 
       {activeTab === 'mapping_v1_1' && role === 'super_admin' && (
