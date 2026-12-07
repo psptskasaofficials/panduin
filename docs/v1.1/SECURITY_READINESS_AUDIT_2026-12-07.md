@@ -8,15 +8,15 @@
 - PostgreSQL 17.12; project status `ACTIVE_HEALTHY`.
 - 53 public tables; RLS enabled on all 53; zero public tables without RLS.
 - Zero direct table-level grants to `anon` or `authenticated`.
-- Zero direct sequence grants to `anon` or `authenticated`.
-- The only retained column-level browser read is `landing_editor_packages.published_packages`.
-- Session-bound student password-change RPC is callable; legacy NISN-only password-change overload is not.
-- Legacy NPSN-only curator login RPC is not browser-callable.
+- Zero direct sequence grants to `anon` or `authenticated` (baseline audit).
+- The only retained column-level browser read is `landing_editor_packages.published_packages` (baseline audit).
+- Session-bound student password-change RPC is callable; legacy NISN-only password-change overload is not browser-callable.
+- Legacy NPSN-only curator workspace access is not browser-callable; token-based workspace RPC is present.
 - 388 official shared questions, 6 framework versions, 82 competency nodes, 392 mappings, and 304 release gates imported.
 - All 392 mappings are `proposed`; all 304 release gates are `pending_review`.
 - 392 initial mapping audit events and 304 initial gate audit events were created by database triggers.
 - No students, staff accounts, student sessions, curator sessions, exam tokens, Premium questions, or diagnostic sessions were imported.
-- GitHub CI passed the complete migration chain twice on fresh PostgreSQL 17 databases, including a fixture that simulates Supabase's broad default ACLs.
+- GitHub Actions run #1013 on commit `9645350d96e63ded5f846c49046fc4834a308713` passed all 31 validation steps, including full migration-chain replay twice on fresh PostgreSQL 17 databases.
 
 ## Remaining security review items — release blockers
 
@@ -28,11 +28,20 @@ The flag does not prevent the first login itself. Because NISN is an identifier 
 
 **Required design decision:** replace NISN-as-password with a controlled first-login bootstrap, such as an Admin/teacher-issued one-time credential or another verified channel. Do not simply remove the fallback without providing a usable initial credential process.
 
-### 2. Staff PIN storage
+### 2. Staff PIN provisioning and credential exposure
 
-`staff_login_with_pin` currently compares the supplied PIN directly with `staff_accounts.pin_code`. This indicates plaintext PIN storage. V1.1 currently has no staff records, so this can be corrected before accounts are provisioned.
+A correction to the earlier static interpretation: `staff_login_with_pin` verifies the supplied PIN using `extensions.crypt(trim(p_pin), pin_code) = pin_code`; the login function expects a bcrypt-compatible stored hash. It does **not** compare plaintext directly.
 
-**Required change:** store a bcrypt hash at every PIN creation/update path and verify using `extensions.crypt`. Review the Admin and Supervisor upsert RPCs together so no write path continues storing plaintext.
+However, a read-only inspection of the live V1.1 database found legacy provisioning functions that write the supplied PIN directly into `staff_accounts.pin_code`, without hashing:
+- `admin_upsert_supervisor`;
+- `ks_add_teacher`;
+- `ks_upsert_teacher`;
+- `supervisor_add_school_ks`;
+- `supervisor_upsert_school_ks`.
+
+The inspected `staff_get_hierarchy_data` response also includes `pin_code` in the supervisor summary. Credential hashes must never be returned to the browser. These are concrete storage/read-path defects even though the login verifier itself uses bcrypt.
+
+**Required change:** hash PINs with `extensions.crypt(..., extensions.gen_salt('bf', 12))` in every active creation/update path; ensure update-with-empty-PIN preserves the existing hash; remove `pin_code` from all read payloads; and add tests proving both the write and read contracts. Reconcile/revoke legacy overloads only after the active UI callsites and secure replacements are confirmed. Do not change the V1 production RPCs as part of this V1.1 work.
 
 ### 3. Curator NIP login mode
 
@@ -40,15 +49,18 @@ The flag does not prevent the first login itself. Because NISN is an identifier 
 
 **Required decision:** disable NIP as a standalone authentication secret or require an additional verified factor. Preserve the existing PIN path only after confirming its provisioning and rotation flow.
 
-## Advisor findings and interpretation
+## Current Security Advisor snapshot
 
-- Security Advisor: 42 `rls_enabled_no_policy` informational findings. These tables are intentionally accessed through server-validated RPCs; browser table/sequence grants are zero.
-- Security Advisor: 56 anon and 58 authenticated SECURITY DEFINER function warnings. The callable set includes 51 token-argument RPCs, 4 login entrypoints, 1 public announcement read, and 2 authenticated RLS helper functions. Token-argument RPCs still require individual body-level review; a token-shaped argument alone is not proof of authorization.
-- Performance Advisor: 59 unindexed foreign keys and 40 unused-index findings. The database is newly seeded with reference data but has no representative operational workload, so indexes should not be added or dropped solely from these counters. Prioritize hot-path foreign keys after synthetic workload/query-plan review.
+Read-only checks at 2026-12-07 10:50 UTC:
+- 53 public tables have RLS enabled; zero public tables lack RLS.
+- Zero direct table-level grant rows exist for `anon` or `authenticated`.
+- 42 `rls_enabled_no_policy` informational findings. These tables are intended to be accessed through server-validated RPCs; absence of table policies is only safe while direct table grants remain absent and RPC authorization is correct.
+- 57 SECURITY DEFINER functions are executable by `anon`; 59 are executable by `authenticated`. This is an inventory warning, not proof that all 116 functions are exploitable. Every callable function must be checked for session validation, role/scope derivation, ownership checks, safe search_path, and least-privilege execution grants. A token-shaped argument alone is not proof of authorization.
+- Performance Advisor findings previously recorded: 59 unindexed foreign keys and 40 unused-index findings. The database is newly seeded without representative operational workload; do not add/drop indexes solely from these counters. Prioritize hot-path foreign keys after synthetic workload/query-plan review.
 
 ## Release posture
 
 **Database bootstrap and sanitized reference-data migration: complete on the dedicated V1.1 test project.**  
-**Production release: not approved.** Resolve the three authentication items above, review SECURITY DEFINER function bodies, run browser E2E and representative performance tests, then reassess readiness.
+**Production release: not approved.** Resolve the student first-login, staff PIN provisioning/read exposure, and curator NIP authentication items; review callable SECURITY DEFINER function bodies; run browser E2E and representative performance tests; then reassess readiness.
 
 No production deploy, merge, or domain switch is authorized by this audit.
