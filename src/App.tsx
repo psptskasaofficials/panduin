@@ -449,34 +449,6 @@ export function App() {
         return;
       }
 
-      const { data, error } = await supabase.rpc('student_verify_exam_token', {
-        p_nisn: studentData.student.nisn,
-        p_token_code: cleanToken,
-        p_mapel: effectiveSelectedMapel,
-      });
-
-      if (error) throw error;
-      if (!data?.success) {
-        setErrorMsg(
-          data?.message ||
-            'Token tidak valid, berada di luar jadwal KS/Guru, atau sudah dipakai pada periode ini.'
-        );
-        return;
-      }
-
-      // Batasi 1 kali per periode jadwal (schedule_id / cycle_id) jika server mengembalikan schedule_id
-      if (
-        data?.schedule_id &&
-        studentData.sessions.some(
-          (s: any) => s.mapel === effectiveSelectedMapel && s.schedule_id === data.schedule_id
-        )
-      ) {
-        setErrorMsg(
-          `Anda sudah mengikuti Tes Resmi ${effectiveSelectedMapel} pada periode jadwal ini (maksimal 1 kali per jadwal dari KS / Guru).`
-        );
-        return;
-      }
-
       const expiryMs = studentSessionExpiresAt ? Date.parse(studentSessionExpiresAt) : 0;
       let currentStudentSessionToken = studentSessionToken;
       if (!currentStudentSessionToken || !Number.isFinite(expiryMs) || expiryMs <= Date.now()) {
@@ -495,6 +467,37 @@ export function App() {
         currentStudentSessionToken = refreshedLogin.student_session_token;
         setStudentSessionToken(currentStudentSessionToken);
         setStudentSessionExpiresAt(typeof refreshedLogin.student_session_expires_at === 'string' ? refreshedLogin.student_session_expires_at : null);
+      }
+
+      const { data, error } = await supabase.functions.invoke('pandu-tka-v1-1-assessment', {
+        body: {
+          action: 'verify_exam_token',
+          nisn: studentData.student.nisn,
+          studentSessionToken: currentStudentSessionToken,
+          examToken: cleanToken,
+          mapel: effectiveSelectedMapel,
+        },
+      });
+      if (error) throw error;
+      if (!data?.success) {
+        setErrorMsg(
+          data?.message ||
+            'Token tidak valid, belum memasuki masa berlaku, atau tidak sesuai jadwal KS/Guru.'
+        );
+        return;
+      }
+
+      // Batasi 1 kali per periode jadwal (schedule_id / cycle_id) jika server mengembalikan schedule_id.
+      if (
+        data?.schedule_id &&
+        studentData.sessions.some(
+          (s: any) => s.mapel === effectiveSelectedMapel && s.schedule_id === data.schedule_id
+        )
+      ) {
+        setErrorMsg(
+          `Anda sudah mengikuti Tes Resmi ${effectiveSelectedMapel} pada periode jadwal ini (maksimal 1 kali per jadwal dari KS / Guru).`
+        );
+        return;
       }
 
       setActiveOfficialExam({
