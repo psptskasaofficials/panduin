@@ -472,11 +472,14 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     setFeedback(null);
     try {
       const nextVal = !sc.curator_access_active;
-      const { data, error } = await supabase.rpc('admin_manage_school_npsn', {
-        p_admin_id: staff.id,
-        p_action: 'toggle_curator_access',
-        p_school_id: sc.id,
-        p_curator_access_active: nextVal,
+      const { data, error } = await supabase.functions.invoke('panduin-api', {
+        body: {
+          action: 'admin_manage_school_npsn',
+          adminSessionToken: staffSession.session_token,
+          schoolAction: 'toggle_curator_access',
+          schoolId: sc.id,
+          curatorAccessActive: nextVal,
+        },
       });
       if (error) throw error;
       setFeedback({ type: data?.success ? 'ok' : 'err', text: toUserFacingError(data?.message, 'Status diperbarui.') });
@@ -519,11 +522,14 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     setSubmitting(true);
     try {
       const nextVal = !(sc.is_active !== false);
-      const { data, error } = await supabase.rpc('admin_manage_school_npsn', {
-        p_admin_id: staff.id,
-        p_action: 'toggle_active',
-        p_school_id: sc.id,
-        p_is_active: nextVal,
+      const { data, error } = await supabase.functions.invoke('panduin-api', {
+        body: {
+          action: 'admin_manage_school_npsn',
+          adminSessionToken: staffSession.session_token,
+          schoolAction: 'toggle_active',
+          schoolId: sc.id,
+          isActive: nextVal,
+        },
       });
       if (error) throw error;
       setFeedback({ type: data?.success ? 'ok' : 'err', text: toUserFacingError(data?.message, 'Status sekolah diperbarui.') });
@@ -540,20 +546,23 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     setSubmitting(true);
     setFeedback(null);
     try {
-      const { data, error } = await supabase.rpc('admin_manage_school_npsn', {
-        p_admin_id: staff.id,
-        p_action: 'upsert',
-        p_school_id: editingAdminSchoolId,
-        p_npsn: admSchoolNpsn,
-        p_nama_sekolah: admSchoolNama,
-        p_jenjang: admSchoolJenjang,
-        p_kecamatan: admSchoolKec,
-        p_kabupaten: admSchoolKab,
-        p_nama_kepsek: admSchoolKepsek,
-        p_nip_kepsek: admSchoolNipKepsek,
-        p_supervisor_id: admSchoolSupId || null,
-        p_is_active: admSchoolActive,
-        p_curator_access_active: admSchoolCuratorActive,
+      const { data, error } = await supabase.functions.invoke('panduin-api', {
+        body: {
+          action: 'admin_manage_school_npsn',
+          adminSessionToken: staffSession.session_token,
+          schoolAction: 'upsert',
+          schoolId: editingAdminSchoolId,
+          npsn: admSchoolNpsn,
+          namaSekolah: admSchoolNama,
+          jenjang: admSchoolJenjang,
+          kecamatan: admSchoolKec,
+          kabupaten: admSchoolKab,
+          namaKepsek: admSchoolKepsek,
+          nipKepsek: admSchoolNipKepsek,
+          supervisorId: admSchoolSupId || null,
+          isActive: admSchoolActive,
+          curatorAccessActive: admSchoolCuratorActive,
+        },
       });
       if (error) throw error;
       setFeedback({ type: data?.success ? 'ok' : 'err', text: toUserFacingError(data?.message, 'Tersimpan.') });
