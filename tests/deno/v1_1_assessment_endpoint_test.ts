@@ -43,7 +43,9 @@ function makeFakeClient(options: {
   const updates: Array<{ table: string; payload: unknown; filters: Array<[string, unknown]> }> = [];
   const student = { id: "student-from-server", school_id: "school-1", kelas: "6" };
   const school = { id: "school-1", jenjang: "SD", is_active: options.schoolActive ?? true };
-  const authSession = options.authSession === undefined ? { student_id: student.id } : options.authSession;
+  const authSession = options.authSession === undefined
+    ? { student_id: student.id, expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString() }
+    : options.authSession;
   const result = options.result ?? {
     id: "result-1",
     session_id: "11111111-1111-4111-8111-111111111111",
@@ -158,6 +160,52 @@ Deno.test("Normal login is not required to create or validate a student session 
   assert(rpcCalls.length === 0, "No login-session RPC may be called");
 });
 
+
+Deno.test("Student session restore validates the persisted token without asking for a password", async () => {
+  const studentSessionToken = "a".repeat(64);
+  const { client, queries, rpcCalls } = makeFakeClient();
+  const handler = createAssessmentHandler({
+    getEnv: (name) => name === "PANDU_TKA_V1_1_DIAGNOSTIC_ENABLED" ? undefined : env(name),
+    createClientFactory: () => client,
+  });
+  const response = await handler(makeRequest({
+    action: "validate_student_session",
+    nisn: "1234567890",
+    studentSessionToken,
+  }));
+  const payload = await response.json();
+  const sessionQuery = queries.find((query) => query.table === "student_auth_sessions");
+  assert(response.status === 200 && payload.success === true, "A valid login session should restore while diagnostic UI is disabled");
+  assert(payload.student_id === "student-from-server", "Restored identity must come from the server session");
+  assert(typeof payload.expires_at === "string", "The server must return the authoritative session expiry");
+  assert(sessionQuery?.filters.some(([column, value]) => column === "token_hash" && value === `\\x${await hashToken(studentSessionToken)}`),
+    "The SHA-256 digest must use Postgres bytea hex encoding");
+  assert(sessionQuery?.filters.some(([column, value]) => column === "revoked_at" && value === null),
+    "Revoked sessions must not be restored");
+  assert(sessionQuery?.filters.some(([column]) => column === "expires_at"),
+    "Expired sessions must not be restored");
+  assert(rpcCalls.length === 0, "Session restore must not re-run password login or any login RPC");
+});
+
+Deno.test("Student session restore rejects a token that belongs to a different cached NISN", async () => {
+  const { client, queries } = makeFakeClient({
+    authSession: {
+      student_id: "different-student-id",
+      expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+    },
+  });
+  const handler = createAssessmentHandler({ getEnv: env, createClientFactory: () => client });
+  const response = await handler(makeRequest({
+    action: "validate_student_session",
+    nisn: "1234567890",
+    studentSessionToken: "b".repeat(64),
+  }));
+  const payload = await response.json();
+  assert(response.status === 403 && payload.code === "STUDENT_SESSION_MISMATCH",
+    "A cached profile must not be restored with another student's token");
+  assert(queries.some((query) => query.table === "students"),
+    "The server must bind the supplied NISN to the session owner");
+});
 
 Deno.test("Exam-token verification uses the active student session through the server endpoint", async () => {
   const { client, queries, rpcCalls } = makeFakeClient();
