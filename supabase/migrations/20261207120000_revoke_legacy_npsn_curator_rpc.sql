@@ -10,3 +10,10 @@ revoke all privileges on function public.curator_get_workspace(character varying
 -- login helper is not an authenticated session issuer.
 revoke all privileges on function public.curator_login_by_npsn(character varying, character varying)
   from public, anon, authenticated;
+
+-- The legacy NPSN overload is not a session-authenticated entry point.
+-- The token overload above is the only supported browser-facing contract.
+revoke all privileges on function public.curator_manage_practice_schedule(
+  character varying, character varying, uuid, character varying, character varying,
+  character varying, integer, integer, date, date, character varying, boolean
+) from public, anon, authenticated;
