@@ -12,6 +12,7 @@ DECLARE
   v_revoked_at timestamptz;
   v_signature text;
   v_proc regprocedure;
+  v_function_def text;
 BEGIN
   SELECT count(*) INTO v_count
   FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
@@ -96,6 +97,24 @@ BEGIN
   END IF;
   IF has_function_privilege('anon','public.curator_login_by_npsn(character varying,character varying)','EXECUTE') THEN
     RAISE EXCEPTION 'Legacy NPSN-only curator login must not be browser-callable.';
+  END IF;
+
+  -- Supervisor writes must validate school/cycle ownership after resolving identity from session.
+  SELECT pg_get_functiondef(
+    'public.supervisor_upsert_school_ks_secure(text,uuid,character varying,character varying,character varying,character varying,character varying,character varying,character varying)'::regprocedure
+  ) INTO v_function_def;
+  IF position('staff_require_role_session(p_session_token' IN v_function_def) = 0
+     OR position('sc.supervisor_id = v_supervisor_id' IN v_function_def) = 0 THEN
+    RAISE EXCEPTION 'Supervisor school update must validate session and school ownership.';
+  END IF;
+
+  SELECT pg_get_functiondef(
+    'public.supervisor_submit_report_secure(text,uuid,uuid,text,text,text,text)'::regprocedure
+  ) INTO v_function_def;
+  IF position('staff_require_role_session(p_session_token' IN v_function_def) = 0
+     OR position('mc.supervisor_id = v_supervisor_id' IN v_function_def) = 0
+     OR position('sc.supervisor_id = v_supervisor_id' IN v_function_def) = 0 THEN
+    RAISE EXCEPTION 'Supervisor report must validate session, cycle ownership, and school ownership.';
   END IF;
 
   -- Browser roles must not call legacy privileged RPCs with actor IDs supplied by the client.
