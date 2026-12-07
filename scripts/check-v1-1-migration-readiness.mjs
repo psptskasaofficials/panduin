@@ -118,6 +118,9 @@ for (const file of requiredSeedFiles) {
 if (!migrationFiles.includes("20261205233501_enable_rls_on_legacy_tables.sql")) {
   errors.push("Required RLS hardening migration is missing.");
 }
+if (!migrationFiles.includes("20261205233502_revoke_browser_table_privileges.sql")) {
+  errors.push("Required browser table/sequence privilege revocation migration is missing.");
+}
 
 try {
   const canonicalSchema = await readFile(baselinePath, "utf8");
