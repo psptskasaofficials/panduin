@@ -76,6 +76,6 @@ begin
     raise exception 'Legacy NPSN-only curator_submit_draft must not be executable by browser roles';
   end if;
 end
-$;
+$$;
 
 select 'legacy curator RPC privilege tests passed' as result;
