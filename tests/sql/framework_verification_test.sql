@@ -41,8 +41,8 @@ insert into public.tka_competency_nodes (id,framework_version_id,code,descriptio
 select gen_random_uuid(),'44444444-4444-4444-8444-444444444444','SMPM_FIXTURE_'||g,'fixture','21'
 from generate_series(1,13) g;
 
-\ir ../../supabase/migrations/20261205233356_v1_1_refine_smp_math_official_descriptions.sql
-\ir ../../supabase/migrations/20261205233437_v1_1_verify_sd_smp_frameworks.sql
+\ir ../../supabase/archive/migrations/20261205233356_v1_1_refine_smp_math_official_descriptions.sql
+\ir ../../supabase/archive/migrations/20261205233437_v1_1_verify_sd_smp_frameworks.sql
 
 do $$
 declare
