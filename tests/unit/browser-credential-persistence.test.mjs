@@ -6,6 +6,7 @@ const app = await readFile(new URL('../../src/App.tsx', import.meta.url), 'utf8'
 const curator = await readFile(new URL('../../src/components/CuratorPortal.tsx', import.meta.url), 'utf8');
 const staffDashboard = await readFile(new URL('../../src/components/StaffHierarchyDashboard.tsx', import.meta.url), 'utf8');
 const questionBank = await readFile(new URL('../../src/components/QuestionBankManager.tsx', import.meta.url), 'utf8');
+const scopedReport = await readFile(new URL('../../src/components/ScopedReportPanel.tsx', import.meta.url), 'utf8');
 
 test('student password is stripped before browser auth persistence', () => {
   assert.match(app, /function sanitizeStoredAuthPayload\([\s\S]*?delete studentData\.activePassword;[\s\S]*?return \{ \.\.\.payload, studentData \};/);
@@ -102,4 +103,12 @@ test('question bank privileged writes and reads use token-bound RPCs', () => {
   }
   assert.match(questionBank, /p_session_token:\s*staffSession\?\.session_token/);
   assert.doesNotMatch(questionBank, /p_staff_id:\s*staff\.id/);
+});
+
+
+test('scoped report reads use validated staff sessions, not browser-supplied staff IDs', () => {
+  assert.ok(scopedReport.includes("supabase.rpc('staff_get_scoped_report_secure'"));
+  assert.ok(scopedReport.includes('p_session_token: sessionToken'));
+  assert.ok(!scopedReport.includes("supabase.rpc('staff_get_scoped_report'"));
+  assert.ok(!scopedReport.includes('p_staff_id: staffId'));
 });
