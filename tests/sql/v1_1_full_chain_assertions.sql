@@ -7,6 +7,9 @@ DECLARE
   v_staff_id uuid;
   v_hash text;
   v_result jsonb;
+  v_token_one text;
+  v_token_two text;
+  v_revoked_at timestamptz;
 BEGIN
   SELECT count(*) INTO v_count
   FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
@@ -139,6 +142,34 @@ BEGIN
   v_result := public.staff_login_with_pin(v_login, '135790');
   IF coalesce((v_result->>'success')::boolean, false) IS NOT TRUE THEN
     RAISE EXCEPTION 'Updated staff PIN could not authenticate.';
+  END IF;
+
+  -- Logout must revoke only the presented session, not every session for the account.
+  v_token_one := v_result->>'session_token';
+  v_result := public.staff_login_with_pin(v_login, '135790');
+  IF coalesce((v_result->>'success')::boolean, false) IS NOT TRUE THEN
+    RAISE EXCEPTION 'Second staff session could not authenticate.';
+  END IF;
+  v_token_two := v_result->>'session_token';
+
+  IF coalesce(v_token_one, '') = '' OR coalesce(v_token_two, '') = ''
+     OR v_token_one = v_token_two THEN
+    RAISE EXCEPTION 'Staff login must issue distinct bearer tokens per session.';
+  END IF;
+
+  PERFORM public.staff_revoke_monitoring_session(v_token_one);
+  SELECT revoked_at INTO v_revoked_at
+  FROM public.staff_monitoring_sessions
+  WHERE token_hash = extensions.digest(convert_to(v_token_one, 'UTF8'), 'sha256');
+  IF v_revoked_at IS NULL THEN
+    RAISE EXCEPTION 'Staff logout did not revoke the presented session.';
+  END IF;
+
+  SELECT revoked_at INTO v_revoked_at
+  FROM public.staff_monitoring_sessions
+  WHERE token_hash = extensions.digest(convert_to(v_token_two, 'UTF8'), 'sha256');
+  IF v_revoked_at IS NOT NULL THEN
+    RAISE EXCEPTION 'Staff logout must not revoke a different active session.';
   END IF;
 
   INSERT INTO public.staff_accounts(role, login_id, nama_lengkap)
