@@ -33,6 +33,7 @@ const requiredFunctions = [
   "staff_validate_monitoring_session",
   "curator_manage_practice_schedule",
   "curator_logout",
+  "staff_require_role_session",
 ];
 const sqlSources = [];
 for (const file of migrationFiles) {
@@ -91,6 +92,31 @@ try {
   errors.push(
     `Missing canonical schema-only bootstrap: ${baselinePath}. It must define the complete approved empty-database schema; test fixtures and upgrade migrations are not substitutes.`,
   );
+}
+
+const requiredSeedFiles = [
+  ...Array.from({ length: 9 }, (_, index) =>
+    `2026120523360${index}_seed_official_questions_batch_${index + 1}.sql`
+  ),
+  "20261205233700_v1_1_framework_mapping_gate_seed.sql",
+];
+for (const file of requiredSeedFiles) {
+  if (!migrationFiles.includes(file)) {
+    errors.push(`Required sanitized official reference-data seed is missing: ${file}`);
+  }
+}
+
+try {
+  const canonicalSchema = await readFile(baselinePath, "utf8");
+  const baselineMigration = await readFile(
+    join(migrationDir, "20261205233500_v1_1_schema_baseline.sql"),
+    "utf8",
+  );
+  if (canonicalSchema !== baselineMigration) {
+    errors.push("supabase/schema.sql and the canonical baseline migration have diverged.");
+  }
+} catch {
+  errors.push("The canonical baseline migration file is missing.");
 }
 
 console.log(`Inspected ${migrationFiles.length} SQL migration files.`);
