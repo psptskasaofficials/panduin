@@ -75,10 +75,10 @@ export function createAssessmentHandler(deps: {
   }
 
   const action = body.action;
-  if (!["verify_exam_token", "start_assessment", "get_assessment", "save_responses", "submit_assessment", "get_result", "get_latest_result"].includes(String(action))) {
+  if (!["validate_student_session", "verify_exam_token", "start_assessment", "get_assessment", "save_responses", "submit_assessment", "get_result", "get_latest_result"].includes(String(action))) {
     return json({ success: false, message: "Aksi belum didukung." }, 400);
   }
-  if (action !== "verify_exam_token" && readEnv("PANDU_TKA_V1_1_DIAGNOSTIC_ENABLED") !== "true") {
+  if (!["validate_student_session", "verify_exam_token"].includes(String(action)) && readEnv("PANDU_TKA_V1_1_DIAGNOSTIC_ENABLED") !== "true") {
     return json({ success: false, code: "V11_DIAGNOSTIC_DISABLED", message: "Asesmen diagnosis V1.1 belum diaktifkan." }, 503);
   }
 
@@ -109,6 +109,54 @@ export function createAssessmentHandler(deps: {
   let scheduleId: string | null = null;
   let cycleId: string | null = null;
 
+  if (action === "validate_student_session") {
+    const nisn = typeof body.nisn === "string" ? body.nisn.trim() : "";
+    const studentSessionToken = typeof body.studentSessionToken === "string" ? body.studentSessionToken.trim() : "";
+    if (!/^[0-9]{5,20}$/.test(nisn)) {
+      return json({ success: false, message: "NISN murid tidak valid." }, 400);
+    }
+    if (!/^[a-f0-9]{64}$/i.test(studentSessionToken)) {
+      return json({ success: false, code: "STUDENT_LOGIN_REQUIRED", message: "Sesi login murid tidak valid. Silakan masuk kembali." }, 401);
+    }
+
+    // The opaque login token is stored as a SHA-256 bytea digest in Postgres.
+    const loginTokenHash = await hashOpaqueToken(studentSessionToken);
+    const { data: loginSession, error: loginSessionError } = await db
+      .from("student_auth_sessions")
+      .select("student_id,expires_at")
+      .eq("token_hash", `\\x${loginTokenHash}`)
+      .is("revoked_at", null)
+      .gt("expires_at", new Date().toISOString())
+      .maybeSingle();
+    if (loginSessionError) {
+      return json({ success: false, code: "STUDENT_SESSION_VALIDATION_NOT_READY", message: "Validasi sesi login murid belum siap pada layanan V1.1." }, 503);
+    }
+    if (!loginSession?.student_id || !loginSession.expires_at) {
+      return json({ success: false, code: "STUDENT_LOGIN_REQUIRED", message: "Sesi login murid tidak ditemukan, sudah berakhir, atau telah dicabut. Silakan masuk kembali." }, 401);
+    }
+
+    const { data: foundStudent, error: studentError } = await db.from("students")
+      .select("id,school_id")
+      .eq("nisn", nisn)
+      .maybeSingle();
+    if (studentError || !foundStudent?.id || String(foundStudent.id) !== String(loginSession.student_id) || !foundStudent.school_id) {
+      return json({ success: false, code: "STUDENT_SESSION_MISMATCH", message: "Profil dan sesi login murid tidak cocok." }, 403);
+    }
+    const { data: foundSchool, error: schoolError } = await db.from("schools")
+      .select("id,is_active")
+      .eq("id", foundStudent.school_id)
+      .maybeSingle();
+    if (schoolError || !foundSchool || foundSchool.is_active !== true) {
+      return json({ success: false, message: "Sekolah tidak aktif. Murid tidak dapat melanjutkan sesi." }, 403);
+    }
+
+    return json({
+      success: true,
+      student_id: foundStudent.id,
+      expires_at: loginSession.expires_at,
+    });
+  }
+
   if (action === "verify_exam_token") {
     const nisn = typeof body.nisn === "string" ? body.nisn.trim() : "";
     const studentSessionToken = typeof body.studentSessionToken === "string" ? body.studentSessionToken.trim() : "";
@@ -126,7 +174,7 @@ export function createAssessmentHandler(deps: {
     const { data: loginSession, error: loginSessionError } = await db
       .from("student_auth_sessions")
       .select("student_id")
-      .eq("token_hash", loginTokenHash)
+      .eq("token_hash", `\\x${loginTokenHash}`)
       .is("revoked_at", null)
       .gt("expires_at", new Date().toISOString())
       .maybeSingle();
@@ -187,7 +235,7 @@ export function createAssessmentHandler(deps: {
     const { data: loginSession, error: loginSessionError } = await db
       .from("student_auth_sessions")
       .select("student_id")
-      .eq("token_hash", loginTokenHash)
+      .eq("token_hash", `\\x${loginTokenHash}`)
       .is("revoked_at", null)
       .gt("expires_at", new Date().toISOString())
       .maybeSingle();
