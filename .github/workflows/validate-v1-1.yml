@@ -170,6 +170,14 @@ jobs:
           psql -h localhost -U postgres -d legacy_curator_rpc_test -v ON_ERROR_STOP=1 -f tests/sql/legacy_curator_rpc_privileges_test.sql
           dropdb -h localhost -U postgres legacy_curator_rpc_test
 
+      - name: Test Drill level integrity against forged client level
+        env:
+          PGPASSWORD: postgres
+        run: |
+          createdb -h localhost -U postgres drill_level_integrity_test
+          psql -h localhost -U postgres -d drill_level_integrity_test -v ON_ERROR_STOP=1 -f tests/sql/drill_level_integrity_test.sql
+          dropdb -h localhost -U postgres drill_level_integrity_test
+
       - name: Fail closed on incomplete V1.1 migration baseline or version collisions
         run: node scripts/check-v1-1-migration-readiness.mjs
 
