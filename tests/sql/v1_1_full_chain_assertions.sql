@@ -2,6 +2,11 @@
 DO $assertions$
 DECLARE
   v_count integer;
+  v_login text;
+  v_default_login text;
+  v_staff_id uuid;
+  v_hash text;
+  v_result jsonb;
 BEGIN
   SELECT count(*) INTO v_count
   FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
@@ -94,6 +99,66 @@ BEGIN
   IF to_regclass('public.tka_v1_1_student_assessment_sessions') IS NULL THEN
     RAISE EXCEPTION 'Student diagnostic persistence migration is missing.';
   END IF;
+
+  -- Staff PINs must be bcrypt-hashed on insert/update and verified by both login RPCs.
+  v_login := 'pin_hash_' || substr(replace(extensions.gen_random_uuid()::text, '-', ''), 1, 12);
+  v_default_login := 'pin_default_' || substr(replace(extensions.gen_random_uuid()::text, '-', ''), 1, 10);
+
+  INSERT INTO public.staff_accounts(role, login_id, pin_code, nama_lengkap)
+  VALUES ('teacher', v_login, '246810', 'Temporary PIN Hash Test')
+  RETURNING id INTO v_staff_id;
+
+  SELECT pin_code INTO v_hash FROM public.staff_accounts WHERE id = v_staff_id;
+  IF v_hash = '246810' OR v_hash !~ '^\$2[aby]\$[0-9]{2}\$[./A-Za-z0-9]{53}
+SELECT 'v1_1_full_chain_assertions: PASS' AS result;
+ THEN
+    RAISE EXCEPTION 'Staff PIN insert did not produce a bcrypt hash.';
+  END IF;
+  IF extensions.crypt('246810', v_hash) <> v_hash
+     OR extensions.crypt('000000', v_hash) = v_hash THEN
+    RAISE EXCEPTION 'Staff PIN bcrypt verification failed.';
+  END IF;
+
+  v_result := public.staff_login(v_login, '246810');
+  IF coalesce((v_result->>'success')::boolean, false) IS NOT TRUE THEN
+    RAISE EXCEPTION 'Legacy staff_login rejected a correct bcrypt PIN.';
+  END IF;
+
+  v_result := public.staff_login_with_pin(v_login, '246810');
+  IF coalesce((v_result->>'success')::boolean, false) IS NOT TRUE THEN
+    RAISE EXCEPTION 'staff_login_with_pin rejected a correct bcrypt PIN.';
+  END IF;
+  IF (v_result->'staff') ? 'pin_code' THEN
+    RAISE EXCEPTION 'Staff login response must not expose the PIN hash.';
+  END IF;
+
+  UPDATE public.staff_accounts SET pin_code = '135790' WHERE id = v_staff_id;
+  SELECT pin_code INTO v_hash FROM public.staff_accounts WHERE id = v_staff_id;
+  IF extensions.crypt('135790', v_hash) <> v_hash
+     OR extensions.crypt('246810', v_hash) = v_hash THEN
+    RAISE EXCEPTION 'Staff PIN update did not rotate the bcrypt hash.';
+  END IF;
+  v_result := public.staff_login_with_pin(v_login, '135790');
+  IF coalesce((v_result->>'success')::boolean, false) IS NOT TRUE THEN
+    RAISE EXCEPTION 'Updated staff PIN could not authenticate.';
+  END IF;
+
+  INSERT INTO public.staff_accounts(role, login_id, nama_lengkap)
+  VALUES ('teacher', v_default_login, 'Temporary Default PIN Hash Test')
+  RETURNING id INTO v_staff_id;
+  SELECT pin_code INTO v_hash FROM public.staff_accounts WHERE id = v_staff_id;
+  IF extensions.crypt('123456', v_hash) <> v_hash THEN
+    RAISE EXCEPTION 'Default staff PIN was not hashed by the trigger.';
+  END IF;
+
+  DELETE FROM public.staff_monitoring_sessions
+  WHERE staff_id IN (SELECT id FROM public.staff_accounts WHERE login_id IN (v_login, v_default_login));
+  DELETE FROM public.staff_login_attempts
+  WHERE login_id_hash IN (
+    extensions.digest(convert_to(lower(v_login), 'UTF8'), 'sha256'),
+    extensions.digest(convert_to(lower(v_default_login), 'UTF8'), 'sha256')
+  );
+  DELETE FROM public.staff_accounts WHERE login_id IN (v_login, v_default_login);
 END
 $assertions$;
 SELECT 'v1_1_full_chain_assertions: PASS' AS result;
