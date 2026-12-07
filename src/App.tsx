@@ -1254,15 +1254,15 @@ export function App() {
 
       {/* KONTEN UTAMA */}
       <main
-        {staffSession?.staff?.role === 'super_admin' && staffSession?.session_token && (
-          <div className="max-w-6xl mx-auto w-full px-4 sm:px-6 pt-6">
-            <V11ContentReviewPanel adminSessionToken={staffSession.session_token} />
-          </div>
-        )}
         id="layanan"
         tabIndex={-1}
         className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-4 sm:py-6 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-6 focus:outline-none"
       >
+        {staffSession?.staff?.role === 'super_admin' && staffSession?.session_token && (
+          <div className="mb-6">
+            <V11ContentReviewPanel adminSessionToken={staffSession.session_token} />
+          </div>
+        )}
         {!isAuthenticated && (
           <div className="space-y-4">
             <h2 className="font-extrabold text-base sm:text-lg text-slate-900">
