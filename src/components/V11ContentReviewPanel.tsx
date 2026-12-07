@@ -1,0 +1,141 @@
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { AlertCircle, CheckCircle2, RefreshCw, ShieldCheck } from "lucide-react";
+import { supabase } from "../lib/supabase";
+import { toUserFacingError } from "../lib/userFacingErrors";
+
+type ReviewItem = {
+  question_id: string;
+  jenjang: string;
+  mapel: string;
+  review_status: string;
+  review_note: string | null;
+  question: Record<string, any>;
+};
+
+const decisions = [
+  { value: "content_pass", label: "Lulus konten", style: "bg-emerald-600 text-white" },
+  { value: "revised_pending_recheck", label: "Perlu cek ulang", style: "bg-amber-100 text-amber-900" },
+  { value: "hold_visual", label: "Tahan: visual", style: "bg-slate-100 text-slate-800" },
+  { value: "hold_source", label: "Tahan: sumber", style: "bg-slate-100 text-slate-800" },
+  { value: "hold_evidence", label: "Tahan: bukti", style: "bg-slate-100 text-slate-800" },
+  { value: "hold_safety", label: "Tahan: keamanan", style: "bg-rose-100 text-rose-800" },
+];
+
+export const V11ContentReviewPanel: React.FC<{ adminSessionToken: string }> = ({ adminSessionToken }) => {
+  const [items, setItems] = useState<ReviewItem[]>([]);
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [jenjang, setJenjang] = useState("ALL");
+  const [mapel, setMapel] = useState("ALL");
+  const [loading, setLoading] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    if (!adminSessionToken) { setError("Sesi Admin tidak tersedia."); return; }
+    setLoading(true); setError(null);
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke("panduin-api", {
+        body: { action: "admin_list_v1_1_content_reviews", adminSessionToken },
+      });
+      if (invokeError) throw invokeError;
+      if (!data?.success) throw new Error(toUserFacingError(data?.message, "Antrean pemeriksaan konten gagal dimuat."));
+      setItems(data.items || []);
+    } catch (err: any) {
+      setError(toUserFacingError(err, "Antrean pemeriksaan konten gagal dimuat."));
+    } finally { setLoading(false); }
+  }, [adminSessionToken]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const filtered = useMemo(() => items.filter((item) =>
+    (jenjang === "ALL" || item.jenjang === jenjang) &&
+    (mapel === "ALL" || item.mapel === mapel)
+  ), [items, jenjang, mapel]);
+
+  const decide = async (item: ReviewItem, decision: string) => {
+    const note = (notes[item.question_id] || "").trim();
+    if (note.length < 12) { setError("Catatan pemeriksaan wajib diisi minimal 12 karakter."); return; }
+    setBusyId(item.question_id); setError(null); setMessage(null);
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke("panduin-api", {
+        body: { action: "admin_review_v1_1_question_content", adminSessionToken,
+          questionId: item.question_id, decision, reviewNote: note },
+      });
+      if (invokeError) throw invokeError;
+      if (!data?.success) throw new Error(toUserFacingError(data?.message, "Keputusan pemeriksaan gagal disimpan."));
+      setMessage(data.message || "Keputusan pemeriksaan tersimpan dan tercatat.");
+      setItems((current) => current.filter((row) => row.question_id !== item.question_id));
+    } catch (err: any) {
+      setError(toUserFacingError(err, "Keputusan pemeriksaan gagal disimpan."));
+    } finally { setBusyId(null); }
+  };
+
+  const questionText = (q: Record<string, any>) => q.question_text || q.pertanyaan || "Teks soal tidak tersedia.";
+  const options = (q: Record<string, any>) => Array.isArray(q.options_json) ? q.options_json :
+    (Array.isArray(q.opsi_kunci_json) ? q.opsi_kunci_json : []);
+  const stimulus = (q: Record<string, any>) => q.stimulus_content ?? q.stimulus_data ?? q.stimulus_payload ?? null;
+
+  return (
+    <section className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+        <div>
+          <h2 className="font-bold text-sm text-slate-900 flex items-center gap-2">
+            <ShieldCheck className="w-4 h-4 text-[#1868DB]" /> Pemeriksaan Konten Soal V1.1
+          </h2>
+          <p className="text-xs text-slate-500 mt-1">Periksa stimulus, konstruksi soal, opsi, kunci, pembahasan, sumber, dan keamanan. Keputusan ini terpisah dari persetujuan mapping.</p>
+        </div>
+        <button type="button" onClick={() => void load()} disabled={loading}
+          className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-200 text-xs font-bold disabled:opacity-50">
+          <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} /> Muat Ulang
+        </button>
+      </div>
+      <div className="flex flex-wrap gap-2 items-center">
+        <select aria-label="Filter jenjang pemeriksaan" value={jenjang} onChange={(e) => setJenjang(e.target.value)} className="border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white">
+          <option value="ALL">Semua jenjang</option><option value="SD">SD</option><option value="SMP">SMP</option>
+        </select>
+        <select aria-label="Filter mata pelajaran pemeriksaan" value={mapel} onChange={(e) => setMapel(e.target.value)} className="border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white">
+          <option value="ALL">Semua mata pelajaran</option><option value="Bahasa Indonesia">Bahasa Indonesia</option><option value="Matematika">Matematika</option>
+        </select>
+        <span className="text-xs text-slate-500">{filtered.length} soal menunggu pemeriksaan</span>
+      </div>
+      {error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 flex gap-2"><AlertCircle className="w-4 h-4 shrink-0" />{error}</div>}
+      {message && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">{message}</div>}
+      {loading && <p className="text-xs text-slate-500">Memuat antrean pemeriksaan...</p>}
+      {!loading && !filtered.length && !error && <div className="rounded-xl bg-slate-50 border border-slate-200 p-5 text-center text-xs text-slate-500">Tidak ada soal pada antrean/filter ini.</div>}
+      <div className="space-y-3">
+        {filtered.map((item) => {
+          const q = item.question || {};
+          const choices = options(q);
+          return (
+            <article key={item.question_id} className="rounded-xl border border-slate-200 p-4 space-y-3">
+              <div className="flex flex-wrap gap-2 items-center text-xs">
+                <strong>{item.jenjang} • {item.mapel}</strong><span className="text-slate-500">Status: {item.review_status}</span>
+                {q.elemen && <span className="text-slate-500">Elemen: {q.elemen}</span>}
+              </div>
+              {stimulus(q) != null && <div className="rounded-lg bg-slate-50 p-3 text-xs whitespace-pre-wrap"><strong>Stimulus:</strong>{" "}{typeof stimulus(q) === "string" ? stimulus(q) : JSON.stringify(stimulus(q), null, 2).slice(0, 5000)}</div>}
+              <div className="text-sm font-semibold text-slate-900 whitespace-pre-wrap">{questionText(q)}</div>
+              {choices.length > 0 && <ol className="list-[upper-alpha] pl-5 space-y-1 text-xs text-slate-700">{choices.map((choice: any, index: number) => <li key={index}>{typeof choice === "string" ? choice : JSON.stringify(choice)}</li>)}</ol>}
+              <div className="rounded-lg border border-amber-100 bg-amber-50/60 p-3 space-y-1 text-xs">
+                <p><strong>Kunci jawaban:</strong> {JSON.stringify(q.correct_answer ?? q.opsi_kunci_json ?? null)}</p>
+                <p><strong>Petunjuk:</strong> {q.hint_text || q.petunjuk_visual || "—"}</p>
+                <p><strong>Pembahasan:</strong> {q.explanation_text || "—"}</p>
+                <p><strong>Indikator:</strong> {q.competency_indicator || q.sub_elemen || "—"}</p>
+              </div>
+              <textarea value={notes[item.question_id] || ""} onChange={(e) => setNotes((prev) => ({ ...prev, [item.question_id]: e.target.value }))}
+                rows={3} maxLength={2000} placeholder="Catatan hasil pemeriksaan wajib, minimal 12 karakter. Jelaskan alasan keputusan dan bukti yang diperiksa."
+                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs" />
+              <div className="flex flex-wrap gap-2">
+                {decisions.map((decision) => <button key={decision.value} type="button" disabled={busyId === item.question_id}
+                  onClick={() => void decide(item, decision.value)}
+                  className={`rounded-lg px-3 py-2 text-xs font-bold disabled:opacity-50 ${decision.style}`}>
+                  {busyId === item.question_id ? "Menyimpan..." : decision.label}
+                </button>)}
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+};
