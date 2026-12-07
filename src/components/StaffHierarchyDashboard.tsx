@@ -122,6 +122,12 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     | 'premium_school_questions';
   const staffTabStorageKey = `pandu_tka_staff_tab_${staff?.id || 'default'}`;
   const [activeTab, setActiveTabState] = useState<StaffTab>(() => {
+    // Admin Dinas must always enter the dashboard overview; stale review-tab
+    // state from an earlier build must never hijack the initial route.
+    if (role === 'super_admin') {
+      try { window.localStorage.removeItem(staffTabStorageKey); } catch { /* ignore storage errors */ }
+      return 'master';
+    }
     try {
       const saved = window.localStorage.getItem(staffTabStorageKey);
       if (
