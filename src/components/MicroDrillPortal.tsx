@@ -23,6 +23,7 @@ import {
 } from '../lib/questionPackage';
 import { saveLatestDrillResult, type FocusMapel } from '../lib/focusMaterials';
 import { MathText } from './MathText';
+import { QuestionImage } from './QuestionImage';
 import { StudentRankBadge } from './StudentRankBadge';
 import { isEnglishHiddenForStudent, maskLevelTermsForStudent } from '../lib/studentRank';
 
@@ -46,11 +47,11 @@ const DrillStimulusBox: React.FC<{ type: string; data: any }> = ({ type, data })
       <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-2">
         {data.title && <p className="font-extrabold text-slate-900">{data.title}</p>}
         {allImgs.map((src, i) => (
-          <img
+          <QuestionImage
             key={i}
             src={src}
             alt={data.title ? `${data.title} (${i + 1})` : `Ilustrasi Latihan ${i + 1}`}
-            className="max-h-60 rounded-xl mx-auto border border-slate-200 bg-white p-1 object-contain"
+            className="max-h-60 max-w-full rounded-xl mx-auto border border-slate-200 bg-white p-1 object-contain"
           />
         ))}
         {body && <p className="text-slate-700 leading-relaxed whitespace-pre-line">{body}</p>}
@@ -66,11 +67,11 @@ const DrillStimulusBox: React.FC<{ type: string; data: any }> = ({ type, data })
       <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-2 text-center">
         {data.title && <p className="font-extrabold text-slate-900">{data.title}</p>}
         {allImgs.map((u, i) => (
-          <img
+          <QuestionImage
             key={i}
             src={u}
             alt={data.title ? `${data.title} (${i + 1})` : `Ilustrasi Latihan ${i + 1}`}
-            className="max-h-64 rounded-xl mx-auto border border-slate-200 bg-white p-1 object-contain"
+            className="max-h-64 max-w-full rounded-xl mx-auto border border-slate-200 bg-white p-1 object-contain"
           />
         ))}
         {data.caption && <p className="text-xs text-slate-500">{data.caption}</p>}
@@ -511,11 +512,11 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
                       </span>
                     )}
                     {parsedOpt.images.map((imgSrc, imgIdx) => (
-                      <img
+                      <QuestionImage
                         key={imgIdx}
                         src={imgSrc}
-                        alt={`Opsi ${idx + 1}`}
-                        className="max-h-36 rounded-lg border border-slate-200 bg-white p-1 object-contain"
+                        alt={`Gambar opsi ${idx + 1}`}
+                        className="max-h-36 max-w-full rounded-lg border border-slate-200 bg-white p-1 object-contain"
                       />
                     ))}
                   </div>
