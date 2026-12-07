@@ -35,7 +35,7 @@ create table public.tka_competency_nodes (
   node_type text not null
 );
 
-\ir ../../supabase/migrations/20261205184207_tka_ai_draft_isolated_persistence.sql
+\ir ../../supabase/archive/migrations/20261205184207_tka_ai_draft_isolated_persistence.sql
 
 insert into public.schools(id,npsn) values
   ('10000000-0000-0000-0000-000000000001','00000001');
