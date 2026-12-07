@@ -85,6 +85,14 @@ jobs:
       - name: Test V1.1 verified competency diagnostic rules
         run: npm run test:v1.1
 
+      - name: Test canonical V1.1 schema-only bootstrap on fresh PostgreSQL 17
+        env:
+          PGPASSWORD: postgres
+        run: |
+          createdb -h localhost -U postgres canonical_schema_bootstrap_test
+          psql -h localhost -U postgres -d canonical_schema_bootstrap_test -v ON_ERROR_STOP=1 -f tests/sql/canonical_schema_bootstrap_test.sql
+          dropdb -h localhost -U postgres canonical_schema_bootstrap_test
+
       - name: Test official framework provenance migration on disposable PostgreSQL
         env:
           PGPASSWORD: postgres
