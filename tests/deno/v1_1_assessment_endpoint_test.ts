@@ -159,6 +159,41 @@ Deno.test("Normal login is not required to create or validate a student session 
 });
 
 
+Deno.test("Exam-token verification uses the active student session through the server endpoint", async () => {
+  const { client, queries, rpcCalls } = makeFakeClient();
+  const handler = createAssessmentHandler({ getEnv: env, createClientFactory: () => client });
+  const response = await handler(makeRequest({
+    action: "verify_exam_token",
+    studentSessionToken: "a".repeat(64),
+    nisn: "1234567890",
+    examToken: "TKA-TEST-123",
+    mapel: "Matematika",
+  }));
+  const payload = await response.json();
+  assert(response.status === 200 && payload.success === true, "A valid student session and exam token should verify");
+  assert(rpcCalls.some((call) => call.name === "student_verify_exam_token"), "Token verification must run server-side");
+  assert(queries.some((query) => query.table === "student_auth_sessions"), "The login session must be checked before token verification");
+  assert(queries.some((query) => query.table === "students"), "The NISN must be bound to the authenticated student");
+});
+
+Deno.test("Exam-token verification rejects a session belonging to another student", async () => {
+  const { client, queries, rpcCalls } = makeFakeClient({
+    authSession: { student_id: "different-student-id" },
+  });
+  const handler = createAssessmentHandler({ getEnv: env, createClientFactory: () => client });
+  const response = await handler(makeRequest({
+    action: "verify_exam_token",
+    studentSessionToken: "a".repeat(64),
+    nisn: "1234567890",
+    examToken: "TKA-TEST-123",
+    mapel: "Matematika",
+  }));
+  const payload = await response.json();
+  assert(response.status === 403 && payload.code === "STUDENT_SESSION_MISMATCH", "A mismatched student session must be rejected");
+  assert(rpcCalls.length === 1, "Only the token check may run; no assessment session may be created");
+  assert(!queries.some((query) => query.table === "tka_v1_1_student_assessment_sessions"), "Verification must not create an assessment session");
+});
+
 Deno.test("V1.1 assessment start requires an active student login session", async () => {
   const { client, queries } = makeFakeClient();
   const handler = createAssessmentHandler({ getEnv: env, createClientFactory: () => client });
