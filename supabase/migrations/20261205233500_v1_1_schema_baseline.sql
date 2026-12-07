@@ -12338,6 +12338,7 @@ GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO service_role;
 -- Helpers used by authenticated RLS policies; they return only the caller's scoped identity/role.
 GRANT EXECUTE ON FUNCTION public.get_my_school_id() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.is_super_admin() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.public_get_school_practice_portal(character varying) TO anon, authenticated;
 
 -- Public school practice portal intentionally exposes only active school schedule metadata.
 GRANT EXECUTE ON FUNCTION public.public_get_school_practice_portal(character varying) TO anon, authenticated;
