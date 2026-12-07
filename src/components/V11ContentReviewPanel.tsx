@@ -15,6 +15,17 @@ type ReviewItem = {
   question: Record<string, any>;
 };
 
+const resolveStimulusType = (question: Record<string, any>, payload: any): "teks" | "tabel_json" | "chart_json" | "gambar_url" | "none" => {
+  const allowed = ["teks", "tabel_json", "chart_json", "gambar_url", "none"];
+  const explicit = String(question.stimulus_type || payload?.stimulus_type || payload?.type || "").toLowerCase();
+  if (allowed.includes(explicit)) return explicit as "teks" | "tabel_json" | "chart_json" | "gambar_url" | "none";
+  if (typeof payload === "string" || payload?.body || payload?.teks || payload?.text) return "teks";
+  if (payload?.headers && payload?.rows) return "tabel_json";
+  if (payload?.bars || (payload?.labels && payload?.values)) return "chart_json";
+  if (payload?.gambar_url || payload?.image_url || payload?.url || payload?.extra_images?.length) return "gambar_url";
+  return "none";
+};
+
 const decisions = [
   { value: "content_pass", label: "Lulus konten", style: "bg-emerald-600 text-white" },
   { value: "revised_pending_recheck", label: "Perlu cek ulang", style: "bg-amber-100 text-amber-900" },
@@ -119,7 +130,7 @@ export const V11ContentReviewPanel: React.FC<{ adminSessionToken: string }> = ({
               </div>
               {stimulusPayload != null && (typeof stimulusPayload === "string"
                 ? <div className="rounded-lg bg-slate-50 p-3 text-xs whitespace-pre-wrap"><strong>Stimulus:</strong>{" "}{stimulusPayload}</div>
-                : <StimulusRenderer type={q.stimulus_type || "teks"} payload={stimulusPayload} />)}
+                : <StimulusRenderer type={resolveStimulusType(q, stimulusPayload)} payload={stimulusPayload} />)}
               <div className="text-sm font-semibold text-slate-900 whitespace-pre-wrap">{questionText(q)}</div>
               {choices.length > 0 && <ol className="list-[upper-alpha] pl-5 space-y-2 text-xs text-slate-700">{choices.map((choice: any, index: number) => {
                 const parsed = parseOptionContent(typeof choice === "string" ? choice : JSON.stringify(choice));
