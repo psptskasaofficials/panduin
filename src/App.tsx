@@ -684,6 +684,15 @@ export function App() {
         session_token: data.session_token,
         session_expires_at: data.session_expires_at,
       };
+      // Admin always lands on the main Admin Dinas dashboard after a fresh login.
+      // Do not restore a previously opened V1.1 question-review subtab from localStorage.
+      if (data.staff?.role === 'super_admin' && data.staff?.id) {
+        try {
+          window.localStorage.removeItem(`pandu_tka_staff_tab_${data.staff.id}`);
+        } catch {
+          // Ignore storage errors; the dashboard still defaults to its master tab.
+        }
+      }
       // Keep the bearer token in React memory only. Re-authentication is
       // required after reload until a reviewed server-managed refresh flow exists.
       setStaffSession(nextStaff);
