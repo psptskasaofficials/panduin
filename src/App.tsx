@@ -368,7 +368,6 @@ export function App() {
       return;
     }
 
-    let cancelled = false;
     void supabase.functions.invoke('pandu-tka-v1-1-assessment', {
       body: {
         action: 'validate_student_session',
