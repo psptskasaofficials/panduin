@@ -12,7 +12,6 @@ import {
   Brain,
   Languages
 } from 'lucide-react';
-import { supabase } from '../lib/supabase';
 import { toUserFacingError, withTimeout } from '../lib/userFacingErrors';
 import { buildCognitiveAnalysis } from '../lib/cognitiveAnalysis';
 
