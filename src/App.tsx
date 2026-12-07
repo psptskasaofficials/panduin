@@ -66,6 +66,7 @@ type ActiveRoleTab = 'student' | 'parent' | 'staff';
 type StudentMenuTab = 'tes' | 'latihan' | 'drill' | 'fokus';
 
 const AUTH_STORAGE_KEY = 'pandu_tka_auth_v1';
+const STUDENT_SESSION_STORAGE_KEY = 'pandu_tka_student_session_v1';
 const STUDENT_MENU_KEY = 'pandu_tka_student_menu_v1';
 const V11_DIAGNOSTIC_UI_ENABLED = import.meta.env.VITE_PANDU_TKA_V1_1_DIAGNOSTIC_UI === 'true';
 
@@ -126,6 +127,46 @@ function writeStoredAuth(payload: StoredAuthPayload | null) {
   }
 }
 
+interface StoredStudentSession {
+  token: string;
+  expiresAt: string;
+}
+
+function readStoredStudentSession(): StoredStudentSession | null {
+  try {
+    const raw = window.sessionStorage.getItem(STUDENT_SESSION_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (typeof parsed?.token !== 'string' || !/^[a-f0-9]{64}$/i.test(parsed.token) ||
+        typeof parsed?.expiresAt !== 'string' || !Number.isFinite(Date.parse(parsed.expiresAt))) {
+      return null;
+    }
+    return { token: parsed.token, expiresAt: parsed.expiresAt };
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredStudentSession(token: string | null, expiresAt: string | null) {
+  try {
+    if (!token || !/^[a-f0-9]{64}$/i.test(token) || !expiresAt || !Number.isFinite(Date.parse(expiresAt))) {
+      window.sessionStorage.removeItem(STUDENT_SESSION_STORAGE_KEY);
+      return;
+    }
+    window.sessionStorage.setItem(STUDENT_SESSION_STORAGE_KEY, JSON.stringify({ token, expiresAt }));
+  } catch {
+    // A storage failure must not turn a successful login into a client crash.
+  }
+}
+
+function clearStoredStudentSession() {
+  try {
+    window.sessionStorage.removeItem(STUDENT_SESSION_STORAGE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function App() {
   const [announcements, setAnnouncements] = useState<any[]>([]);
   const [slideIndex, setSlideIndex] = useState(0);
@@ -152,22 +193,20 @@ export function App() {
   const [staffLoginId, setStaffLoginId] = useState('');
   const [staffPin, setStaffPin] = useState('');
 
-  // Student profile may be restored without its password; authenticated session tokens remain memory-only.
+  // Restore the cached profile only after the server confirms its opaque login session.
   const [studentData, setStudentData] = useState<{
     student: any;
     school: any;
     sessions: any[];
     drill_summary: { total_attempts?: number; correct_attempts?: number; total_stars?: number };
-    activePassword: string;
-  } | null>(() => {
-    const stored = readStoredAuth();
-    return stored?.role === 'student' ? stored.studentData || null : null;
-  });
+    activePassword?: string;
+  } | null>(null);
+  const [studentSessionRestoring, setStudentSessionRestoring] = useState(() => readStoredAuth()?.role === 'student');
   const [parentSession, setParentSession] = useState<any | null>(null);
   const [staffSession, setStaffSession] = useState<any | null>(null); // Wait for a fresh server-issued token before mounting staff data views.
-  // Login token is memory-only; never include it in the persisted student profile.
-  const [studentSessionToken, setStudentSessionToken] = useState<string | null>(null);
-  const [studentSessionExpiresAt, setStudentSessionExpiresAt] = useState<string | null>(null);
+  // The opaque token is tab-scoped: it survives refreshes, but is cleared when the tab session ends.
+  const [studentSessionToken, setStudentSessionToken] = useState<string | null>(() => readStoredStudentSession()?.token || null);
+  const [studentSessionExpiresAt, setStudentSessionExpiresAt] = useState<string | null>(() => readStoredStudentSession()?.expiresAt || null);
   // Navigasi Menu Murid (Menu Test, Latihan Mandiri, Drill, Materi Fokus, Exit)
   const [studentMenu, setStudentMenuState] = useState<StudentMenuTab>(() => {
     try {
@@ -279,16 +318,77 @@ export function App() {
   useEffect(() => {
     loadAnnouncements();
 
-    // Sinkronisasi ulang sesi tersimpan di latar belakang setelah halaman di-refresh
     const stored = readStoredAuth();
-    if (!stored) return;
+    if (!stored) {
+      setStudentSessionRestoring(false);
+      return;
+    }
 
     if (stored.role === 'staff') {
       // Legacy staff PINs and bearer tokens were persisted by older builds.
       // Remove the entire legacy payload; staff sessions are memory-only.
       writeStoredAuth(null);
       setStaffSession(null);
+      setStudentSessionRestoring(false);
+      return;
     }
+
+    if (stored.role !== 'student' || !stored.studentData?.student?.nisn) {
+      setStudentSessionRestoring(false);
+      return;
+    }
+
+    const savedSession = readStoredStudentSession();
+    const savedExpiry = savedSession?.expiresAt ? Date.parse(savedSession.expiresAt) : 0;
+    if (!savedSession?.token || !Number.isFinite(savedExpiry) || savedExpiry <= Date.now()) {
+      clearStoredStudentSession();
+      writeStoredAuth(null);
+      setStudentSessionToken(null);
+      setStudentSessionExpiresAt(null);
+      setErrorMsg('Sesi login murid telah berakhir. Silakan masuk kembali.');
+      setLoginTab('student');
+      setLoginModalOpen(true);
+      setStudentSessionRestoring(false);
+      return;
+    }
+
+    let cancelled = false;
+    void supabase.functions.invoke('pandu-tka-v1-1-assessment', {
+      body: {
+        action: 'validate_student_session',
+        nisn: String(stored.studentData.student.nisn),
+        studentSessionToken: savedSession.token,
+      },
+    }).then(({ data, error }) => {
+      if (cancelled) return;
+      if (error) throw error;
+      if (data?.success === true && String(data.student_id) === String(stored.studentData.student.id)) {
+        setStudentData(stored.studentData);
+        setStudentSessionToken(savedSession.token);
+        const verifiedExpiry = typeof data.expires_at === 'string' ? data.expires_at : savedSession.expiresAt;
+        setStudentSessionExpiresAt(verifiedExpiry);
+        writeStoredStudentSession(savedSession.token, verifiedExpiry);
+        return;
+      }
+
+      clearStoredStudentSession();
+      writeStoredAuth(null);
+      setStudentSessionToken(null);
+      setStudentSessionExpiresAt(null);
+      setErrorMsg(data?.message || 'Sesi login murid tidak valid. Silakan masuk kembali.');
+      setLoginTab('student');
+      setLoginModalOpen(true);
+    }).catch(() => {
+      if (cancelled) return;
+      // Keep the cached session for retry; a temporary network error is not a logout.
+      setErrorMsg('Sesi murid belum dapat diverifikasi karena koneksi layanan terganggu. Periksa koneksi lalu muat ulang halaman.');
+      setLoginTab('student');
+      setLoginModalOpen(true);
+    }).finally(() => {
+      if (!cancelled) setStudentSessionRestoring(false);
+    });
+
+    return () => { cancelled = true; };
   }, []);
 
   useEffect(() => {
@@ -341,8 +441,11 @@ export function App() {
         activePassword: cleanPass,
       };
       setStudentData(nextStudentData);
-      setStudentSessionToken(typeof data.student_session_token === 'string' ? data.student_session_token : null);
-      setStudentSessionExpiresAt(typeof data.student_session_expires_at === 'string' ? data.student_session_expires_at : null);
+      const nextSessionToken = typeof data.student_session_token === 'string' ? data.student_session_token : null;
+      const nextSessionExpiry = typeof data.student_session_expires_at === 'string' ? data.student_session_expires_at : null;
+      setStudentSessionToken(nextSessionToken);
+      setStudentSessionExpiresAt(nextSessionExpiry);
+      writeStoredStudentSession(nextSessionToken, nextSessionExpiry);
       writeStoredAuth({ role: 'student', studentData: nextStudentData });
       setActiveOfficialExam(null);
       setLoginModalOpen(false);
@@ -365,8 +468,11 @@ export function App() {
         p_password: studentData.activePassword,
       });
       if (data?.success) {
-        setStudentSessionToken(typeof data.student_session_token === 'string' ? data.student_session_token : null);
-        setStudentSessionExpiresAt(typeof data.student_session_expires_at === 'string' ? data.student_session_expires_at : null);
+        const nextSessionToken = typeof data.student_session_token === 'string' ? data.student_session_token : null;
+        const nextSessionExpiry = typeof data.student_session_expires_at === 'string' ? data.student_session_expires_at : null;
+        setStudentSessionToken(nextSessionToken);
+        setStudentSessionExpiresAt(nextSessionExpiry);
+        writeStoredStudentSession(nextSessionToken, nextSessionExpiry);
         const updated = {
           ...studentData,
           student: data.student,
@@ -405,8 +511,9 @@ export function App() {
     }
     const updatedStudent = { ...studentData, activePassword: newPass.trim() };
     setStudentData(updatedStudent);
-    setStudentSessionToken(null); // Password changes may revoke old sessions; re-authenticate at next test start.
+    setStudentSessionToken(null);
     setStudentSessionExpiresAt(null);
+    clearStoredStudentSession(); // Password changes revoke all existing sessions.
     writeStoredAuth({ role: 'student', studentData: updatedStudent });
     setPassFeedback({ type: 'ok', text: data.message || 'Password murid berhasil diperbarui. Silakan masuk kembali.' });
     setOldPass('');
@@ -465,8 +572,10 @@ export function App() {
           return;
         }
         currentStudentSessionToken = refreshedLogin.student_session_token;
+        const refreshedExpiry = typeof refreshedLogin.student_session_expires_at === 'string' ? refreshedLogin.student_session_expires_at : null;
         setStudentSessionToken(currentStudentSessionToken);
-        setStudentSessionExpiresAt(typeof refreshedLogin.student_session_expires_at === 'string' ? refreshedLogin.student_session_expires_at : null);
+        setStudentSessionExpiresAt(refreshedExpiry);
+        writeStoredStudentSession(currentStudentSessionToken, refreshedExpiry);
       }
 
       const { data, error } = await supabase.functions.invoke('pandu-tka-v1-1-assessment', {
@@ -617,6 +726,7 @@ export function App() {
       }
       setStudentSessionToken(null);
       setStudentSessionExpiresAt(null);
+      clearStoredStudentSession();
       setStudentData(null);
       setParentSession(null);
       setParentCreds(null);
@@ -634,7 +744,7 @@ export function App() {
     }
   };
 
-  const isAuthenticated = Boolean(studentData || parentSession || staffSession);
+  const isAuthenticated = Boolean((studentData && !studentSessionRestoring) || parentSession || staffSession);
   // ROUTING BERBASIS HASH (deep link, back/forward, share link):
   // #/  -> landing, #/murid -> portal murid, #/wali -> buku wali, #/guru -> ruang pendidik, #/kurator -> studio kurator
   const parseHashTarget = (): 'landing' | 'murid' | 'wali' | 'guru' | 'kurator' | null => {
@@ -649,6 +759,7 @@ export function App() {
 
   useEffect(() => {
     const onHashChange = () => {
+      if (studentSessionRestoring) return;
       const target = parseHashTarget();
       if (target === 'kurator') {
         setCuratorPortalOpen(true);
@@ -663,7 +774,7 @@ export function App() {
     onHashChange();
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
-  }, [isAuthenticated]);
+  }, [isAuthenticated, studentSessionRestoring]);
 
   useEffect(() => {
     const target: 'landing' | 'murid' | 'wali' | 'guru' | 'kurator' =
