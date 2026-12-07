@@ -109,6 +109,14 @@ BEGIN
   END IF;
 
   SELECT pg_get_functiondef(
+    'public.supervisor_delete_school_ks_secure(text,uuid)'::regprocedure
+  ) INTO v_function_def;
+  IF position('staff_require_role_session(p_session_token' IN v_function_def) = 0
+     OR position('sc.supervisor_id = v_supervisor_id' IN v_function_def) = 0 THEN
+    RAISE EXCEPTION 'Supervisor school deletion must validate session and ownership before deleting staff accounts.';
+  END IF;
+
+  SELECT pg_get_functiondef(
     'public.supervisor_submit_report_secure(text,uuid,uuid,text,text,text,text)'::regprocedure
   ) INTO v_function_def;
   IF position('staff_require_role_session(p_session_token' IN v_function_def) = 0
