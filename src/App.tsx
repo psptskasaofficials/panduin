@@ -1776,7 +1776,16 @@ export function App() {
                   studentSessionToken={studentSessionToken}
                   schoolJenjang={studentData.school?.jenjang}
                   initialMapel={drillInitialMapel}
-                  onDrillComplete={refreshStudentDashboard}
+                  onDrillComplete={(summary) => {
+                    setStudentData((current) => current ? {
+                      ...current,
+                      drill_summary: {
+                        total_attempts: (current.drill_summary?.total_attempts || 0) + summary.total_attempts,
+                        correct_attempts: (current.drill_summary?.correct_attempts || 0) + summary.correct_attempts,
+                        total_stars: (current.drill_summary?.total_stars || 0) + summary.total_stars,
+                      },
+                    } : current)}
+                  }
                 />
               </div>
             )}
