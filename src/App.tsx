@@ -51,7 +51,6 @@ import { MicroDrillPortal } from './components/MicroDrillPortal';
 import { FocusMaterialView } from './components/FocusMaterialView';
 import { ParentDashboard } from './components/ParentDashboard';
 import { StudentIndependentPractice } from './components/StudentIndependentPractice';
-import { V11ContentReviewPanel } from './components/V11ContentReviewPanel';
 
 const StaffHierarchyDashboard = React.lazy(() =>
   import('./components/StaffHierarchyDashboard').then((m) => ({
@@ -783,7 +782,7 @@ export function App() {
 
   useEffect(() => {
     const onHashChange = () => {
-      if (studentSessionRestoring) return;
+      if (studentSessionRestoring || staffSessionRestoring) return;
       const target = parseHashTarget();
       if (target === 'kurator') {
         setCuratorPortalOpen(true);
@@ -798,7 +797,7 @@ export function App() {
     onHashChange();
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
-  }, [isAuthenticated, studentSessionRestoring]);
+  }, [isAuthenticated, studentSessionRestoring, staffSessionRestoring]);
 
   useEffect(() => {
     const target: 'landing' | 'murid' | 'wali' | 'guru' | 'kurator' =
