@@ -398,8 +398,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     setSubmitting(true);
     setFeedback(null);
     try {
-      const { data, error } = await supabase.rpc('admin_upsert_supervisor', {
-        p_admin_id: staff.id,
+      const { data, error } = await supabase.rpc('admin_upsert_supervisor_secure', {
+        p_session_token: staffSession?.session_token,
         p_supervisor_id: editingSupervisorId,
         p_nip: supNip,
         p_nama_lengkap: supNama,
@@ -431,8 +431,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     if (!proceedDelete) return;
     setSubmitting(true);
     try {
-      const { data, error } = await supabase.rpc('admin_delete_supervisor', {
-        p_admin_id: staff.id,
+      const { data, error } = await supabase.rpc('admin_delete_supervisor_secure', {
+        p_session_token: staffSession?.session_token,
         p_supervisor_id: sp.id,
       });
       if (error) throw error;
@@ -613,8 +613,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     setSubmitting(true);
     setFeedback(null);
     try {
-      const { data, error } = await supabase.rpc('admin_upsert_announcement_v2', {
-        p_admin_id: staff.id,
+      const { data, error } = await supabase.rpc('admin_upsert_announcement_v2_secure', {
+        p_session_token: staffSession?.session_token,
         p_announcement_id: editingAnnId,
         p_title: annTitle,
         p_subtitle: annSubtitle,
@@ -659,8 +659,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     if (!proceedDeleteAnn) return;
     setSubmitting(true);
     try {
-      const { data, error } = await supabase.rpc('admin_delete_announcement', {
-        p_admin_id: staff.id,
+      const { data, error } = await supabase.rpc('admin_delete_announcement_secure', {
+        p_session_token: staffSession?.session_token,
         p_announcement_id: annId,
       });
       if (error) throw error;
@@ -707,8 +707,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     setSubmitting(true);
     setFeedback(null);
     try {
-      const { data, error } = await supabase.rpc('supervisor_upsert_school_ks', {
-        p_supervisor_id: staff.id,
+      const { data, error } = await supabase.rpc('supervisor_upsert_school_ks_secure', {
+        p_session_token: staffSession?.session_token,
         p_school_id: editingSchoolId,
         p_npsn: npsn,
         p_nama_sekolah: namaSekolah,
@@ -744,8 +744,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     if (!proceedDeleteSchool) return;
     setSubmitting(true);
     try {
-      const { data, error } = await supabase.rpc('supervisor_delete_school_ks', {
-        p_supervisor_id: staff.id,
+      const { data, error } = await supabase.rpc('supervisor_delete_school_ks_secure', {
+        p_session_token: staffSession?.session_token,
         p_school_id: sc.id,
       });
       if (error) throw error;
@@ -784,8 +784,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     setSubmitting(true);
     setFeedback(null);
     try {
-      const { data, error } = await supabase.rpc('ks_upsert_teacher', {
-        p_ks_id: staff.id,
+      const { data, error } = await supabase.rpc('ks_upsert_teacher_secure', {
+        p_session_token: staffSession?.session_token,
         p_teacher_id: editingTeacherId,
         p_nuptk: nuptk,
         p_nama_guru: namaGuru,
@@ -817,8 +817,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     if (!proceedDeleteTeacher) return;
     setSubmitting(true);
     try {
-      const { data, error } = await supabase.rpc('ks_delete_teacher', {
-        p_ks_id: staff.id,
+      const { data, error } = await supabase.rpc('ks_delete_teacher_secure', {
+        p_session_token: staffSession?.session_token,
         p_teacher_id: tc.id,
       });
       if (error) throw error;
@@ -861,8 +861,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     setSubmitting(true);
     setFeedback(null);
     try {
-      const { data, error } = await supabase.rpc('teacher_upsert_student', {
-        p_teacher_id: staff.id,
+      const { data, error } = await supabase.rpc('teacher_upsert_student_secure', {
+        p_session_token: staffSession?.session_token,
         p_student_id: editingStudentId,
         p_nisn: nisn,
         p_nama_siswa: namaSiswa,
@@ -896,8 +896,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     if (!proceedDeleteStudent) return;
     setSubmitting(true);
     try {
-      const { data, error } = await supabase.rpc('teacher_delete_student', {
-        p_teacher_id: staff.id,
+      const { data, error } = await supabase.rpc('teacher_delete_student_secure', {
+        p_session_token: staffSession?.session_token,
         p_student_id: st.id,
       });
       if (error) throw error;
@@ -967,8 +967,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         return;
       }
 
-      const { data, error } = await supabase.rpc('teacher_bulk_import_students', {
-        p_teacher_id: staff.id,
+      const { data, error } = await supabase.rpc('teacher_bulk_import_students_secure', {
+        p_session_token: staffSession?.session_token,
         p_students_json: parsedRows,
       });
       if (error) throw error;
@@ -1013,8 +1013,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     setSubmitting(true);
     setFeedback(null);
     try {
-      const { data, error } = await supabase.rpc('supervisor_manage_cycle', {
-        p_supervisor_id: staff.id,
+      const { data, error } = await supabase.rpc('supervisor_manage_cycle_secure', {
+        p_session_token: staffSession?.session_token,
         p_action: editingCycleId ? 'update' : 'create',
         p_cycle_name: cycleName,
         p_start_date: cycleStart,
@@ -1046,9 +1046,13 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     if (!proceedClose) return;
     setSubmitting(true);
     try {
-      const { data } = await supabase.rpc('supervisor_manage_cycle', {
-        p_supervisor_id: staff.id,
+      const { data } = await supabase.rpc('supervisor_manage_cycle_secure', {
+        p_session_token: staffSession?.session_token,
         p_action: 'close',
+        p_cycle_name: null,
+        p_start_date: null,
+        p_end_date: null,
+        p_notes: null,
         p_cycle_id: cycleId,
       });
       if (data?.success) {
@@ -1069,9 +1073,13 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     if (!proceedReopen) return;
     setSubmitting(true);
     try {
-      const { data } = await supabase.rpc('supervisor_manage_cycle', {
-        p_supervisor_id: staff.id,
+      const { data } = await supabase.rpc('supervisor_manage_cycle_secure', {
+        p_session_token: staffSession?.session_token,
         p_action: 'reopen',
+        p_cycle_name: null,
+        p_start_date: null,
+        p_end_date: null,
+        p_notes: null,
         p_cycle_id: cycleId,
       });
       if (data) {
@@ -1093,9 +1101,13 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     if (!proceedDeleteCycle) return;
     setSubmitting(true);
     try {
-      const { data, error } = await supabase.rpc('supervisor_manage_cycle', {
-        p_supervisor_id: staff.id,
+      const { data, error } = await supabase.rpc('supervisor_manage_cycle_secure', {
+        p_session_token: staffSession?.session_token,
         p_action: 'delete',
+        p_cycle_name: null,
+        p_start_date: null,
+        p_end_date: null,
+        p_notes: null,
         p_cycle_id: cy.id,
       });
       if (error) throw error;
@@ -1162,8 +1174,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     }
     setSubmitting(true);
     try {
-      const { data, error } = await supabase.rpc('ks_create_exam_schedule_v2', {
-        p_ks_id: staff.id,
+      const { data, error } = await supabase.rpc('ks_create_exam_schedule_v2_secure', {
+        p_session_token: staffSession?.session_token,
         p_cycle_id: activeCycle.id,
         p_session_label: sessionLabel,
         p_exam_date: examDate,
@@ -1195,8 +1207,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     setSubmitting(true);
     setFeedback(null);
     try {
-      const { data, error } = await supabase.rpc('ks_manage_exam_schedule', {
-        p_ks_id: staff.id,
+      const { data, error } = await supabase.rpc('ks_manage_exam_schedule_secure', {
+        p_session_token: staffSession?.session_token,
         p_schedule_id: sc.id,
         p_action: 'delete',
       });
@@ -1247,8 +1259,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     }
     setSubmitting(true);
     try {
-      const { data, error } = await supabase.rpc('teacher_generate_exam_token', {
-        p_teacher_id: staff.id,
+      const { data, error } = await supabase.rpc('teacher_generate_exam_token_secure', {
+        p_session_token: staffSession?.session_token,
         p_schedule_id: chosenSchedule.id,
         p_token_label: tokenLabel,
         p_mapel_scope: tokenMapelScope,
@@ -1270,8 +1282,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const handleToggleToken = async (tokenId: string, nextOpen: boolean) => {
     setSubmitting(true);
     try {
-      const { data } = await supabase.rpc('teacher_toggle_exam_token', {
-        p_teacher_id: staff.id,
+      const { data } = await supabase.rpc('teacher_toggle_exam_token_secure', {
+        p_session_token: staffSession?.session_token,
         p_token_id: tokenId,
         p_is_open: nextOpen,
       });
@@ -1290,8 +1302,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     setSubmitting(true);
     setFeedback(null);
     try {
-      const { data, error } = await supabase.rpc('teacher_reply_checkin', {
-        p_teacher_id: staff.id,
+      const { data, error } = await supabase.rpc('teacher_reply_checkin_secure', {
+        p_session_token: staffSession?.session_token,
         p_checkin_id: checkinId,
         p_reply_text: text,
       });
@@ -1320,8 +1332,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     setSubmitting(true);
     setFeedback(null);
     try {
-      const { data, error } = await supabase.rpc('teacher_create_journal_entry', {
-        p_teacher_id: staff.id,
+      const { data, error } = await supabase.rpc('teacher_create_journal_entry_secure', {
+        p_session_token: staffSession?.session_token,
         p_student_id: newJournalStudentId,
         p_activity: newJournalActivity,
         p_teacher_note: newJournalNote,
@@ -1347,8 +1359,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     setSubmitting(true);
     setFeedback(null);
     try {
-      const { data, error } = await supabase.rpc('supervisor_submit_report', {
-        p_supervisor_id: staff.id,
+      const { data, error } = await supabase.rpc('supervisor_submit_report_secure', {
+        p_session_token: staffSession?.session_token,
         p_school_id: reportSchoolId || null,
         p_cycle_id: reportCycleId || null,
         p_report_title: reportTitle,
@@ -1379,8 +1391,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     setSubmitting(true);
     setFeedback(null);
     try {
-      const { data, error } = await supabase.rpc('admin_review_supervisor_report', {
-        p_admin_id: staff.id,
+      const { data, error } = await supabase.rpc('admin_review_supervisor_report_secure', {
+        p_session_token: staffSession?.session_token,
         p_report_id: reportId,
         p_status: nextStatus,
         p_admin_feedback: feedbackText,
