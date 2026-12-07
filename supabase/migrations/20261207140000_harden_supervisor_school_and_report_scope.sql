@@ -47,6 +47,35 @@ BEGIN
 END;
 $$;
 
+CREATE OR REPLACE FUNCTION public.supervisor_delete_school_ks_secure(
+  p_session_token text,
+  p_school_id uuid
+) RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $
+DECLARE
+  v_supervisor_id uuid;
+BEGIN
+  v_supervisor_id := public.staff_require_role_session(p_session_token, 'supervisor');
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public.schools sc
+    WHERE sc.id = p_school_id
+      AND sc.supervisor_id = v_supervisor_id
+  ) THEN
+    RETURN jsonb_build_object(
+      'success', false,
+      'message', 'Sekolah tidak ditemukan atau bukan sekolah binaan Anda.'
+    );
+  END IF;
+
+  RETURN public.supervisor_delete_school_ks(v_supervisor_id, p_school_id);
+END;
+$;
+
 CREATE OR REPLACE FUNCTION public.supervisor_submit_report_secure(
   p_session_token text,
   p_school_id uuid,
