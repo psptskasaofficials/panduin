@@ -168,3 +168,19 @@ Readiness guard memindai 42 file migrasi dan masih menemukan kondisi berikut:
 - Baseline canonical `supabase/schema.sql` belum tersedia.
 
 Kesimpulan: tes ACL baru lulus; hasil ini tidak mengubah keputusan **BLOCKED — no hosted migration**. Tidak ada perubahan pada Supabase hosted, V1 production, branch `main`, atau deployment. Selanjutnya prioritaskan pencarian sumber skema-only non-production yang otoritatif dan pembuktian kontrak RPC dari definisi/server flow yang nyata. Jangan membuat stub RPC atau mengubah nomor migrasi untuk sekadar meluluskan gate.
+
+
+## Verifikasi CI #831 pada head 3e2587a — readiness tetap BLOCKED — 7 Desember 2026
+
+Workflow run [47719815549](https://github.com/psptskasaofficials/panduin/actions/runs/47719815549) pada commit `3e2587abd003c09ec38e02f9ea7c54685e34de7d` selesai dengan conclusion **failure** pada step terakhir `Fail closed on incomplete V1.1 migration baseline or version collisions`.
+
+Sebanyak 26 step validasi sebelumnya berhasil, termasuk build, lint, type-check Edge Functions, scope/generator flags, mapping analysis tests, endpoint authentication/ownership, concurrency, serialization, diagnostic rules, dan seluruh SQL fixture tests. Tes pencabutan akses RPC kurator legacy berbasis NPSN juga lulus pada PostgreSQL 17 disposable.
+
+Log job `146304604363` mengonfirmasi readiness guard masih menemukan:
+- Empat definisi RPC belum tersedia pada baseline/migration: `staff_login_with_pin()`, `staff_validate_monitoring_session()`, `curator_manage_practice_schedule()`, dan `curator_logout()`.
+- Empat kelompok version collision: `20261202` (4 file), `20261203` (4 file), `20261204193000` (2 file), dan `20261204194500` (2 file).
+- Baseline canonical `supabase/schema.sql` belum tersedia.
+
+Pemeriksaan repository branch pada head yang sama juga memastikan direktori `supabase/` hanya berisi `functions/` dan `migrations/`; recursive tree migration memuat 42 file SQL dan tidak memuat artefak schema dump/baseline. Root repository juga tidak memiliki artefak backup/schema terpisah yang terlihat. File `.env` tidak dibuka atau diperiksa karena bukan sumber schema yang aman.
+
+Kesimpulan: kegagalan #831 berasal dari readiness gate yang memang menahan penerapan sampai baseline, definisi RPC, dan version order dibuktikan. Tidak ada alasan aman untuk menghapus guard atau menambahkan stub. Tidak ada migration hosted, perubahan V1 production, merge, deployment, atau perubahan domain.
