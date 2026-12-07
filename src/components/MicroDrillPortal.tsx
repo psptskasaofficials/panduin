@@ -577,7 +577,7 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
                 disabled={checkingAnswer}
                 className="px-5 py-2.5 rounded-xl bg-[#1D63DC] text-white font-bold text-xs disabled:opacity-60"
               >
-                {checkingAnswer ? 'Memeriksa...' : 'Periksa Jawaban'
+                {checkingAnswer ? 'Memeriksa...' : 'Periksa Jawaban'}
               </button>
             ) : currentIndex + 1 < questions.length ? (
               <button
