@@ -35,7 +35,7 @@ test('parent dashboard sessions and reusable access codes are memory-only', () =
 
 test('staff logout revokes the server session before clearing local state', () => {
   const start = app.indexOf('const handleLogout = async () => {');
-  const end = app.indexOf('\\n  };', start);
+  const end = app.indexOf('\n  };', start);
   assert.notEqual(start, -1, 'staff logout handler must be present');
   assert.notEqual(end, -1, 'staff logout handler must be closed');
   const handler = app.slice(start, end);
@@ -43,7 +43,7 @@ test('staff logout revokes the server session before clearing local state', () =
   const localClear = handler.indexOf('setStaffSession(null)');
   assert.ok(revokeCall >= 0, 'staff logout must call the server revocation RPC');
   assert.ok(localClear > revokeCall, 'local staff state must clear after the revocation attempt');
-  assert.match(handler, /finally\\s*\\{/);
-  assert.match(handler, /catch\\s*\\{/);
+  assert.match(handler, /finally\s*\{/);
+  assert.match(handler, /catch\s*\{/);
   assert.match(handler, /staffRevokeFailed/);
 });
