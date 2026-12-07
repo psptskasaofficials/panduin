@@ -51,6 +51,7 @@ import { MicroDrillPortal } from './components/MicroDrillPortal';
 import { FocusMaterialView } from './components/FocusMaterialView';
 import { ParentDashboard } from './components/ParentDashboard';
 import { StudentIndependentPractice } from './components/StudentIndependentPractice';
+import { V11ContentReviewPanel } from './components/V11ContentReviewPanel';
 
 const StaffHierarchyDashboard = React.lazy(() =>
   import('./components/StaffHierarchyDashboard').then((m) => ({
@@ -1253,6 +1254,11 @@ export function App() {
 
       {/* KONTEN UTAMA */}
       <main
+        {staffSession?.staff?.role === 'super_admin' && staffSession?.session_token && (
+          <div className="max-w-6xl mx-auto w-full px-4 sm:px-6 pt-6">
+            <V11ContentReviewPanel adminSessionToken={staffSession.session_token} />
+          </div>
+        )}
         id="layanan"
         tabIndex={-1}
         className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-4 sm:py-6 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-6 focus:outline-none"
