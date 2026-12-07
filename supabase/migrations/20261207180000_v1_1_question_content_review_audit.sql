@@ -29,7 +29,7 @@ create or replace function public.admin_review_v1_1_question_content(
 language plpgsql
 security invoker
 set search_path = public
-as $
+as $$
 declare
   v_gate public.tka_v1_1_question_release_gate%rowtype;
   v_note text := btrim(coalesce(p_review_note, ''));
