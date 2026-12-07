@@ -109,7 +109,7 @@ BEGIN
   RETURNING id INTO v_staff_id;
 
   SELECT pin_code INTO v_hash FROM public.staff_accounts WHERE id = v_staff_id;
-  IF v_hash = '246810' OR v_hash !~ '^\\$2[aby]\\$[0-9]{2}\\$[./A-Za-z0-9]{53}$' THEN
+  IF v_hash = '246810' OR v_hash !~ '^\$2[aby]\$[0-9]{2}\$[./A-Za-z0-9]{53}$' THEN
     RAISE EXCEPTION 'Staff PIN insert did not produce a bcrypt hash.';
   END IF;
   IF extensions.crypt('246810', v_hash) <> v_hash
