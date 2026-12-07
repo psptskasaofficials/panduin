@@ -2094,6 +2094,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
 
                 <ScopedReportPanel
                   staffId={staff.id}
+                  sessionToken={staffSession?.session_token}
                   role="super_admin"
                   cycleId={adminDetailCycleId || null}
                   supervisorId={selectedSupervisorDetailId}
@@ -3059,6 +3060,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                         {isDetailOpen && (
                           <ScopedReportPanel
                             staffId={staff.id}
+                  sessionToken={staffSession?.session_token}
                             role="supervisor"
                             cycleId={cy.id}
                             title={`Detail Siklus: ${cy.cycle_name}`}
@@ -3176,6 +3178,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                         {isDetailOpen && (
                           <ScopedReportPanel
                             staffId={staff.id}
+                  sessionToken={staffSession?.session_token}
                             role="headmaster"
                             scheduleId={sc.id}
                             schoolJenjang={school?.jenjang}
@@ -3470,6 +3473,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
 
               <ScopedReportPanel
                 staffId={staff.id}
+                  sessionToken={staffSession?.session_token}
                 role="headmaster"
                 scheduleId={reportSelectedScheduleId || null}
                 schoolJenjang={school?.jenjang}
@@ -3599,6 +3603,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
               {adminReportTab === 'summary' && (
                 <ScopedReportPanel
                   staffId={staff.id}
+                  sessionToken={staffSession?.session_token}
                   role="super_admin"
                   cycleId={adminReportCycleId || null}
                   supervisorId={reportFilterSupervisor}
