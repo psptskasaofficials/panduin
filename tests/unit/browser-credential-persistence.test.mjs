@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 
 const app = await readFile(new URL('../../src/App.tsx', import.meta.url), 'utf8');
 const curator = await readFile(new URL('../../src/components/CuratorPortal.tsx', import.meta.url), 'utf8');
+const staffDashboard = await readFile(new URL('../../src/components/StaffHierarchyDashboard.tsx', import.meta.url), 'utf8');
 
 test('student password is stripped before browser auth persistence', () => {
   assert.match(app, /function sanitizeStoredAuthPayload\([\s\S]*?delete studentData\.activePassword;[\s\S]*?return \{ \.\.\.payload, studentData \};/);
@@ -46,4 +47,46 @@ test('staff logout revokes the server session before clearing local state', () =
   assert.match(handler, /finally\s*\{/);
   assert.match(handler, /catch\s*\{/);
   assert.match(handler, /staffRevokeFailed/);
+});
+
+test('staff dashboard privileged writes use token-bound RPCs instead of browser actor IDs', () => {
+  const legacyNames = [
+    'admin_upsert_supervisor',
+    'admin_delete_supervisor',
+    'admin_upsert_announcement_v2',
+    'admin_delete_announcement',
+    'supervisor_upsert_school_ks',
+    'supervisor_delete_school_ks',
+    'ks_upsert_teacher',
+    'ks_delete_teacher',
+    'teacher_upsert_student',
+    'teacher_delete_student',
+    'teacher_bulk_import_students',
+    'supervisor_manage_cycle',
+    'ks_create_exam_schedule_v2',
+    'ks_manage_exam_schedule',
+    'teacher_generate_exam_token',
+    'teacher_toggle_exam_token',
+    'teacher_reply_checkin',
+    'teacher_create_journal_entry',
+    'supervisor_submit_report',
+    'admin_review_supervisor_report',
+  ];
+  for (const name of legacyNames) {
+    assert.doesNotMatch(
+      staffDashboard,
+      new RegExp("supabase\\\\.rpc\\\\(['\\\"]" + name + "['\\\"]"),
+      `legacy actor-ID RPC must not be called directly: ${name}`,
+    );
+    assert.match(
+      staffDashboard,
+      new RegExp("supabase\\\\.rpc\\\\(['\\\"]" + name + "_secure['\\\"]"),
+      `session-bound RPC must be used: ${name}_secure`,
+    );
+  }
+  assert.match(staffDashboard, /p_session_token:\\s*staffSession\\?\\.session_token/);
+  assert.doesNotMatch(
+    staffDashboard,
+    /p_(?:admin_id|supervisor_id|ks_id|teacher_id):\\s*staff\\.id/,
+  );
 });
