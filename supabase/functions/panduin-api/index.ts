@@ -182,7 +182,7 @@ Deno.serve(async (req: Request) => {
     const body = await req.json();
     const action = body?.action;
     const token = str(body?.sessionToken, 256);
-    const adminMappingActions = ["admin_list_v1_1_mapping_approvals", "admin_review_v1_1_mapping", "admin_analyze_v1_1_mapping", "admin_list_school_premium_questions", "admin_review_school_premium_question", "admin_list_school_premium_subscriptions", "admin_set_school_premium_subscription"];
+    const adminMappingActions = ["admin_list_v1_1_content_reviews", "admin_review_v1_1_question_content", "admin_list_v1_1_mapping_approvals", "admin_review_v1_1_mapping", "admin_analyze_v1_1_mapping", "admin_list_school_premium_questions", "admin_review_school_premium_question", "admin_list_school_premium_subscriptions", "admin_set_school_premium_subscription"];
     const adminManageSchoolActions = ["admin_manage_school_npsn"];
     if (action !== "admin_generate_curator_pin" && !adminMappingActions.includes(String(action)) && !adminManageSchoolActions.includes(String(action)) && !token) return response({ success: false, message: "Sesi kurator wajib ada." }, 401);
     const url = Deno.env.get("SUPABASE_URL");
@@ -459,6 +459,51 @@ Deno.serve(async (req: Request) => {
         return response({ success: true, question: updated, message: decision === "rejected"
           ? "Soal ditolak untuk kurasi bank bersama. Salinan privat sekolah tetap utuh."
           : "Soal diteruskan ke tahap kurasi bank bersama. Belum otomatis dipublikasikan." });
+      }
+
+      if (action === "admin_list_v1_1_content_reviews") {
+        const { data: gates, error: gatesError } = await admin.from("tka_v1_1_question_release_gate")
+          .select("question_id,jenjang,mapel,review_status,review_note,reviewed_at,reviewed_by,created_at")
+          .in("review_status", ["pending_review", "revised_pending_recheck"])
+          .order("created_at", { ascending: true }).limit(100);
+        if (gatesError) return response({ success: false, message: "Antrean pemeriksaan konten belum dapat dimuat. Pastikan migrasi audit V1.1 sudah diterapkan." }, 503);
+        const ids = (gates || []).map((row: any) => row.question_id);
+        if (!ids.length) return response({ success: true, items: [] });
+        const { data: questions, error: questionsError } = await admin.from("question_bank")
+          .select("id,jenjang,mapel,elemen,sub_elemen,competency_indicator,question_text,pertanyaan,options_json,opsi_kunci_json,correct_answer,stimulus_data,stimulus_payload,stimulus_content,hint_text,explanation_text,is_active,is_official_exam,school_id")
+          .in("id", ids).eq("is_active", true).eq("is_official_exam", true).is("school_id", null);
+        if (questionsError) return response({ success: false, message: "Isi soal gagal dimuat untuk pemeriksaan." }, 503);
+        const byId = new Map((questions || []).map((q: any) => [q.id, q]));
+        return response({ success: true, items: (gates || []).flatMap((gate: any) => {
+          const question: any = byId.get(gate.question_id);
+          if (!question || question.jenjang !== gate.jenjang || question.mapel !== gate.mapel) return [];
+          return [{ ...gate, question }];
+        }) });
+      }
+
+      if (action === "admin_review_v1_1_question_content") {
+        const questionId = str(body?.questionId, 64);
+        const decision = str(body?.decision, 40);
+        const reviewNote = str(body?.reviewNote, 2000);
+        const allowedDecisions = ["content_pass", "revised_pending_recheck", "hold_visual", "hold_source", "hold_evidence", "hold_safety"];
+        if (!uuidPattern.test(questionId) || !allowedDecisions.includes(decision) || reviewNote.length < 12) {
+          return response({ success: false, message: "ID soal, keputusan, atau catatan pemeriksaan (minimal 12 karakter) tidak valid." }, 400);
+        }
+        const { data: result, error: reviewError } = await admin.rpc("admin_review_v1_1_question_content", {
+          p_question_id: questionId,
+          p_decision: decision,
+          p_review_note: reviewNote,
+          p_reviewer_staff_id: adminStaffId,
+        });
+        if (reviewError || !result?.success) {
+          return response({ success: false, message: "Keputusan pemeriksaan gagal disimpan. Pastikan migrasi audit V1.1 sudah diterapkan dan antrean belum diproses Admin lain." }, 409);
+        }
+        return response({
+          success: true, review: result,
+          message: decision === "content_pass"
+            ? "Soal lulus pemeriksaan konten. Tahap persetujuan mapping tetap diperlukan."
+            : "Status pemeriksaan konten diperbarui dan keputusan tercatat dalam audit.",
+        });
       }
 
       if (action === "admin_list_v1_1_mapping_approvals") {
