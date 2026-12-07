@@ -2,6 +2,9 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertCircle, RefreshCw, ShieldCheck } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { toUserFacingError } from "../lib/userFacingErrors";
+import { parseOptionContent } from "../lib/questionPackage";
+import { StimulusRenderer } from "./StimulusRenderer";
+import { QuestionImage } from "./QuestionImage";
 
 type ReviewItem = {
   question_id: string;
@@ -107,15 +110,24 @@ export const V11ContentReviewPanel: React.FC<{ adminSessionToken: string }> = ({
         {filtered.map((item) => {
           const q = item.question || {};
           const choices = options(q);
+          const stimulusPayload = stimulus(q);
           return (
             <article key={item.question_id} className="rounded-xl border border-slate-200 p-4 space-y-3">
               <div className="flex flex-wrap gap-2 items-center text-xs">
                 <strong>{item.jenjang} • {item.mapel}</strong><span className="text-slate-500">Status: {item.review_status}</span>
                 {q.elemen && <span className="text-slate-500">Elemen: {q.elemen}</span>}
               </div>
-              {stimulus(q) != null && <div className="rounded-lg bg-slate-50 p-3 text-xs whitespace-pre-wrap"><strong>Stimulus:</strong>{" "}{typeof stimulus(q) === "string" ? stimulus(q) : JSON.stringify(stimulus(q), null, 2).slice(0, 5000)}</div>}
+              {stimulusPayload != null && (typeof stimulusPayload === "string"
+                ? <div className="rounded-lg bg-slate-50 p-3 text-xs whitespace-pre-wrap"><strong>Stimulus:</strong>{" "}{stimulusPayload}</div>
+                : <StimulusRenderer type={q.stimulus_type || "teks"} payload={stimulusPayload} />)}
               <div className="text-sm font-semibold text-slate-900 whitespace-pre-wrap">{questionText(q)}</div>
-              {choices.length > 0 && <ol className="list-[upper-alpha] pl-5 space-y-1 text-xs text-slate-700">{choices.map((choice: any, index: number) => <li key={index}>{typeof choice === "string" ? choice : JSON.stringify(choice)}</li>)}</ol>}
+              {choices.length > 0 && <ol className="list-[upper-alpha] pl-5 space-y-2 text-xs text-slate-700">{choices.map((choice: any, index: number) => {
+                const parsed = parseOptionContent(typeof choice === "string" ? choice : JSON.stringify(choice));
+                return <li key={index} className="space-y-1">
+                  {parsed.text && <span className="whitespace-pre-wrap">{parsed.text}</span>}
+                  {parsed.images.map((src, imageIndex) => <QuestionImage key={imageIndex} src={src} alt={`Gambar opsi ${index + 1}`} className="max-h-36 max-w-full rounded-lg border border-slate-200 bg-white p-1 object-contain" />)}
+                </li>;
+              })}</ol>}
               <div className="rounded-lg border border-amber-100 bg-amber-50/60 p-3 space-y-1 text-xs">
                 <p><strong>Kunci jawaban:</strong> {JSON.stringify(q.correct_answer ?? q.opsi_kunci_json ?? null)}</p>
                 <p><strong>Petunjuk:</strong> {q.hint_text || q.petunjuk_visual || "—"}</p>
