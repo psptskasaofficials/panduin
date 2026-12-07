@@ -64,10 +64,6 @@ export function createAssessmentHandler(deps: {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ success: false, message: "Method tidak didukung." }, 405);
 
-  if (readEnv("PANDU_TKA_V1_1_DIAGNOSTIC_ENABLED") !== "true") {
-    return json({ success: false, code: "V11_DIAGNOSTIC_DISABLED", message: "Asesmen diagnosis V1.1 belum diaktifkan." }, 503);
-  }
-
   const authorization = req.headers.get("Authorization") || "";
   const apiKey = req.headers.get("apikey") || "";
   const anonKey = readEnv("SUPABASE_ANON_KEY") || "";
@@ -86,8 +82,11 @@ export function createAssessmentHandler(deps: {
   }
 
   const action = body.action;
-  if (!["start_assessment", "get_assessment", "save_responses", "submit_assessment", "get_result", "get_latest_result"].includes(String(action))) {
+  if (!["verify_exam_token", "start_assessment", "get_assessment", "save_responses", "submit_assessment", "get_result", "get_latest_result"].includes(String(action))) {
     return json({ success: false, message: "Aksi belum didukung." }, 400);
+  }
+  if (action !== "verify_exam_token" && readEnv("PANDU_TKA_V1_1_DIAGNOSTIC_ENABLED") !== "true") {
+    return json({ success: false, code: "V11_DIAGNOSTIC_DISABLED", message: "Asesmen diagnosis V1.1 belum diaktifkan." }, 503);
   }
 
   const supabaseUrl = readEnv("SUPABASE_URL");
@@ -109,6 +108,66 @@ export function createAssessmentHandler(deps: {
   let examTokenId: string | null = null;
   let scheduleId: string | null = null;
   let cycleId: string | null = null;
+
+  if (action === "verify_exam_token") {
+    const nisn = typeof body.nisn === "string" ? body.nisn.trim() : "";
+    const studentSessionToken = typeof body.studentSessionToken === "string" ? body.studentSessionToken.trim() : "";
+    const examToken = typeof body.examToken === "string" ? body.examToken.trim().toUpperCase() : "";
+    const requestedMapel = typeof body.mapel === "string" ? body.mapel.trim() : "";
+    if (!/^[0-9]{5,20}$/.test(nisn) || !examToken || !supportedSubjects.includes(requestedMapel as SupportedSubject)) {
+      return json({ success: false, message: "NISN, token ujian, atau mata pelajaran tidak valid." }, 400);
+    }
+    if (!/^[a-f0-9]{64}$/i.test(studentSessionToken)) {
+      return json({ success: false, code: "STUDENT_LOGIN_REQUIRED", message: "Sesi login murid tidak valid. Silakan masuk kembali." }, 401);
+    }
+
+    // Resolve the student identity from the active login session before checking the exam token.
+    const loginTokenHash = await hashOpaqueToken(studentSessionToken);
+    const { data: loginSession, error: loginSessionError } = await db
+      .from("student_auth_sessions")
+      .select("student_id")
+      .eq("token_hash", loginTokenHash)
+      .is("revoked_at", null)
+      .gt("expires_at", new Date().toISOString())
+      .maybeSingle();
+    if (loginSessionError) {
+      return json({ success: false, code: "STUDENT_SESSION_VALIDATION_NOT_READY", message: "Validasi sesi login murid belum siap pada layanan V1.1." }, 503);
+    }
+    if (!loginSession?.student_id) {
+      return json({ success: false, code: "STUDENT_LOGIN_REQUIRED", message: "Sesi login murid tidak ditemukan, sudah berakhir, atau telah dicabut. Silakan masuk kembali." }, 401);
+    }
+
+    const { data: verified, error: verifyError } = await db.rpc("student_verify_exam_token", {
+      p_nisn: nisn,
+      p_token_code: examToken,
+      p_mapel: requestedMapel,
+    });
+    if (verifyError || !verified?.success) {
+      return json({ success: false, message: verified?.message || "Token tidak valid, belum memasuki masa berlaku, atau tidak sesuai jadwal." }, 403);
+    }
+
+    const { data: foundStudent, error: studentError } = await db.from("students")
+      .select("id,school_id")
+      .eq("nisn", nisn)
+      .maybeSingle();
+    if (studentError || !foundStudent?.id || String(foundStudent.id) !== String(loginSession.student_id) || !foundStudent.school_id) {
+      return json({ success: false, code: "STUDENT_SESSION_MISMATCH", message: "Login dan identitas murid pada token ujian tidak cocok." }, 403);
+    }
+    const { data: foundSchool, error: schoolError } = await db.from("schools")
+      .select("id,is_active")
+      .eq("id", foundStudent.school_id)
+      .maybeSingle();
+    if (schoolError || !foundSchool || foundSchool.is_active !== true) {
+      return json({ success: false, message: "Sekolah tidak aktif. Murid tidak dapat memulai tes." }, 403);
+    }
+
+    return json({
+      success: true,
+      token_id: verified.token_id,
+      schedule_id: verified.schedule_id,
+      cycle_id: verified.cycle_id,
+    });
+  }
 
   if (action === "start_assessment") {
     const nisn = typeof body.nisn === "string" ? body.nisn.trim() : "";
