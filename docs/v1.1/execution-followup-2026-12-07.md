@@ -257,3 +257,26 @@ Urutan implementasi yang aman:
 6. Baru setelah baseline sah tersedia, jalankan full clean-room replay PostgreSQL 17 dua kali.
 
 Status tetap **BLOCKED — no hosted migration**. Tidak ada akses atau perubahan ke database V1 production, target V1.1, `main`, deployment, atau domain.
+
+
+## 2026-12-07 — pemeriksaan cabang dan artefak skema GitHub
+
+Pemeriksaan read-only lanjutan dilakukan untuk mencari sumber schema-only non-production tanpa membaca file konfigurasi/credential:
+
+- Root tree branch `main` diperiksa secara rekursif. Artefak SQL yang ditemukan hanya migration di `supabase/migrations/` dan test SQL; tidak ditemukan `supabase/schema.sql`, `schema.sql`, database dump, atau backup SQL.
+- Direktori `supabase/` pada `main` dan `feat/pandu-tka-v1-1` hanya menampilkan `functions/` dan `migrations/`; tidak ada baseline schema di direktori tersebut.
+- Pencarian file dengan path persis `supabase/schema.sql`, `schema.sql`, dan `database/schema.sql` pada enam cabang kandidat yang diperiksa (`main`, `feature/question-bank-audit-main`, `feature/deep-question-bank-audit`, `feature/question-bank-source-cleanup`, `feature/curator-login-npsn-nip`, `feature/curator-pin-access-option`, serta enam cabang security/fix terkait) tidak menemukan file tersebut.
+- Pemeriksaan ini adalah inventaris cabang dan path yang diketahui, bukan bukti bahwa tidak pernah ada artefak di semua commit historis, fork, atau penyimpanan eksternal. Tidak ada file `.env` atau credential yang dibuka.
+
+### Kesimpulan
+
+Repository yang diperiksa belum menyediakan baseline schema-only yang dapat disahkan. Migration fragments, SQL fixtures, dan draft schema dokumentasi tidak cukup untuk merekonstruksi objek awal secara aman. Tidak dibuat `supabase/schema.sql` sintetis dan tidak dilakukan perubahan pada migration aplikasi.
+
+### Jalur tindak lanjut yang diizinkan
+
+1. Minta/temukan artefak schema-only dari pemilik sumber non-production yang secara eksplisit disetujui, dengan tabel/kolom/constraint/index/trigger/view/function/extension/RLS/grant/role contract lengkap dan tanpa data pengguna maupun credential.
+2. Verifikasi asal-usul, project ref, waktu ekspor, versi PostgreSQL, dan bahwa sumber bukan database V1 production.
+3. Bandingkan artefak tersebut dengan seluruh migration chain dan kontrak UI/Edge Function sebelum menyusun baseline.
+4. Jalankan replay dua kali pada PostgreSQL 17 disposable, termasuk assertion objek, grants, RLS, RPC signature, dan test integrasi.
+
+Status tetap **BLOCKED — no hosted migration**. Target Supabase V1.1 dan database V1 production tidak disentuh.
