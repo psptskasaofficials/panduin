@@ -101,6 +101,9 @@ BEGIN
 END;
 $$;
 
+-- Prevent direct browser use of the legacy caller-supplied staff ID function.
+REVOKE ALL ON FUNCTION public.staff_get_scoped_report(uuid, uuid, uuid, uuid, uuid) FROM PUBLIC, anon, authenticated;
+
 -- Scoped report reads must also derive the actor from the validated browser session.
 CREATE OR REPLACE FUNCTION public.staff_get_scoped_report_secure(
   p_session_token text,
