@@ -215,8 +215,8 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
     setLoading(true);
     setLoadError(null);
     try {
-      const { data, error } = await withTimeout(supabase.rpc('staff_get_questions_v2', {
-        p_staff_id: staff.id,
+      const { data, error } = await withTimeout(supabase.rpc('staff_get_questions_v2_secure', {
+        p_session_token: staffSession?.session_token,
         p_mapel: filterMapel,
         p_jenjang: filterJenjang,
       }), 15000);
@@ -354,8 +354,8 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
           ? mcmaCorrect
           : catCorrect.slice(0, cleanOptions.length);
 
-      const { data, error } = await supabase.rpc('staff_upsert_question_v3', {
-        p_staff_id: staff.id,
+      const { data, error } = await supabase.rpc('staff_upsert_question_v3_secure', {
+        p_session_token: staffSession?.session_token,
         p_question_id: editingId,
         p_mapel: mapel,
         p_level_code: levelCode,
@@ -399,8 +399,8 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
     }
     const proceedDelete = await confirm({ message: 'Hapus butir soal ini dari Bank Soal?' });
     if (!proceedDelete) return;
-    const { data, error } = await supabase.rpc('staff_delete_question', {
-      p_staff_id: staff.id,
+    const { data, error } = await supabase.rpc('staff_delete_question_secure', {
+      p_session_token: staffSession?.session_token,
       p_question_id: qId,
     });
     if (error) {
