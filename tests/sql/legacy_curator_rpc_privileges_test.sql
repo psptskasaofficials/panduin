@@ -13,10 +13,19 @@ create or replace function public.curator_get_workspace(character varying)
 returns jsonb language sql security definer as $$ select '{}'::jsonb $$;
 
 create or replace function public.curator_login_by_npsn(character varying, character varying)
-returns jsonb language sql security definer as $$ select '{}'::jsonb $$;
+returns jsonb language sql security definer as $ select '{}'::jsonb $;
+
+create or replace function public.curator_manage_practice_schedule(
+  character varying, character varying, uuid, character varying, character varying,
+  character varying, integer, integer, date, date, character varying, boolean
+) returns jsonb language sql security definer as $ select '{}'::jsonb $;
 
 grant execute on function public.curator_get_workspace(character varying) to anon, authenticated;
 grant execute on function public.curator_login_by_npsn(character varying, character varying) to anon, authenticated;
+grant execute on function public.curator_manage_practice_schedule(
+  character varying, character varying, uuid, character varying, character varying,
+  character varying, integer, integer, date, date, character varying, boolean
+) to anon, authenticated;
 
 \ir ../../supabase/migrations/20261207120000_revoke_legacy_npsn_curator_rpc.sql
 
@@ -30,6 +39,11 @@ begin
   if has_function_privilege('anon', 'public.curator_login_by_npsn(character varying, character varying)', 'execute')
      or has_function_privilege('authenticated', 'public.curator_login_by_npsn(character varying, character varying)', 'execute') then
     raise exception 'Legacy NPSN-only curator_login_by_npsn must not be executable by browser roles';
+  end if;
+
+  if has_function_privilege('anon', 'public.curator_manage_practice_schedule(character varying, character varying, uuid, character varying, character varying, character varying, integer, integer, date, date, character varying, boolean)', 'execute')
+     or has_function_privilege('authenticated', 'public.curator_manage_practice_schedule(character varying, character varying, uuid, character varying, character varying, character varying, integer, integer, date, date, character varying, boolean)', 'execute') then
+    raise exception 'Legacy NPSN-only curator_manage_practice_schedule must not be executable by browser roles';
   end if;
 end
 $$;
