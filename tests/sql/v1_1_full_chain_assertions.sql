@@ -3,6 +3,16 @@ DO $assertions$
 DECLARE
   v_count integer;
 BEGIN
+  SELECT count(*) INTO v_count
+  FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+  WHERE n.nspname='public' AND c.relkind='r' AND c.relrowsecurity;
+  IF v_count <> 45 THEN RAISE EXCEPTION 'All 45 public tables must have RLS enabled, found %',v_count; END IF;
+
+  SELECT count(*) INTO v_count
+  FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+  WHERE n.nspname='public' AND c.relkind='r' AND NOT c.relrowsecurity;
+  IF v_count <> 0 THEN RAISE EXCEPTION 'Public tables without RLS remain: %',v_count; END IF;
+
   SELECT count(*) INTO v_count FROM public.question_bank
    WHERE school_id IS NULL AND is_official_exam IS TRUE;
   IF v_count <> 388 THEN RAISE EXCEPTION 'Expected 388 official shared questions, found %',v_count; END IF;
