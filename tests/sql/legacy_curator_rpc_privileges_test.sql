@@ -13,12 +13,12 @@ create or replace function public.curator_get_workspace(character varying)
 returns jsonb language sql security definer as $$ select '{}'::jsonb $$;
 
 create or replace function public.curator_login_by_npsn(character varying, character varying)
-returns jsonb language sql security definer as $ select '{}'::jsonb $;
+returns jsonb language sql security definer as $$ select '{}'::jsonb $$;
 
 create or replace function public.curator_manage_practice_schedule(
   character varying, character varying, uuid, character varying, character varying,
   character varying, integer, integer, date, date, character varying, boolean
-) returns jsonb language sql security definer as $ select '{}'::jsonb $;
+) returns jsonb language sql security definer as $$ select '{}'::jsonb $$;
 
 grant execute on function public.curator_get_workspace(character varying) to anon, authenticated;
 grant execute on function public.curator_login_by_npsn(character varying, character varying) to anon, authenticated;
