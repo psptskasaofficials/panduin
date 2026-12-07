@@ -13,6 +13,29 @@ BEGIN
   WHERE n.nspname='public' AND c.relkind='r' AND NOT c.relrowsecurity;
   IF v_count <> 0 THEN RAISE EXCEPTION 'Public tables without RLS remain: %',v_count; END IF;
 
+  SELECT count(*) INTO v_count
+  FROM information_schema.table_privileges
+  WHERE table_schema='public' AND grantee IN ('anon','authenticated');
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'Browser roles must have no direct public table grants; found %',v_count;
+  END IF;
+
+  SELECT count(*) INTO v_count
+  FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+  WHERE n.nspname='public' AND c.relkind='S'
+    AND (has_sequence_privilege('anon',c.oid,'USAGE')
+      OR has_sequence_privilege('anon',c.oid,'SELECT')
+      OR has_sequence_privilege('authenticated',c.oid,'USAGE')
+      OR has_sequence_privilege('authenticated',c.oid,'SELECT'));
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'Browser roles must have no direct public sequence grants; found %',v_count;
+  END IF;
+
+  IF NOT has_column_privilege('anon','public.landing_editor_packages','published_packages','SELECT')
+     OR NOT has_column_privilege('authenticated','public.landing_editor_packages','published_packages','SELECT') THEN
+    RAISE EXCEPTION 'Intentional landing published_packages column read grant is missing.';
+  END IF;
+
   SELECT count(*) INTO v_count FROM public.question_bank
    WHERE school_id IS NULL AND is_official_exam IS TRUE;
   IF v_count <> 388 THEN RAISE EXCEPTION 'Expected 388 official shared questions, found %',v_count; END IF;
