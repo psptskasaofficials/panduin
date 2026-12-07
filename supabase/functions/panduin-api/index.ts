@@ -465,7 +465,7 @@ Deno.serve(async (req: Request) => {
         const { data: gates, error: gatesError } = await admin.from("tka_v1_1_question_release_gate")
           .select("question_id,jenjang,mapel,review_status,review_note,reviewed_at,reviewed_by,created_at")
           .in("review_status", ["pending_review", "revised_pending_recheck"])
-          .order("created_at", { ascending: true }).limit(100);
+          .order("created_at", { ascending: true }).limit(500);
         if (gatesError) return response({ success: false, message: "Antrean pemeriksaan konten belum dapat dimuat. Pastikan migrasi audit V1.1 sudah diterapkan." }, 503);
         const ids = (gates || []).map((row: any) => row.question_id);
         if (!ids.length) return response({ success: true, items: [] });
