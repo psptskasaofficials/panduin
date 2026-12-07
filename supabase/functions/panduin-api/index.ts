@@ -470,7 +470,7 @@ Deno.serve(async (req: Request) => {
         const ids = (gates || []).map((row: any) => row.question_id);
         if (!ids.length) return response({ success: true, items: [] });
         const { data: questions, error: questionsError } = await admin.from("question_bank")
-          .select("id,jenjang,mapel,elemen,sub_elemen,competency_indicator,question_text,pertanyaan,options_json,opsi_kunci_json,correct_answer,stimulus_data,stimulus_payload,stimulus_content,hint_text,explanation_text,is_active,is_official_exam,school_id")
+          .select("id,jenjang,mapel,elemen,sub_elemen,competency_indicator,question_text,pertanyaan,options_json,opsi_kunci_json,correct_answer,stimulus_data,stimulus_payload,stimulus_content,hint_text,explanation_text,stimulus_type,is_active,is_official_exam,school_id")
           .in("id", ids).eq("is_active", true).eq("is_official_exam", true).is("school_id", null);
         if (questionsError) return response({ success: false, message: "Isi soal gagal dimuat untuk pemeriksaan." }, 503);
         const byId = new Map((questions || []).map((q: any) => [q.id, q]));
