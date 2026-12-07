@@ -178,7 +178,8 @@ Deno.test("Student session restore validates the persisted token without asking 
   assert(response.status === 200 && payload.success === true, "A valid login session should restore while diagnostic UI is disabled");
   assert(payload.student_id === "student-from-server", "Restored identity must come from the server session");
   assert(typeof payload.expires_at === "string", "The server must return the authoritative session expiry");
-  assert(sessionQuery?.filters.some(([column, value]) => column === "token_hash" && value === `\\x${await hashToken(studentSessionToken)}`),
+  const expectedByteaHash = `\\x${await hashToken(studentSessionToken)}`;
+  assert(sessionQuery?.filters.some(([column, value]) => column === "token_hash" && value === expectedByteaHash),
     "The SHA-256 digest must use Postgres bytea hex encoding");
   assert(sessionQuery?.filters.some(([column, value]) => column === "revoked_at" && value === null),
     "Revoked sessions must not be restored");
