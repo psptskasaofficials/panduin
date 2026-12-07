@@ -203,6 +203,7 @@ export function App() {
   } | null>(null);
   const [studentSessionRestoring, setStudentSessionRestoring] = useState(() => readStoredAuth()?.role === 'student');
   const [parentSession, setParentSession] = useState<any | null>(null);
+  const [parentSessionRestoring, setParentSessionRestoring] = useState(true);
   const [staffSession, setStaffSession] = useState<any | null>(null);
   const [staffSessionRestoring, setStaffSessionRestoring] = useState(true);
   // The opaque token is tab-scoped: it survives refreshes, but is cleared when the tab session ends.
@@ -320,6 +321,15 @@ export function App() {
     loadAnnouncements();
 
     let cancelled = false;
+    void fetch('/api/parent-session', { method: 'GET', credentials: 'same-origin', headers: { Accept: 'application/json' } })
+      .then(async (response) => {
+        const payload = await response.json().catch(() => null);
+        if (!response.ok || payload?.success !== true || !payload?.parentSession?.student) return;
+        if (!cancelled) setParentSession(payload.parentSession);
+      })
+      .catch(() => { /* Keep the browser cookie when the service is temporarily unavailable. */ })
+      .finally(() => { if (!cancelled) setParentSessionRestoring(false); });
+
     void fetch('/api/staff-session', { method: 'GET', credentials: 'same-origin', headers: { Accept: 'application/json' } })
       .then(async (response) => {
         const payload = await response.json().catch(() => null);
@@ -644,13 +654,14 @@ export function App() {
         return;
       }
 
-      const { data, error } = await supabase.rpc('parent_get_dashboard', {
-        p_nisn: cleanNisn,
-        p_access_code: cleanCode,
+      const response = await fetch('/api/parent-session', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ nisn: cleanNisn, accessCode: cleanCode }),
       });
-
-      if (error) throw error;
-      if (!data?.success) {
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data?.success || !data?.parentSession?.student) {
         setErrorMsg(
           data?.message ||
             'Kombinasi NISN Murid dan Kode Akses Wali tidak sesuai. Periksa kembali kartu akses dari Guru.'
@@ -658,10 +669,10 @@ export function App() {
         return;
       }
 
-      const creds = { nisn: cleanNisn, accessCode: cleanCode };
-      setParentCreds(creds);
-      setParentSession(data);
-      writeStoredAuth({ role: 'parent', parentSession: data, parentCreds: creds });
+      setParentSession(data.parentSession);
+      setParentNisnInput('');
+      setParentCodeInput('');
+      writeStoredAuth(null);
       setLoginModalOpen(false);
     } catch (err: any) {
       setErrorMsg(toUserFacingError(err, 'Gagal masuk ke portal orang tua. Silakan periksa data masuk dan coba lagi.'));
@@ -724,6 +735,7 @@ export function App() {
   const handleLogout = async () => {
     const staffToken = staffSession?.session_token;
     let staffRevokeFailed = false;
+    let parentRevokeFailed = false;
 
     try {
       if (staffToken) {
@@ -734,8 +746,17 @@ export function App() {
         });
         staffRevokeFailed = !response.ok;
       }
+      if (parentSession) {
+        const response = await fetch('/api/parent-session', {
+          method: 'DELETE',
+          credentials: 'same-origin',
+          headers: { Accept: 'application/json' },
+        });
+        parentRevokeFailed = !response.ok;
+      }
     } catch {
-      staffRevokeFailed = true;
+      staffRevokeFailed = Boolean(staffToken);
+      parentRevokeFailed = Boolean(parentSession);
     } finally {
       // Always clear local state, even if the server cannot be reached.
       writeStoredAuth(null);
@@ -752,11 +773,10 @@ export function App() {
       clearStoredStudentSession();
       setStudentData(null);
       setParentSession(null);
-      setParentCreds(null);
       setStaffSession(null);
       setActiveOfficialExam(null);
       setErrorMsg(
-        staffRevokeFailed
+        staffRevokeFailed || parentRevokeFailed
           ? 'Sesi lokal telah ditutup, tetapi pencabutan sesi server belum terkonfirmasi. Silakan masuk kembali dan hubungi Admin jika masalah berulang.'
           : null,
       );
@@ -767,7 +787,7 @@ export function App() {
     }
   };
 
-  const isAuthenticated = Boolean((studentData && !studentSessionRestoring) || parentSession || staffSession);
+  const isAuthenticated = Boolean((studentData && !studentSessionRestoring) || (parentSession && !parentSessionRestoring) || staffSession);
   // ROUTING BERBASIS HASH (deep link, back/forward, share link):
   // #/  -> landing, #/murid -> portal murid, #/wali -> buku wali, #/guru -> ruang pendidik, #/kurator -> studio kurator
   const parseHashTarget = (): 'landing' | 'murid' | 'wali' | 'guru' | 'kurator' | null => {
@@ -782,7 +802,7 @@ export function App() {
 
   useEffect(() => {
     const onHashChange = () => {
-      if (studentSessionRestoring || staffSessionRestoring) return;
+      if (studentSessionRestoring || parentSessionRestoring || staffSessionRestoring) return;
       const target = parseHashTarget();
       if (target === 'kurator') {
         setCuratorPortalOpen(true);
@@ -797,7 +817,7 @@ export function App() {
     onHashChange();
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
-  }, [isAuthenticated, studentSessionRestoring, staffSessionRestoring]);
+  }, [isAuthenticated, studentSessionRestoring, parentSessionRestoring, staffSessionRestoring]);
 
   useEffect(() => {
     const target: 'landing' | 'murid' | 'wali' | 'guru' | 'kurator' =
@@ -1952,23 +1972,8 @@ export function App() {
         {parentSession && (
           <ParentDashboard
             parentSession={parentSession}
-            accessCredentials={{
-              nisn: parentCreds?.nisn || parentStudent?.nisn || '',
-              accessCode:
-                parentCreds?.accessCode ||
-                parentStudent?.parent_access_code ||
-                parentCodeInput.trim().toUpperCase(),
-            }}
             onRefreshSession={(updatedData) => {
               setParentSession(updatedData);
-              const creds = parentCreds || {
-                nisn: updatedData?.student?.nisn || parentStudent?.nisn || '',
-                accessCode:
-                  updatedData?.student?.parent_access_code ||
-                  parentStudent?.parent_access_code ||
-                  parentCodeInput.trim().toUpperCase(),
-              };
-              writeStoredAuth({ role: 'parent', parentSession: updatedData, parentCreds: creds });
             }}
           />
         )}
