@@ -18,7 +18,6 @@ import { buildCognitiveAnalysis } from '../lib/cognitiveAnalysis';
 
 interface ParentDashboardProps {
   parentSession: any;
-  accessCredentials: { nisn: string; accessCode: string };
   onRefreshSession: (updatedData: any) => void;
 }
 
@@ -58,7 +57,6 @@ const DEFAULT_HOME_ACTIONS = [
 
 export const ParentDashboard: React.FC<ParentDashboardProps> = ({
   parentSession,
-  accessCredentials,
   onRefreshSession,
 }) => {
   const student = parentSession?.student || parentSession || {};
@@ -131,19 +129,20 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
   });
 
   const handleRefreshJournal = async () => {
-    const effNisn = (accessCredentials.nisn || student?.nisn || '').trim();
-    const effCode = (accessCredentials.accessCode || student?.parent_access_code || '').trim();
-    if (!effNisn || !effCode) return;
     setRefreshingJournal(true);
     try {
-      const { data: refreshed, error } = await withTimeout(
-        supabase.rpc('parent_get_dashboard', {
-          p_nisn: effNisn,
-          p_access_code: effCode,
+      const refreshed = await withTimeout(
+        fetch('/api/parent-session', {
+          method: 'GET',
+          credentials: 'same-origin',
+          headers: { Accept: 'application/json' },
+        }).then(async (response) => {
+          const payload = await response.json().catch(() => null);
+          if (!response.ok || payload?.success !== true) throw new Error(payload?.message || 'Sesi wali tidak dapat diverifikasi.');
+          return payload.parentSession;
         }),
         15000,
       );
-      if (error) throw error;
       if (refreshed?.success) {
         onRefreshSession(refreshed);
       }
@@ -165,27 +164,21 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
       });
       return;
     }
-    const effNisn = (accessCredentials.nisn || student?.nisn || '').trim();
-    const effCode = (accessCredentials.accessCode || student?.parent_access_code || '').trim();
-    if (!effNisn || !effCode) {
-      setFeedback({
-        type: 'err',
-        text: 'Kredensial wali belum lengkap. Silakan keluar dan masuk ulang dengan NISN + Kode Akses.',
-      });
-      return;
-    }
-
     setSubmitting(true);
     setFeedback(null);
     try {
-      const { data, error } = await supabase.rpc('parent_submit_checkin', {
-        p_nisn: effNisn,
-        p_access_code: effCode,
-        p_milestone_id: latestMilestone?.id || null,
-        p_completed_activity: activityText,
-        p_parent_note: parentNote,
+      const response = await fetch('/api/parent-session', {
+        method: 'PATCH',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          milestoneId: latestMilestone?.id || null,
+          completedActivity: activityText,
+          parentNote,
+        }),
       });
-      if (error) throw error;
+      const data = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(data?.message || 'Catatan pendampingan gagal disimpan.');
       if (!data?.success) {
         setFeedback({ type: 'err', text: toUserFacingError(data?.message, 'Catatan pendampingan belum berhasil disimpan.') });
       } else {
@@ -195,12 +188,14 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
         setCustomActivity('');
 
         // Muat ulang data dasbor orang tua agar riwayat check-in langsung tersimpan & tampil
-        const { data: refreshed } = await supabase.rpc('parent_get_dashboard', {
-          p_nisn: effNisn,
-          p_access_code: effCode,
+        const refreshedResponse = await fetch('/api/parent-session', {
+          method: 'GET',
+          credentials: 'same-origin',
+          headers: { Accept: 'application/json' },
         });
-        if (refreshed?.success) {
-          onRefreshSession(refreshed);
+        const refreshedPayload = await refreshedResponse.json().catch(() => null);
+        if (refreshedResponse.ok && refreshedPayload?.success && refreshedPayload?.parentSession) {
+          onRefreshSession(refreshedPayload.parentSession);
         }
       }
     } catch (err: any) {
