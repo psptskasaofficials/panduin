@@ -172,3 +172,19 @@ jobs:
 
       - name: Fail closed on incomplete V1.1 migration baseline or version collisions
         run: node scripts/check-v1-1-migration-readiness.mjs
+
+      - name: Replay the complete V1.1 migration chain twice on fresh PostgreSQL 17 databases
+        env:
+          PGPASSWORD: postgres
+        run: |
+          set -euo pipefail
+          for db in v1_1_full_chain_a v1_1_full_chain_b; do
+            createdb -h localhost -U postgres "$db"
+            psql -h localhost -U postgres -d "$db" -v ON_ERROR_STOP=1 -f tests/sql/v1_1_clean_chain_setup.sql
+            for migration in supabase/migrations/*.sql; do
+              echo "Applying $migration to $db"
+              psql -h localhost -U postgres -d "$db" -v ON_ERROR_STOP=1 -f "$migration"
+            done
+            psql -h localhost -U postgres -d "$db" -v ON_ERROR_STOP=1 -f tests/sql/v1_1_full_chain_assertions.sql
+            dropdb -h localhost -U postgres "$db"
+          done
