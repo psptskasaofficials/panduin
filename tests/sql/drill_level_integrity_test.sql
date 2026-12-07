@@ -1,0 +1,82 @@
+-- Disposable PostgreSQL regression test for canonical Drill level persistence.
+create table public.schools (
+  id uuid primary key,
+  jenjang text
+);
+create table public.students (
+  id uuid primary key,
+  school_id uuid references public.schools(id)
+);
+create table public.question_bank (
+  id uuid primary key,
+  mapel text not null,
+  jenjang text,
+  level_code text not null,
+  question_type text not null,
+  correct_answer jsonb not null,
+  is_active boolean not null,
+  is_drill_available boolean
+);
+create table public.student_drill_logs (
+  id bigserial primary key,
+  student_id uuid not null,
+  question_id uuid not null,
+  mapel text not null,
+  level_code text not null,
+  is_correct boolean not null,
+  stars_earned integer not null
+);
+
+create or replace function public.student_session_student_id(p_session_token text)
+returns uuid
+language sql
+stable
+as $$
+  select case when p_session_token = 'valid-test-session'
+    then '00000000-0000-4000-8000-000000000001'::uuid
+    else null end
+$$;
+
+\ir ../../supabase/migrations/20261207193000_harden_drill_level_integrity.sql
+
+insert into public.schools(id,jenjang)
+values ('00000000-0000-4000-8000-000000000010','SD');
+insert into public.students(id,school_id)
+values ('00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000010');
+insert into public.question_bank(
+  id,mapel,jenjang,level_code,question_type,correct_answer,is_active,is_drill_available
+) values (
+  '00000000-0000-4000-8000-000000000020',
+  'Matematika','SD','level_1_2','pg_tunggal','1'::jsonb,true,true
+);
+
+-- Deliberately send a forged client level. The stored level must remain canonical.
+select public.student_submit_drill_attempt_secure(
+  'valid-test-session',
+  '00000000-0000-4000-8000-000000000020',
+  'Matematika',
+  'mahir',
+  '1'::jsonb
+);
+
+do $assert$
+begin
+  if (select count(*) from public.student_drill_logs) <> 1 then
+    raise exception 'Expected exactly one Drill history row.';
+  end if;
+
+  if (select level_code from public.student_drill_logs limit 1) <> 'level_1_2' then
+    raise exception 'Drill history persisted a client-supplied level instead of question_bank.level_code.';
+  end if;
+
+  if (select is_correct from public.student_drill_logs limit 1) is not true then
+    raise exception 'Server-side answer evaluation unexpectedly changed.';
+  end if;
+
+  if (select stars_earned from public.student_drill_logs limit 1) <> 2 then
+    raise exception 'Server-side star calculation unexpectedly changed.';
+  end if;
+end
+$assert$;
+
+select 'drill_level_integrity_test: PASS' as result;
