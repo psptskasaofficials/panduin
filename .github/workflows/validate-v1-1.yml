@@ -138,6 +138,14 @@ jobs:
           psql -h localhost -U postgres -d student_login_school_active_test -v ON_ERROR_STOP=1 -f tests/sql/student_login_school_active_no_token_test.sql
           dropdb -h localhost -U postgres student_login_school_active_test
 
+      - name: Test student password changes require a valid session
+        env:
+          PGPASSWORD: postgres
+        run: |
+          createdb -h localhost -U postgres student_password_session_guard_test
+          psql -h localhost -U postgres -d student_password_session_guard_test -v ON_ERROR_STOP=1 -f tests/sql/student_password_session_guard_test.sql
+          dropdb -h localhost -U postgres student_password_session_guard_test
+
       - name: Test isolated Premium school question workflow
         env:
           PGPASSWORD: postgres
