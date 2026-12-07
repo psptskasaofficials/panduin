@@ -204,7 +204,8 @@ export function App() {
   } | null>(null);
   const [studentSessionRestoring, setStudentSessionRestoring] = useState(() => readStoredAuth()?.role === 'student');
   const [parentSession, setParentSession] = useState<any | null>(null);
-  const [staffSession, setStaffSession] = useState<any | null>(null); // Wait for a fresh server-issued token before mounting staff data views.
+  const [staffSession, setStaffSession] = useState<any | null>(null);
+  const [staffSessionRestoring, setStaffSessionRestoring] = useState(true);
   // The opaque token is tab-scoped: it survives refreshes, but is cleared when the tab session ends.
   const [studentSessionToken, setStudentSessionToken] = useState<string | null>(() => readStoredStudentSession()?.token || null);
   const [studentSessionExpiresAt, setStudentSessionExpiresAt] = useState<string | null>(() => readStoredStudentSession()?.expiresAt || null);
@@ -319,10 +320,20 @@ export function App() {
   useEffect(() => {
     loadAnnouncements();
 
+    let cancelled = false;
+    void fetch('/api/staff-session', { method: 'GET', credentials: 'same-origin', headers: { Accept: 'application/json' } })
+      .then(async (response) => {
+        const payload = await response.json().catch(() => null);
+        if (!response.ok || payload?.success !== true || !payload?.staff?.id || !payload?.session_token) return;
+        if (!cancelled) setStaffSession({ staff: payload.staff, school: payload.school || null, session_token: payload.session_token, session_expires_at: payload.session_expires_at || null });
+      })
+      .catch(() => { /* Temporary network failure must not erase the server cookie. */ })
+      .finally(() => { if (!cancelled) setStaffSessionRestoring(false); });
+
     const stored = readStoredAuth();
     if (!stored) {
       setStudentSessionRestoring(false);
-      return;
+      return () => { cancelled = true; };
     }
 
     if (stored.role === 'staff') {
@@ -331,12 +342,12 @@ export function App() {
       writeStoredAuth(null);
       setStaffSession(null);
       setStudentSessionRestoring(false);
-      return;
+      return () => { cancelled = true; };
     }
 
     if (stored.role !== 'student' || !stored.studentData?.student?.nisn) {
       setStudentSessionRestoring(false);
-      return;
+      return () => { cancelled = true; };
     }
 
     const savedSession = readStoredStudentSession();
@@ -667,13 +678,14 @@ export function App() {
     try {
       const cleanLoginId = staffLoginId.trim();
       const cleanPin = staffPin.trim();
-      const { data, error } = await supabase.rpc('staff_login_with_pin', {
-        p_login_id: cleanLoginId,
-        p_pin: cleanPin,
+      const response = await fetch('/api/staff-session', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ loginId: cleanLoginId, pin: cleanPin }),
       });
-
-      if (error) throw error;
-      if (!data?.success) {
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data?.success) {
         setErrorMsg(toUserFacingError(data?.message, 'ID Login atau PIN tidak sesuai.'));
         return;
       }
@@ -693,8 +705,8 @@ export function App() {
           // Ignore storage errors; the dashboard still defaults to its master tab.
         }
       }
-      // Keep the bearer token in React memory only. Re-authentication is
-      // required after reload until a reviewed server-managed refresh flow exists.
+      // The opaque session is held in an HttpOnly cookie by the Pages Function;
+      // only its in-memory copy is exposed to existing staff RPC call sites.
       setStaffSession(nextStaff);
       writeStoredAuth(null);
       setLoginModalOpen(false);
@@ -716,10 +728,12 @@ export function App() {
 
     try {
       if (staffToken) {
-        const { error } = await supabase.rpc('staff_revoke_monitoring_session', {
-          p_session_token: staffToken,
+        const response = await fetch('/api/staff-session', {
+          method: 'DELETE',
+          credentials: 'same-origin',
+          headers: { Accept: 'application/json' },
         });
-        staffRevokeFailed = Boolean(error);
+        staffRevokeFailed = !response.ok;
       }
     } catch {
       staffRevokeFailed = true;
@@ -1267,11 +1281,6 @@ export function App() {
         tabIndex={-1}
         className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-4 sm:py-6 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-6 focus:outline-none"
       >
-        {staffSession?.staff?.role === 'super_admin' && staffSession?.session_token && (
-          <div className="mb-6">
-            <V11ContentReviewPanel adminSessionToken={staffSession.session_token} />
-          </div>
-        )}
         {!isAuthenticated && (
           <div className="space-y-4">
             <h2 className="font-extrabold text-base sm:text-lg text-slate-900">
