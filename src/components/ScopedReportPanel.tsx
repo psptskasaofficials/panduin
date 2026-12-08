@@ -190,6 +190,14 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
 
   const handleExport = async (format: 'pdf' | 'excel') => {
     if (exportLoading) return;
+    let printWindow: Window | null = null;
+    if (format === 'pdf') {
+      printWindow = window.open('', '_blank');
+      if (!printWindow) {
+        setExportError('Jendela cetak diblokir browser. Izinkan pop-up untuk mengunduh PDF.');
+        return;
+      }
+    }
     setExportLoading(true);
     setExportError(null);
     setExportProgress('Menyiapkan data laporan...');
@@ -198,9 +206,10 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
       const filename = `PANDU-TKA-Laporan-${new Date().toISOString().slice(0, 10)}`;
       const caption = subtitle || meta.cycle_name || meta.session_label || 'Laporan sesuai cakupan akun dan filter yang dipilih';
       if (format === 'excel') downloadExcelWorkbook(filename, sheets);
-      else printReportDocument('Laporan PANDU TKA', caption, sheets);
+      else printReportDocument('Laporan PANDU TKA', caption, sheets, printWindow);
       setExportProgress('');
     } catch (err: any) {
+      printWindow?.close();
       setExportError(toUserFacingError(err, 'Laporan gagal diekspor. Silakan coba kembali.'));
       setExportProgress('');
     } finally {
