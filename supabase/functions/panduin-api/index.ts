@@ -182,7 +182,7 @@ Deno.serve(async (req: Request) => {
     const body = await req.json();
     const action = body?.action;
     const token = str(body?.sessionToken, 256);
-    const adminMappingActions = ["admin_list_v1_1_content_reviews", "admin_review_v1_1_question_content", "admin_list_v1_1_mapping_approvals", "admin_review_v1_1_mapping", "admin_analyze_v1_1_mapping", "admin_list_school_premium_questions", "admin_review_school_premium_question", "admin_list_school_premium_subscriptions", "admin_set_school_premium_subscription"];
+    const adminMappingActions = ["admin_list_v1_1_content_reviews", "admin_review_v1_1_question_content", "admin_list_v1_1_mapping_approvals", "admin_list_v1_1_mapping_competency_options", "admin_edit_v1_1_mapping", "admin_withdraw_v1_1_mapping", "admin_review_v1_1_mapping", "admin_analyze_v1_1_mapping", "admin_list_school_premium_questions", "admin_review_school_premium_question", "admin_list_school_premium_subscriptions", "admin_set_school_premium_subscription"];
     const adminManageSchoolActions = ["admin_manage_school_npsn"];
     if (action !== "admin_generate_curator_pin" && !adminMappingActions.includes(String(action)) && !adminManageSchoolActions.includes(String(action)) && !token) return response({ success: false, message: "Sesi kurator wajib ada." }, 401);
     const url = Deno.env.get("SUPABASE_URL");
@@ -508,7 +508,7 @@ Deno.serve(async (req: Request) => {
 
       if (action === "admin_list_v1_1_mapping_approvals") {
         const { data: mappings, error: mappingsError } = await admin.from("tka_question_competency_mappings")
-          .select("id,question_id,competency_node_id,mapping_role,mapping_status,confidence,rationale,evidence_note,review_note")
+          .select("id,question_id,competency_node_id,mapping_role,mapping_status,confidence,rationale,evidence_note,review_note,updated_at")
           .eq("mapping_role", "primary").eq("mapping_status", "proposed")
           .order("created_at", { ascending: true }).limit(500);
         if (mappingsError) return response({ success: false, message: "Antrean mapping belum dapat dimuat." }, 503);
@@ -558,6 +558,142 @@ Deno.serve(async (req: Request) => {
           }];
         });
         return response({ success: true, items });
+      }
+
+      if (action === "admin_list_v1_1_mapping_competency_options") {
+        const mappingId = str(body?.mappingId, 64);
+        if (!uuidPattern.test(mappingId)) return response({ success: false, message: "ID mapping tidak valid." }, 400);
+        const { data: mapping, error: mappingError } = await admin.from("tka_question_competency_mappings")
+          .select("id,question_id,mapping_role,mapping_status")
+          .eq("id", mappingId).maybeSingle();
+        if (mappingError || !mapping || mapping.mapping_role !== "primary" || mapping.mapping_status !== "proposed") {
+          return response({ success: false, message: "Mapping tidak lagi tersedia untuk diedit." }, 409);
+        }
+        const { data: question, error: questionError } = await admin.from("question_bank")
+          .select("id,jenjang,mapel,is_active").eq("id", mapping.question_id).maybeSingle();
+        if (questionError || !question || question.is_active !== true ||
+            !["SD", "SMP"].includes(String(question.jenjang).toUpperCase()) ||
+            !["Bahasa Indonesia", "Matematika"].includes(question.mapel)) {
+          return response({ success: false, message: "Soal tidak termasuk cakupan aktif V1.1 SD/SMP." }, 409);
+        }
+        const { data: gate, error: gateError } = await admin.from("tka_v1_1_question_release_gate")
+          .select("review_status").eq("question_id", mapping.question_id).maybeSingle();
+        if (gateError || gate?.review_status !== "content_pass") {
+          return response({ success: false, message: "Soal belum lulus gerbang kualitas konten." }, 409);
+        }
+        const { data: framework, error: frameworkError } = await admin.from("tka_framework_versions")
+          .select("id,version_label,status,jenjang,mapel")
+          .eq("status", "verified")
+          .eq("jenjang", String(question.jenjang).toUpperCase())
+          .eq("mapel", question.mapel).maybeSingle();
+        if (frameworkError || !framework) {
+          return response({ success: false, message: "Kerangka resmi terverifikasi tidak tersedia secara unik." }, 409);
+        }
+        const { data: options, error: optionsError } = await admin.from("tka_competency_nodes")
+          .select("id,code,label,node_type")
+          .eq("framework_version_id", framework.id)
+          .in("node_type", ["subkompetensi", "subelemen"])
+          .order("sort_order", { ascending: true }).limit(250);
+        if (optionsError || !options?.length) {
+          return response({ success: false, message: "Daftar kompetensi resmi belum tersedia." }, 503);
+        }
+        return response({ success: true, framework: framework.version_label, options });
+      }
+
+      if (action === "admin_edit_v1_1_mapping") {
+        const mappingId = str(body?.mappingId, 64);
+        const competencyNodeId = str(body?.competencyNodeId, 64);
+        const rationale = str(body?.rationale, 3000);
+        const evidenceNote = str(body?.evidenceNote, 3000);
+        const reviewNote = str(body?.reviewNote, 2000);
+        const expectedUpdatedAt = str(body?.expectedUpdatedAt, 80);
+        if (!uuidPattern.test(mappingId) || !uuidPattern.test(competencyNodeId) ||
+            rationale.length < 12 || evidenceNote.length < 8 || reviewNote.length < 8 || !expectedUpdatedAt) {
+          return response({ success: false, message: "Kompetensi, alasan, bukti, dan catatan audit wajib diisi dengan benar." }, 400);
+        }
+        const { data: mapping, error: mappingError } = await admin.from("tka_question_competency_mappings")
+          .select("id,question_id,competency_node_id,mapping_role,mapping_status,updated_at")
+          .eq("id", mappingId).maybeSingle();
+        if (mappingError || !mapping || mapping.mapping_role !== "primary" || mapping.mapping_status !== "proposed") {
+          return response({ success: false, message: "Hanya mapping usulan yang belum diproses yang dapat diedit." }, 409);
+        }
+        if (mapping.updated_at !== expectedUpdatedAt) {
+          return response({ success: false, message: "Mapping telah berubah sejak dibuka. Muat ulang antrean sebelum mengedit." }, 409);
+        }
+        const { data: question, error: questionError } = await admin.from("question_bank")
+          .select("id,jenjang,mapel,is_active").eq("id", mapping.question_id).maybeSingle();
+        if (questionError || !question || question.is_active !== true ||
+            !["SD", "SMP"].includes(String(question.jenjang).toUpperCase()) ||
+            !["Bahasa Indonesia", "Matematika"].includes(question.mapel)) {
+          return response({ success: false, message: "Soal tidak termasuk cakupan aktif V1.1 SD/SMP." }, 409);
+        }
+        const { data: gate, error: gateError } = await admin.from("tka_v1_1_question_release_gate")
+          .select("review_status").eq("question_id", mapping.question_id).maybeSingle();
+        if (gateError || gate?.review_status !== "content_pass") {
+          return response({ success: false, message: "Soal belum lulus gerbang kualitas konten." }, 409);
+        }
+        const { data: node, error: nodeError } = await admin.from("tka_competency_nodes")
+          .select("id,framework_version_id,node_type")
+          .eq("id", competencyNodeId).maybeSingle();
+        if (nodeError || !node || !["subkompetensi", "subelemen"].includes(node.node_type)) {
+          return response({ success: false, message: "Node kompetensi tujuan tidak valid." }, 409);
+        }
+        const { data: framework, error: frameworkError } = await admin.from("tka_framework_versions")
+          .select("id,status,jenjang,mapel").eq("id", node.framework_version_id)
+          .eq("status", "verified").maybeSingle();
+        if (frameworkError || !framework ||
+            framework.jenjang !== String(question.jenjang).toUpperCase() || framework.mapel !== question.mapel) {
+          return response({ success: false, message: "Kompetensi harus berasal dari kerangka resmi terverifikasi yang sesuai jenjang dan mata pelajaran." }, 409);
+        }
+        const { data: updated, error: updateError } = await admin.from("tka_question_competency_mappings")
+          .update({
+            competency_node_id: competencyNodeId,
+            rationale,
+            evidence_note: evidenceNote,
+            reviewer_ref: "admin:" + adminStaffId,
+            review_note: reviewNote,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", mappingId).eq("mapping_role", "primary").eq("mapping_status", "proposed")
+          .eq("updated_at", expectedUpdatedAt)
+          .select("id,competency_node_id,mapping_status,rationale,evidence_note,reviewer_ref,review_note,updated_at")
+          .maybeSingle();
+        if (updateError || !updated) {
+          return response({ success: false, message: "Perubahan tidak tersimpan. Mapping mungkin sudah diproses atau kompetensi tersebut sudah dipetakan untuk soal ini." }, 409);
+        }
+        return response({ success: true, mapping: updated, message: "Usulan mapping diperbarui dan perubahan tercatat dalam audit." });
+      }
+
+      if (action === "admin_withdraw_v1_1_mapping") {
+        const mappingId = str(body?.mappingId, 64);
+        const reviewNote = str(body?.reviewNote, 2000);
+        const expectedUpdatedAt = str(body?.expectedUpdatedAt, 80);
+        if (!uuidPattern.test(mappingId) || reviewNote.length < 12 || !expectedUpdatedAt) {
+          return response({ success: false, message: "ID mapping dan alasan pembatalan (minimal 12 karakter) wajib diisi." }, 400);
+        }
+        const { data: mapping, error: mappingError } = await admin.from("tka_question_competency_mappings")
+          .select("id,mapping_role,mapping_status,updated_at")
+          .eq("id", mappingId).maybeSingle();
+        if (mappingError || !mapping || mapping.mapping_role !== "primary" || mapping.mapping_status !== "proposed") {
+          return response({ success: false, message: "Hanya usulan mapping yang belum diproses yang dapat dibatalkan." }, 409);
+        }
+        if (mapping.updated_at !== expectedUpdatedAt) {
+          return response({ success: false, message: "Mapping telah berubah sejak antrean dimuat. Muat ulang sebelum membatalkan." }, 409);
+        }
+        const { data: updated, error: updateError } = await admin.from("tka_question_competency_mappings")
+          .update({
+            mapping_status: "withdrawn",
+            reviewer_ref: "admin:" + adminStaffId,
+            review_note: reviewNote,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", mappingId).eq("mapping_role", "primary").eq("mapping_status", "proposed")
+          .eq("updated_at", expectedUpdatedAt)
+          .select("id,mapping_status,reviewer_ref,review_note,updated_at").maybeSingle();
+        if (updateError || !updated) {
+          return response({ success: false, message: "Usulan tidak dapat dibatalkan; statusnya mungkin telah berubah." }, 409);
+        }
+        return response({ success: true, mapping: updated, message: "Usulan dibatalkan. Data dan riwayat mapping tetap tersimpan." });
       }
 
       if (action === "admin_review_v1_1_mapping") {
