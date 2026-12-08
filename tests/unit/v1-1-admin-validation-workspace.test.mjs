@@ -61,3 +61,9 @@ test('Admin unmapped queue and create actions pass the same server-side Admin se
   assert.match(guard, /"admin_create_v1_1_mapping"/);
   assert.match(api, /if \(adminMappingActions\.includes\(String\(action\)\)\)\s*\{[\s\S]*?staff_validate_monitoring_session/);
 });
+
+
+test('Supabase client provides a gateway JWT header for Edge Function requests', async () => {
+  const client = await read('../../src/lib/supabase.ts');
+  assert.match(client, /global:\s*\{\s*headers:\s*\{\s*Authorization:\s*`Bearer \$\{supabaseAnonKey\}`/);
+});
