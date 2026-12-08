@@ -612,13 +612,17 @@ Deno.serve(async (req: Request) => {
           return response({ success: false, message: "Kompetensi, alasan, bukti, dan catatan audit wajib diisi dengan benar." }, 400);
         }
         const { data: mapping, error: mappingError } = await admin.from("tka_question_competency_mappings")
-          .select("id,question_id,competency_node_id,mapping_role,mapping_status,updated_at")
+          .select("id,question_id,competency_node_id,mapping_role,mapping_status,rationale,evidence_note,updated_at")
           .eq("id", mappingId).maybeSingle();
         if (mappingError || !mapping || mapping.mapping_role !== "primary" || mapping.mapping_status !== "proposed") {
           return response({ success: false, message: "Hanya mapping usulan yang belum diproses yang dapat diedit." }, 409);
         }
         if (mapping.updated_at !== expectedUpdatedAt) {
           return response({ success: false, message: "Mapping telah berubah sejak dibuka. Muat ulang antrean sebelum mengedit." }, 409);
+        }
+        if (mapping.competency_node_id === competencyNodeId &&
+            mapping.rationale === rationale && mapping.evidence_note === evidenceNote) {
+          return response({ success: false, message: "Tidak ada perubahan pada kompetensi, alasan, atau bukti mapping." }, 400);
         }
         const { data: question, error: questionError } = await admin.from("question_bank")
           .select("id,jenjang,mapel,is_active").eq("id", mapping.question_id).maybeSingle();
