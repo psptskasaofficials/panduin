@@ -227,8 +227,8 @@ Deno.serve(async (req: Request) => {
           (schoolId !== null && !uuidPattern.test(schoolId))) {
         return response({ success: false, message: "Aksi atau identitas sekolah tidak valid." }, 400);
       }
-      const { data: result, error: manageError } = await admin.rpc("admin_manage_school_npsn", {
-        p_admin_id: staffSession.staff.id,
+      const { data: result, error: manageError } = await admin.rpc("admin_manage_school_npsn_secure", {
+        p_session_token: adminSessionToken,
         p_action: schoolAction,
         p_school_id: schoolId,
         p_npsn: body?.npsn ?? null,
