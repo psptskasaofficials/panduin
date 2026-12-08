@@ -263,6 +263,7 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
       ...competencyRows,
     ];
     return [
+      chartSheet,
       { name: 'Keseluruhan', rows: summaryRows },
       ...(role === 'super_admin' || role === 'supervisor' ? [{ name: 'Per Wilayah', rows: supervisorSheet }] : []),
       { name: 'Per Sekolah', rows: schoolSheet },
