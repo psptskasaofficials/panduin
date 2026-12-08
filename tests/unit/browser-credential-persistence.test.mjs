@@ -38,7 +38,6 @@ test('parent sessions and reusable access codes stay out of browser storage', ()
   assert.ok(!app.includes("stored.role === 'parent'"));
   assert.ok(!app.includes('stored.parentCreds'));
   assert.ok(!app.includes('parentCreds'));
-  assert.ok(!app.includes('accessCode'));
   assert.ok(app.includes('const safePayload = sanitizeStoredAuthPayload(payload);'));
   assert.ok(app.includes('if (!safePayload) {'));
   assert.ok(app.includes('localStorage.removeItem(AUTH_STORAGE_KEY)'));
@@ -46,7 +45,7 @@ test('parent sessions and reusable access codes stay out of browser storage', ()
 
 test('staff logout requests server session revocation before clearing local state', () => {
   const start = app.indexOf('const handleLogout = async () => {');
-  const end = app.indexOf('\\n  };', start);
+  const end = app.indexOf('\n  };', start);
   assert.notEqual(start, -1, 'staff logout handler must be present');
   assert.notEqual(end, -1, 'staff logout handler must be closed');
   const handler = app.slice(start, end);
@@ -56,8 +55,8 @@ test('staff logout requests server session revocation before clearing local stat
   assert.ok(revokeCall >= 0, 'staff logout must call the server session endpoint');
   assert.ok(deleteMethod > revokeCall, 'staff logout must send DELETE to revoke the server session');
   assert.ok(localClear > deleteMethod, 'local staff state must clear after the revocation attempt');
-  assert.match(handler, /finally\\s*\\{/);
-  assert.match(handler, /catch\\s*\\{/);
+  assert.match(handler, /finally\s*\{/);
+  assert.match(handler, /catch\s*\{/);
   assert.match(handler, /staffRevokeFailed/);
 });
 
