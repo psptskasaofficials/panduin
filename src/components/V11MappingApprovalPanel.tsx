@@ -477,7 +477,7 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
                     </ul>
                   )}
                   <p className="text-xs text-violet-800">
-                    Kerangka: {analysisById[item.id].framework?.version_label || item.framework?.version_label}. Confidence bukan skor validitas. Analisis tidak mengubah soal atau mapping.
+                    Provider: {analysisById[item.id].aiProvider === "groq" ? "Groq (cadangan)" : "Cloudflare Workers AI"}{analysisById[item.id].fallbackUsed ? " • failover aktif" : ""}. Mode limited. Kerangka: {analysisById[item.id].framework?.version_label || item.framework?.version_label}. Confidence bukan skor validitas. Analisis tidak mengubah soal atau mapping.
                   </p>
                 </div>
               )}
