@@ -260,6 +260,15 @@ export function createAssessmentHandler(deps: {
         schoolCount: scopedSchools.length,
         studentCount: reportStudents.length,
       },
+      schools: scopedSchools.map((school: any) => ({
+        id: school.id,
+        npsn: school.npsn,
+        nama_sekolah: school.nama_sekolah,
+        jenjang: school.jenjang,
+        kecamatan: school.kecamatan,
+        supervisor_id: school.supervisor_id || null,
+        supervisor_nama: school.supervisor_id ? supervisorNames.get(String(school.supervisor_id)) || "" : "",
+      })),
       students: reportStudents,
     });
   }
