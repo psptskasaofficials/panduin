@@ -301,31 +301,40 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
     const contentReviewRows = normalizeReviewCounts(reviewSummary.releaseGate);
     const mappingTotal = mappingStatusRows.reduce((sum: number, item: any) => sum + item.value, 0);
     const contentReviewTotal = contentReviewRows.reduce((sum: number, item: any) => sum + item.value, 0);
+    const chartRowCount = Math.max(mappingStatusRows.length, contentReviewRows.length);
+    const chartRows: Array<Array<string | number | null>> = [
+      ['Mapping Kompetensi - Status', 'Jumlah Mapping', 'Persentase (%)', null, 'Review Konten - Status', 'Jumlah Review', 'Persentase (%)'],
+      ...Array.from({ length: chartRowCount }, (_, index) => {
+        const mapping = mappingStatusRows[index];
+        const content = contentReviewRows[index];
+        return [
+          mapping?.label ?? null,
+          mapping?.value ?? null,
+          mapping && mappingTotal ? Math.round(mapping.value / mappingTotal * 1000) / 10 : null,
+          null,
+          content?.label ?? null,
+          content?.value ?? null,
+          content && contentReviewTotal ? Math.round(content.value / contentReviewTotal * 1000) / 10 : null,
+        ];
+      }),
+      ['Catatan', 'Jumlah adalah jumlah baris status mapping/review, bukan jumlah soal unik.'],
+    ];
     const chartSheet: ReportSheet = {
       name: 'Grafik Review',
-      rows: [
-        ['Jenis Grafik', 'Status', 'Jumlah', 'Persentase (%)'],
-        ...mappingStatusRows.map((item: any) => [
-          'Mapping Kompetensi', item.label, item.value,
-          mappingTotal ? Math.round(item.value / mappingTotal * 1000) / 10 : 0,
-        ]),
-        ...contentReviewRows.map((item: any) => [
-          'Review Konten Soal', item.label, item.value,
-          contentReviewTotal ? Math.round(item.value / contentReviewTotal * 1000) / 10 : 0,
-        ]),
-        ['Catatan', 'Jumlah adalah jumlah baris status mapping/review, bukan jumlah soal unik.'],
-      ],
+      rows: chartRows,
       charts: [
         {
           type: 'bar',
           title: 'Progres Mapping Kompetensi berdasarkan Status',
           valueSuffix: ' mapping',
           data: mappingStatusRows,
+          excelRange: mappingStatusRows.length ? { categoryColumn: 0, valueColumn: 1, startRow: 2, endRow: mappingStatusRows.length + 1 } : undefined,
         },
         {
           type: 'pie',
           title: 'Komposisi Status Review Konten Soal',
           data: contentReviewRows,
+          excelRange: contentReviewRows.length ? { categoryColumn: 4, valueColumn: 5, startRow: 2, endRow: contentReviewRows.length + 1 } : undefined,
         },
       ],
     };
