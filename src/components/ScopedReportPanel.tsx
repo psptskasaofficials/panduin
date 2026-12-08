@@ -110,94 +110,133 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
   }, [staffId, role, cycleId, supervisorId, schoolId, scheduleId]);
   const buildExportSheets = async (): Promise<ReportSheet[]> => {
     if (!sessionToken) throw new Error('Sesi staf tidak tersedia. Silakan masuk kembali.');
-    const { data: overview, error: overviewError } = await supabase.rpc('staff_get_monitoring_overview', {
-      p_session_token: sessionToken,
+    const { data, error } = await supabase.functions.invoke('pandu-tka-v1-1-assessment', {
+      body: {
+        action: 'get_staff_reports',
+        staffSessionToken: sessionToken,
+        cycleId: cycleId || null,
+        supervisorId: supervisorId && supervisorId !== 'ALL' ? supervisorId : null,
+        schoolId: schoolId && schoolId !== 'ALL' ? schoolId : null,
+        scheduleId: scheduleId || null,
+      },
     });
-    if (overviewError) throw overviewError;
-    if (!overview?.success) throw new Error(toUserFacingError(overview?.message, 'Data murid tidak dapat dimuat.'));
-    let students: any[] = Array.isArray(overview.students) ? overview.students : [];
-    if (role === 'super_admin') {
-      if (supervisorId && supervisorId !== 'ALL') students = students.filter((st) => st.supervisor_id === supervisorId);
-      if (schoolId && schoolId !== 'ALL') students = students.filter((st) => st.school_id === schoolId);
-    } else if (role === 'supervisor' && schoolId && schoolId !== 'ALL') {
-      students = students.filter((st) => st.school_id === schoolId);
-    }
-    const detailRows: any[] = [];
-    const batchSize = 6;
-    for (let offset = 0; offset < students.length; offset += batchSize) {
-      const batch = students.slice(offset, offset + batchSize);
-      setExportProgress(`Memuat detail murid ${Math.min(offset + batch.length, students.length)} dari ${students.length}...`);
-      const batchResults = await Promise.all(batch.map(async (st) => {
-        const { data, error } = await supabase.rpc('staff_get_student_diagnostic_report', {
-          p_session_token: sessionToken,
-          p_student_id: st.id,
-        });
-        if (error) throw error;
-        if (!data?.success) throw new Error(toUserFacingError(data?.message, `Detail laporan ${st.nama_siswa || 'murid'} gagal dimuat.`));
-        return { overview: st, detail: data };
-      }));
-      detailRows.push(...batchResults);
-    }
+    if (error) throw error;
+    if (!data?.success) throw new Error(toUserFacingError(data?.message, 'Laporan diagnostik V1.1 belum dapat dimuat.'));
+    const students: any[] = Array.isArray(data.students) ? data.students : [];
+    const sessions = students.flatMap((student) =>
+      (Array.isArray(student.sessions) ? student.sessions : []).map((session: any) => ({ student, session }))
+    );
+    const getCompetencies = (session: any): any[] =>
+      Array.isArray(session?.result?.competencies) ? session.result.competencies : [];
+    const competencyRows = sessions.flatMap(({ student, session }) =>
+      getCompetencies(session).map((competency) => [
+        student.nama_siswa || '', student.kelas || '', student.nama_sekolah || '',
+        session.mapel || '', competency.competencyLabel || '',
+        `${Number(competency.correct || 0)}/${Number(competency.total || 0)}`,
+        Number(competency.accuracyPct || 0), competency.tendencyLabel || '',
+        competency.confidenceLabel || '', competency.recommendation || '',
+        competency.interpretationNote || '', competency.isPreliminary === true ? 'Indikasi awal' : 'Bukti memadai',
+      ])
+    );
 
-    const weightedRows = role === 'headmaster' || role === 'teacher' ? classRows : schoolRows;
-    const weightedSessions = weightedRows.reduce((sum, row) => sum + Number(row.sessions_count || 0), 0);
-    const overallAverage = weightedSessions > 0
-      ? Math.round(weightedRows.reduce((sum, row) => sum + (Number(row.avg_score || 0) * Number(row.sessions_count || 0)), 0) / weightedSessions)
+    const groupBy = (keyOf: (student: any) => string, labelOf: (student: any) => string) => {
+      const groups = new Map<string, { label: string; students: any[] }>();
+      for (const student of students) {
+        const key = keyOf(student);
+        const group = groups.get(key) || { label: labelOf(student), students: [] };
+        group.students.push(student);
+        groups.set(key, group);
+      }
+      return [...groups.values()].map(({ label, students: groupStudents }) => {
+        const groupSessions = groupStudents.flatMap((student) => student.sessions || []);
+        const groupCompetencies = groupSessions.flatMap(getCompetencies);
+        const evidence = groupSessions.reduce((sum: number, session: any) => sum + Number(session.eligibleEvidence || 0), 0);
+        const preliminary = groupSessions.filter((session: any) => session.isPreliminary === true).length;
+        const accuracyValues = groupCompetencies.map((item: any) => Number(item.accuracyPct)).filter(Number.isFinite);
+        const averageAccuracy = accuracyValues.length
+          ? Math.round(accuracyValues.reduce((sum: number, value: number) => sum + value, 0) / accuracyValues.length)
+          : '';
+        return [
+          label, groupStudents.length, groupStudents.filter((student) => (student.sessions || []).length > 0).length,
+          groupSessions.length, evidence, preliminary, groupCompetencies.length, averageAccuracy,
+        ];
+      });
+    };
+
+    const schoolRowsForExport = groupBy(
+      (student) => String(student.school_id || student.nama_sekolah || 'tanpa-sekolah'),
+      (student) => student.nama_sekolah || 'Sekolah tidak diketahui'
+    );
+    const regionRowsForExport = groupBy(
+      (student) => String(student.supervisor_id || 'tanpa-pengawas'),
+      (student) => student.supervisor_nama || 'Belum ditetapkan'
+    );
+    const classRowsForExport = groupBy(
+      (student) => `${student.school_id || student.nama_sekolah || 'sekolah'}|${student.kelas || 'Tanpa Kelas'}`,
+      (student) => `${student.nama_sekolah || 'Sekolah'} • Kelas ${student.kelas || 'Tanpa Kelas'}`
+    );
+
+    const totalEvidence = sessions.reduce((sum, item) => sum + Number(item.session.eligibleEvidence || 0), 0);
+    const preliminarySessions = sessions.filter((item) => item.session.isPreliminary === true).length;
+    const competencyCount = sessions.reduce((sum, item) => sum + getCompetencies(item.session).length, 0);
+    const assessedStudents = students.filter((student) => (student.sessions || []).length > 0).length;
+    const accuracyValues = competencyRows.map((row) => Number(row[6])).filter(Number.isFinite);
+    const averageAccuracy = accuracyValues.length
+      ? Math.round(accuracyValues.reduce((sum, value) => sum + value, 0) / accuracyValues.length)
       : '';
-    const scopedSchoolCount = role === 'headmaster' || role === 'teacher' ? 1 : schoolRows.length;
     const summaryRows: Array<Array<string | number | null>> = [
-      ['Peran', 'Cakupan', 'Jumlah sekolah', 'Jumlah murid', 'Murid sudah tes', 'Jumlah sesi', 'Rerata skor (%)'],
-      [role, role === 'super_admin' ? 'Seluruh wilayah' : role === 'supervisor' ? 'Sekolah binaan' : 'Satuan pendidikan', scopedSchoolCount, students.length, totalAssessed, totalSessions, overallAverage],
+      ['Peran', 'Cakupan', 'Jumlah sekolah', 'Jumlah murid', 'Murid dengan hasil V1.1', 'Sesi diagnosis', 'Bukti kompetensi valid', 'Sesi indikasi awal', 'Kompetensi terpetakan', 'Rerata ketepatan kompetensi (%)'],
+      [role, role === 'super_admin' ? 'Seluruh wilayah' : role === 'supervisor' ? 'Wilayah binaan' : 'Satuan pendidikan', Number(data.meta?.schoolCount || schoolRowsForExport.length), students.length, assessedStudents, sessions.length, totalEvidence, preliminarySessions, competencyCount, averageAccuracy],
+      ['Catatan', 'Hanya hasil diagnosis V1.1 yang tersimpan; murid tanpa hasil tetap dicantumkan pada lembar Per Murid.'],
     ];
     const supervisorSheet: Array<Array<string | number | null>> = [
-      ['Pengawas', 'Jumlah sekolah', 'Jumlah murid', 'Sudah tes', 'Jumlah sesi', 'Rerata skor (%)', 'Intervensi', 'Level 0', 'Level 1–2', 'Cakap', 'Mahir'],
-      ...supervisorRows.map((sp) => [sp.supervisor_nama || '', Number(sp.school_count || 0), Number(sp.student_count || 0), Number(sp.assessed_students || 0), Number(sp.sessions_count || 0), sp.avg_score ?? '', Number(sp.levels?.intervensi || 0), Number(sp.levels?.level_0 || 0), Number(sp.levels?.level_1_2 || 0), Number(sp.levels?.cakap || 0), Number(sp.levels?.mahir || 0)]),
+      ['Wilayah / Pengawas', 'Jumlah murid', 'Murid dengan hasil', 'Sesi diagnosis', 'Bukti kompetensi', 'Indikasi awal', 'Kompetensi', 'Rerata ketepatan (%)'],
+      ...regionRowsForExport,
     ];
-    const schoolDetailRows: Array<Array<string | number | null>> = role === 'headmaster' || role === 'teacher'
-      ? (() => {
-          const sc = Array.isArray(overview.schools) ? overview.schools[0] : null;
-          if (!sc) return [];
-          const sum = (key: string) => classRows.reduce((total, row) => total + Number(row[key] || 0), 0);
-          const avg = weightedSessions > 0 ? overallAverage : '';
-          const levels = ['intervensi', 'level_0', 'level_1_2', 'cakap', 'mahir'].map((key) =>
-            classRows.reduce((total, row) => total + Number(row.levels?.[key] || 0), 0)
-          );
-          return [[sc.nama_sekolah || '', sc.npsn || '', sc.jenjang || '', sc.kecamatan || '', '', students.length, totalAssessed, totalSessions, sum('bindo_count'), sum('mtk_count'), sum('bing_count'), avg, ...levels]];
-        })()
-      : schoolRows.map((sc) => [sc.nama_sekolah || '', sc.npsn || '', sc.jenjang || '', sc.kecamatan || '', sc.supervisor_nama || '', Number(sc.student_count || 0), Number(sc.assessed_students || 0), Number(sc.sessions_count || 0), Number(sc.bindo_count || 0), Number(sc.mtk_count || 0), Number(sc.bing_count || 0), sc.avg_score ?? '', Number(sc.levels?.intervensi || 0), Number(sc.levels?.level_0 || 0), Number(sc.levels?.level_1_2 || 0), Number(sc.levels?.cakap || 0), Number(sc.levels?.mahir || 0)]);
     const schoolSheet: Array<Array<string | number | null>> = [
-      ['Sekolah', 'NPSN', 'Jenjang', 'Kecamatan', 'Pengawas', 'Jumlah murid', 'Sudah tes', 'Jumlah sesi', 'BI', 'Matematika', 'Inggris', 'Rerata skor (%)', 'Intervensi', 'Level 0', 'Level 1–2', 'Cakap', 'Mahir'],
-      ...schoolDetailRows,
+      ['Sekolah', 'Jumlah murid', 'Murid dengan hasil', 'Sesi diagnosis', 'Bukti kompetensi', 'Indikasi awal', 'Kompetensi', 'Rerata ketepatan (%)'],
+      ...schoolRowsForExport,
     ];
     const classSheet: Array<Array<string | number | null>> = [
-      ['Kelas', 'Jumlah murid', 'Sudah tes', 'Jumlah sesi', 'BI', 'Matematika', 'Inggris', 'Rerata skor (%)', 'Intervensi', 'Level 0', 'Level 1–2', 'Cakap', 'Mahir'],
-      ...classRows.map((cl) => [cl.kelas || '', Number(cl.student_count || 0), Number(cl.assessed_students || 0), Number(cl.sessions_count || 0), Number(cl.bindo_count || 0), Number(cl.mtk_count || 0), Number(cl.bing_count || 0), cl.avg_score ?? '', Number(cl.levels?.intervensi || 0), Number(cl.levels?.level_0 || 0), Number(cl.levels?.level_1_2 || 0), Number(cl.levels?.cakap || 0), Number(cl.levels?.mahir || 0)]),
+      ['Sekolah / Kelas', 'Jumlah murid', 'Murid dengan hasil', 'Sesi diagnosis', 'Bukti kompetensi', 'Indikasi awal', 'Kompetensi', 'Rerata ketepatan (%)'],
+      ...classRowsForExport,
     ];
     const studentSheet: Array<Array<string | number | null>> = [
-      ['Nama murid', 'Kelas', 'Sekolah', 'NPSN', 'Pengawas', 'Level Bahasa Indonesia', 'Level Matematika', 'Level Bahasa Inggris', 'Jumlah sesi pada cakupan aktif', 'Rerata skor (%)'],
-      ...detailRows.map(({ overview: st }) => [st.nama_siswa || '', st.kelas || '', st.nama_sekolah || '', st.npsn || '', st.supervisor_nama || '', st.active_level_bindo || '', st.active_level_mtk || '', st.active_level_bing || '', Number(st.scoped_sessions_count || 0), st.scoped_avg_score ?? '']),
+      ['Nama murid', 'Kelas', 'Sekolah', 'NPSN', 'Pengawas', 'Level Bahasa Indonesia', 'Level Matematika', 'Level Bahasa Inggris', 'Sesi diagnosis V1.1', 'Bukti kompetensi valid', 'Indikasi awal', 'Kompetensi terpetakan'],
+      ...students.map((student) => {
+        const studentSessions = Array.isArray(student.sessions) ? student.sessions : [];
+        return [
+          student.nama_siswa || '', student.kelas || '', student.nama_sekolah || '', student.npsn || '',
+          student.supervisor_nama || '', student.active_level_bindo || '', student.active_level_mtk || '',
+          student.active_level_bing || '', studentSessions.length,
+          studentSessions.reduce((sum: number, session: any) => sum + Number(session.eligibleEvidence || 0), 0),
+          studentSessions.filter((session: any) => session.isPreliminary === true).length,
+          studentSessions.reduce((sum: number, session: any) => sum + getCompetencies(session).length, 0),
+        ];
+      }),
     ];
     const sessionSheet: Array<Array<string | number | null>> = [
-      ['Nama murid', 'Kelas', 'Sekolah', 'Mata pelajaran', 'Tanggal', 'Skor (%)', 'Level hasil', 'Analisis / rekomendasi kompetensi'],
+      ['Nama murid', 'Kelas', 'Sekolah', 'Jenjang', 'Mata pelajaran', 'Tanggal hasil', 'Bukti kompetensi valid', 'Status bukti', 'Jumlah kompetensi'],
+      ...sessions.map(({ student, session }) => [
+        student.nama_siswa || '', student.kelas || '', student.nama_sekolah || '', session.jenjang || '',
+        session.mapel || '', session.submittedAt ? new Date(session.submittedAt).toLocaleDateString('id-ID') : '',
+        Number(session.eligibleEvidence || 0), session.isPreliminary === true ? 'Indikasi awal' : 'Bukti memadai',
+        getCompetencies(session).length,
+      ]),
     ];
-    for (const item of detailRows) {
-      const st = item.detail?.student || item.overview;
-      const sessions = Array.isArray(item.detail?.sessions) ? item.detail.sessions : [];
-      for (const session of sessions) {
-        const analysis = session.cognitive_analysis;
-        const analysisText = typeof analysis === 'string' ? analysis : analysis ? JSON.stringify(analysis) : '';
-        sessionSheet.push([st.nama_siswa || item.overview.nama_siswa || '', st.kelas || item.overview.kelas || '', st.nama_sekolah || item.overview.nama_sekolah || '', session.mapel || '', session.created_at ? new Date(session.created_at).toLocaleDateString('id-ID') : '', Number(session.score_percentage || 0), session.determined_level || '', analysisText.slice(0, 3000)]);
-      }
-    }
-    const sheets: ReportSheet[] = [
+    const competencySheet: Array<Array<string | number | null>> = [
+      ['Nama murid', 'Kelas', 'Sekolah', 'Mata pelajaran', 'Kompetensi', 'Benar / Total', 'Ketepatan (%)', 'Kecenderungan', 'Keyakinan', 'Rekomendasi belajar', 'Catatan interpretasi', 'Status bukti'],
+      ...competencyRows,
+    ];
+    return [
       { name: 'Keseluruhan', rows: summaryRows },
-      ...(supervisorRows.length ? [{ name: 'Per Wilayah', rows: supervisorSheet }] : role === 'supervisor' ? [{ name: 'Per Wilayah', rows: [['Cakupan wilayah', 'Jumlah sekolah', 'Jumlah murid', 'Sudah tes', 'Jumlah sesi', 'Rerata skor (%)'], ['Wilayah binaan Pengawas', schoolRows.length, students.length, totalAssessed, totalSessions, overallAverage]] }] : []),
-      ...(schoolDetailRows.length ? [{ name: 'Per Sekolah', rows: schoolSheet }] : []),
-      ...(classRows.length ? [{ name: 'Per Kelas', rows: classSheet }] : []),
+      ...(role === 'super_admin' || role === 'supervisor' ? [{ name: 'Per Wilayah', rows: supervisorSheet }] : []),
+      { name: 'Per Sekolah', rows: schoolSheet },
+      { name: 'Per Kelas', rows: classSheet },
       { name: 'Per Murid', rows: studentSheet },
-      { name: 'Riwayat Tes', rows: sessionSheet },
+      { name: 'Riwayat V1.1', rows: sessionSheet },
+      { name: 'Kompetensi', rows: competencySheet },
     ];
-    return sheets;
   };
 
   const handleExport = async (format: 'pdf' | 'excel') => {
