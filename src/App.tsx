@@ -700,7 +700,7 @@ export function App() {
         session_token: data.session_token,
         session_expires_at: data.session_expires_at,
       };
-      // Admin always lands on the main Admin Dinas dashboard after a fresh login.
+      // Admin always lands on the PANDU TKA Admin dashboard after a fresh login.
       // Do not restore a previously opened V1.1 question-review subtab from localStorage.
       if (data.staff?.role === 'super_admin' && data.staff?.id) {
         try {
