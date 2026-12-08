@@ -123,6 +123,7 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
     if (error) throw error;
     if (!data?.success) throw new Error(toUserFacingError(data?.message, 'Laporan diagnostik V1.1 belum dapat dimuat.'));
     const students: any[] = Array.isArray(data.students) ? data.students : [];
+    const schools: any[] = Array.isArray(data.schools) ? data.schools : [];
     const sessions = students.flatMap((student) =>
       (Array.isArray(student.sessions) ? student.sessions : []).map((session: any) => ({ student, session }))
     );
@@ -139,43 +140,46 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
       ])
     );
 
-    const groupBy = (keyOf: (student: any) => string, labelOf: (student: any) => string) => {
-      const groups = new Map<string, { label: string; students: any[] }>();
-      for (const student of students) {
-        const key = keyOf(student);
-        const group = groups.get(key) || { label: labelOf(student), students: [] };
-        group.students.push(student);
-        groups.set(key, group);
-      }
-      return [...groups.values()].map(({ label, students: groupStudents }) => {
-        const groupSessions = groupStudents.flatMap((student) => student.sessions || []);
-        const groupCompetencies = groupSessions.flatMap(getCompetencies);
-        const evidence = groupSessions.reduce((sum: number, session: any) => sum + Number(session.eligibleEvidence || 0), 0);
-        const preliminary = groupSessions.filter((session: any) => session.isPreliminary === true).length;
-        const accuracyValues = groupCompetencies.map((item: any) => Number(item.accuracyPct)).filter(Number.isFinite);
-        const averageAccuracy = accuracyValues.length
-          ? Math.round(accuracyValues.reduce((sum: number, value: number) => sum + value, 0) / accuracyValues.length)
-          : '';
-        return [
-          label, groupStudents.length, groupStudents.filter((student) => (student.sessions || []).length > 0).length,
-          groupSessions.length, evidence, preliminary, groupCompetencies.length, averageAccuracy,
-        ];
-      });
+    const summarizeGroup = (label: string, groupStudents: any[]) => {
+      const groupSessions = groupStudents.flatMap((student) => student.sessions || []);
+      const groupCompetencies = groupSessions.flatMap(getCompetencies);
+      const evidence = groupSessions.reduce((sum: number, session: any) => sum + Number(session.eligibleEvidence || 0), 0);
+      const preliminary = groupSessions.filter((session: any) => session.isPreliminary === true).length;
+      const accuracyValues = groupCompetencies.map((item: any) => Number(item.accuracyPct)).filter(Number.isFinite);
+      const averageAccuracy = accuracyValues.length
+        ? Math.round(accuracyValues.reduce((sum: number, value: number) => sum + value, 0) / accuracyValues.length)
+        : '';
+      return [label, groupStudents.length, groupStudents.filter((student) => (student.sessions || []).length > 0).length,
+        groupSessions.length, evidence, preliminary, groupCompetencies.length, averageAccuracy];
     };
-
-    const schoolRowsForExport = groupBy(
-      (student) => String(student.school_id || student.nama_sekolah || 'tanpa-sekolah'),
-      (student) => student.nama_sekolah || 'Sekolah tidak diketahui'
-    );
-    const regionRowsForExport = groupBy(
-      (student) => String(student.supervisor_id || 'tanpa-pengawas'),
-      (student) => student.supervisor_nama || 'Belum ditetapkan'
-    );
-    const classRowsForExport = groupBy(
-      (student) => `${student.school_id || student.nama_sekolah || 'sekolah'}|${student.kelas || 'Tanpa Kelas'}`,
-      (student) => `${student.nama_sekolah || 'Sekolah'} • Kelas ${student.kelas || 'Tanpa Kelas'}`
-    );
-
+    const schoolRowsForExport = schools.map((school) => summarizeGroup(
+      school.nama_sekolah || 'Sekolah tidak diketahui',
+      students.filter((student) => String(student.school_id) === String(school.id))
+    ));
+    const regionMap = new Map<string, { label: string; schools: any[] }>();
+    for (const school of schools) {
+      const key = String(school.supervisor_id || 'tanpa-pengawas');
+      const group = regionMap.get(key) || { label: school.supervisor_nama || 'Belum ditetapkan', schools: [] };
+      group.schools.push(school);
+      regionMap.set(key, group);
+    }
+    const regionRowsForExport = [...regionMap.values()].map((group) => {
+      const schoolIds = new Set(group.schools.map((school) => String(school.id)));
+      const groupStudents = students.filter((student) => schoolIds.has(String(student.school_id)));
+      const summary = summarizeGroup(group.label, groupStudents);
+      return [summary[0], group.schools.length, ...summary.slice(1)];
+    });
+    const classMap = new Map<string, { label: string; students: any[] }>();
+    for (const student of students) {
+      const key = `${student.school_id || student.nama_sekolah || 'sekolah'}|${student.kelas || 'Tanpa Kelas'}`;
+      const group = classMap.get(key) || {
+        label: `${student.nama_sekolah || 'Sekolah'} • Kelas ${student.kelas || 'Tanpa Kelas'}`,
+        students: [],
+      };
+      group.students.push(student);
+      classMap.set(key, group);
+    }
+    const classRowsForExport = [...classMap.values()].map((group) => summarizeGroup(group.label, group.students));
     const totalEvidence = sessions.reduce((sum, item) => sum + Number(item.session.eligibleEvidence || 0), 0);
     const preliminarySessions = sessions.filter((item) => item.session.isPreliminary === true).length;
     const competencyCount = sessions.reduce((sum, item) => sum + getCompetencies(item.session).length, 0);
@@ -190,7 +194,7 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
       ['Catatan', 'Hanya hasil diagnosis V1.1 yang tersimpan; murid tanpa hasil tetap dicantumkan pada lembar Per Murid.'],
     ];
     const supervisorSheet: Array<Array<string | number | null>> = [
-      ['Wilayah / Pengawas', 'Jumlah murid', 'Murid dengan hasil', 'Sesi diagnosis', 'Bukti kompetensi', 'Indikasi awal', 'Kompetensi', 'Rerata ketepatan (%)'],
+      ['Wilayah / Pengawas', 'Jumlah sekolah', 'Jumlah murid', 'Murid dengan hasil', 'Sesi diagnosis', 'Bukti kompetensi', 'Indikasi awal', 'Kompetensi', 'Rerata ketepatan (%)'],
       ...regionRowsForExport,
     ];
     const schoolSheet: Array<Array<string | number | null>> = [
