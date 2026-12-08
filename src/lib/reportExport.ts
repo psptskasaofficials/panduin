@@ -147,6 +147,7 @@ function renderReportChart(chart: ReportChart): string {
   if (!sheets.some((sheet) => sheet.rows.length > 1)) throw new Error('Tidak ada data laporan untuk dicetak.');
   const sections = sheets.map((sheet) => {
     const [headers, ...rows] = sheet.rows;
+    const charts = (sheet.charts || []).map(renderReportChart).join('');
     const head = (headers || []).map((cell) => `<th>${xmlEscape(String(cell ?? ''))}</th>`).join('');
     const body = rows.map((row) => `<tr>${row.map((cell) => `<td>${xmlEscape(String(cell ?? ''))}</td>`).join('')}</tr>`).join('');
     return `<section><h2>${xmlEscape(sheet.name)}</h2>${charts}<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></section>`;
