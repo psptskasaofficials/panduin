@@ -114,3 +114,14 @@ test('scoped report reads use validated staff sessions, not browser-supplied sta
   assert.ok(!scopedReport.includes("supabase.rpc('staff_get_scoped_report'"));
   assert.ok(!scopedReport.includes('p_staff_id: staffId'));
 });
+
+test('admin dashboard navigation is grouped into compact category dropdowns', () => {
+  assert.match(staffDashboard, /Navigasi kategori Admin Dinas/);
+  assert.match(staffDashboard, /Data &amp; Wilayah/);
+  assert.match(staffDashboard, /Monitoring &amp; Laporan/);
+  assert.match(staffDashboard, /Kurasi &amp; Bank Soal V1\.1/);
+  assert.match(staffDashboard, /Informasi/);
+  for (const tab of ['master', 'sekolah_npsn', 'monitoring', 'laporan', 'content_review_v1_1', 'mapping_v1_1', 'premium_school_questions', 'pengumuman']) {
+    assert.ok(staffDashboard.includes(`setActiveTab('${tab}')`), `admin tab remains accessible: ${tab}`);
+  }
+});
