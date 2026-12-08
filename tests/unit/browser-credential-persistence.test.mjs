@@ -28,26 +28,28 @@ test('curator bearer token is not restored from or written to browser storage', 
   assert.doesNotMatch(curator, /sessionStorage\.(?:getItem|setItem)\s*\(/);
 });
 
-test('parent dashboard sessions and reusable access codes are memory-only', () => {
-  assert.match(app, /if \(payload\.role === 'parent'\)[\s\S]*?return null;/);
-  assert.match(app, /const \[parentCreds, setParentCreds\] = useState<\{ nisn: string; accessCode: string \} \| null>\(null\)/);
-  assert.match(app, /const \[parentSession, setParentSession\] = useState<any \| null>\(null\)/);
-  assert.doesNotMatch(app, /stored\.role === 'parent'|stored\.parentCreds/);
-  assert.match(app, /const safePayload = sanitizeStoredAuthPayload\(payload\);[\s\S]*?if \(!safePayload\) \{[\s\S]*?localStorage\.removeItem\(AUTH_STORAGE_KEY\)/);
+test('parent sessions and reusable access codes stay out of browser storage', () => {
+  assert.match(app, /if (payload.role === 'parent')[\\s\\S]*?return null;/);
+  assert.match(app, /const \\[parentSession, setParentSession\\] = useState<any \\| null>\\(null\\)/);
+  assert.match(app, /fetch\\('\\/api\\/parent-session', \\{[\\s\\S]*?method: 'POST'[\\s\\S]*?body: JSON\\.stringify\\(\\{ nisn: cleanNisn, accessCode: cleanCode \\}\\)/);
+  assert.doesNotMatch(app, /stored\\.role === 'parent'|stored\\.parentCreds|localStorage\\.(?:getItem|setItem)\\([^\\n]*(?:parentCreds|accessCode)/i);
+  assert.match(app, /const safePayload = sanitizeStoredAuthPayload\\(payload\\);[\\s\\S]*?if \\(!safePayload\\) \\{[\\s\\S]*?localStorage\\.removeItem\\(AUTH_STORAGE_KEY\\)/);
 });
 
-test('staff logout revokes the server session before clearing local state', () => {
+test('staff logout requests server session revocation before clearing local state', () => {
   const start = app.indexOf('const handleLogout = async () => {');
-  const end = app.indexOf('\n  };', start);
+  const end = app.indexOf('\\n  };', start);
   assert.notEqual(start, -1, 'staff logout handler must be present');
   assert.notEqual(end, -1, 'staff logout handler must be closed');
   const handler = app.slice(start, end);
-  const revokeCall = handler.indexOf("supabase.rpc('staff_revoke_monitoring_session'");
+  const revokeCall = handler.indexOf("fetch('/api/staff-session'");
+  const deleteMethod = handler.indexOf("method: 'DELETE'", revokeCall);
   const localClear = handler.indexOf('setStaffSession(null)');
-  assert.ok(revokeCall >= 0, 'staff logout must call the server revocation RPC');
-  assert.ok(localClear > revokeCall, 'local staff state must clear after the revocation attempt');
-  assert.match(handler, /finally\s*\{/);
-  assert.match(handler, /catch\s*\{/);
+  assert.ok(revokeCall >= 0, 'staff logout must call the server session endpoint');
+  assert.ok(deleteMethod > revokeCall, 'staff logout must send DELETE to revoke the server session');
+  assert.ok(localClear > deleteMethod, 'local staff state must clear after the revocation attempt');
+  assert.match(handler, /finally\\s*\\{/);
+  assert.match(handler, /catch\\s*\\{/);
   assert.match(handler, /staffRevokeFailed/);
 });
 
