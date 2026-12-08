@@ -182,7 +182,7 @@ Deno.serve(async (req: Request) => {
     const body = await req.json();
     const action = body?.action;
     const token = str(body?.sessionToken, 256);
-    const adminMappingActions = ["admin_list_v1_1_content_reviews", "admin_review_v1_1_question_content", "admin_list_v1_1_mapping_approvals", "admin_list_v1_1_mapping_competency_options", "admin_edit_v1_1_mapping", "admin_withdraw_v1_1_mapping", "admin_review_v1_1_mapping", "admin_analyze_v1_1_mapping", "admin_list_school_premium_questions", "admin_review_school_premium_question", "admin_list_school_premium_subscriptions", "admin_set_school_premium_subscription"];
+    const adminMappingActions = ["admin_list_v1_1_content_reviews", "admin_review_v1_1_question_content", "admin_list_v1_1_unmapped_questions", "admin_create_v1_1_mapping", "admin_list_v1_1_mapping_approvals", "admin_list_v1_1_mapping_competency_options", "admin_edit_v1_1_mapping", "admin_withdraw_v1_1_mapping", "admin_review_v1_1_mapping", "admin_analyze_v1_1_mapping", "admin_list_school_premium_questions", "admin_review_school_premium_question", "admin_list_school_premium_subscriptions", "admin_set_school_premium_subscription"];
     const adminManageSchoolActions = ["admin_manage_school_npsn"];
     if (action !== "admin_generate_curator_pin" && !adminMappingActions.includes(String(action)) && !adminManageSchoolActions.includes(String(action)) && !token) return response({ success: false, message: "Sesi kurator wajib ada." }, 401);
     const url = Deno.env.get("SUPABASE_URL");
