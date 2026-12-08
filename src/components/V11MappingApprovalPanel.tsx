@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { CheckCircle2, XCircle, RefreshCw, ShieldCheck, AlertCircle, Sparkles } from "lucide-react";
+import { CheckCircle2, XCircle, RefreshCw, ShieldCheck, AlertCircle, Sparkles, Pencil, Ban, Save } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { toUserFacingError } from "../lib/userFacingErrors";
 import { useConfirm } from "./ConfirmDialog";
@@ -9,6 +9,7 @@ type MappingItem = {
   confidence: number | null;
   rationale: string | null;
   evidence_note: string | null;
+  updated_at: string;
   question: any;
   competency: { code: string; label: string; node_type: string };
   framework: { version_label: string; source_name: string; source_url: string | null };
@@ -30,6 +31,13 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
   const [analysisById, setAnalysisById] = useState<Record<string, any>>({});
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editOptions, setEditOptions] = useState<Array<{ id: string; code: string; label: string; node_type: string }>>([]);
+  const [editNodeId, setEditNodeId] = useState("");
+  const [editRationale, setEditRationale] = useState("");
+  const [editEvidence, setEditEvidence] = useState("");
+  const [editNote, setEditNote] = useState("");
+  const [editLoadingId, setEditLoadingId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!adminSessionToken) {
@@ -90,6 +98,106 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
       setError(toUserFacingError(err, "Analisis AI gagal dijalankan."));
     } finally {
       setAnalyzingId(null);
+    }
+  };
+
+  const startEdit = async (item: MappingItem) => {
+    setEditLoadingId(item.id);
+    setError(null);
+    setMessage(null);
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke("panduin-api", {
+        body: {
+          action: "admin_list_v1_1_mapping_competency_options",
+          adminSessionToken,
+          mappingId: item.id,
+        },
+      });
+      if (invokeError) throw invokeError;
+      if (!data?.success || !Array.isArray(data.options)) {
+        throw new Error(toUserFacingError(data?.message, "Daftar kompetensi resmi gagal dimuat."));
+      }
+      setEditingId(item.id);
+      setEditOptions(data.options);
+      setEditNodeId(item.competency_node_id || data.options[0]?.id || "");
+      setEditRationale(item.rationale || "");
+      setEditEvidence(item.evidence_note || "");
+      setEditNote("");
+    } catch (err: any) {
+      setError(toUserFacingError(err, "Form edit mapping gagal dibuka."));
+    } finally {
+      setEditLoadingId(null);
+    }
+  };
+
+  const saveEdit = async (item: MappingItem) => {
+    if (editRationale.trim().length < 12 || editEvidence.trim().length < 8 || editNote.trim().length < 8 || !editNodeId) {
+      setError("Kompetensi, alasan (minimal 12 karakter), bukti (minimal 8 karakter), dan catatan audit (minimal 8 karakter) wajib diisi.");
+      return;
+    }
+    setBusyId(item.id);
+    setError(null);
+    setMessage(null);
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke("panduin-api", {
+        body: {
+          action: "admin_edit_v1_1_mapping",
+          adminSessionToken,
+          mappingId: item.id,
+          competencyNodeId: editNodeId,
+          rationale: editRationale.trim(),
+          evidenceNote: editEvidence.trim(),
+          reviewNote: editNote.trim(),
+          expectedUpdatedAt: item.updated_at,
+        },
+      });
+      if (invokeError) throw invokeError;
+      if (!data?.success) throw new Error(toUserFacingError(data?.message, "Perubahan mapping gagal disimpan."));
+      setEditingId(null);
+      setEditOptions([]);
+      setMessage(data.message || "Usulan mapping diperbarui dan tercatat dalam audit.");
+      await load();
+    } catch (err: any) {
+      setError(toUserFacingError(err, "Perubahan mapping gagal disimpan."));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const withdrawMapping = async (item: MappingItem) => {
+    const reviewNote = (notes[item.id] || "").trim();
+    if (reviewNote.length < 12) {
+      setError("Alasan pembatalan wajib diisi minimal 12 karakter pada kolom Catatan Admin.");
+      return;
+    }
+    const proceed = await confirm({
+      title: "Batalkan Usulan Mapping",
+      message: "Usulan ini akan dikeluarkan dari antrean. Data mapping dan riwayat audit tetap disimpan; tidak ada penghapusan permanen.",
+      confirmText: "Ya, Batalkan",
+      danger: true,
+    });
+    if (!proceed) return;
+    setBusyId(item.id);
+    setError(null);
+    setMessage(null);
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke("panduin-api", {
+        body: {
+          action: "admin_withdraw_v1_1_mapping",
+          adminSessionToken,
+          mappingId: item.id,
+          reviewNote,
+          expectedUpdatedAt: item.updated_at,
+        },
+      });
+      if (invokeError) throw invokeError;
+      if (!data?.success) throw new Error(toUserFacingError(data?.message, "Usulan mapping gagal dibatalkan."));
+      setItems((current) => current.filter((row) => row.id !== item.id));
+      setMessage(data.message || "Usulan dibatalkan dan riwayat tetap tersimpan.");
+    } catch (err: any) {
+      setError(toUserFacingError(err, "Usulan mapping gagal dibatalkan."));
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -201,6 +309,52 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
                 <p className="text-xs text-slate-700">Alasan: {item.rationale || "Tidak ada alasan yang dicatat."}</p>
                 <p className="text-xs text-slate-600">Bukti: {item.evidence_note || "Tidak ada bukti tambahan yang dicatat."}</p>
               </div>
+              {editingId === item.id && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-3 space-y-3">
+                  <div>
+                    <p className="text-xs font-bold text-amber-900">Edit usulan mapping</p>
+                    <p className="text-[11px] text-slate-600 mt-1">Pilihan hanya berasal dari node kompetensi pada kerangka resmi terverifikasi yang sesuai. Status tetap proposed sampai Admin memberi keputusan.</p>
+                  </div>
+                  <label className="block space-y-1">
+                    <span className="text-xs font-semibold text-slate-700">Kompetensi resmi</span>
+                    <select value={editNodeId} onChange={(e) => setEditNodeId(e.target.value)}
+                      className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white" required>
+                      <option value="">Pilih kompetensi</option>
+                      {editOptions.map((option) => (
+                        <option key={option.id} value={option.id}>{option.code} — {option.label} ({option.node_type})</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="block space-y-1">
+                    <span className="text-xs font-semibold text-slate-700">Alasan pemetaan</span>
+                    <textarea value={editRationale} onChange={(e) => setEditRationale(e.target.value)}
+                      rows={3} maxLength={3000} placeholder="Jelaskan alasan kesesuaian kompetensi dengan tuntutan soal..."
+                      className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white" />
+                  </label>
+                  <label className="block space-y-1">
+                    <span className="text-xs font-semibold text-slate-700">Bukti dari soal</span>
+                    <textarea value={editEvidence} onChange={(e) => setEditEvidence(e.target.value)}
+                      rows={3} maxLength={3000} placeholder="Tuliskan bukti spesifik dari stimulus, pertanyaan, atau proses berpikir..."
+                      className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white" />
+                  </label>
+                  <label className="block space-y-1">
+                    <span className="text-xs font-semibold text-slate-700">Catatan audit perubahan (wajib)</span>
+                    <textarea value={editNote} onChange={(e) => setEditNote(e.target.value)}
+                      rows={2} maxLength={2000} placeholder="Mengapa mapping ini diubah? Minimal 8 karakter."
+                      className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white" />
+                  </label>
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <button type="button" onClick={() => { setEditingId(null); setEditOptions([]); }}
+                      disabled={busyId === item.id}
+                      className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700 disabled:opacity-50">Batal Edit</button>
+                    <button type="button" onClick={() => void saveEdit(item)}
+                      disabled={busyId === item.id || !editOptions.length}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-blue-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">
+                      <Save className="w-4 h-4" /> {busyId === item.id ? "Menyimpan..." : "Simpan Perubahan"}
+                    </button>
+                  </div>
+                </div>
+              )}
               {analysisById[item.id]?.analysis && (
                 <div className="rounded-lg border border-violet-200 bg-violet-50/60 p-3 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -247,20 +401,32 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
                   </p>
                 </div>
               )}
-              <div className="flex justify-end">
-                <button type="button" disabled={Boolean(analyzingId)} onClick={() => void analyzeMapping(item)}
+              <div className="flex flex-wrap justify-end gap-2">
+                <button type="button" disabled={Boolean(analyzingId) || busyId === item.id || editLoadingId === item.id}
+                  onClick={() => void analyzeMapping(item)}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-violet-200 px-3 py-2 text-xs font-bold text-violet-800 disabled:opacity-50">
                   <Sparkles className="w-4 h-4" /> {analyzingId === item.id ? "Menganalisis..." : "Bantu Analisis AI"}
                 </button>
+                <button type="button" disabled={busyId === item.id || editLoadingId === item.id}
+                  onClick={() => void startEdit(item)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 px-3 py-2 text-xs font-bold text-blue-800 disabled:opacity-50">
+                  <Pencil className="w-4 h-4" /> {editLoadingId === item.id ? "Memuat..." : "Edit"}
+                </button>
               </div>
               <textarea value={notes[item.id] || ""} onChange={(e) => setNotes((prev) => ({ ...prev, [item.id]: e.target.value }))}
-                rows={2} placeholder="Catatan Admin (opsional)" className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs" />
+                rows={2} placeholder="Catatan Admin (opsional untuk keputusan; wajib 12 karakter untuk pembatalan)"
+                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs" />
               <div className="flex flex-wrap justify-end gap-2">
-                <button type="button" disabled={busyId === item.id} onClick={() => void decide(item, "rejected")}
+                <button type="button" disabled={busyId === item.id || editingId === item.id} onClick={() => void withdrawMapping(item)}
+                  title="Batalkan usulan tanpa menghapus data atau riwayat"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 px-3 py-2 text-xs font-bold text-amber-800 disabled:opacity-50">
+                  <Ban className="w-4 h-4" /> {busyId === item.id ? "Menyimpan..." : "Batalkan Usulan"}
+                </button>
+                <button type="button" disabled={busyId === item.id || editingId === item.id} onClick={() => void decide(item, "rejected")}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 disabled:opacity-50">
                   <XCircle className="w-4 h-4" /> {busyId === item.id ? "Menyimpan..." : "Tolak"}
                 </button>
-                <button type="button" disabled={busyId === item.id} onClick={() => void decide(item, "approved")}
+                <button type="button" disabled={busyId === item.id || editingId === item.id} onClick={() => void decide(item, "approved")}
                   className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">
                   <CheckCircle2 className="w-4 h-4" /> {busyId === item.id ? "Menyimpan..." : "Approve"}
                 </button>
