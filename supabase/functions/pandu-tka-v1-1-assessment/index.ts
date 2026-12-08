@@ -106,14 +106,19 @@ export function createAssessmentHandler(deps: {
     const staffSessionToken = typeof body.staffSessionToken === "string" ? body.staffSessionToken.trim() : "";
     const isUuid = (value: unknown): value is string =>
       typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
-    const supervisorId = body.supervisorId == null || body.supervisorId === "" ? null : body.supervisorId;
-    const schoolId = body.schoolId == null || body.schoolId === "" ? null : body.schoolId;
-    const cycleId = body.cycleId == null || body.cycleId === "" ? null : body.cycleId;
-    const scheduleId = body.scheduleId == null || body.scheduleId === "" ? null : body.scheduleId;
+    const supervisorId = isUuid(body.supervisorId) ? body.supervisorId : null;
+    const schoolId = isUuid(body.schoolId) ? body.schoolId : null;
+    const cycleId = isUuid(body.cycleId) ? body.cycleId : null;
+    const scheduleId = isUuid(body.scheduleId) ? body.scheduleId : null;
     if (!/^[a-f0-9]{64}$/i.test(staffSessionToken)) {
       return json({ success: false, message: "Sesi staf tidak valid. Silakan masuk kembali." }, 401);
     }
-    if ([supervisorId, schoolId, cycleId, scheduleId].some((value) => value !== null && !isUuid(value))) {
+    if (
+      (body.supervisorId != null && body.supervisorId !== "" && !supervisorId) ||
+      (body.schoolId != null && body.schoolId !== "" && !schoolId) ||
+      (body.cycleId != null && body.cycleId !== "" && !cycleId) ||
+      (body.scheduleId != null && body.scheduleId !== "" && !scheduleId)
+    ) {
       return json({ success: false, message: "Filter laporan tidak valid." }, 400);
     }
     const staffTokenHash = await hashOpaqueToken(staffSessionToken);
