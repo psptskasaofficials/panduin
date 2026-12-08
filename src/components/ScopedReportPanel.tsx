@@ -230,6 +230,34 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
         getCompetencies(session).length,
       ]),
     ];
+    const subjectAccuracyMap = new Map<string, number[]>();
+    for (const { session } of sessions) {
+      const subject = String(session.mapel || 'Tidak diketahui');
+      const values = getCompetencies(session).map((item: any) => Number(item.accuracyPct)).filter(Number.isFinite);
+      if (!subjectAccuracyMap.has(subject)) subjectAccuracyMap.set(subject, []);
+      subjectAccuracyMap.get(subject)!.push(...values);
+    }
+    const subjectAccuracyRows = [...subjectAccuracyMap.entries()].map(([subject, values]) => ({
+      label: subject,
+      value: values.length ? Math.round(values.reduce((sum, value) => sum + value, 0) / values.length) : 0,
+    }));
+    const adequateSessions = Math.max(0, sessions.length - preliminarySessions);
+    const reviewStatusRows = [
+      { label: 'Bukti memadai', value: adequateSessions },
+      { label: 'Indikasi awal', value: preliminarySessions },
+    ];
+    const chartSheet: ReportSheet = {
+      name: 'Grafik Review',
+      rows: [
+        ['Grafik Review', 'Nilai', 'Keterangan'],
+        ...subjectAccuracyRows.map((item) => [item.label, item.value, 'Rerata ketepatan kompetensi (%)']),
+        ...reviewStatusRows.map((item) => [item.label, item.value, 'Jumlah sesi diagnosis']),
+      ],
+      charts: [
+        { type: 'bar', title: 'Rerata Ketepatan Kompetensi per Mata Pelajaran (%)', data: subjectAccuracyRows },
+        { type: 'pie', title: 'Komposisi Status Bukti Diagnosis', data: reviewStatusRows },
+      ],
+    };
     const competencySheet: Array<Array<string | number | null>> = [
       ['Nama murid', 'Kelas', 'Sekolah', 'Mata pelajaran', 'Kompetensi', 'Benar / Total', 'Ketepatan (%)', 'Kecenderungan', 'Keyakinan', 'Rekomendasi belajar', 'Catatan interpretasi', 'Status bukti'],
       ...competencyRows,
@@ -389,10 +417,10 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
 
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={() => handleExport('pdf')} disabled={exportLoading || !report} className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-xl border border-rose-200 text-rose-700 hover:bg-rose-50 disabled:opacity-50">
-            <FileDown className="w-3.5 h-3.5" /><span>PDF V1.1</span>
+            <FileDown className="w-3.5 h-3.5" /><span>PDF</span>
           </button>
           <button type="button" onClick={() => handleExport('excel')} disabled={exportLoading || !report} className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-xl border border-emerald-200 text-emerald-700 hover:bg-emerald-50 disabled:opacity-50">
-            <FileSpreadsheet className="w-3.5 h-3.5" /><span>Excel V1.1</span>
+            <FileSpreadsheet className="w-3.5 h-3.5" /><span>Excel</span>
           </button>
           <button type="button" onClick={loadReport} disabled={loading || exportLoading} className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50">
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /><span>Muat Ulang</span>

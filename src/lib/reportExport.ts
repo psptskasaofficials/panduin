@@ -116,18 +116,45 @@ export function downloadExcelWorkbook(filename: string, sheets: ReportSheet[]): 
   URL.revokeObjectURL(url);
 }
 
-export function printReportDocument(title: string, subtitle: string, sheets: ReportSheet[], targetWindow?: Window | null): void {
+
+function renderReportChart(chart: ReportChart): string {
+  const data = chart.data.filter((item) => Number.isFinite(item.value) && item.value >= 0);
+  if (!data.length || data.every((item) => item.value === 0)) {
+    return `<div class="chart"><h3>${xmlEscape(chart.title)}</h3><p>Tidak ada data untuk divisualisasikan.</p></div>`;
+  }
+  if (chart.type === 'bar') {
+    const max = Math.max(1, ...data.map((item) => item.value));
+    const rows = data.map((item) => {
+      const width = Math.max(0, Math.min(100, (item.value / max) * 100));
+      return `<div class="bar-row"><div class="bar-label">${xmlEscape(item.label)}</div><div class="bar-track"><div class="bar-fill" style="width:${width}%"></div></div><strong>${item.value}%</strong></div>`;
+    }).join('');
+    return `<div class="chart"><h3>${xmlEscape(chart.title)}</h3>${rows}</div>`;
+  }
+  const total = data.reduce((sum, item) => sum + item.value, 0);
+  const colors = ['#2563eb', '#f59e0b', '#10b981', '#ef4444', '#8b5cf6'];
+  let offset = 0;
+  const circumference = 2 * Math.PI * 42;
+  const circles = data.map((item, index) => {
+    const length = (item.value / total) * circumference;
+    const circle = `<circle cx="55" cy="55" r="42" fill="none" stroke="${colors[index % colors.length]}" stroke-width="18" stroke-dasharray="${length} ${circumference - length}" stroke-dashoffset="${-offset}" transform="rotate(-90 55 55)"/>`;
+    offset += length;
+    return circle;
+  }).join('');
+  const legend = data.map((item, index) => `<div class="legend-item"><i style="background:${colors[index % colors.length]}"></i><span>${xmlEscape(item.label)}: ${item.value} (${Math.round(item.value / total * 100)}%)</span></div>`).join('');
+  return `<div class="chart"><h3>${xmlEscape(chart.title)}</h3><div class="pie-layout"><svg viewBox="0 0 110 110" role="img" aria-label="${xmlEscape(chart.title)}">${circles}</svg><div class="legend">${legend}</div></div></div>`;
+}
+\nexport function printReportDocument(title: string, subtitle: string, sheets: ReportSheet[], targetWindow?: Window | null): void {
   if (!sheets.some((sheet) => sheet.rows.length > 1)) throw new Error('Tidak ada data laporan untuk dicetak.');
   const sections = sheets.map((sheet) => {
     const [headers, ...rows] = sheet.rows;
     const head = (headers || []).map((cell) => `<th>${xmlEscape(String(cell ?? ''))}</th>`).join('');
     const body = rows.map((row) => `<tr>${row.map((cell) => `<td>${xmlEscape(String(cell ?? ''))}</td>`).join('')}</tr>`).join('');
-    return `<section><h2>${xmlEscape(sheet.name)}</h2><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></section>`;
+    return `<section><h2>${xmlEscape(sheet.name)}</h2>${charts}<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></section>`;
   }).join('');
   const win = targetWindow || window.open('', '_blank');
   if (!win) throw new Error('Jendela cetak diblokir browser. Izinkan pop-up untuk mengunduh PDF.');
   win.document.write(`<!doctype html><html lang="id"><head><meta charset="utf-8"><title>${xmlEscape(title)}</title><style>
-    @page{size:A4 landscape;margin:14mm}body{font:11px Arial,sans-serif;color:#172033}h1{font-size:20px;margin:0 0 6px}h2{font-size:14px;margin:18px 0 8px}p{color:#475569;margin:0 0 14px}table{width:100%;border-collapse:collapse;font-size:9px}th,td{border:1px solid #cbd5e1;padding:5px;text-align:left;vertical-align:top}th{background:#eaf0f8}tr{break-inside:avoid}section{break-inside:auto}section+section{break-before:page}@media screen{body{padding:18px}}
+    @page{size:A4 landscape;margin:14mm}body{font:11px Arial,sans-serif;color:#172033}h1{font-size:20px;margin:0 0 6px}h2{font-size:14px;margin:18px 0 8px}p{color:#475569;margin:0 0 14px}table{width:100%;border-collapse:collapse;font-size:9px}th,td{border:1px solid #cbd5e1;padding:5px;text-align:left;vertical-align:top}th{background:#eaf0f8}tr{break-inside:avoid}section{break-inside:auto}section+section{break-before:page}.chart{border:1px solid #dbe3ef;border-radius:8px;padding:12px;margin:12px 0;break-inside:avoid}.chart h3{font-size:12px;margin:0 0 10px}.bar-row{display:grid;grid-template-columns:150px 1fr 45px;gap:8px;align-items:center;margin:7px 0}.bar-label{overflow-wrap:anywhere}.bar-track{height:12px;background:#edf2f7;border-radius:8px;overflow:hidden}.bar-fill{height:100%;background:#2563eb;border-radius:8px}.pie-layout{display:flex;align-items:center;gap:18px}.pie-layout svg{width:130px;height:130px;flex:none}.legend{display:grid;gap:6px}.legend-item{display:flex;align-items:center;gap:7px}.legend-item i{width:10px;height:10px;border-radius:50%;display:inline-block}@media screen{body{padding:18px}}
   </style></head><body><h1>${xmlEscape(title)}</h1><p>${xmlEscape(subtitle)}</p>${sections}<script>window.onload=()=>window.print();</script></body></html>`);
   win.document.close();
 }
