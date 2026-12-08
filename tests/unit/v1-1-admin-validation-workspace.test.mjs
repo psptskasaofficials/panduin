@@ -44,7 +44,9 @@ test('official cognitive classification has a separate audit schema and is not e
   const migration = await read('../../supabase/migrations/20261208230000_v1_1_question_cognitive_classification.sql');
   assert.match(migration, /tka_question_cognitive_classifications/);
   assert.match(migration, /tka_question_cognitive_classification_events/);
-  assert.match(migration, /node_type <> 'level_kognitif'/);
+  assert.match(migration, /q\.mapel = 'Matematika' and n\.node_type <> 'level_kognitif'/);
+  assert.match(migration, /q\.mapel = 'Bahasa Indonesia' and n\.node_type <> 'kompetensi'/);
+  assert.match(migration, /official_cognitive_node_id/);
   assert.match(migration, /gate_status <> 'content_pass'/);
   assert.match(migration, /approved_primary_count <> 1/);
   assert.match(migration, /enable row level security/i);
