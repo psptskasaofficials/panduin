@@ -16,6 +16,11 @@ create table if not exists public.tka_question_cognitive_classifications (
   updated_at timestamptz not null default now()
 );
 
+-- Enforce a single primary competency mapping per question, including concurrent Admin submissions.
+create unique index if not exists uq_tka_question_competency_mappings_one_primary
+  on public.tka_question_competency_mappings(question_id)
+  where mapping_role = 'primary';
+
 create index if not exists idx_tka_question_cognitive_classifications_status
   on public.tka_question_cognitive_classifications(classification_status, created_at);
 
