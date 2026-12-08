@@ -217,46 +217,34 @@ function renderMathExpression(expr: string, keyPrefix: string): React.ReactNode[
 export const MathText: React.FC<MathTextProps> = ({ text, className }) => {
   if (!text) return null;
   const str = String(text);
-
-  if (!str.includes('$')) {
-    return className ? <span className={className}>{str}</span> : <>{str}</>;
-  }
-
   const parts: React.ReactNode[] = [];
+  const pattern = /\\$([^$]+)\\$|\\\\\\(([^]*?)\\\\\\)|\\\\\\[([^]*?)\\\\\\]/g;
   let cursor = 0;
-  const regex = /\$([^\s$][^$]*?)\$/g;
   let match: RegExpExecArray | null;
-
-  while ((match = regex.exec(str)) !== null) {
-    const inner = match[1];
-    const looksLikeMath =
-      /[\\^_{}=<>×÷±√π°∠△]|\/|\b(?:sin|cos|tan|log|cm|km)\b|[a-zA-Z]\s*[+-]\s*[a-zA-Z0-9]/.test(
-        inner
-      ) || /^\d+$/.test(inner.trim());
-
-    if (!looksLikeMath) continue;
-
+  while ((match = pattern.exec(str)) !== null) {
     if (match.index > cursor) {
-      parts.push(
-        <React.Fragment key={`plain-${cursor}`}>{str.slice(cursor, match.index)}</React.Fragment>
-      );
+      parts.push(<React.Fragment key={`plain-${cursor}`}>{str.slice(cursor, match.index)}</React.Fragment>);
     }
-
+    const expression = match[1] ?? match[2] ?? match[3] ?? '';
     parts.push(
       <span key={`math-${match.index}`} className="font-serif tracking-wide">
-        {renderMathExpression(inner, `m-${match.index}`)}
+        {renderMathExpression(expression, `m-${match.index}`)}
       </span>
     );
     cursor = match.index + match[0].length;
   }
-
-  if (parts.length === 0) {
-    return className ? <span className={className}>{str}</span> : <>{str}</>;
-  }
-
   if (cursor < str.length) {
     parts.push(<React.Fragment key={`tail-${cursor}`}>{str.slice(cursor)}</React.Fragment>);
   }
 
+  if (parts.length === 0) {
+    const hasRawMath = /\\\\(?:frac|dfrac|sqrt|times|div|cdot|text|mathrm|leq|geq|neq|pi|theta|begin|end)\\b|[A-Za-z0-9]\\s*[\\^_]\\s*[{A-Za-z0-9]/.test(str);
+    if (!hasRawMath) return className ? <span className={className}>{str}</span> : <>{str}</>;
+    parts.push(
+      <span key="raw-math" className="font-serif tracking-wide">
+        {renderMathExpression(str, 'raw')}
+      </span>
+    );
+  }
   return className ? <span className={className}>{parts}</span> : <>{parts}</>;
 };
