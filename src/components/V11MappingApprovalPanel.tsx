@@ -17,6 +17,7 @@ type MappingItem = {
   evidence_note: string | null;
   review_note?: string | null;
   updated_at: string;
+  contentGateStatus: string;
   question: any;
   competency: { code: string; label: string; node_type: string };
   framework: { version_label: string; source_name: string; source_url: string | null };
@@ -342,7 +343,9 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
               <div className="flex flex-wrap gap-2 items-center text-xs">
                 <span className="font-bold text-slate-700">{q.jenjang} • {q.mapel}</span>
                 <span className="text-slate-400">|</span>
-                <span className="text-slate-500">Gate konten: Lulus</span>
+                <span className={item.contentGateStatus === "content_pass" ? "text-emerald-700 font-semibold" : "text-amber-700 font-semibold"}>
+                  Gate konten: {item.contentGateStatus === "content_pass" ? "Lulus" : item.contentGateStatus === "missing" ? "Belum tercatat" : "Belum lulus"}
+                </span>
                 <span className="text-slate-400">|</span>
                 <span className={`font-bold ${
                   item.mapping_status === "approved" ? "text-emerald-700" :
@@ -354,6 +357,12 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
                 <span className="text-slate-400">|</span>
                 <span className="text-slate-500">Kerangka: {item.framework?.version_label || "Terverifikasi"}</span>
               </div>
+              {item.competency?.node_type && !["subkompetensi", "subelemen"].includes(item.competency.node_type) && (
+                <p className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-800">Mapping saat ini menunjuk node induk ({item.competency.node_type}). Arahkan ke subkompetensi/subelemen yang paling spesifik sebelum persetujuan.</p>
+              )}
+              {item.contentGateStatus !== "content_pass" && (
+                <p className="rounded-lg border border-slate-200 bg-slate-50 p-2 text-xs text-slate-600">Pemetaan dapat dianalisis dan diperbaiki sekarang. Persetujuan mapping dan pelepasan soal tetap menunggu gerbang konten lulus.</p>
+              )}
               {q.elemen && <p className="text-xs text-slate-500">Elemen: {q.elemen}</p>}
               {stimulus(q)
                 ? <StimulusRenderer type={q.stimulus_type || "none"} payload={stimulus(q)} />
@@ -503,11 +512,11 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
                   className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 px-3 py-2 text-xs font-bold text-amber-800 disabled:opacity-50">
                   <Ban className="w-4 h-4" /> {busyId === item.id ? "Menyimpan..." : "Batalkan Usulan"}
                 </button>
-                <button type="button" disabled={busyId === item.id || editingId === item.id} onClick={() => void decide(item, "rejected")}
+                <button type="button" disabled={busyId === item.id || editingId === item.id || item.contentGateStatus !== "content_pass"} onClick={() => void decide(item, "rejected")}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 disabled:opacity-50">
                   <XCircle className="w-4 h-4" /> {busyId === item.id ? "Menyimpan..." : "Tolak"}
                 </button>
-                <button type="button" disabled={busyId === item.id || editingId === item.id} onClick={() => void decide(item, "approved")}
+                <button type="button" disabled={busyId === item.id || editingId === item.id || item.contentGateStatus !== "content_pass"} onClick={() => void decide(item, "approved")}
                   className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">
                   <CheckCircle2 className="w-4 h-4" /> {busyId === item.id ? "Menyimpan..." : "Approve"}
                 </button>
