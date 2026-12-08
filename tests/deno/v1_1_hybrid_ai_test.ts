@@ -1,75 +1,48 @@
-import { runV11HybridMappingAnalysis } from "../../supabase/functions/_shared/v1_1HybridAI.ts";
-import { buildV11GroqRequest, runV11GroqMappingAnalysis, V11_GROQ_MODEL } from "../../supabase/functions/_shared/v1_1GroqAI.ts";
+import { runV11CloudflareMappingAnalysis, buildV11CloudflareRequest, V11_CLOUDFLARE_MODEL } from "../../supabase/functions/_shared/v1_1CloudflareAI.ts";
 
-Deno.test("hybrid mapping uses Cloudflare first when both providers are configured", async () => {
-  const result = await runV11HybridMappingAnalysis("prompt", {
-    cloudflare: { accountId: "a".repeat(32), apiToken: "cf-secret" },
-    groq: { apiKey: "groq-secret" },
-  }, {
-    cloudflare: async () => ({ recommendedNodeId: "cf-node" }),
-    groq: async () => ({ recommendedNodeId: "groq-node" }),
-  });
-  if (result.provider !== "cloudflare" || result.fallbackUsed || result.analysis.recommendedNodeId !== "cf-node") {
-    throw new Error("Cloudflare must be the primary provider.");
+Deno.test("mapping analysis is Cloudflare-only and uses the configured 70B model", () => {
+  const request = buildV11CloudflareRequest("prompt");
+  if (V11_CLOUDFLARE_MODEL !== "@cf/meta/llama-3.3-70b-instruct-fp8-fast") {
+    throw new Error("Unexpected Cloudflare model.");
+  }
+  if (request.max_tokens !== 1300 || request.response_format.type !== "json_object") {
+    throw new Error("Cloudflare mapping request must keep bounded JSON output.");
   }
 });
 
-Deno.test("hybrid mapping falls back to Groq when Cloudflare fails", async () => {
-  const result = await runV11HybridMappingAnalysis("prompt", {
-    cloudflare: { accountId: "a".repeat(32), apiToken: "cf-secret" },
-    groq: { apiKey: "groq-secret" },
-  }, {
-    cloudflare: async () => { throw new Error("simulated outage"); },
-    groq: async () => ({ recommendedNodeId: "groq-node" }),
-  });
-  if (result.provider !== "groq" || !result.fallbackUsed || result.analysis.recommendedNodeId !== "groq-node") {
-    throw new Error("Groq fallback must be reported.");
+Deno.test("Cloudflare mapping returns a valid JSON object", async () => {
+  const result = await runV11CloudflareMappingAnalysis("prompt", {
+    accountId: "a".repeat(32), apiToken: "cloudflare-secret",
+  }, async () => new Response(JSON.stringify({
+    success: true, result: { response: { recommendedNodeId: "node-1" } },
+  }), { status: 200, headers: { "Content-Type": "application/json" } }));
+  if (result.recommendedNodeId !== "node-1") throw new Error("Cloudflare result was not parsed.");
+});
+
+Deno.test("Cloudflare free daily quota exhaustion fails closed with a clear message", async () => {
+  let rejected = false;
+  try {
+    await runV11CloudflareMappingAnalysis("prompt", {
+      accountId: "a".repeat(32), apiToken: "cloudflare-secret",
+    }, async () => new Response(JSON.stringify({
+      success: false, errors: [{ code: 3036, message: "daily allocation exhausted" }],
+    }), { status: 429, headers: { "Content-Type": "application/json" } }));
+  } catch (error) {
+    rejected = error instanceof Error && error.message.includes("Kuota gratis Cloudflare");
   }
+  if (!rejected) throw new Error("Free quota exhaustion must be surfaced and never trigger a paid fallback.");
 });
 
-Deno.test("hybrid mapping can use Groq when primary credentials are absent", async () => {
-  const result = await runV11HybridMappingAnalysis("prompt", {
-    groq: { apiKey: "groq-secret" },
-  }, {
-    cloudflare: async () => { throw new Error("must not run"); },
-    groq: async () => ({ recommendedNodeId: "groq-node" }),
-  });
-  if (result.provider !== "groq" || result.fallbackUsed) throw new Error("Groq-only configuration should work.");
-});
-
-Deno.test("hybrid mapping fails closed when neither provider is configured", async () => {
+Deno.test("Cloudflare paid-only model error is rejected under the Free-only policy", async () => {
   let rejected = false;
   try {
-    await runV11HybridMappingAnalysis("prompt", {}, {
-      cloudflare: async () => ({}),
-      groq: async () => ({}),
-    });
-  } catch { rejected = true; }
-  if (!rejected) throw new Error("Missing provider credentials must fail closed.");
-});
-
-Deno.test("Groq mapping provider uses JSON mode, server-side bearer auth, and parses the completion", async () => {
-  let capturedUrl = "";
-  let capturedInit: RequestInit | undefined;
-  const result = await runV11GroqMappingAnalysis("prompt", { apiKey: "server-groq-secret" }, async (input, init) => {
-    capturedUrl = String(input);
-    capturedInit = init;
-    return new Response(JSON.stringify({
-      choices: [{ message: { content: JSON.stringify({ recommendedNodeId: "node-groq", confidence: 0.91 }) } }],
-    }), { status: 200, headers: { "Content-Type": "application/json" } });
-  });
-  const request = buildV11GroqRequest("prompt");
-  if (capturedUrl !== "https://api.groq.com/openai/v1/chat/completions") throw new Error("Unexpected Groq endpoint.");
-  if (new Headers(capturedInit?.headers).get("Authorization") !== "Bearer server-groq-secret") throw new Error("Groq secret must remain server-side.");
-  if (request.response_format.type !== "json_object" || request.model !== V11_GROQ_MODEL) throw new Error("Expected Groq JSON mode and configured model.");
-  if (result.recommendedNodeId !== "node-groq") throw new Error("Groq response was not parsed.");
-});
-
-Deno.test("Groq mapping provider rejects invalid JSON and never returns it as an analysis", async () => {
-  let rejected = false;
-  try {
-    await runV11GroqMappingAnalysis("prompt", { apiKey: "server-groq-secret" }, async () =>
-      new Response(JSON.stringify({ choices: [{ message: { content: "not-json" } }] }), { status: 200 }));
-  } catch { rejected = true; }
-  if (!rejected) throw new Error("Invalid Groq JSON must fail closed.");
+    await runV11CloudflareMappingAnalysis("prompt", {
+      accountId: "a".repeat(32), apiToken: "cloudflare-secret",
+    }, async () => new Response(JSON.stringify({
+      success: false, errors: [{ code: 5035, message: "paid plan required" }],
+    }), { status: 403, headers: { "Content-Type": "application/json" } }));
+  } catch (error) {
+    rejected = error instanceof Error && error.message.includes("hanya diizinkan pada paket Free");
+  }
+  if (!rejected) throw new Error("Paid-only model must fail closed.");
 });
