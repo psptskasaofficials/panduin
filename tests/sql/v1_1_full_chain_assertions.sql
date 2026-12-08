@@ -36,6 +36,14 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'Mapping content edit audit must enforce RLS.';
   END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+    WHERE n.nspname='public' AND c.relname='tka_v1_1_question_review_audit'
+      AND c.relrowsecurity AND c.relforcerowsecurity
+  ) THEN
+    RAISE EXCEPTION 'V1.1 content-review audit must enforce RLS, including for its owner.';
+  END IF;
   IF has_table_privilege('anon','public.tka_mapping_content_edit_events','SELECT')
      OR has_table_privilege('authenticated','public.tka_mapping_content_edit_events','SELECT') THEN
     RAISE EXCEPTION 'Browser roles must not read mapping content edit audit events.';
