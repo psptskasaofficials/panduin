@@ -17,7 +17,19 @@ BEGIN
   SELECT count(*) INTO v_count
   FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
   WHERE n.nspname='public' AND c.relkind='r' AND c.relrowsecurity;
-  IF v_count <> 54 THEN RAISE EXCEPTION 'All 54 public tables must have RLS enabled, found %',v_count; END IF;
+  IF v_count <> 55 THEN RAISE EXCEPTION 'All 55 public tables must have RLS enabled, found %',v_count; END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+    WHERE n.nspname='public' AND c.relname='tka_mapping_content_edit_events'
+      AND c.relrowsecurity AND c.relforcerowsecurity
+  ) THEN
+    RAISE EXCEPTION 'Mapping content edit audit must enforce RLS.';
+  END IF;
+  IF has_table_privilege('anon','public.tka_mapping_content_edit_events','SELECT')
+     OR has_table_privilege('authenticated','public.tka_mapping_content_edit_events','SELECT') THEN
+    RAISE EXCEPTION 'Browser roles must not read mapping content edit audit events.';
+  END IF;
 
   SELECT count(*) INTO v_count
   FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
