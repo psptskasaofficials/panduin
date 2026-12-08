@@ -82,10 +82,13 @@ export function createAssessmentHandler(deps: {
     return json({ success: false, code: "V11_DIAGNOSTIC_DISABLED", message: "Asesmen diagnosis V1.1 belum diaktifkan." }, 503);
   }
 
-  const authorization = req.headers.get("Authorization") || "";
+  // Supabase publishable keys identify the project at the API gateway; they are
+  // public identifiers, not user credentials. Do not require a Supabase Auth JWT
+  // here: student access is authorized below by the opaque, database-validated
+  // student/assessment session tokens. Keep the header-presence check as a guard
+  // against malformed direct requests; the Supabase gateway validates the key.
   const apiKey = req.headers.get("apikey") || "";
-  const anonKey = readEnv("SUPABASE_ANON_KEY") || "";
-  if (!authorization.startsWith("Bearer ") || !apiKey || !anonKey || apiKey !== anonKey) {
+  if (!apiKey) {
     return json({ success: false, message: "Kredensial aplikasi tidak valid." }, 401);
   }
 
