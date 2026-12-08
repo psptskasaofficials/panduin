@@ -518,7 +518,7 @@ Deno.serve(async (req: Request) => {
 
         const [questionsResult, nodesResult, gatesResult] = await Promise.all([
           admin.from("question_bank")
-            .select("id,jenjang,mapel,elemen,sub_elemen,competency_indicator,question_text,pertanyaan,options_json,opsi_kunci_json,correct_answer,stimulus_data,stimulus_payload,stimulus_content,is_active")
+            .select("id,jenjang,mapel,elemen,sub_elemen,competency_indicator,question_text,pertanyaan,options_json,opsi_kunci_json,correct_answer,stimulus_type,stimulus_data,stimulus_payload,stimulus_content,is_active")
             .in("id", questionIds).eq("is_active", true).in("jenjang", ["SD", "SMP"])
             .in("mapel", ["Bahasa Indonesia", "Matematika"]),
           admin.from("tka_competency_nodes")
@@ -704,8 +704,8 @@ Deno.serve(async (req: Request) => {
         const mappingId = str(body?.mappingId, 64);
         const decision = str(body?.decision, 20);
         const reviewNote = str(body?.reviewNote, 2000);
-        if (!uuidPattern.test(mappingId) || !["approved", "rejected"].includes(decision)) {
-          return response({ success: false, message: "Mapping atau keputusan tidak valid." }, 400);
+        if (!uuidPattern.test(mappingId) || !["approved", "rejected"].includes(decision) || reviewNote.length < 12) {
+          return response({ success: false, message: "Mapping, keputusan, atau catatan Admin (minimal 12 karakter) tidak valid." }, 400);
         }
         const { data: mapping, error: mappingError } = await admin.from("tka_question_competency_mappings")
           .select("id,question_id,competency_node_id,mapping_role,mapping_status")
