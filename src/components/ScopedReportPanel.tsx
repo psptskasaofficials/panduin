@@ -159,7 +159,7 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
     const regionMap = new Map<string, { label: string; schools: any[] }>();
     for (const school of schools) {
       const key = String(school.supervisor_id || 'tanpa-pengawas');
-      const group = regionMap.get(key) || { label: school.supervisor_nama || 'Belum ditetapkan', schools: [] };
+      const group: { label: string; schools: any[] } = regionMap.get(key) || { label: school.supervisor_nama || 'Belum ditetapkan', schools: [] };
       group.schools.push(school);
       regionMap.set(key, group);
     }
@@ -172,7 +172,7 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
     const classMap = new Map<string, { label: string; students: any[] }>();
     for (const student of students) {
       const key = `${student.school_id || student.nama_sekolah || 'sekolah'}|${student.kelas || 'Tanpa Kelas'}`;
-      const group = classMap.get(key) || {
+      const group: { label: string; students: any[] } = classMap.get(key) || {
         label: `${student.nama_sekolah || 'Sekolah'} • Kelas ${student.kelas || 'Tanpa Kelas'}`,
         students: [],
       };
