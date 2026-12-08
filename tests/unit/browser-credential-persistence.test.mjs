@@ -123,7 +123,9 @@ test('scoped report reads use validated staff sessions, not browser-supplied sta
 });
 
 test('admin dashboard navigation is grouped into compact category dropdowns', () => {
-  assert.match(staffDashboard, /Navigasi kategori Admin Dinas/);
+  assert.match(staffDashboard, /Navigasi kategori Admin PANDU TKA/);
+  assert.match(staffDashboard, /Data Korwil/);
+  assert.doesNotMatch(staffDashboard, /Admin Dinas|Pengawas Sekolah/);
   assert.match(staffDashboard, /Data &amp; Wilayah/);
   assert.match(staffDashboard, /Monitoring &amp; Laporan/);
   assert.match(staffDashboard, /Kurasi &amp; Bank Soal V1\.1/);
