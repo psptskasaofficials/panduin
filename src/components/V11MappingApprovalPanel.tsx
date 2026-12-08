@@ -7,6 +7,7 @@ import { useConfirm } from "./ConfirmDialog";
 type MappingItem = {
   id: string;
   competency_node_id: string;
+  mapping_status: "proposed" | "approved" | "rejected" | "withdrawn";
   confidence: number | null;
   rationale: string | null;
   evidence_note: string | null;
