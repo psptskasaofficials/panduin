@@ -5,7 +5,7 @@ create table if not exists public.tka_question_cognitive_classifications (
   id uuid primary key default gen_random_uuid(),
   question_id uuid not null unique references public.question_bank(id) on delete restrict,
   framework_version_id uuid not null references public.tka_framework_versions(id) on delete restrict,
-  cognitive_level_node_id uuid not null references public.tka_competency_nodes(id) on delete restrict,
+  official_cognitive_node_id uuid not null references public.tka_competency_nodes(id) on delete restrict,
   classification_status text not null default 'proposed'
     check (classification_status in ('proposed', 'approved', 'rejected')),
   rationale text not null,
@@ -74,8 +74,12 @@ begin
 
   select id, framework_version_id, node_type into n
     from public.tka_competency_nodes where id = new.cognitive_level_node_id;
-  if not found or n.framework_version_id <> f.id or n.node_type <> 'level_kognitif' then
-    raise exception 'Selected node is not an official cognitive-level node in this framework';
+  if not found or n.framework_version_id <> f.id then
+    raise exception 'Selected node is not part of the verified framework';
+  end if;
+  if (q.mapel = 'Matematika' and n.node_type <> 'level_kognitif')
+     or (q.mapel = 'Bahasa Indonesia' and n.node_type <> 'kompetensi') then
+    raise exception 'Selected official classification node does not match the subject framework';
   end if;
 
   if new.classification_status = 'approved' then
