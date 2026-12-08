@@ -15,6 +15,7 @@ type MappingItem = {
   confidence: number | null;
   rationale: string | null;
   evidence_note: string | null;
+  review_note?: string | null;
   updated_at: string;
   question: any;
   competency: { code: string; label: string; node_type: string };
