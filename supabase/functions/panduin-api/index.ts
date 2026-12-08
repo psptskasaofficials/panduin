@@ -519,13 +519,38 @@ Deno.serve(async (req: Request) => {
         if (questionsResult.error || mappingsResult.error || gatesResult.error) {
           return response({ success: false, message: "Antrean soal tanpa mapping belum dapat diverifikasi." }, 503);
         }
-        const mappedIds = new Set((mappingsResult.data || []).map((row: any) => row.question_id));
-        const gateById = new Map((gatesResult.data || []).map((row: any) => [row.question_id, row.review_status]));
         const questions = (questionsResult.data || []).filter((question: any) => !mappedIds.has(question.id));
-        return response({ success: true, items: questions.map((question: any) => ({
-          question,
-          contentGateStatus: gateById.get(question.id) || "missing",
-        })) });
+        const frameworksResult = await admin.from("tka_framework_versions")
+          .select("id,jenjang,mapel,version_label,source_name,source_url")
+          .eq("status", "verified").in("jenjang", ["SD", "SMP"])
+          .in("mapel", ["Bahasa Indonesia", "Matematika"]);
+        if (frameworksResult.error) return response({ success: false, message: "Kerangka resmi gagal diverifikasi." }, 503);
+        const frameworkIds = (frameworksResult.data || []).map((row: any) => row.id);
+        const nodesResult = frameworkIds.length
+          ? await admin.from("tka_competency_nodes")
+              .select("id,code,label,node_type,framework_version_id")
+              .in("framework_version_id", frameworkIds)
+              .in("node_type", ["subkompetensi", "subelemen"])
+              .order("sort_order", { ascending: true }).limit(500)
+          : { data: [], error: null };
+        if (nodesResult.error) return response({ success: false, message: "Pilihan kompetensi resmi gagal dimuat." }, 503);
+        const gateById = new Map((gatesResult.data || []).map((row: any) => [row.question_id, row.review_status]));
+        const frameworkByKey = new Map((frameworksResult.data || []).map((row: any) => [row.jenjang + "|" + row.mapel, row]));
+        const nodesByFramework = new Map<string, any[]>();
+        for (const node of nodesResult.data || []) {
+          const list = nodesByFramework.get(node.framework_version_id) || [];
+          list.push(node);
+          nodesByFramework.set(node.framework_version_id, list);
+        }
+        return response({ success: true, items: questions.map((question: any) => {
+          const framework = frameworkByKey.get(String(question.jenjang).toUpperCase() + "|" + question.mapel);
+          return {
+            question,
+            contentGateStatus: gateById.get(question.id) || "missing",
+            framework: framework ? { version_label: framework.version_label, source_name: framework.source_name, source_url: framework.source_url } : null,
+            options: framework ? nodesByFramework.get(framework.id) || [] : [],
+          };
+        }) });
       }
 
       if (action === "admin_create_v1_1_mapping") {
