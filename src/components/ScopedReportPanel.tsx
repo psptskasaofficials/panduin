@@ -293,7 +293,7 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
     const reviewSummary = data.reviewSummary || {};
     const normalizeReviewCounts = (items: any[]) => (Array.isArray(items) ? items : [])
       .map((item: any) => ({
-        label: String(item.status || 'unknown').replace(/_/g, ' ').replace(/\\b\\w/g, (char) => char.toUpperCase()),
+        label: String(item.status || 'unknown').replace(/_/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase()),
         value: Math.max(0, Number(item.count) || 0),
       }))
       .filter((item: any) => item.value > 0);
