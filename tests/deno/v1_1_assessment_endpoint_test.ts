@@ -150,6 +150,19 @@ Deno.test("V1.1 assessment endpoint remains disabled unless explicitly enabled",
   assert(!clientCreated, "Disabled endpoint must not connect to Supabase");
 });
 
+Deno.test("V1.1 staff report endpoint rejects malformed staff sessions before database reads", async () => {
+  const { client, queries } = makeFakeClient();
+  const handler = createAssessmentHandler({ getEnv: env, createClientFactory: () => client });
+  const response = await handler(makeRequest({
+    action: "get_staff_reports",
+    staffSessionToken: "not-a-valid-staff-session",
+  }));
+  const payload = await response.json();
+  assert(response.status === 401 && payload.success === false,
+    "A malformed staff session must not access diagnostic reports");
+  assert(queries.length === 0, "Malformed staff session must be rejected before any database reads");
+});
+
 Deno.test("Normal login is not required to create or validate a student session token", async () => {
   const { client, queries, rpcCalls } = makeFakeClient();
   const handler = createAssessmentHandler({ getEnv: env, createClientFactory: () => client });
