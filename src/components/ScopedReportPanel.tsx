@@ -206,16 +206,18 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
       ...classRowsForExport,
     ];
     const studentSheet: Array<Array<string | number | null>> = [
-      ['Nama murid', 'Kelas', 'Sekolah', 'NPSN', 'Pengawas', 'Level Bahasa Indonesia', 'Level Matematika', 'Level Bahasa Inggris', 'Sesi diagnosis V1.1', 'Bukti kompetensi valid', 'Indikasi awal', 'Kompetensi terpetakan'],
+      ['Nama murid', 'Kelas', 'Sekolah', 'NPSN', 'Pengawas', 'Sesi diagnosis V1.1', 'Bukti kompetensi valid', 'Kompetensi terpetakan', 'Indikasi awal', 'Rerata ketepatan kompetensi (%)'],
       ...students.map((student) => {
         const studentSessions = Array.isArray(student.sessions) ? student.sessions : [];
+        const studentCompetencies = studentSessions.flatMap(getCompetencies);
+        const studentAccuracy = studentCompetencies.map((item: any) => Number(item.accuracyPct)).filter(Number.isFinite);
         return [
           student.nama_siswa || '', student.kelas || '', student.nama_sekolah || '', student.npsn || '',
-          student.supervisor_nama || '', student.active_level_bindo || '', student.active_level_mtk || '',
-          student.active_level_bing || '', studentSessions.length,
+          student.supervisor_nama || '', studentSessions.length,
           studentSessions.reduce((sum: number, session: any) => sum + Number(session.eligibleEvidence || 0), 0),
+          studentCompetencies.length,
           studentSessions.filter((session: any) => session.isPreliminary === true).length,
-          studentSessions.reduce((sum: number, session: any) => sum + getCompetencies(session).length, 0),
+          studentAccuracy.length ? Math.round(studentAccuracy.reduce((sum: number, value: number) => sum + value, 0) / studentAccuracy.length) : '',
         ];
       }),
     ];
