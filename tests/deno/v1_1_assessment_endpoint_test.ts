@@ -36,6 +36,9 @@ function makeFakeClient(options: {
   rotateConflict?: boolean;
   authSession?: Record<string, unknown> | null;
   authSessionError?: boolean;
+  assessment?: Record<string, unknown>;
+  assessmentItems?: Array<Record<string, unknown>>;
+  releaseState?: { gate?: boolean; mapping?: boolean; question?: boolean; node?: boolean; framework?: boolean };
 } = {}) {
   const queries: Array<{ table: string; filters: Array<[string, unknown]>; operation: string; payload?: unknown }> = [];
   const rpcCalls: Array<{ name: string; args: Record<string, unknown> }> = [];
@@ -112,10 +115,14 @@ function makeFakeClient(options: {
               return { data: options.rotateConflict ? null : { id: options.existingSession?.id ?? "session-1" }, error: null };
             }
             if (filters.some(([key]) => key === "session_token_hash")) return { data: options.tokenSession ?? null, error: null };
+            if (filters.some(([key]) => key === "id")) return { data: options.assessment ?? null, error: null };
             if (filters.some(([key]) => key === "exam_token_id")) return { data: options.existingSession ?? null, error: null };
             if (filters.some(([key, value]) => key === "status" && value === "in_progress")) {
               return { data: options.activeSession ?? null, error: null };
             }
+          }
+          if (table === "tka_framework_versions") {
+            return { data: options.releaseState?.framework === false ? null : { id: "framework-1" }, error: null };
           }
           if (table === "tka_v1_1_diagnostic_results") {
             const studentFilter = filters.find(([key]) => key === "student_id");
@@ -131,7 +138,24 @@ function makeFakeClient(options: {
         then: (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) => {
           queries.push({ table, filters: [...filters], operation, payload });
           if (operation === "update") updates.push({ table, payload, filters: [...filters] });
-          return Promise.resolve({ data: null, error: null }).then(resolve, reject);
+          const releaseState = options.releaseState ?? {};
+          const rowsByTable: Record<string, unknown[]> = {
+            tka_v1_1_student_assessment_items: options.assessmentItems ?? [{
+              id: "item-1", position: 1, question_id: "question-1", mapping_id: "mapping-1",
+              competency_node_id: "node-1", question_payload: { questionText: "fixture" },
+            }],
+            tka_v1_1_question_release_gate: releaseState.gate === false ? [] : [{ question_id: "question-1" }],
+            tka_question_competency_mappings: releaseState.mapping === false ? [] : [{
+              id: "mapping-1", question_id: "question-1", competency_node_id: "node-1",
+            }],
+            question_bank: releaseState.question === false ? [] : [{ id: "question-1" }],
+            tka_competency_nodes: releaseState.node === false ? [] : [{
+              id: "node-1", framework_version_id: "framework-1",
+            }],
+            tka_v1_1_student_responses: [],
+            tka_v1_1_diagnostic_events: [],
+          };
+          return Promise.resolve({ data: rowsByTable[table] ?? [], error: null }).then(resolve, reject);
         },
       };
       return query;
@@ -560,4 +584,67 @@ Deno.test("Assessment start fails closed when no approved primary mapping is ava
     "No proposed/rejected/unmapped question may enter a diagnostic package");
   assert(!rpcCalls.some((call) => call.name === "tka_v1_1_create_student_assessment"),
     "An assessment must not be created without an approved eligible question");
+});
+
+
+Deno.test("Assessment delivery cancels the session when any release predicate changes", async () => {
+  const assessmentId = "11111111-1111-4111-8111-111111111111";
+  const assessmentToken = "c".repeat(64);
+  const scenarios = [
+    ["content release gate", { gate: false }],
+    ["approved primary mapping", { mapping: false }],
+    ["active official question", { question: false }],
+    ["leaf competency node", { node: false }],
+    ["verified framework", { framework: false }],
+  ] as const;
+
+  for (const [label, releaseState] of scenarios) {
+    const { client, queries, updates } = makeFakeClient({
+      tokenSession: {
+        id: assessmentId, student_id: "student-from-server", school_id: "school-1",
+        jenjang: "SD", mapel: "Matematika", status: "in_progress",
+        expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
+      },
+      assessment: {
+        id: assessmentId, student_id: "student-from-server", school_id: "school-1",
+        jenjang: "SD", mapel: "Matematika", framework_version_id: "framework-1",
+        status: "in_progress", expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
+      },
+      releaseState: { ...releaseState },
+    });
+    const handler = createAssessmentHandler({ getEnv: env, createClientFactory: () => client });
+    const response = await handler(makeRequest({
+      action: "get_assessment", assessmentToken, assessmentId,
+    }));
+    const payload = await response.json();
+    assert(response.status === 409 && payload.code === "ASSESSMENT_RELEASE_REVOKED",
+      `A changed ${label} must cancel delivery`);
+    assert(!payload.assessment, `No question payload may be returned after ${label} changes`);
+    assert(updates.some((update) => update.table === "tka_v1_1_student_assessment_sessions" &&
+      (update.payload as any).status === "cancelled"),
+      `The session must be cancelled after ${label} changes`);
+    assert(queries.some((query) => query.table === "tka_v1_1_diagnostic_events"),
+      `A cancellation event must be recorded after ${label} changes`);
+  }
+});
+
+Deno.test("Expired assessment tokens are rejected before student or assessment data is read", async () => {
+  const { client, queries } = makeFakeClient({
+    tokenSession: {
+      id: "11111111-1111-4111-8111-111111111111",
+      student_id: "student-from-server", school_id: "school-1",
+      jenjang: "SD", mapel: "Matematika", status: "in_progress",
+      expires_at: new Date(Date.now() - 60 * 1000).toISOString(),
+    },
+  });
+  const handler = createAssessmentHandler({ getEnv: env, createClientFactory: () => client });
+  const response = await handler(makeRequest({
+    action: "get_assessment", assessmentToken: "d".repeat(64),
+    assessmentId: "11111111-1111-4111-8111-111111111111",
+  }));
+  const payload = await response.json();
+  assert(response.status === 409 && payload.code === "ASSESSMENT_EXPIRED",
+    "An expired assessment token must be rejected");
+  assert(!queries.some((query) => query.table === "students"),
+    "An expired assessment must be rejected before student data is read");
 });
