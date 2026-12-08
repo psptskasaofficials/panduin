@@ -373,20 +373,6 @@ BEGIN
     RAISE EXCEPTION 'Expired staff session must be rejected.';
   END IF;
 
-  v_inactive_token := 'inactive-staff-session-' || extensions.gen_random_uuid()::text;
-  INSERT INTO public.staff_monitoring_sessions(staff_id, token_hash, expires_at)
-  VALUES (
-    v_staff_id,
-    extensions.digest(convert_to(v_inactive_token, 'UTF8'), 'sha256'),
-    now() + interval '1 hour'
-  );
-  UPDATE public.staff_accounts SET is_active = false WHERE id = v_staff_id;
-  v_session_result := public.staff_validate_monitoring_session(v_inactive_token);
-  IF coalesce((v_session_result->>'success')::boolean, false) IS TRUE THEN
-    RAISE EXCEPTION 'Inactive staff account must invalidate its sessions.';
-  END IF;
-  UPDATE public.staff_accounts SET is_active = true WHERE id = v_staff_id;
-
   -- A teacher session must not satisfy an Admin-only role guard.
   v_auth_error := false;
   BEGIN
@@ -416,6 +402,32 @@ BEGIN
   WHERE token_hash = extensions.digest(convert_to(v_token_two, 'UTF8'), 'sha256');
   IF v_revoked_at IS NOT NULL THEN
     RAISE EXCEPTION 'Staff logout must not revoke a different active session.';
+  END IF;
+
+  -- Deactivation revokes all sessions permanently, even after re-activation.
+  v_inactive_token := 'inactive-staff-session-' || extensions.gen_random_uuid()::text;
+  INSERT INTO public.staff_monitoring_sessions(staff_id, token_hash, expires_at)
+  VALUES (
+    v_staff_id,
+    extensions.digest(convert_to(v_inactive_token, 'UTF8'), 'sha256'),
+    now() + interval '1 hour'
+  );
+  UPDATE public.staff_accounts SET is_active = false WHERE id = v_staff_id;
+  v_session_result := public.staff_validate_monitoring_session(v_inactive_token);
+  IF coalesce((v_session_result->>'success')::boolean, false) IS TRUE THEN
+    RAISE EXCEPTION 'Inactive staff account must invalidate its sessions.';
+  END IF;
+  SELECT revoked_at INTO v_revoked_at
+  FROM public.staff_monitoring_sessions
+  WHERE token_hash = extensions.digest(convert_to(v_inactive_token, 'UTF8'), 'sha256');
+  IF v_revoked_at IS NULL THEN
+    RAISE EXCEPTION 'Deactivating a staff account must persist session revocation.';
+  END IF;
+
+  UPDATE public.staff_accounts SET is_active = true WHERE id = v_staff_id;
+  v_session_result := public.staff_validate_monitoring_session(v_inactive_token);
+  IF coalesce((v_session_result->>'success')::boolean, false) IS TRUE THEN
+    RAISE EXCEPTION 'Re-activating a staff account must not revive old sessions.';
   END IF;
 
   INSERT INTO public.staff_accounts(role, login_id, nama_lengkap)
