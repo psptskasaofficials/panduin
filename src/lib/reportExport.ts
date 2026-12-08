@@ -46,7 +46,7 @@ function worksheetXml(rows: ReportSheet['rows'], hasDrawing = false): string {
     }).join('');
     return `<row r="${rowIndex + 1}">${cells}</row>`;
   }).join('');
-  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${body}</sheetData></worksheet>`;
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetData>${body}</sheetData>${hasDrawing ? '<drawing r="rId1"/>' : ""}</worksheet>`;
 }
 
 const CRC_TABLE = (() => {
