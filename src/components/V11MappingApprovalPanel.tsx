@@ -23,6 +23,7 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [jenjang, setJenjang] = useState("ALL");
   const [mapel, setMapel] = useState("ALL");
+  const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [analyzingId, setAnalyzingId] = useState<string | null>(null);
@@ -54,11 +55,20 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
 
   useEffect(() => { void load(); }, [load]);
 
-  const filtered = useMemo(() => items.filter((item) => {
-    const q = item.question || {};
-    return (jenjang === "ALL" || q.jenjang === jenjang) &&
-      (mapel === "ALL" || q.mapel === mapel);
-  }), [items, jenjang, mapel]);
+  const filtered = useMemo(() => {
+    const query = searchQuery.trim().toLocaleLowerCase("id");
+    return items.filter((item) => {
+      const q = item.question || {};
+      const searchable = [
+        q.id, q.question_text, q.pertanyaan, q.elemen, q.sub_elemen,
+        item.competency?.code, item.competency?.label, item.framework?.version_label,
+        item.rationale, item.evidence_note,
+      ].filter(Boolean).join(" ").toLocaleLowerCase("id");
+      return (jenjang === "ALL" || q.jenjang === jenjang) &&
+        (mapel === "ALL" || q.mapel === mapel) &&
+        (!query || searchable.includes(query));
+    });
+  }, [items, jenjang, mapel, searchQuery]);
 
   const analyzeMapping = async (item: MappingItem) => {
     setAnalyzingId(item.id);
@@ -149,7 +159,10 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
           <option value="ALL">Semua mata pelajaran</option>
           <option value="Bahasa Indonesia">Bahasa Indonesia</option><option value="Matematika">Matematika</option>
         </select>
-        <span className="text-xs text-slate-500">{filtered.length} mapping menunggu persetujuan</span>
+        <input type="search" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
+          aria-label="Cari mapping kompetensi" placeholder="Cari teks soal, kompetensi, atau kode..."
+          className="min-w-[220px] flex-1 border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white" />
+        <span className="text-xs text-slate-500">{filtered.length} dari {items.length} mapping pada antrean</span>
       </div>
 
       {error && <div role="alert" aria-live="assertive" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 flex gap-2"><AlertCircle className="w-4 h-4 shrink-0" />{error}</div>}
