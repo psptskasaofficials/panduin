@@ -249,9 +249,6 @@ export function createAssessmentHandler(deps: {
         supervisor_nama: school?.supervisor_id
           ? supervisorNames.get(String(school.supervisor_id)) || (staff.role === "supervisor" ? staff.nama_lengkap : "")
           : "",
-        active_level_bindo: student.active_level_bindo || "level_0",
-        active_level_mtk: student.active_level_mtk || "level_0",
-        active_level_bing: student.active_level_bing || "level_0",
         sessions,
       };
     });
