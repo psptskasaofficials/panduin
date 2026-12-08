@@ -4,5 +4,5 @@ export const V11_GENERATOR_ENABLED = false;
 export const V11_MAPPING_ASSIST_ENABLED = true;
 
 export function isV11SupportedJenjang(value: unknown): boolean {
-  return typeof value === "string" && ["SD", "SMP"].includes(value.trim().toUpperCase());
+  return typeof value === "string" && ["SD", "SMP", "SMA", "SMK"].includes(value.trim().toUpperCase());
 }
