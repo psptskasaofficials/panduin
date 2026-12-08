@@ -19,7 +19,7 @@ Node leaf yang tersedia:
 | Question ID | Kandidat leaf | Dasar awal | Keyakinan review |
 |---|---|---|---|
 | `8f129e41-33ce-43f9-8b4d-d592dc10c931` | `SDM_GEO_PEN` | Mengukur sudut pada bangun layang-layang | Medium |
-| `cb16d75a-3b6d-4873-9373-ef716574f45f` | `SDM_GEO_PEN` | Luas bangun datar gabungan | High |
+| `cb16d75a-3b6d-4878-9373-ef716574f45f` | `SDM_GEO_PEN` | Luas bangun datar gabungan | High |
 | `cccac7a3-e844-4836-b852-068433292f07` | `SDM_GEO_OBJ` | Visualisasi susunan kubus dari tampak atas, depan, dan samping | High |
 | `eb6e4714-c64c-4544-89d6-6ad803e3f686` | **Tahan — stimulus perlu diverifikasi** | Teks runtime hanya menyebut gambar; tuntutan geometri tidak dapat ditentukan tanpa gambar | Belum dapat dinilai |
 | `f864ceed-5015-4f57-ad7d-56d0d2a745e2` | `SDM_GEO_OBJ` | Jaring-jaring kubus dan hubungan sisi berhadapan | High |
