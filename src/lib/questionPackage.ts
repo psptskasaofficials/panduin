@@ -145,7 +145,11 @@ export function permuteQuestionOptions(
 
 /** Normalize raw DB or template questions so both Exam and Drill portals share one schema. */
 export function normalizeQuestion(raw: any, fallbackIndex: number): NormalizedQuestion {
-  const stimPayload = raw.stimulus_content ?? raw.stimulus_data ?? null;
+  const stimulusSources = [raw.stimulus_payload, raw.stimulus_data, raw.stimulus_content]
+    .filter((value: any) => value && typeof value === 'object' && !Array.isArray(value));
+  const stimPayload = stimulusSources.length
+    ? Object.assign({}, ...stimulusSources)
+    : raw.stimulus_content ?? raw.stimulus_data ?? raw.stimulus_payload ?? null;
   const rawId = raw.id ? String(raw.id) : `q-${fallbackIndex}`;
   const dbUuid = isUuid(raw.db_question_id)
     ? raw.db_question_id
