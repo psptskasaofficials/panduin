@@ -65,10 +65,19 @@ export async function runV11CloudflareMappingAnalysis(
     throw new Error("Tidak dapat menghubungi Cloudflare Workers AI.");
   }
 
+  const payload = await res.json().catch(() => null) as any;
   if (!res.ok) {
+    const errorCode = Array.isArray(payload?.errors)
+      ? payload.errors.map((item: any) => Number(item?.code)).find((code: number) => Number.isFinite(code))
+      : null;
+    if (res.status === 429 || errorCode === 3036) {
+      throw new Error("Kuota gratis Cloudflare Workers AI hari ini telah habis (10.000 Neurons). Analisis dapat dicoba kembali setelah kuota harian direset.");
+    }
+    if (errorCode === 5035) {
+      throw new Error("Model Cloudflare ini memerlukan paket berbayar. Mapping Assistant hanya diizinkan pada paket Free.");
+    }
     throw new Error(`Cloudflare Workers AI menolak permintaan (HTTP ${res.status}).`);
   }
-  const payload = await res.json().catch(() => null) as any;
   if (!payload || payload.success !== true || payload.errors?.length) {
     throw new Error("Cloudflare Workers AI gagal memproses analisis.");
   }
