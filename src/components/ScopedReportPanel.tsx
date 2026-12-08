@@ -153,9 +153,21 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
       ['Pengawas', 'Jumlah sekolah', 'Jumlah murid', 'Sudah tes', 'Jumlah sesi', 'Rerata skor (%)', 'Intervensi', 'Level 0', 'Level 1–2', 'Cakap', 'Mahir'],
       ...supervisorRows.map((sp) => [sp.supervisor_nama || '', Number(sp.school_count || 0), Number(sp.student_count || 0), Number(sp.assessed_students || 0), Number(sp.sessions_count || 0), sp.avg_score ?? '', Number(sp.levels?.intervensi || 0), Number(sp.levels?.level_0 || 0), Number(sp.levels?.level_1_2 || 0), Number(sp.levels?.cakap || 0), Number(sp.levels?.mahir || 0)]),
     ];
+    const schoolDetailRows: Array<Array<string | number | null>> = role === 'headmaster' || role === 'teacher'
+      ? (() => {
+          const sc = Array.isArray(overview.schools) ? overview.schools[0] : null;
+          if (!sc) return [];
+          const sum = (key: string) => classRows.reduce((total, row) => total + Number(row[key] || 0), 0);
+          const avg = weightedSessions > 0 ? overallAverage : '';
+          const levels = ['intervensi', 'level_0', 'level_1_2', 'cakap', 'mahir'].map((key) =>
+            classRows.reduce((total, row) => total + Number(row.levels?.[key] || 0), 0)
+          );
+          return [[sc.nama_sekolah || '', sc.npsn || '', sc.jenjang || '', sc.kecamatan || '', '', students.length, totalAssessed, totalSessions, sum('bindo_count'), sum('mtk_count'), sum('bing_count'), avg, ...levels]];
+        })()
+      : schoolRows.map((sc) => [sc.nama_sekolah || '', sc.npsn || '', sc.jenjang || '', sc.kecamatan || '', sc.supervisor_nama || '', Number(sc.student_count || 0), Number(sc.assessed_students || 0), Number(sc.sessions_count || 0), Number(sc.bindo_count || 0), Number(sc.mtk_count || 0), Number(sc.bing_count || 0), sc.avg_score ?? '', Number(sc.levels?.intervensi || 0), Number(sc.levels?.level_0 || 0), Number(sc.levels?.level_1_2 || 0), Number(sc.levels?.cakap || 0), Number(sc.levels?.mahir || 0)]);
     const schoolSheet: Array<Array<string | number | null>> = [
       ['Sekolah', 'NPSN', 'Jenjang', 'Kecamatan', 'Pengawas', 'Jumlah murid', 'Sudah tes', 'Jumlah sesi', 'BI', 'Matematika', 'Inggris', 'Rerata skor (%)', 'Intervensi', 'Level 0', 'Level 1–2', 'Cakap', 'Mahir'],
-      ...schoolRows.map((sc) => [sc.nama_sekolah || '', sc.npsn || '', sc.jenjang || '', sc.kecamatan || '', sc.supervisor_nama || '', Number(sc.student_count || 0), Number(sc.assessed_students || 0), Number(sc.sessions_count || 0), Number(sc.bindo_count || 0), Number(sc.mtk_count || 0), Number(sc.bing_count || 0), sc.avg_score ?? '', Number(sc.levels?.intervensi || 0), Number(sc.levels?.level_0 || 0), Number(sc.levels?.level_1_2 || 0), Number(sc.levels?.cakap || 0), Number(sc.levels?.mahir || 0)]),
+      ...schoolDetailRows,
     ];
     const classSheet: Array<Array<string | number | null>> = [
       ['Kelas', 'Jumlah murid', 'Sudah tes', 'Jumlah sesi', 'BI', 'Matematika', 'Inggris', 'Rerata skor (%)', 'Intervensi', 'Level 0', 'Level 1–2', 'Cakap', 'Mahir'],
@@ -180,7 +192,7 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
     const sheets: ReportSheet[] = [
       { name: 'Keseluruhan', rows: summaryRows },
       ...(supervisorRows.length ? [{ name: 'Per Wilayah', rows: supervisorSheet }] : role === 'supervisor' ? [{ name: 'Per Wilayah', rows: [['Cakupan wilayah', 'Jumlah sekolah', 'Jumlah murid', 'Sudah tes', 'Jumlah sesi', 'Rerata skor (%)'], ['Wilayah binaan Pengawas', schoolRows.length, students.length, totalAssessed, totalSessions, overallAverage]] }] : []),
-      ...(schoolRows.length ? [{ name: 'Per Sekolah', rows: schoolSheet }] : []),
+      ...(schoolDetailRows.length ? [{ name: 'Per Sekolah', rows: schoolSheet }] : []),
       ...(classRows.length ? [{ name: 'Per Kelas', rows: classSheet }] : []),
       { name: 'Per Murid', rows: studentSheet },
       { name: 'Riwayat Tes', rows: sessionSheet },
