@@ -103,11 +103,14 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
   }, [items, jenjang, mapel, searchQuery, statusFilter]);
 
   const validationSummary = useMemo(() => ({
+    totalQuestions: new Set(items.map((item) => item.question?.id).filter(Boolean)).size + unmappedItems.length,
+    mappedQuestions: new Set(items.map((item) => item.question?.id).filter(Boolean)).size,
+    unmappedQuestions: unmappedItems.length,
     proposed: items.filter((item) => item.mapping_status === "proposed").length,
     parentNode: items.filter((item) => !["subkompetensi", "subelemen"].includes(item.competency?.node_type || "")).length,
     lowConfidence: items.filter((item) => typeof item.confidence === "number" && item.confidence < 0.7).length,
     contentBlocked: items.filter((item) => item.contentGateStatus !== "content_pass").length,
-  }), [items]);
+  }), [items, unmappedItems]);
 
   const saveUnmapped = async (item: UnmappedItem) => {
     const q = item.question;
@@ -333,10 +336,13 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
         </button>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2" aria-label="Ringkasan antrean mapping">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2" aria-label="Ringkasan validasi 304 soal">
         {[
+          ["Total soal dalam cakupan", validationSummary.totalQuestions],
+          ["Soal sudah memiliki mapping", validationSummary.mappedQuestions],
+          ["Soal belum dipetakan", validationSummary.unmappedQuestions],
           ["Usulan mapping", validationSummary.proposed],
-          ["Masih menunjuk node induk", validationSummary.parentNode],
+          ["Mapping masih node induk", validationSummary.parentNode],
           ["Keyakinan di bawah 0,70", validationSummary.lowConfidence],
           ["Gate konten belum lulus", validationSummary.contentBlocked],
         ].map(([label, count]) => (
@@ -347,7 +353,7 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
         ))}
       </div>
       <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
-        Ringkasan ini hanya menghitung soal yang sudah memiliki mapping. Empat soal belum dipetakan belum muncul pada antrean ini. Klasifikasi kognitif resmi juga harus diperiksa terpisah: Matematika (Pengetahuan dan Pemahaman, Aplikasi, Penalaran) dan Bahasa Indonesia (Pemahaman Tekstual, Pemahaman Inferensial, Evaluasi dan Apresiasi). Nilai cognitive_level internal bukan pengganti klasifikasi resmi tersebut.
+        Ringkasan membedakan soal unik dari baris mapping. Soal tanpa mapping tersedia pada tab terpisah. Klasifikasi kognitif resmi juga harus diperiksa terpisah: Matematika (Pengetahuan dan Pemahaman, Aplikasi, Penalaran) dan Bahasa Indonesia (Pemahaman Tekstual, Pemahaman Inferensial, Evaluasi dan Apresiasi). Nilai cognitive_level internal bukan pengganti klasifikasi resmi tersebut.
       </p>
 
       <div className="flex flex-wrap gap-2 items-center">
