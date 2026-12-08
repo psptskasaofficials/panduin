@@ -40,6 +40,7 @@ export const V11ContentReviewPanel: React.FC<{ adminSessionToken: string }> = ({
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [jenjang, setJenjang] = useState("ALL");
   const [mapel, setMapel] = useState("ALL");
+  const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -62,10 +63,20 @@ export const V11ContentReviewPanel: React.FC<{ adminSessionToken: string }> = ({
 
   useEffect(() => { void load(); }, [load]);
 
-  const filtered = useMemo(() => items.filter((item) =>
-    (jenjang === "ALL" || item.jenjang === jenjang) &&
-    (mapel === "ALL" || item.mapel === mapel)
-  ), [items, jenjang, mapel]);
+  const filtered = useMemo(() => {
+    const query = searchQuery.trim().toLocaleLowerCase("id");
+    return items.filter((item) => {
+      const q = item.question || {};
+      const searchable = [
+        item.question_id, item.jenjang, item.mapel, q.question_text, q.pertanyaan,
+        q.elemen, q.sub_elemen, q.competency_indicator, q.explanation_text,
+        typeof q.stimulus_content === "string" ? q.stimulus_content : JSON.stringify(q.stimulus_content || q.stimulus_data || ""),
+      ].filter(Boolean).join(" ").toLocaleLowerCase("id");
+      return (jenjang === "ALL" || item.jenjang === jenjang) &&
+        (mapel === "ALL" || item.mapel === mapel) &&
+        (!query || searchable.includes(query));
+    });
+  }, [items, jenjang, mapel, searchQuery]);
 
   const decide = async (item: ReviewItem, decision: string) => {
     const note = (notes[item.question_id] || "").trim();
@@ -111,7 +122,10 @@ export const V11ContentReviewPanel: React.FC<{ adminSessionToken: string }> = ({
         <select aria-label="Filter mata pelajaran pemeriksaan" value={mapel} onChange={(e) => setMapel(e.target.value)} className="border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white">
           <option value="ALL">Semua mata pelajaran</option><option value="Bahasa Indonesia">Bahasa Indonesia</option><option value="Matematika">Matematika</option>
         </select>
-        <span className="text-xs text-slate-500">{filtered.length} soal menunggu pemeriksaan</span>
+        <input type="search" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
+          aria-label="Cari soal untuk pemeriksaan konten" placeholder="Cari teks soal, elemen, atau ID..."
+          className="min-w-[220px] flex-1 border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white" />
+        <span className="text-xs text-slate-500">{filtered.length} dari {items.length} soal pada antrean</span>
       </div>
       {error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 flex gap-2"><AlertCircle className="w-4 h-4 shrink-0" />{error}</div>}
       {message && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">{message}</div>}
