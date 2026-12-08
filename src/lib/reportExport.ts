@@ -7,6 +7,7 @@ export interface ReportChart {
   type: 'bar' | 'pie';
   title: string;
   data: ReportChartPoint[];
+  valueSuffix?: string;
 }
 
 export interface ReportSheet {
@@ -138,7 +139,7 @@ function renderReportChart(chart: ReportChart): string {
     const max = Math.max(1, ...data.map((item) => item.value));
     const rows = data.map((item) => {
       const width = Math.max(0, Math.min(100, (item.value / max) * 100));
-      return `<div class="bar-row"><div class="bar-label">${xmlEscape(item.label)}</div><div class="bar-track"><div class="bar-fill" style="width:${width}%"></div></div><strong>${item.value}%</strong></div>`;
+      return `<div class="bar-row"><div class="bar-label">${xmlEscape(item.label)}</div><div class="bar-track"><div class="bar-fill" style="width:${width}%"></div></div><strong>${item.value}${xmlEscape(chart.valueSuffix ?? '%')}</strong></div>`;
     }).join('');
     return `<div class="chart"><h3>${xmlEscape(chart.title)}</h3>${rows}</div>`;
   }
