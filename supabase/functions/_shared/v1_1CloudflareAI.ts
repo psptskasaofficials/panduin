@@ -59,6 +59,7 @@ export async function runV11CloudflareMappingAnalysis(
         "Content-Type": "application/json",
       },
       body: JSON.stringify(buildV11CloudflareRequest(prompt)),
+      signal: AbortSignal.timeout(20000),
     });
   } catch {
     throw new Error("Tidak dapat menghubungi Cloudflare Workers AI.");
