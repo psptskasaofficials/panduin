@@ -269,6 +269,33 @@ BEGIN
     RAISE EXCEPTION 'Legacy staff_login must remain unavailable to browser roles.';
   END IF;
 
+  -- Server-side school management must use the session-bound wrapper, not actor IDs.
+  IF has_function_privilege(
+       'anon',
+       'public.admin_manage_school_npsn(uuid,character varying,uuid,character varying,character varying,character varying,character varying,character varying,character varying,character varying,uuid,boolean,boolean)',
+       'EXECUTE'
+     )
+     OR has_function_privilege(
+       'authenticated',
+       'public.admin_manage_school_npsn(uuid,character varying,uuid,character varying,character varying,character varying,character varying,character varying,character varying,character varying,uuid,boolean,boolean)',
+       'EXECUTE'
+     )
+     OR has_function_privilege(
+       'service_role',
+       'public.admin_manage_school_npsn(uuid,character varying,uuid,character varying,character varying,character varying,character varying,character varying,character varying,character varying,uuid,boolean,boolean)',
+       'EXECUTE'
+     ) THEN
+    RAISE EXCEPTION 'Legacy actor-ID school management RPC must not be callable by browser or service roles.';
+  END IF;
+
+  IF NOT has_function_privilege(
+    'service_role',
+    'public.admin_manage_school_npsn_secure(text,character varying,uuid,character varying,character varying,character varying,character varying,character varying,character varying,character varying,uuid,boolean,boolean)',
+    'EXECUTE'
+  ) THEN
+    RAISE EXCEPTION 'Trusted Edge Function service role must be able to call the session-bound school management RPC.';
+  END IF;
+
   -- Staff PINs must be bcrypt-hashed on insert/update and verified by both login RPCs.
   v_login := 'pin_hash_' || substr(replace(extensions.gen_random_uuid()::text, '-', ''), 1, 12);
   v_default_login := 'pin_default_' || substr(replace(extensions.gen_random_uuid()::text, '-', ''), 1, 10);
