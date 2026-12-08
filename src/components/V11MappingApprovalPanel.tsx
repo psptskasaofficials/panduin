@@ -26,6 +26,7 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
   const [jenjang, setJenjang] = useState("ALL");
   const [mapel, setMapel] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"proposed" | "approved" | "rejected" | "withdrawn">("proposed");
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [analyzingId, setAnalyzingId] = useState<string | null>(null);
@@ -73,11 +74,12 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
         item.competency?.code, item.competency?.label, item.framework?.version_label,
         item.rationale, item.evidence_note,
       ].filter(Boolean).join(" ").toLocaleLowerCase("id");
-      return (jenjang === "ALL" || q.jenjang === jenjang) &&
+      return item.mapping_status === statusFilter &&
+        (jenjang === "ALL" || q.jenjang === jenjang) &&
         (mapel === "ALL" || q.mapel === mapel) &&
         (!query || searchable.includes(query));
     });
-  }, [items, jenjang, mapel, searchQuery]);
+  }, [items, jenjang, mapel, searchQuery, statusFilter]);
 
   const analyzeMapping = async (item: MappingItem) => {
     setAnalyzingId(item.id);
@@ -258,6 +260,27 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
         </button>
       </div>
 
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Status mapping">
+        {([
+          ["proposed", "Usulan"],
+          ["approved", "Disetujui"],
+          ["rejected", "Ditolak"],
+          ["withdrawn", "Dibatalkan"],
+        ] as const).map(([status, label]) => {
+          const count = items.filter((item) => item.mapping_status === status).length;
+          const active = statusFilter === status;
+          return (
+            <button key={status} type="button" role="tab" aria-selected={active}
+              onClick={() => setStatusFilter(status)}
+              className={`rounded-lg border px-3 py-2 text-xs font-bold transition-colors ${
+                active ? "border-blue-700 bg-blue-700 text-white" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+              }`}>
+              {label} <span className={active ? "text-blue-100" : "text-slate-500"}>({count})</span>
+            </button>
+          );
+        })}
+      </div>
+
       <div className="flex flex-wrap gap-2 items-center">
         <select aria-label="Filter jenjang" value={jenjang} onChange={(e) => setJenjang(e.target.value)}
           className="border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white">
@@ -271,7 +294,7 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
         <input type="search" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
           aria-label="Cari mapping kompetensi" placeholder="Cari teks soal, kompetensi, atau kode..."
           className="min-w-[220px] flex-1 border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white" />
-        <span className="text-xs text-slate-500">{filtered.length} dari {items.length} mapping pada antrean</span>
+        <span className="text-xs text-slate-500">{filtered.length} mapping ditampilkan</span>
       </div>
 
       {error && <div role="alert" aria-live="assertive" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 flex gap-2"><AlertCircle className="w-4 h-4 shrink-0" />{error}</div>}
@@ -279,7 +302,7 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
       {loading && <p className="text-xs text-slate-500">Memuat antrean mapping...</p>}
       {!loading && filtered.length === 0 && !error && (
         <div className="rounded-xl bg-slate-50 border border-slate-200 p-5 text-center text-xs text-slate-500">
-          Tidak ada mapping yang menunggu persetujuan pada filter ini.
+          {statusFilter === "proposed" ? "Tidak ada usulan mapping yang menunggu persetujuan pada filter ini." : statusFilter === "approved" ? "Belum ada mapping yang disetujui pada filter ini." : statusFilter === "rejected" ? "Belum ada mapping yang ditolak pada filter ini." : "Belum ada usulan mapping yang dibatalkan pada filter ini."}
         </div>
       )}
 
@@ -293,6 +316,14 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
                 <span className="font-bold text-slate-700">{q.jenjang} • {q.mapel}</span>
                 <span className="text-slate-400">|</span>
                 <span className="text-slate-500">Gate konten: Lulus</span>
+                <span className="text-slate-400">|</span>
+                <span className={`font-bold ${
+                  item.mapping_status === "approved" ? "text-emerald-700" :
+                  item.mapping_status === "rejected" ? "text-rose-700" :
+                  item.mapping_status === "withdrawn" ? "text-amber-700" : "text-blue-700"
+                }`}>{item.mapping_status === "approved" ? "Disetujui" :
+                  item.mapping_status === "rejected" ? "Ditolak" :
+                  item.mapping_status === "withdrawn" ? "Dibatalkan" : "Menunggu persetujuan"}</span>
                 <span className="text-slate-400">|</span>
                 <span className="text-slate-500">Kerangka: {item.framework?.version_label || "Terverifikasi"}</span>
               </div>
@@ -402,7 +433,7 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
                   </p>
                 </div>
               )}
-              <div className="flex flex-wrap justify-end gap-2">
+              {statusFilter === "proposed" && <div className="flex flex-wrap justify-end gap-2">
                 <button type="button" disabled={Boolean(analyzingId) || busyId === item.id || editLoadingId === item.id}
                   onClick={() => void analyzeMapping(item)}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-violet-200 px-3 py-2 text-xs font-bold text-violet-800 disabled:opacity-50">
@@ -413,7 +444,8 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
                   className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 px-3 py-2 text-xs font-bold text-blue-800 disabled:opacity-50">
                   <Pencil className="w-4 h-4" /> {editLoadingId === item.id ? "Memuat..." : "Edit"}
                 </button>
-              </div>
+              </div>}
+              {statusFilter === "proposed" && <>
               <textarea value={notes[item.id] || ""} onChange={(e) => setNotes((prev) => ({ ...prev, [item.id]: e.target.value }))}
                 rows={2} placeholder="Catatan Admin (opsional untuk keputusan; wajib 12 karakter untuk pembatalan)"
                 className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs" />
@@ -432,6 +464,7 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
                   <CheckCircle2 className="w-4 h-4" /> {busyId === item.id ? "Menyimpan..." : "Approve"}
                 </button>
               </div>
+              </>}
             </article>
           );
         })}
