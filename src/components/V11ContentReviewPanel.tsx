@@ -117,10 +117,10 @@ export const V11ContentReviewPanel: React.FC<{ adminSessionToken: string }> = ({
       </div>
       <div className="flex flex-wrap gap-2 items-center">
         <select aria-label="Filter jenjang pemeriksaan" value={jenjang} onChange={(e) => setJenjang(e.target.value)} className="border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white">
-          <option value="ALL">Semua jenjang</option><option value="SD">SD</option><option value="SMP">SMP</option>
+          <option value="ALL">Semua jenjang</option><option value="SD">SD</option><option value="SMP">SMP</option><option value="SMA/SMK">SMA/SMK</option>
         </select>
         <select aria-label="Filter mata pelajaran pemeriksaan" value={mapel} onChange={(e) => setMapel(e.target.value)} className="border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white">
-          <option value="ALL">Semua mata pelajaran</option><option value="Bahasa Indonesia">Bahasa Indonesia</option><option value="Matematika">Matematika</option>
+          <option value="ALL">Semua mata pelajaran</option><option value="Bahasa Indonesia">Bahasa Indonesia</option><option value="Matematika">Matematika</option><option value="Bahasa Inggris">Bahasa Inggris</option>
         </select>
         <input type="search" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
           aria-label="Cari soal untuk pemeriksaan konten" placeholder="Cari teks soal, elemen, atau ID..."
