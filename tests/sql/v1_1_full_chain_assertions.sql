@@ -186,6 +186,35 @@ BEGIN
     END IF;
   END LOOP;
 
+  -- Hierarchy responses must never expose staff PIN hashes, including to Admin.
+  SELECT pg_get_functiondef('public.staff_get_hierarchy_data(text)'::regprocedure)
+  INTO v_function_def;
+  IF position('public.staff_sanitize_hierarchy_payload' IN v_function_def) = 0 THEN
+    RAISE EXCEPTION 'Session-bound hierarchy RPC must sanitize credential fields.';
+  END IF;
+
+  v_result := public.staff_sanitize_hierarchy_payload(
+    jsonb_build_object(
+      'supervisors', jsonb_build_array(jsonb_build_object(
+        'id', '10000000-0000-4000-8000-000000000001',
+        'login_id', 'synthetic-supervisor',
+        'pin_code', '$2b$12$synthetic-hash-must-not-leak'
+      )),
+      'schools', jsonb_build_array(jsonb_build_object(
+        'nip_kepsek', 'synthetic-nip',
+        'pin_kepsek', 'synthetic-pin'
+      ))
+    ),
+    true
+  );
+  IF (v_result->'supervisors'->0) ? 'pin_code'
+     OR (v_result->'schools'->0) ? 'pin_kepsek' THEN
+    RAISE EXCEPTION 'Hierarchy sanitizer must remove PIN hashes and PIN fields for every role.';
+  END IF;
+  IF (v_result->'schools'->0) ? 'nip_kepsek' THEN
+    RAISE EXCEPTION 'Hierarchy sanitizer must preserve the configured NIP visibility boundary.';
+  END IF;
+
   -- Browser roles must not call legacy privileged RPCs with actor IDs supplied by the client.
   FOREACH v_signature IN ARRAY ARRAY[
     'public.admin_upsert_supervisor(uuid,uuid,character varying,character varying,character varying,character varying)',
