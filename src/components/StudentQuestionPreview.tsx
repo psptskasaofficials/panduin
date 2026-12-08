@@ -119,8 +119,11 @@ export const StudentQuestionPreview: React.FC<StudentQuestionPreviewProps> = ({
   const qType = question?.question_type || auditFallbackType || 'pg_tunggal';
   const levelCode = question?.level_code || auditFallbackLevel || '-';
   const stimType = (question?.stimulus_type || 'none') as any;
-  const stimPayload =
-    question?.stimulus_content || question?.stimulus_data || question?.stimulus_payload || null;
+  const stimulusSources = [question?.stimulus_payload, question?.stimulus_data, question?.stimulus_content]
+    .filter((value: any) => value && typeof value === 'object' && !Array.isArray(value));
+  const stimPayload = stimulusSources.length
+    ? Object.assign({}, ...stimulusSources)
+    : question?.stimulus_content || question?.stimulus_data || question?.stimulus_payload || null;
   const hasStimulus = Boolean(stimPayload && stimType !== 'none');
   const options: any[] = Array.isArray(question?.options_json) ? question.options_json : [];
   const [catTrueLabel, catFalseLabel] = question ? extractKategoriLabels(question as any) : ['Benar', 'Salah'];
