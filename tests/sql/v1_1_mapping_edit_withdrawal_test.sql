@@ -8,6 +8,14 @@ BEGIN
 END
 $roles$;
 
+CREATE TABLE public.staff_accounts (
+  id uuid PRIMARY KEY,
+  role text NOT NULL,
+  is_active boolean NOT NULL
+);
+INSERT INTO public.staff_accounts(id,role,is_active) VALUES
+ ('00000000-0000-4000-8000-000000000099','super_admin',true),
+ ('00000000-0000-4000-8000-000000000098','teacher',true);
 CREATE TABLE public.tka_competency_nodes (
   id uuid PRIMARY KEY
 );
@@ -105,6 +113,22 @@ BEGIN
   END IF;
 END
 $assert_edit$;
+
+-- A syntactically valid but non-Admin actor must also be rejected by the database trigger.
+DO $assert_actor$
+BEGIN
+  BEGIN
+    UPDATE public.tka_question_competency_mappings
+    SET evidence_note='Bukti diubah oleh guru',
+        reviewer_ref='admin:00000000-0000-4000-8000-000000000098',
+        review_note='Catatan perubahan oleh non Admin'
+    WHERE id='00000000-0000-4000-8000-000000000011';
+    RAISE EXCEPTION 'Expected non-admin mapping edit to be rejected.';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM = 'Expected non-admin mapping edit to be rejected.' THEN RAISE; END IF;
+  END;
+END
+$assert_actor$;
 
 -- Content edits without an Admin audit note must fail.
 DO $assert_note$
