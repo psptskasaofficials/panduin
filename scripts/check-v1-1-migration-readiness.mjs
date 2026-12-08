@@ -95,19 +95,19 @@ try {
 }
 
 const requiredSeedFiles = [
-  "20261205233600_seed_official_questions_batch_1.sql",
-  "20261205233601_seed_official_questions_batch_2.sql",
-  "20261205233602_seed_official_questions_batch_3.sql",
-  "20261205233603_seed_official_questions_batch_4.sql",
-  "20261205233604_seed_official_questions_batch_5.sql",
-  "20261205233605_seed_official_questions_batch_6.sql",
-  "20261205233606_seed_official_questions_batch_7a.sql",
-  "20261205233607_seed_official_questions_batch_7b.sql",
-  "20261205233608_seed_official_questions_batch_7c.sql",
-  "20261205233609_seed_official_questions_batch_7d.sql",
-  "20261205233610_seed_official_questions_batch_8.sql",
-  "20261205233611_seed_official_questions_batch_9.sql",
-  "20261205233700_v1_1_framework_mapping_gate_seed.sql",
+  "20261207042611_seed_official_questions_batch_1.sql",
+  "20261207042618_seed_official_questions_batch_2.sql",
+  "20261207042625_seed_official_questions_batch_3.sql",
+  "20261207042631_seed_official_questions_batch_4.sql",
+  "20261207042648_seed_official_questions_batch_5.sql",
+  "20261207042654_seed_official_questions_batch_6.sql",
+  "20261207042702_seed_official_questions_batch_7a.sql",
+  "20261207042711_seed_official_questions_batch_7b.sql",
+  "20261207042721_seed_official_questions_batch_7c.sql",
+  "20261207042729_seed_official_questions_batch_7d.sql",
+  "20261207042736_seed_official_questions_batch_8.sql",
+  "20261207042741_seed_official_questions_batch_9.sql",
+  "20261207042756_v1_1_framework_mapping_gate_seed.sql",
 ];
 for (const file of requiredSeedFiles) {
   if (!migrationFiles.includes(file)) {
@@ -115,17 +115,17 @@ for (const file of requiredSeedFiles) {
   }
 }
 
-if (!migrationFiles.includes("20261205233501_enable_rls_on_legacy_tables.sql")) {
+if (!migrationFiles.includes("20261207042251_enable_rls_on_legacy_tables.sql")) {
   errors.push("Required RLS hardening migration is missing.");
 }
-if (!migrationFiles.includes("20261205233502_revoke_browser_table_privileges.sql")) {
+if (!migrationFiles.includes("20261207042442_revoke_browser_table_privileges.sql")) {
   errors.push("Required browser table/sequence privilege revocation migration is missing.");
 }
 
 try {
   const canonicalSchema = await readFile(baselinePath, "utf8");
   const baselineMigration = await readFile(
-    join(migrationDir, "20261205233500_v1_1_schema_baseline.sql"),
+    join(migrationDir, "20261207041943_v1_1_schema_baseline.sql"),
     "utf8",
   );
   if (canonicalSchema !== baselineMigration) {
