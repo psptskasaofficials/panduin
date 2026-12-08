@@ -66,6 +66,12 @@ function makeFakeClient(options: {
       if (name === "tka_v1_1_save_student_assessment_responses") {
         return { data: { expired: false, savedCount: 2 }, error: null };
       }
+      if (name === "tka_v1_1_submit_student_assessment") {
+        return {
+          data: { alreadySubmitted: false, result: { eligibleEvidence: 3, competencies: [] } },
+          error: null,
+        };
+      }
       if (name === "tka_v1_1_create_student_assessment") {
         return {
           data: {
@@ -482,4 +488,76 @@ Deno.test("A test token cannot retrieve a different assessment result for the sa
     "Result lookup must be scoped to the token's assessment session");
   assert(response.status === 404 && payload.success === false,
     "A token must not retrieve another assessment result, even for the same student");
+});
+
+
+Deno.test("Assessment submit is bound to the session owner and returns the server result", async () => {
+  const assessmentId = "11111111-1111-4111-8111-111111111111";
+  const assessmentToken = "c".repeat(64);
+  const { client, rpcCalls } = makeFakeClient({
+    tokenSession: {
+      id: assessmentId,
+      student_id: "student-from-server",
+      school_id: "school-1",
+      jenjang: "SD",
+      mapel: "Matematika",
+      status: "in_progress",
+      expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
+    },
+  });
+  const handler = createAssessmentHandler({ getEnv: env, createClientFactory: () => client });
+  const response = await handler(makeRequest({
+    action: "submit_assessment",
+    assessmentToken,
+    assessmentId,
+    studentId: "attacker-selected-student",
+    answers: [{ itemId: "item-1", answer: 1 }],
+  }));
+  const payload = await response.json();
+  const submitCall = rpcCalls.find((call) => call.name === "tka_v1_1_submit_student_assessment");
+  assert(response.status === 201 && payload.success === true, "A valid owner must be able to submit the assessment");
+  assert(payload.result?.eligibleEvidence === 3, "The endpoint must return the server-calculated result");
+  assert(submitCall?.args.p_student_id === "student-from-server", "Submit must use the student identity resolved from the session token");
+  assert(submitCall?.args.p_session_id === assessmentId, "Submit must be bound to the authenticated assessment session");
+});
+
+Deno.test("An assessment token cannot submit a different assessment ID", async () => {
+  const { client, rpcCalls } = makeFakeClient({
+    tokenSession: {
+      id: "11111111-1111-4111-8111-111111111111",
+      student_id: "student-from-server",
+      school_id: "school-1",
+      jenjang: "SD",
+      mapel: "Matematika",
+      status: "in_progress",
+      expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
+    },
+  });
+  const handler = createAssessmentHandler({ getEnv: env, createClientFactory: () => client });
+  const response = await handler(makeRequest({
+    action: "submit_assessment",
+    assessmentToken: "d".repeat(64),
+    assessmentId: "22222222-2222-4222-8222-222222222222",
+    answers: [{ itemId: "item-1", answer: 1 }],
+  }));
+  assert(response.status === 404, "A token must not submit another assessment");
+  assert(!rpcCalls.some((call) => call.name === "tka_v1_1_submit_student_assessment"),
+    "A mismatched assessment ID must be rejected before scoring or persistence");
+});
+
+Deno.test("Assessment start fails closed when no approved primary mapping is available", async () => {
+  const { client, rpcCalls } = makeFakeClient();
+  const handler = createAssessmentHandler({ getEnv: env, createClientFactory: () => client });
+  const response = await handler(makeRequest({
+    action: "start_assessment",
+    studentSessionToken: "e".repeat(64),
+    nisn: "1234567890",
+    examToken: "TKA-TEST-123",
+    mapel: "Matematika",
+  }));
+  const payload = await response.json();
+  assert(response.status === 409 && payload.code === "NO_ELIGIBLE_QUESTIONS",
+    "No proposed/rejected/unmapped question may enter a diagnostic package");
+  assert(!rpcCalls.some((call) => call.name === "tka_v1_1_create_student_assessment"),
+    "An assessment must not be created without an approved eligible question");
 });
