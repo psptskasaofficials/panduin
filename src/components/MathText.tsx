@@ -74,7 +74,11 @@ function extractBraceGroup(src: string, startIdx: number): { content: string; en
 }
 
 function replaceLatexSymbols(raw: string): string {
-  let out = raw;
+  let out = raw
+    .replace(/\\\\/g, '\\')
+    .replace(/\\begin\{(?:aligned|align\*?|array)\}(?:\{[^}]*\})?/g, '')
+    .replace(/\\end\{(?:aligned|align\*?|array)\}/g, '')
+    .replace(/&/g, '');
   for (const [pattern, replacement] of LATEX_SYMBOLS) {
     out = out.replace(pattern, replacement);
   }
@@ -218,27 +222,27 @@ export const MathText: React.FC<MathTextProps> = ({ text, className }) => {
   if (!text) return null;
   const str = String(text);
   const parts: React.ReactNode[] = [];
-  const pattern = /\\$([^$]+)\\$|\\\\\\(([^]*?)\\\\\\)|\\\\\\[([^]*?)\\\\\\]/g;
+  const pattern = /\$([^$]+)\$|\\\(([\s\S]*?)\\\)|\\\[([\s\S]*?)\\\]/g;
   let cursor = 0;
   let match: RegExpExecArray | null;
   while ((match = pattern.exec(str)) !== null) {
     if (match.index > cursor) {
-      parts.push(<React.Fragment key={`plain-${cursor}`}>{str.slice(cursor, match.index)}</React.Fragment>);
+      parts.push(<React.Fragment key={\`plain-\${cursor}\`}>{str.slice(cursor, match.index)}</React.Fragment>);
     }
     const expression = match[1] ?? match[2] ?? match[3] ?? '';
     parts.push(
-      <span key={`math-${match.index}`} className="font-serif tracking-wide">
-        {renderMathExpression(expression, `m-${match.index}`)}
+      <span key={\`math-\${match.index}\`} className="font-serif tracking-wide">
+        {renderMathExpression(expression, \`m-\${match.index}\`)}
       </span>
     );
     cursor = match.index + match[0].length;
   }
   if (cursor < str.length) {
-    parts.push(<React.Fragment key={`tail-${cursor}`}>{str.slice(cursor)}</React.Fragment>);
+    parts.push(<React.Fragment key={\`tail-\${cursor}\`}>{str.slice(cursor)}</React.Fragment>);
   }
 
   if (parts.length === 0) {
-    const hasRawMath = /\\\\(?:frac|dfrac|sqrt|times|div|cdot|text|mathrm|leq|geq|neq|pi|theta|begin|end)\\b|[A-Za-z0-9]\\s*[\\^_]\\s*[{A-Za-z0-9]/.test(str);
+    const hasRawMath = /\\(?:frac|dfrac|sqrt|times|div|cdot|text|mathrm|leq|geq|neq|pi|theta|begin|end)\b|[A-Za-z0-9]\s*[\^_]\s*[{A-Za-z0-9]/.test(str);
     if (!hasRawMath) return className ? <span className={className}>{str}</span> : <>{str}</>;
     parts.push(
       <span key="raw-math" className="font-serif tracking-wide">
