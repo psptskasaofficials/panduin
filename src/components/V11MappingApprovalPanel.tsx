@@ -8,6 +8,13 @@ import { MathText } from "./MathText";
 import { QuestionImage } from "./QuestionImage";
 import { parseOptionContent } from "../lib/questionPackage";
 
+type UnmappedItem = {
+  question: any;
+  contentGateStatus: string;
+  framework: { version_label: string; source_name: string; source_url: string | null } | null;
+  options: Array<{ id: string; code: string; label: string; node_type: string }>;
+};
+
 type MappingItem = {
   id: string;
   competency_node_id: string;
@@ -29,6 +36,9 @@ interface Props {
 
 export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) => {
   const [items, setItems] = useState<MappingItem[]>([]);
+  const [unmappedItems, setUnmappedItems] = useState<UnmappedItem[]>([]);
+  const [showUnmapped, setShowUnmapped] = useState(false);
+  const [unmappedForms, setUnmappedForms] = useState<Record<string, { nodeId: string; rationale: string; evidence: string; note: string }>>({});
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [jenjang, setJenjang] = useState("ALL");
   const [mapel, setMapel] = useState("ALL");
@@ -56,12 +66,16 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
     setLoading(true);
     setError(null);
     try {
-      const { data, error: invokeError } = await supabase.functions.invoke("panduin-api", {
-        body: { action: "admin_list_v1_1_mapping_approvals", adminSessionToken },
-      });
-      if (invokeError) throw invokeError;
-      if (!data?.success) throw new Error(toUserFacingError(data?.message, "Antrean persetujuan gagal dimuat."));
-      setItems(data.items || []);
+      const [mappingResponse, unmappedResponse] = await Promise.all([
+        supabase.functions.invoke("panduin-api", { body: { action: "admin_list_v1_1_mapping_approvals", adminSessionToken } }),
+        supabase.functions.invoke("panduin-api", { body: { action: "admin_list_v1_1_unmapped_questions", adminSessionToken } }),
+      ]);
+      if (mappingResponse.error) throw mappingResponse.error;
+      if (unmappedResponse.error) throw unmappedResponse.error;
+      if (!mappingResponse.data?.success) throw new Error(toUserFacingError(mappingResponse.data?.message, "Antrean mapping gagal dimuat."));
+      if (!unmappedResponse.data?.success) throw new Error(toUserFacingError(unmappedResponse.data?.message, "Antrean soal tanpa mapping gagal dimuat."));
+      setItems(mappingResponse.data.items || []);
+      setUnmappedItems(unmappedResponse.data.items || []);
       setAnalysisById({});
     } catch (err: any) {
       setError(toUserFacingError(err, "Antrean persetujuan gagal dimuat."));
@@ -94,6 +108,30 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
     lowConfidence: items.filter((item) => typeof item.confidence === "number" && item.confidence < 0.7).length,
     contentBlocked: items.filter((item) => item.contentGateStatus !== "content_pass").length,
   }), [items]);
+
+  const saveUnmapped = async (item: UnmappedItem) => {
+    const q = item.question;
+    const form = unmappedForms[q.id];
+    if (!form?.nodeId || form.rationale.trim().length < 12 || form.evidence.trim().length < 8 || form.note.trim().length < 8) {
+      setError("Pilih kompetensi dan isi alasan (minimal 12 karakter), bukti (8 karakter), serta catatan audit (8 karakter).");
+      return;
+    }
+    setBusyId(q.id); setError(null); setMessage(null);
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke("panduin-api", {
+        body: { action: "admin_create_v1_1_mapping", adminSessionToken, questionId: q.id,
+          competencyNodeId: form.nodeId, rationale: form.rationale.trim(),
+          evidenceNote: form.evidence.trim(), reviewNote: form.note.trim() },
+      });
+      if (invokeError) throw invokeError;
+      if (!data?.success) throw new Error(toUserFacingError(data?.message, "Usulan mapping gagal dibuat."));
+      setMessage(data.message || "Usulan mapping berhasil dibuat.");
+      setUnmappedItems((current) => current.filter((row) => row.question.id !== q.id));
+      setUnmappedForms((current) => { const next = { ...current }; delete next[q.id]; return next; });
+      await load();
+    } catch (err: any) { setError(toUserFacingError(err, "Usulan mapping gagal dibuat.")); }
+    finally { setBusyId(null); }
+  };
 
   const analyzeMapping = async (item: MappingItem) => {
     setAnalyzingId(item.id);
@@ -312,6 +350,12 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
         Ringkasan ini hanya menghitung soal yang sudah memiliki mapping. Empat soal belum dipetakan belum muncul pada antrean ini. Klasifikasi kognitif resmi juga harus diperiksa terpisah: Matematika (Pengetahuan dan Pemahaman, Aplikasi, Penalaran) dan Bahasa Indonesia (Pemahaman Tekstual, Pemahaman Inferensial, Evaluasi dan Apresiasi). Nilai cognitive_level internal bukan pengganti klasifikasi resmi tersebut.
       </p>
 
+      <div className="flex flex-wrap gap-2 items-center">
+        <button type="button" onClick={() => setShowUnmapped(false)} aria-pressed={!showUnmapped}
+          className={`rounded-lg border px-3 py-2 text-xs font-bold ${!showUnmapped ? "border-blue-700 bg-blue-700 text-white" : "border-slate-200 bg-white text-slate-700"}`}>Mapping yang sudah ada ({items.length})</button>
+        <button type="button" onClick={() => setShowUnmapped(true)} aria-pressed={showUnmapped}
+          className={`rounded-lg border px-3 py-2 text-xs font-bold ${showUnmapped ? "border-amber-600 bg-amber-600 text-white" : "border-slate-200 bg-white text-slate-700"}`}>Belum dipetakan ({unmappedItems.length})</button>
+      </div>
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="Status mapping">
         {([
           ["proposed", "Usulan"],
@@ -346,7 +390,7 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
         <input type="search" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
           aria-label="Cari mapping kompetensi" placeholder="Cari teks soal, kompetensi, atau kode..."
           className="min-w-[220px] flex-1 border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white" />
-        <span className="text-xs text-slate-500">{filtered.length} mapping ditampilkan</span>
+        <span className="text-xs text-slate-500">{showUnmapped ? unmappedItems.length + " soal belum dipetakan" : filtered.length + " mapping ditampilkan"}</span>
       </div>
 
       {error && <div role="alert" aria-live="assertive" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 flex gap-2"><AlertCircle className="w-4 h-4 shrink-0" />{error}</div>}
@@ -358,6 +402,38 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
         </div>
       )}
 
+      {showUnmapped ? (
+        <div className="space-y-3">
+          {unmappedItems.map((item) => {
+            const q = item.question || {};
+            const choices = options(q);
+            const form = unmappedForms[q.id] || { nodeId: "", rationale: "", evidence: "", note: "" };
+            const updateForm = (patch: Partial<typeof form>) => setUnmappedForms((current) => ({ ...current, [q.id]: { ...(current[q.id] || form), ...patch } }));
+            return (
+              <article key={q.id} className="rounded-xl border border-amber-200 p-4 space-y-3">
+                <div className="flex flex-wrap gap-2 items-center text-xs"><strong>{q.jenjang} • {q.mapel}</strong><span className="text-amber-700 font-semibold">Belum memiliki mapping utama</span><span className="text-slate-500">Gate konten: {item.contentGateStatus}</span></div>
+                {q.elemen && <p className="text-xs text-slate-500">Elemen: {q.elemen}</p>}
+                {stimulus(q) && <StimulusRenderer type={q.stimulus_type || "none"} payload={stimulus(q)} />}
+                {!stimulus(q) && needsVisualStimulus(q) && <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-800">Stimulus visual belum tampak pada data soal. Verifikasi sumber sebelum menyetujui.</p>}
+                <div className="text-sm font-semibold whitespace-pre-wrap"><MathText text={questionText(q)} /></div>
+                {choices.length > 0 && <ol className="list-[upper-alpha] pl-5 space-y-1 text-xs">{choices.map((choice: any, index: number) => { const parsed = parseOptionContent(choice); return <li key={index}>{parsed.text && <MathText text={parsed.text} />}{parsed.images.map((src, imageIndex) => <QuestionImage key={imageIndex} src={src} alt="Gambar pilihan jawaban" className="max-h-32 rounded-lg" />)}</li>; })}</ol>}
+                <div className="rounded-lg bg-slate-50 p-3 text-xs"><strong>Kunci jawaban (review Admin):</strong> {answerLabel(q)}{q.explanation_text && <p className="mt-1"><MathText text={q.explanation_text} /></p>}</div>
+                <div className="space-y-2 rounded-lg border border-slate-200 p-3">
+                  <label className="block space-y-1"><span className="text-xs font-semibold">Kompetensi resmi — {item.framework?.version_label || "kerangka belum tersedia"}</span>
+                    <select value={form.nodeId} onChange={(e) => updateForm({ nodeId: e.target.value })} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"><option value="">Pilih subkompetensi/subelemen</option>{item.options.map((option) => <option key={option.id} value={option.id}>{option.code} — {option.label}</option>)}</select>
+                  </label>
+                  <label className="block space-y-1"><span className="text-xs font-semibold">Alasan pemetaan</span><textarea value={form.rationale} onChange={(e) => updateForm({ rationale: e.target.value })} rows={2} maxLength={3000} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" placeholder="Mengapa tuntutan soal sesuai dengan kompetensi ini?" /></label>
+                  <label className="block space-y-1"><span className="text-xs font-semibold">Bukti dari soal</span><textarea value={form.evidence} onChange={(e) => updateForm({ evidence: e.target.value })} rows={2} maxLength={3000} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" placeholder="Bukti spesifik pada stimulus, pertanyaan, atau proses berpikir." /></label>
+                  <label className="block space-y-1"><span className="text-xs font-semibold">Catatan audit Admin</span><textarea value={form.note} onChange={(e) => updateForm({ note: e.target.value })} rows={2} maxLength={2000} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" placeholder="Mengapa kompetensi ini dipilih?" /></label>
+                  <div className="flex justify-end"><button type="button" disabled={busyId === q.id || !item.options.length} onClick={() => void saveUnmapped(item)} className="rounded-lg bg-blue-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">{busyId === q.id ? "Menyimpan..." : "Buat Usulan Mapping"}</button></div>
+                  <p className="text-[11px] text-slate-500">Status yang dibuat hanya proposed. Tidak menyetujui mapping dan tidak membuka soal untuk diagnosis.</p>
+                </div>
+              </article>
+            );
+          })}
+          {!loading && unmappedItems.length === 0 && <div className="rounded-xl border border-slate-200 bg-slate-50 p-5 text-center text-xs text-slate-600">Tidak ada soal tanpa mapping pada cakupan aktif SD/SMP.</div>}
+        </div>
+      ) : (
       <div className="space-y-3">
         {filtered.map((item) => {
           const q = item.question || {};
@@ -550,6 +626,7 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
           );
         })}
       </div>
+      )}
     </section>
   );
 };
