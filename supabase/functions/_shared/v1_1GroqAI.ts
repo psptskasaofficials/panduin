@@ -52,6 +52,7 @@ export async function runV11GroqMappingAnalysis(
         "Content-Type": "application/json",
       },
       body: JSON.stringify(buildV11GroqRequest(prompt, model)),
+      signal: AbortSignal.timeout(20000),
     });
   } catch {
     throw new Error("Tidak dapat menghubungi Groq.");
