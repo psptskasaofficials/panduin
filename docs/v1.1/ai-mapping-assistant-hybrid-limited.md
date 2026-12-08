@@ -1,10 +1,22 @@
-# V1.1 AI Mapping Assistant — hybrid limited mode
+# V1.1 AI Mapping Assistant — Cloudflare-only, Free-only, limited mode
 
 Status: code-only implementation on `feat/pandu-tka-v1-1`. No hosted secrets, migrations, or deployments are changed by this commit series.
 
+## Provider and billing policy
+
+- Sole provider: Cloudflare Workers AI.
+- Model: `@cf/meta/llama-3.3-70b-instruct-fp8-fast`.
+- Required account plan: Cloudflare Workers Free only.
+- Daily free allocation: 10,000 Neurons per account per day; Cloudflare resets the allocation at 00:00 UTC (07:00 WIB).
+- When the free allocation is exhausted, Cloudflare rejects further inference requests. The Edge Function surfaces a clear quota message and does not switch to another provider.
+- A model/response that indicates a paid-only requirement is rejected.
+- Do not upgrade the Cloudflare Workers plan or configure paid inference/billing for this feature. The Cloudflare account must remain on Workers Free.
+- Cloudflare plan/billing selection is an account-level setting and is not changed or verifiable by this repository code. Confirm it in the Cloudflare dashboard before enabling live use.
+
+The model's documented pricing is $0.293 per million input tokens and $2.253 per million output tokens; the Free allocation is measured in Neurons, so actual daily question count depends on prompt and response size. Do not treat a fixed number of questions as guaranteed.
+
 ## Scope and safety
 
-- Provider order: Cloudflare Workers AI primary; Groq fallback.
 - Mode: `limited`.
 - Entry point: existing Admin mapping review panel, one proposed mapping per explicit request.
 - Server authorization: existing `staff_validate_monitoring_session` check and `super_admin` role gate remain mandatory.
@@ -13,6 +25,7 @@ Status: code-only implementation on `feat/pandu-tka-v1-1`. No hosted secrets, mi
 - AI analysis is returned only to the Admin UI. It is not persisted, does not edit question or mapping rows, and cannot approve/reject.
 - No batch endpoint is added.
 - `V11_GENERATOR_ENABLED` remains `false`; generator actions remain hard-disabled.
+- Other existing AI workflows (if any) are outside this Mapping Assistant provider change and are not activated by it.
 
 ## Provider configuration
 
@@ -20,21 +33,15 @@ Set these as Supabase Edge Function secrets only when the dedicated V1.1 environ
 
 - `CLOUDFLARE_ACCOUNT_ID`
 - `CLOUDFLARE_API_TOKEN`
-- `GROQ_API_KEY`
-- Optional `GROQ_MAPPING_MODEL` (defaults to `openai/gpt-oss-120b`).
 
-Never place provider keys in `.env`, `.env.local`, frontend variables, source files, GitHub commits, or browser requests. The frontend sends only question and mapping IDs plus the Admin session token; provider credentials are read inside `panduin-api`.
-
-Cloudflare is attempted first when both Cloudflare secrets exist. If Cloudflare is not configured or the request fails, Groq is attempted when its key exists. A failed or malformed response from both providers fails closed. Provider requests have a 20-second timeout and JSON-only output parsing. The UI reports which provider produced the result and whether fallback was used.
-
-Groq default model: `openai/gpt-oss-120b`, using the Chat Completions JSON object mode. Confirm the model remains available in the Groq account before configuring the secret.
+No Groq secret or fallback is used. Never place provider keys in frontend variables, source files, GitHub commits, or browser requests. Provider credentials are read only inside `panduin-api`.
 
 ## Limited-mode operational boundaries
 
 - Only an authenticated `super_admin` may invoke the analysis action.
 - Analysis is one question/mapping at a time and must be explicitly requested from the existing panel.
 - Only eligible SD/SMP content-pass questions and verified framework nodes are sent.
-- The prompt explicitly prohibits creating or rewriting questions or inventing competency nodes.
+- The prompt prohibits creating or rewriting questions or inventing competency nodes.
 - Stimulus image URLs are not fetched or visually interpreted; the prompt receives an explicit image-not-inspected marker.
 - Confidence is an AI self-assessment, not a calibrated probability or validity score.
 - Admin must compare the recommendation against the original question, complete stimulus, official framework source, and evidence before deciding manually.
@@ -42,15 +49,14 @@ Groq default model: `openai/gpt-oss-120b`, using the Chat Completions JSON objec
 
 ## Tests
 
-CI adds offline tests for:
-- Cloudflare-first provider order.
-- Groq fallback after Cloudflare failure.
-- Groq-only configuration when Cloudflare credentials are absent.
-- Fail-closed behavior when no provider is configured.
-- Groq JSON mode, server-side bearer header, response parsing, and malformed JSON rejection.
+CI uses mocked provider responses and does not call live Cloudflare APIs. It verifies:
+- Cloudflare 70B model and bounded JSON output.
+- Successful Cloudflare response parsing.
+- Free daily quota exhaustion fails closed with a clear message.
+- Paid-only model errors fail closed; there is no paid fallback.
 - Mapping assistant remains in limited mode and question generator remains disabled.
 
-These tests use mocked fetch/provider runners. They do not validate live credentials, provider quotas, or actual model quality.
+These tests do not validate live credentials, actual plan configuration, provider quotas, or model quality.
 
 ## Not performed
 
