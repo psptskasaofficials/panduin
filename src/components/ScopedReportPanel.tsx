@@ -166,7 +166,7 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
     releaseGateOffset += releaseGateTotal > 0 ? (item.count / releaseGateTotal) * 100 : 0;
     return `${releaseGateColors[index % releaseGateColors.length]} ${start}% ${releaseGateOffset}%`;
   }).join(', ');
-  const formatReviewStatus = (status: string) => status.replace(/_/g, ' ').replace(/\\b\\w/g, (char) => char.toUpperCase());
+  const formatReviewStatus = (status: string) => status.replace(/_/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase());
 
   const buildExportSheets = async (): Promise<ReportSheet[]> => {
     if (!sessionToken) throw new Error('Sesi staf tidak tersedia. Silakan masuk kembali.');
