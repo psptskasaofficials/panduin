@@ -871,7 +871,7 @@ export function createAssessmentHandler(deps: {
   }
 
   const { data: questions, error: questionError } = await db.from("question_bank")
-    .select("id,jenjang,mapel,question_type,stimulus_type,question_text,options_json,stimulus_content,correct_answer,explanation_text,is_active,is_official_exam,school_id")
+    .select("id,jenjang,mapel,question_type,stimulus_type,question_text,options_json,stimulus_content,stimulus_data,stimulus_payload,correct_answer,explanation_text,is_active,is_official_exam,school_id")
     .in("id", eligibleQuestionIds).eq("jenjang", jenjang).eq("mapel", mapel)
     .eq("is_active", true).eq("is_official_exam", true).is("school_id", null);
   if (questionError) return json({ success: false, message: "Bank soal belum dapat dimuat." }, 503);
@@ -889,7 +889,7 @@ export function createAssessmentHandler(deps: {
       const node: any = mapping && nodeById.get(mapping.competency_node_id);
       const safePayload = {
         questionId: q.id, questionType: q.question_type, stimulusType: q.stimulus_type,
-        stimulus: q.stimulus_content ?? null, questionText: q.question_text ?? "",
+        stimulus: q.stimulus_content ?? q.stimulus_data ?? q.stimulus_payload ?? null, questionText: q.question_text ?? "",
         options: safeOptions(q.options_json), competencyNodeId: mapping?.competency_node_id,
         competencyLabel: nodeLabelById.get(mapping?.competency_node_id) || "",
       };
