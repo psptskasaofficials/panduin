@@ -12,7 +12,7 @@ export const StimulusRenderer: React.FC<StimulusRendererProps> = ({ type, payloa
   if (!payload) return null;
 
   const normalizedPayload = typeof payload === 'string'
-    ? (/^(https?:\\/\\/|data:image\\/)/i.test(payload.trim())
+    ? (payload.trim().startsWith('https://') || payload.trim().startsWith('http://') || payload.trim().startsWith('data:image/')
         ? { gambar_url: payload.trim() }
         : { body: payload })
     : payload;
@@ -33,7 +33,7 @@ export const StimulusRenderer: React.FC<StimulusRendererProps> = ({ type, payloa
   const title = data.judul || data.title;
   const imgSrc = data.gambar_url || data.image_url || data.url || data.src;
   const extraImages: string[] = Array.isArray(data.extra_images)
-    ? payload.extra_images.filter((s: any) => isValidImageSrc(s))
+    ? data.extra_images.filter((s: any) => isValidImageSrc(s))
     : [];
   const allImgs = [imgSrc, ...extraImages].filter((s) => isValidImageSrc(s));
 
@@ -58,7 +58,7 @@ export const StimulusRenderer: React.FC<StimulusRendererProps> = ({ type, payloa
               />
             ))}
             {data.caption && (
-              <span className="text-xs text-gray-500 mt-1 italic">{payload.caption}</span>
+              <span className="text-xs text-gray-500 mt-1 italic">{data.caption}</span>
             )}
           </div>
         )}
@@ -188,11 +188,11 @@ export const StimulusRenderer: React.FC<StimulusRendererProps> = ({ type, payloa
         {title && <h4 className="font-bold text-center text-gray-800 text-sm">{title}</h4>}
         <QuestionImage
           src={imgSrc}
-          alt={payload.caption || title || 'Stimulus Gambar'}
+          alt={data.caption || title || 'Stimulus Gambar'}
           className="max-h-64 max-w-full rounded-xl object-contain bg-white border border-gray-200 p-2"
         />
-        {payload.caption && (
-          <p className="text-xs text-gray-600 text-center">{payload.caption}</p>
+        {data.caption && (
+          <p className="text-xs text-gray-600 text-center">{data.caption}</p>
         )}
       </div>
     );
