@@ -37,6 +37,7 @@ test('Admin may edit official question mapping proposals before content pass, bu
   const reviewBlock = api.slice(reviewStart, reviewEnd > reviewStart ? reviewEnd : undefined);
   assert.match(editBlock, /question\.is_official_exam !== true/);
   assert.doesNotMatch(editBlock, /tka_v1_1_question_release_gate/);
+  assert.match(reviewBlock, /question\\.is_official_exam !== true/);
   assert.match(reviewBlock, /tka_v1_1_question_release_gate/);
   assert.match(reviewBlock, /gate\?\.review_status !== "content_pass"/);
 });
