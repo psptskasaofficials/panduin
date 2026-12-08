@@ -1670,7 +1670,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             <span>Bank Soal</span>
           </button>
 
-          {(role === 'supervisor' || role === 'headmaster') && (
+          {(role === 'supervisor' || role === 'headmaster' || role === 'teacher') && (
             <button
               type="button"
               onClick={() => setActiveTab('laporan')}
@@ -3434,6 +3434,40 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                 scheduleId={reportSelectedScheduleId || null}
                 schoolJenjang={school?.jenjang}
                 title="Laporan Per Kelas pada Jadwal Uji Terpilih"
+              />
+            </div>
+          )}
+
+          {role === 'teacher' && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                <div>
+                  <h3 className="font-bold text-sm text-slate-900">Menu Report Guru</h3>
+                  <p className="text-xs text-slate-500">
+                    Unduh hasil diagnosis kompetensi murid yang berada dalam cakupan kelas binaan Anda.
+                  </p>
+                </div>
+                <select
+                  value={reportSelectedScheduleId}
+                  onChange={(e) => setReportSelectedScheduleId(e.target.value)}
+                  className="border border-slate-300 rounded-xl px-3.5 py-2 text-xs bg-white font-semibold text-slate-800"
+                >
+                  <option value="">Semua jadwal / riwayat V1.1</option>
+                  {schedulesList.map((sch) => (
+                    <option key={sch.id} value={sch.id}>
+                      {sch.session_label} ({sch.exam_date}){sch.is_active === false ? ' • Nonaktif' : ' • Aktif'}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <ScopedReportPanel
+                staffId={staff.id}
+                sessionToken={staffSession?.session_token}
+                role="teacher"
+                scheduleId={reportSelectedScheduleId || null}
+                schoolJenjang={school?.jenjang}
+                title="Laporan Per Murid dan Kompetensi V1.1"
+                subtitle="Hanya murid dalam cakupan guru; hasil diagnosis per mata pelajaran dan rekomendasi belajar"
               />
             </div>
           )}
