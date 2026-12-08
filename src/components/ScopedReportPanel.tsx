@@ -389,10 +389,10 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
 
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={() => handleExport('pdf')} disabled={exportLoading || !report} className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-xl border border-rose-200 text-rose-700 hover:bg-rose-50 disabled:opacity-50">
-            <FileDown className="w-3.5 h-3.5" /><span>PDF</span>
+            <FileDown className="w-3.5 h-3.5" /><span>PDF V1.1</span>
           </button>
           <button type="button" onClick={() => handleExport('excel')} disabled={exportLoading || !report} className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-xl border border-emerald-200 text-emerald-700 hover:bg-emerald-50 disabled:opacity-50">
-            <FileSpreadsheet className="w-3.5 h-3.5" /><span>Excel</span>
+            <FileSpreadsheet className="w-3.5 h-3.5" /><span>Excel V1.1</span>
           </button>
           <button type="button" onClick={loadReport} disabled={loading || exportLoading} className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50">
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /><span>Muat Ulang</span>
