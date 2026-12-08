@@ -93,7 +93,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   onOpenCuratorPortal,
 }) => {
   const { staff, school } = staffSession;
-  const role: string = staff?.role || 'teacher';
+  const role: string = staff?.role || '';
   const { confirm, node: confirmNode } = useConfirm();
   const hideEnglishForStaffSchool =
     (role === 'teacher' || role === 'headmaster') &&
@@ -1483,6 +1483,16 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     const endT = s.end_time || '23:59:59';
     return timeJakarta >= startT && timeJakarta <= endT;
   });
+
+  const allowedStaffRoles = ['super_admin', 'supervisor', 'headmaster', 'teacher'];
+  if (!allowedStaffRoles.includes(role)) {
+    return (
+      <section role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">
+        <h2 className="font-bold">Akses staf tidak dikenali</h2>
+        <p className="mt-1">Sesi ini tidak memiliki peran PANDU TKA yang valid. Silakan keluar dan masuk kembali atau hubungi Admin.</p>
+      </section>
+    );
+  }
 
   return (
     <div className="space-y-5 pb-16 md:pb-0">
