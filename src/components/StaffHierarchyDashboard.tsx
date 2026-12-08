@@ -3449,6 +3449,15 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                 </p>
               </div>
 
+              <ScopedReportPanel
+                staffId={staff.id}
+                sessionToken={staffSession?.session_token}
+                role="supervisor"
+                schoolId={reportSchoolId || null}
+                title="Laporan Diagnosis V1.1 Wilayah Binaan"
+                subtitle="Hasil diagnosis kompetensi per murid dan rekap seluruh sekolah binaan"
+              />
+
               <form
                 onSubmit={handleSubmitSupervisorReport}
                 className="p-4 rounded-2xl bg-slate-50 border border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs"
