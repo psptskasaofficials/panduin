@@ -80,12 +80,11 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
   const [exportProgress, setExportProgress] = useState('');
   const [exportError, setExportError] = useState<string | null>(null);
   const [reviewChartData, setReviewChartData] = useState<{
-    subjects: Array<{ label: string; value: number }>;
-    adequate: number;
-    preliminary: number;
+    releaseGate: Array<{ status: string; count: number }>;
+    competencyMapping: Array<{ status: string; count: number }>;
     loading: boolean;
     error: string | null;
-  }>({ subjects: [], adequate: 0, preliminary: 0, loading: true, error: null });
+  }>({ releaseGate: [], competencyMapping: [], loading: true, error: null });
 
   const loadReport = async () => {
     if (!staffId) return;
@@ -116,12 +115,12 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
     loadReport();
   }, [staffId, role, cycleId, supervisorId, schoolId, scheduleId]);
 
-  // Muat data diagnostik V1.1 untuk grafik review yang tampil langsung di panel.
+  // Muat agregat review konten dan mapping kompetensi V1.1 untuk grafik laporan.
   useEffect(() => {
     let cancelled = false;
     const loadReviewChartData = async () => {
       if (!sessionToken) {
-        setReviewChartData({ subjects: [], adequate: 0, preliminary: 0, loading: false, error: 'Sesi staf tidak tersedia.' });
+        setReviewChartData({ releaseGate: [], competencyMapping: [], loading: false, error: 'Sesi staf tidak tersedia.' });
         return;
       }
       setReviewChartData((current) => ({ ...current, loading: true, error: null }));
@@ -138,33 +137,19 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
         });
         if (error) throw error;
         if (!data?.success) throw new Error(toUserFacingError(data?.message, 'Data grafik review V1.1 belum dapat dimuat.'));
-        const students: any[] = Array.isArray(data.students) ? data.students : [];
-        const sessions = students.flatMap((student) =>
-          (Array.isArray(student.sessions) ? student.sessions : []).map((session: any) => session)
-        );
-        const subjectValues = new Map<string, number[]>();
-        for (const session of sessions) {
-          const subject = String(session.mapel || 'Tidak diketahui');
-          const competencies = Array.isArray(session?.result?.competencies) ? session.result.competencies : [];
-          const values = competencies.map((item: any) => Number(item.accuracyPct)).filter(Number.isFinite);
-          if (!subjectValues.has(subject)) subjectValues.set(subject, []);
-          subjectValues.get(subject)!.push(...values);
-        }
-        const subjects = [...subjectValues.entries()].map(([label, values]) => ({
-          label,
-          value: values.length ? Math.round(values.reduce((sum, value) => sum + value, 0) / values.length) : 0,
-        }));
-        const preliminary = sessions.filter((session: any) => session.isPreliminary === true).length;
+        const summary = data.reviewSummary || {};
+        const normalizeCounts = (items: any[]) => (Array.isArray(items) ? items : [])
+          .map((item: any) => ({ status: String(item.status || 'unknown'), count: Math.max(0, Number(item.count) || 0) }))
+          .filter((item: any) => item.count > 0);
         if (!cancelled) setReviewChartData({
-          subjects,
-          adequate: Math.max(0, sessions.length - preliminary),
-          preliminary,
+          releaseGate: normalizeCounts(summary.releaseGate),
+          competencyMapping: normalizeCounts(summary.competencyMapping),
           loading: false,
           error: null,
         });
       } catch (err: any) {
         if (!cancelled) setReviewChartData({
-          subjects: [], adequate: 0, preliminary: 0, loading: false,
+          releaseGate: [], competencyMapping: [], loading: false,
           error: toUserFacingError(err, 'Grafik review gagal dimuat.'),
         });
       }
@@ -172,6 +157,17 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
     loadReviewChartData();
     return () => { cancelled = true; };
   }, [sessionToken, cycleId, supervisorId, schoolId, scheduleId]);
+
+  const releaseGateTotal = reviewChartData.releaseGate.reduce((sum, item) => sum + item.count, 0);
+  const releaseGateColors = ['#f59e0b', '#10b981', '#ef4444', '#64748b', '#2563eb', '#a855f7'];
+  let releaseGateOffset = 0;
+  const releaseGateGradient = reviewChartData.releaseGate.map((item, index) => {
+    const start = releaseGateOffset;
+    releaseGateOffset += releaseGateTotal > 0 ? (item.count / releaseGateTotal) * 100 : 0;
+    return `${releaseGateColors[index % releaseGateColors.length]} ${start}% ${releaseGateOffset}%`;
+  }).join(', ');
+  const formatReviewStatus = (status: string) => status.replace(/_/g, ' ').replace(/\\b\\w/g, (char) => char.toUpperCase());
+
   const buildExportSheets = async (): Promise<ReportSheet[]> => {
     if (!sessionToken) throw new Error('Sesi staf tidak tersedia. Silakan masuk kembali.');
     const { data, error } = await supabase.functions.invoke('pandu-tka-v1-1-assessment', {
@@ -501,11 +497,11 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
       {exportProgress && <p className="text-xs text-slate-500" role="status">{exportProgress}</p>}
       {exportError && <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">{exportError}</div>}
 
-      {/* GRAFIK REVIEW DI TAMPILAN LAPORAN V1.1 */}
+      {/* GRAFIK REVIEW KONTEN DAN MAPPING V1.1 */}
       <section className="space-y-3">
         <div>
           <h5 className="text-sm font-extrabold text-slate-900">Grafik Review V1.1</h5>
-          <p className="text-xs text-slate-500">Ringkasan ketepatan kompetensi dan status bukti diagnosis sesuai cakupan akun serta filter aktif.</p>
+          <p className="text-xs text-slate-500">Status kurasi soal dan pemetaan kompetensi V1.1 pada basis data bersama.</p>
         </div>
         {reviewChartData.loading ? (
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-500">Memuat grafik review V1.1...</div>
@@ -514,43 +510,48 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
-              <p className="text-xs font-extrabold text-slate-800">Batang — Rerata Ketepatan Kompetensi per Mata Pelajaran</p>
-              {reviewChartData.subjects.length === 0 ? (
-                <p className="text-xs text-slate-500">Belum ada data kompetensi V1.1 untuk ditampilkan pada cakupan ini.</p>
+              <p className="text-xs font-extrabold text-slate-800">Batang — Status Pemetaan Kompetensi</p>
+              {reviewChartData.competencyMapping.length === 0 ? (
+                <p className="text-xs text-slate-500">Belum ada data pemetaan kompetensi.</p>
               ) : (
                 <div className="space-y-3">
-                  {reviewChartData.subjects.map((item) => (
-                    <div key={item.label} className="space-y-1">
-                      <div className="flex justify-between gap-3 text-xs">
-                        <span className="font-semibold text-slate-700">{item.label}</span>
-                        <span className="font-bold tabular-nums text-slate-900">{item.value}%</span>
+                  {reviewChartData.competencyMapping.map((item) => {
+                    const maxCount = Math.max(...reviewChartData.competencyMapping.map((entry) => entry.count), 1);
+                    return (
+                      <div key={item.status} className="space-y-1">
+                        <div className="flex justify-between gap-3 text-xs">
+                          <span className="font-semibold text-slate-700">{formatReviewStatus(item.status)}</span>
+                          <span className="font-bold tabular-nums text-slate-900">{item.count}</span>
+                        </div>
+                        <div className="h-3 rounded-full bg-slate-100 overflow-hidden">
+                          <div className="h-full rounded-full bg-[#2563eb]" style={{ width: `${Math.max(0, Math.min(100, (item.count / maxCount) * 100))}%` }} />
+                        </div>
                       </div>
-                      <div className="h-3 rounded-full bg-slate-100 overflow-hidden">
-                        <div className="h-full rounded-full bg-[#2563eb]" style={{ width: `${Math.max(0, Math.min(100, item.value))}%` }} />
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
             <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
-              <p className="text-xs font-extrabold text-slate-800">Pie — Komposisi Status Bukti Diagnosis</p>
-              {reviewChartData.adequate + reviewChartData.preliminary === 0 ? (
-                <p className="text-xs text-slate-500">Belum ada sesi diagnosis V1.1 untuk ditampilkan pada cakupan ini.</p>
+              <p className="text-xs font-extrabold text-slate-800">Pie — Status Review Konten Soal</p>
+              {releaseGateTotal === 0 ? (
+                <p className="text-xs text-slate-500">Belum ada data review konten soal.</p>
               ) : (
                 <div className="flex flex-col sm:flex-row items-center gap-4">
                   <div
                     className="w-32 h-32 rounded-full shrink-0 border border-slate-200"
                     role="img"
-                    aria-label={`Bukti memadai: ${reviewChartData.adequate}; indikasi awal: ${reviewChartData.preliminary}`}
-                    style={{
-                      background: `conic-gradient(#10b981 0% ${(reviewChartData.adequate / (reviewChartData.adequate + reviewChartData.preliminary)) * 100}%, #f59e0b ${(reviewChartData.adequate / (reviewChartData.adequate + reviewChartData.preliminary)) * 100}% 100%)`,
-                    }}
+                    aria-label={reviewChartData.releaseGate.map((item) => `${formatReviewStatus(item.status)}: ${item.count}`).join('; ')}
+                    style={{ background: `conic-gradient(${releaseGateGradient})` }}
                   />
                   <div className="space-y-2 text-xs">
-                    <div className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-emerald-500" /><span className="text-slate-700">Bukti memadai: <strong>{reviewChartData.adequate}</strong></span></div>
-                    <div className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-amber-500" /><span className="text-slate-700">Indikasi awal: <strong>{reviewChartData.preliminary}</strong></span></div>
-                    <p className="text-slate-500">Total sesi: {reviewChartData.adequate + reviewChartData.preliminary}</p>
+                    {reviewChartData.releaseGate.map((item, index) => (
+                      <div key={item.status} className="flex items-center gap-2">
+                        <span className="w-3 h-3 rounded-full" style={{ backgroundColor: releaseGateColors[index % releaseGateColors.length] }} />
+                        <span className="text-slate-700">{formatReviewStatus(item.status)}: <strong>{item.count}</strong></span>
+                      </div>
+                    ))}
+                    <p className="text-slate-500">Total soal direview: {releaseGateTotal}</p>
                   </div>
                 </div>
               )}
