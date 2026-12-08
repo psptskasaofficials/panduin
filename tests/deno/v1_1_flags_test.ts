@@ -1,4 +1,4 @@
-import { isV11SupportedJenjang, V11_GENERATOR_ENABLED, V11_MAPPING_ASSIST_ENABLED, V11_MAPPING_ASSIST_MODE } from "../../supabase/functions/_shared/v1_1Flags.ts";
+import { isV11SupportedJenjang, V11_GENERATOR_ENABLED, V11_MAPPING_ASSIST_ENABLED, V11_MAPPING_ASSIST_MODE, V11_MAPPING_ASSIST_PROVIDER, V11_MAPPING_ASSIST_BILLING } from "../../supabase/functions/_shared/v1_1Flags.ts";
 
 Deno.test("V1.1 only supports SD and SMP", () => {
   if (!isV11SupportedJenjang("SD")) throw new Error("SD must be supported");
@@ -15,5 +15,7 @@ Deno.test("V1.1 question generator remains disabled", () => {
 Deno.test("Admin mapping assistant is separate from the disabled question generator", () => {
   if (V11_MAPPING_ASSIST_ENABLED !== true) throw new Error("Admin mapping assistant should be enabled");
   if (V11_MAPPING_ASSIST_MODE !== "limited") throw new Error("Mapping assistant must remain in limited mode");
+  if (V11_MAPPING_ASSIST_PROVIDER !== "cloudflare") throw new Error("Mapping assistant must use Cloudflare only");
+  if (V11_MAPPING_ASSIST_BILLING !== "free_only") throw new Error("Mapping assistant must remain Free-only");
   if (V11_GENERATOR_ENABLED !== false) throw new Error("Question generator must remain disabled");
 });
