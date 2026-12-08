@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase';
 import { decodeV11Answer, serializeV11Answer } from '../lib/v1_1AssessmentAnswers';
 import { extractKategoriLabels, parseOptionContent } from '../lib/questionPackage';
 import { MathText } from './MathText';
+import { StimulusRenderer } from './StimulusRenderer';
 import { V11CompetencyTendencyReport } from './V11CompetencyTendencyReport';
 import { friendlyError } from '../lib/errors';
 
@@ -32,19 +33,7 @@ interface V11StudentDiagnosticPortalProps {
   nisn: string;
   studentSessionToken: string | null;
   examToken: string;
-  mapel: SupportedSubject;
-  schoolJenjang?: string;
-  onClose: () => void;
-}
-
-const displayStimulus = (stimulus: unknown): string => {
-  if (typeof stimulus === 'string') return stimulus;
-  if (stimulus == null) return '';
-  if (typeof stimulus === 'object') {
-    const value = stimulus as Record<string, unknown>;
-    const text = value.text ?? value.content ?? value.body ?? value.description;
-    if (typeof text === 'string') return text;
-    return JSON.stringify(stimulus);
+  mapel: SupportedSubjectringify(stimulus);
   }
   return String(stimulus);
 };
@@ -280,8 +269,11 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
                     {item.questionType === 'pgk_mcma' ? 'Pilih lebih dari satu' : item.questionType === 'pgk_kategori' ? 'Tentukan kategori tiap pernyataan' : 'Pilih satu jawaban'}
                   </span>
                 </div>
-                {item.stimulus != null && (
-                  <div className="rounded-lg bg-slate-50 p-3 text-sm leading-relaxed text-slate-700 whitespace-pre-wrap">{displayStimulus(item.stimulus)}</div>
+                {item.stimulus != null && item.stimulusType !== 'none' && (
+                  <StimulusRenderer
+                    type={(item.stimulusType || 'none') as 'teks' | 'tabel_json' | 'chart_json' | 'gambar_url' | 'text' | 'table' | 'chart' | 'none'}
+                    payload={item.stimulus}
+                  />
                 )}
                 <div className="text-sm font-semibold leading-relaxed text-slate-900">
                   <MathText text={item.questionText || 'Teks soal belum tersedia.'} />
