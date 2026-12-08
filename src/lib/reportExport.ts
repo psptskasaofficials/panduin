@@ -1,6 +1,18 @@
+export interface ReportChartPoint {
+  label: string;
+  value: number;
+}
+
+export interface ReportChart {
+  type: 'bar' | 'pie';
+  title: string;
+  data: ReportChartPoint[];
+}
+
 export interface ReportSheet {
   name: string;
   rows: Array<Array<string | number | null | undefined>>;
+  charts?: ReportChart[];
 }
 
 const encoder = new TextEncoder();
