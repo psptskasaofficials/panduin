@@ -33,3 +33,16 @@ Deno.test("paid-only model error is rejected under Free-only policy", async () =
   }
   if (!rejected) throw new Error("Paid-only model must fail closed.");
 });
+
+Deno.test("Cloudflare temporary capacity error is not mislabeled as daily quota exhaustion", async () => {
+  let message = "";
+  try {
+    await runV11CloudflareMappingAnalysis("prompt", { accountId: "a".repeat(32), apiToken: "secret" },
+      async () => new Response(JSON.stringify({ success: false, errors: [{ code: 3040 }] }), { status: 429 }));
+  } catch (error) {
+    message = error instanceof Error ? error.message : String(error);
+  }
+  if (!message.includes("Kapasitas Cloudflare") || message.includes("Kuota gratis")) {
+    throw new Error("Temporary capacity must be distinguished from daily free quota exhaustion.");
+  }
+});
