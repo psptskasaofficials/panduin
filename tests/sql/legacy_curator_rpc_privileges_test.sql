@@ -47,7 +47,7 @@ grant execute on function public.curator_manage_practice_schedule(
   character varying, integer, integer, date, date, character varying, boolean
 ) to anon, authenticated;
 
-\ir ../../supabase/migrations/20261207120000_revoke_legacy_npsn_curator_rpc.sql
+\ir ../../supabase/migrations/20261207042837_revoke_legacy_npsn_curator_rpc.sql
 
 do $$
 begin
