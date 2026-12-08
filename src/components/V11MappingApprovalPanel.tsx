@@ -252,7 +252,7 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
   const questionText = (q: any) => q.question_text || q.pertanyaan || "Teks soal tidak tersedia.";
   const answerLabel = (q: any) => {
     const answer = q.correct_answer;
-    if (q.question_type === "pg_tunggal" && Number.isInteger(Number(answer))) {
+    if (q.question_type === "pg_tunggal" && typeof answer === "number" && Number.isInteger(answer)) {
       return String.fromCharCode(65 + Number(answer));
     }
     if (q.question_type === "pgk_mcma" && Array.isArray(answer)) {
@@ -267,6 +267,7 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
     Array.isArray(q.opsi_kunci_json?.opsi) ? q.opsi_kunci_json.opsi :
     Array.isArray(q.opsi_kunci_json) ? q.opsi_kunci_json : [];
   const stimulus = (q: any) => q.stimulus_content ?? q.stimulus_data ?? q.stimulus_payload ?? null;
+  const needsVisualStimulus = (q: any) => /gambar|ilustrasi|grafik|diagram|tabel|bagan/i.test(questionText(q));
 
   return (
     <section className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
@@ -355,7 +356,9 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
               {q.elemen && <p className="text-xs text-slate-500">Elemen: {q.elemen}</p>}
               {stimulus(q)
                 ? <StimulusRenderer type={q.stimulus_type || "none"} payload={stimulus(q)} />
-                : <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">Stimulus tidak tersedia pada data soal ini. Periksa apakah soal memang tidak memerlukan stimulus sebelum memberi keputusan.</p>}
+                : needsVisualStimulus(q)
+                  ? <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">Stimulus visual yang dirujuk soal belum tersedia. Jangan setujui mapping sebelum sumber visual diperiksa.</p>
+                  : null}
               <div className="text-sm font-semibold text-slate-900 whitespace-pre-wrap"><MathText text={questionText(q)} /></div>
               {choices.length > 0 && (
                 <ol className="list-[upper-alpha] pl-5 space-y-1 text-xs text-slate-700">
