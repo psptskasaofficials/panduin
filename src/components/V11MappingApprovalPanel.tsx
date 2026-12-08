@@ -316,7 +316,13 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
   const options = (q: any) => Array.isArray(q.options_json) ? q.options_json :
     Array.isArray(q.opsi_kunci_json?.opsi) ? q.opsi_kunci_json.opsi :
     Array.isArray(q.opsi_kunci_json) ? q.opsi_kunci_json : [];
-  const stimulus = (q: any) => q.stimulus_content ?? q.stimulus_data ?? q.stimulus_payload ?? null;
+  const stimulus = (q: any) => {
+    const sources = [q.stimulus_payload, q.stimulus_data, q.stimulus_content]
+      .filter((value: any) => value && typeof value === "object" && !Array.isArray(value));
+    return sources.length
+      ? Object.assign({}, ...sources)
+      : q.stimulus_content ?? q.stimulus_data ?? q.stimulus_payload ?? null;
+  };
   const needsVisualStimulus = (q: any) => /gambar|ilustrasi|grafik|diagram|tabel|bagan/i.test(questionText(q));
 
   return (
