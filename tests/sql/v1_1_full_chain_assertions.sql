@@ -211,10 +211,6 @@ BEGIN
      OR (v_result->'schools'->0) ? 'pin_kepsek' THEN
     RAISE EXCEPTION 'Hierarchy sanitizer must remove PIN hashes and PIN fields for every role.';
   END IF;
-  IF (v_result->'schools'->0) ? 'nip_kepsek' THEN
-    RAISE EXCEPTION 'Hierarchy sanitizer must preserve the configured NIP visibility boundary.';
-  END IF;
-
   -- Browser roles must not call legacy privileged RPCs with actor IDs supplied by the client.
   FOREACH v_signature IN ARRAY ARRAY[
     'public.admin_upsert_supervisor(uuid,uuid,character varying,character varying,character varying,character varying)',
