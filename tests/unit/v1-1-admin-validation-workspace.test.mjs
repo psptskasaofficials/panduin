@@ -53,3 +53,11 @@ test('official cognitive classification has a separate audit schema and is not e
   assert.match(migration, /force row level security/i);
   assert.match(migration, /Cognitive classification audit events are immutable/);
 });
+
+test('Admin unmapped queue and create actions pass the same server-side Admin session guard', async () => {
+  const api = await read('../../supabase/functions/panduin-api/index.ts');
+  const guard = api.match(/const adminMappingActions = \[([^\]]+)\]/)?.[1] || '';
+  assert.match(guard, /"admin_list_v1_1_unmapped_questions"/);
+  assert.match(guard, /"admin_create_v1_1_mapping"/);
+  assert.match(api, /if \(adminMappingActions\.includes\(String\(action\)\)\)\s*\{[\s\S]*?staff_validate_monitoring_session/);
+});
