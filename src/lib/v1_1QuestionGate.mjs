@@ -1,5 +1,5 @@
-const SUPPORTED_JENJANG = new Set(["SD", "SMP"]);
-const SUPPORTED_MAPEL = new Set(["Bahasa Indonesia", "Matematika"]);
+const SUPPORTED_JENJANG = new Set(["SD", "SMP", "SMA/SMK"]);
+const SUPPORTED_MAPEL = new Set(["Bahasa Indonesia", "Matematika", "Bahasa Inggris"]);
 
 /**
  * Fail-closed V1.1 question release check.
