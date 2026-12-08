@@ -144,12 +144,31 @@ function excelDrawingXml(count: number): string {
 export function downloadExcelWorkbook(filename: string, sheets: ReportSheet[]): void {
   const safeSheets = sheets.slice(0, 20).filter((sheet) => sheet.rows.length > 0);
   if (!safeSheets.length) throw new Error('Tidak ada data laporan untuk diekspor.');
+  const chartSheets = safeSheets.map((sheet, sheetIndex) => ({
+    sheet, sheetIndex,
+    charts: (sheet.charts || []).filter((chart) => chart.excelRange && chart.excelRange.endRow >= chart.excelRange.startRow),
+  })).filter((item) => item.charts.length > 0);
+  const chartMap = new Map(chartSheets.map((item) => [item.sheetIndex, item]));
+  const chartCount = chartSheets.reduce((sum, item) => sum + item.charts.length, 0);
+  const drawingOverrides = chartSheets.map((item) => '<Override PartName="/xl/drawings/drawing'+(item.sheetIndex+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>').join('');
+  const chartOverrides = Array.from({length: chartCount}, (_, i) => '<Override PartName="/xl/charts/chart'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>').join('');
   const files: Array<{ name: string; content: string }> = [
-    { name: '[Content_Types].xml', content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${safeSheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>` },
+    { name: '[Content_Types].xml', content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' + safeSheets.map((_, i) => '<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('') + drawingOverrides + chartOverrides + '</Types>' },
     { name: '_rels/.rels', content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
-    { name: 'xl/workbook.xml', content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${safeSheets.map((sheet, i) => `<sheet name="${xmlEscape(sheet.name.slice(0, 31))}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>` },
-    { name: 'xl/_rels/workbook.xml.rels', content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${safeSheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}</Relationships>` },
-    ...safeSheets.map((sheet, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, content: worksheetXml(sheet.rows) })),
+    { name: 'xl/workbook.xml', content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>' + safeSheets.map((sheet, i) => '<sheet name="'+xmlEscape(sheet.name.slice(0,31))+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('') + '</sheets></workbook>' },
+    { name: 'xl/_rels/workbook.xml.rels', content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + safeSheets.map((_, i) => '<Relationship Id="rId'+(i+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>').join('') + '</Relationships>' },
+    ...safeSheets.map((sheet, i) => ({ name: 'xl/worksheets/sheet'+(i+1)+'.xml', content: worksheetXml(sheet.rows, chartMap.has(i)) })),
+    ...chartSheets.flatMap((item) => {
+      const drawingId = item.sheetIndex + 1;
+      const firstChart = chartSheets.slice(0, chartSheets.indexOf(item)).reduce((sum, entry) => sum + entry.charts.length, 0);
+      const chartRels = item.charts.map((_, i) => '<Relationship Id="rId'+(i+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart'+(firstChart+i+1)+'.xml"/>').join('');
+      return [
+        { name: 'xl/worksheets/_rels/sheet'+drawingId+'.xml.rels', content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing'+drawingId+'.xml"/></Relationships>' },
+        { name: 'xl/drawings/drawing'+drawingId+'.xml', content: excelDrawingXml(item.charts.length) },
+        { name: 'xl/drawings/_rels/drawing'+drawingId+'.xml.rels', content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+chartRels+'</Relationships>' },
+        ...item.charts.map((chart, i) => ({ name: 'xl/charts/chart'+(firstChart+i+1)+'.xml', content: excelChartXml(chart, item.sheet.name, firstChart+i+1) })),
+      ];
+    }),
   ];
   const zipBytes = zipStore(files);
   const blob = new Blob([zipBytes.buffer as ArrayBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
