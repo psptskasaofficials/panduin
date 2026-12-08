@@ -1997,7 +1997,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                       {adminSupervisedSchools.length === 0 ? (
                         <tr>
                           <td colSpan={7} className="p-6 text-center text-slate-400">
-                            Pengawas ini belum mendaftarkan sekolah binaan.
+                            Korwil ini belum mendaftarkan sekolah binaan.
                           </td>
                         </tr>
                       ) : (
@@ -3476,7 +3476,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             <>
               <div>
                 <h3 className="font-bold text-sm text-slate-900">
-                  Kirim Laporan Korwilan ke Admin PANDU TKA
+                  Kirim Laporan Pengawasan ke Admin PANDU TKA
                 </h3>
                 <p className="text-xs text-slate-500">
                   Laporkan hasil pendampingan sekolah binaan, kendala asesmen, serta rencana tindak lanjut agar terbaca oleh Admin PANDU TKA.
@@ -3624,7 +3624,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                     </select>
                   </label>
                   <label className="space-y-1">
-                    <span className="font-bold text-slate-600">Pengawas</span>
+                    <span className="font-bold text-slate-600">Korwil</span>
                     <select value={reportFilterSupervisor} onChange={(e) => { setReportFilterSupervisor(e.target.value); setAdminReportSchoolId('ALL'); setReportPage(1); }}
                       className="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white font-semibold text-slate-700">
                       <option value="ALL">Semua Korwil</option>
@@ -3652,7 +3652,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
               <p className="text-xs text-slate-400 py-8 text-center">
                 {role === 'supervisor'
                   ? 'Anda belum mengirim laporan ke Admin PANDU TKA.'
-                  : 'Belum ada laporan yang masuk dari Pengawas.'}
+                  : 'Belum ada laporan yang masuk dari Korwil.'}
               </p>
             ) : (
               paginatedReports.map((rp) => {
