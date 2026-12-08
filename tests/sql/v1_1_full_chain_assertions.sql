@@ -146,6 +146,24 @@ BEGIN
     RAISE EXCEPTION 'Supervisor report must validate session, cycle ownership, and school ownership.';
   END IF;
 
+  -- Session-bound monitoring RPCs must delegate to the canonical validator,
+  -- including the active-school check added to that validator.
+  FOREACH v_signature IN ARRAY ARRAY[
+    'public.staff_get_monitoring_overview(text)',
+    'public.staff_get_student_diagnostic_report(text,uuid)',
+    'public.staff_get_question_preview(text,text[])',
+    'public.staff_get_live_exam_monitoring(text)'
+  ] LOOP
+    v_proc := to_regprocedure(v_signature);
+    IF v_proc IS NULL THEN
+      RAISE EXCEPTION 'Expected session-bound monitoring RPC is missing: %', v_signature;
+    END IF;
+    SELECT pg_get_functiondef(v_proc) INTO v_function_def;
+    IF position('public.staff_validate_monitoring_session(p_session_token)' IN v_function_def) = 0 THEN
+      RAISE EXCEPTION 'Monitoring RPC must use the canonical staff session validator: %', v_signature;
+    END IF;
+  END LOOP;
+
   -- Browser roles must not call legacy privileged RPCs with actor IDs supplied by the client.
   FOREACH v_signature IN ARRAY ARRAY[
     'public.admin_upsert_supervisor(uuid,uuid,character varying,character varying,character varying,character varying)',
