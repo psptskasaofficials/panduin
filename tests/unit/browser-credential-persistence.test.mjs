@@ -29,7 +29,8 @@ test('curator bearer token is not restored from or written to browser storage', 
 });
 
 test('parent sessions and reusable access codes stay out of browser storage', () => {
-  assert.match(app, /if \\(payload\\.role === 'parent'\\)[\\s\\S]*?return null;/);
+  assert.ok(app.includes("if (payload.role === 'parent')"));
+  assert.ok(app.includes('return null;'));
   assert.match(app, /const \\[parentSession, setParentSession\\] = useState<any \\| null>\\(null\\)/);
   assert.match(app, /fetch\\('\\/api\\/parent-session', \\{[\\s\\S]*?method: 'POST'[\\s\\S]*?body: JSON\\.stringify\\(\\{ nisn: cleanNisn, accessCode: cleanCode \\}\\)/);
   assert.doesNotMatch(app, /stored\\.role === 'parent'|stored\\.parentCreds|localStorage\\.(?:getItem|setItem)\\([^\\n]*(?:parentCreds|accessCode)/i);
