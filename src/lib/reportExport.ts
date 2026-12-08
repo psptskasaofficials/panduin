@@ -143,7 +143,8 @@ function renderReportChart(chart: ReportChart): string {
   const legend = data.map((item, index) => `<div class="legend-item"><i style="background:${colors[index % colors.length]}"></i><span>${xmlEscape(item.label)}: ${item.value} (${Math.round(item.value / total * 100)}%)</span></div>`).join('');
   return `<div class="chart"><h3>${xmlEscape(chart.title)}</h3><div class="pie-layout"><svg viewBox="0 0 110 110" role="img" aria-label="${xmlEscape(chart.title)}">${circles}</svg><div class="legend">${legend}</div></div></div>`;
 }
-\nexport function printReportDocument(title: string, subtitle: string, sheets: ReportSheet[], targetWindow?: Window | null): void {
+
+export function printReportDocument(title: string, subtitle: string, sheets: ReportSheet[], targetWindow?: Window | null): void {
   if (!sheets.some((sheet) => sheet.rows.length > 1)) throw new Error('Tidak ada data laporan untuk dicetak.');
   const sections = sheets.map((sheet) => {
     const [headers, ...rows] = sheet.rows;
