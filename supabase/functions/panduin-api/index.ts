@@ -1,6 +1,6 @@
 import { isV11SupportedJenjang, V11_GENERATOR_ENABLED, V11_MAPPING_ASSIST_ENABLED, V11_MAPPING_ASSIST_MODE } from "../_shared/v1_1Flags.ts";
 import { buildV11MappingAnalysisPrompt, normalizeV11MappingAnalysis, type V11MappingCandidate } from "../_shared/v1_1MappingAssistant.ts";
-import { runV11HybridMappingAnalysis } from "../_shared/v1_1HybridAI.ts";
+import { runV11CloudflareMappingAnalysis } from "../_shared/v1_1CloudflareAI.ts";
 import { readV11GeneratorBudgetConfig } from "../_shared/v1_1GeneratorBudget.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -349,17 +349,14 @@ Deno.serve(async (req: Request) => {
         if (prompt.length > 24000) return response({ success: false, message: "Konteks soal terlalu panjang untuk analisis aman. Ringkas stimulus dan coba kembali." }, 413);
         const cloudflareAccountId = Deno.env.get("CLOUDFLARE_ACCOUNT_ID") || "";
         const cloudflareApiToken = Deno.env.get("CLOUDFLARE_API_TOKEN") || "";
-        const groqApiKey = Deno.env.get("GROQ_API_KEY") || "";
-        const groqModel = Deno.env.get("GROQ_MAPPING_MODEL") || undefined;
-        const providerResult = await runV11HybridMappingAnalysis(prompt, {
-          cloudflare: cloudflareAccountId.trim() && cloudflareApiToken.trim()
-            ? { accountId: cloudflareAccountId, apiToken: cloudflareApiToken }
-            : null,
-          groq: groqApiKey.trim()
-            ? { apiKey: groqApiKey, model: groqModel }
-            : null,
+        if (!cloudflareAccountId.trim() || !cloudflareApiToken.trim()) {
+          return response({ success: false, message: "Cloudflare Workers AI belum dikonfigurasi. Mapping Assistant tidak memiliki provider cadangan." }, 503);
+        }
+        const rawAnalysis = await runV11CloudflareMappingAnalysis(prompt, {
+          accountId: cloudflareAccountId,
+          apiToken: cloudflareApiToken,
         });
-        const analysis = normalizeV11MappingAnalysis(providerResult.analysis, candidates, proposedNodeId);
+        const analysis = normalizeV11MappingAnalysis(rawAnalysis, candidates, proposedNodeId);
         const proposedNode = proposedNodeId ? candidates.find((node) => node.id === proposedNodeId) || null : null;
         return response({
           success: true,
@@ -367,8 +364,8 @@ Deno.serve(async (req: Request) => {
           proposedMapping: proposedMapping ? { id: proposedMapping.id, node: proposedNode } : null,
           framework: { version_label: framework.version_label, source_name: framework.source_name, source_url: framework.source_url },
           persisted: false,
-          aiProvider: providerResult.provider,
-          fallbackUsed: providerResult.fallbackUsed,
+          aiProvider: "cloudflare",
+          fallbackUsed: false,
           mode: V11_MAPPING_ASSIST_MODE,
           message: "Analisis AI hanya rekomendasi. Tidak ada soal, mapping, status, atau kunci yang diubah; keputusan tetap pada Admin.",
         });
