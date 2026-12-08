@@ -38,6 +38,7 @@ function makeFakeClient(options: {
   authSessionError?: boolean;
   assessment?: Record<string, unknown>;
   assessmentItems?: Array<Record<string, unknown>>;
+  approvedMappings?: Array<Record<string, unknown>>;
   releaseState?: { gate?: boolean; mapping?: boolean; question?: boolean; node?: boolean; framework?: boolean };
 } = {}) {
   const queries: Array<{ table: string; filters: Array<[string, unknown]>; operation: string; payload?: unknown }> = [];
@@ -155,9 +156,10 @@ function makeFakeClient(options: {
               competency_node_id: "node-1", question_payload: { questionText: "fixture" },
             }],
             tka_v1_1_question_release_gate: releaseState.gate === false ? [] : [{ question_id: "question-1" }],
-            tka_question_competency_mappings: releaseState.mapping === false ? [] : [{
+            tka_question_competency_mappings: releaseState.mapping === false ? [] : (options.approvedMappings ?? [{
               id: "mapping-1", question_id: "question-1", competency_node_id: "node-1",
-            }],
+              mapping_role: "primary", mapping_status: "approved",
+            }]),
             question_bank: releaseState.question === false ? [] : [{ id: "question-1" }],
             tka_competency_nodes: releaseState.node === false ? [] : [{
               id: "node-1", framework_version_id: "framework-1",
@@ -580,7 +582,7 @@ Deno.test("An assessment token cannot submit a different assessment ID", async (
 });
 
 Deno.test("Assessment start fails closed when no approved primary mapping is available", async () => {
-  const { client, rpcCalls } = makeFakeClient();
+  const { client, rpcCalls } = makeFakeClient({ approvedMappings: [] });
   const handler = createAssessmentHandler({ getEnv: env, createClientFactory: () => client });
   const response = await handler(makeRequest({
     action: "start_assessment",
