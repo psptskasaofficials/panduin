@@ -10,6 +10,10 @@ DECLARE
   v_token_one text;
   v_token_two text;
   v_revoked_at timestamptz;
+  v_school_id uuid;
+  v_school_staff_id uuid;
+  v_school_session_token text;
+  v_session_result jsonb;
   v_signature text;
   v_proc regprocedure;
   v_function_def text;
@@ -294,6 +298,58 @@ BEGIN
   IF extensions.crypt('123456', v_hash) <> v_hash THEN
     RAISE EXCEPTION 'Default staff PIN was not hashed by the trigger.';
   END IF;
+
+  -- A school deactivation must revoke every staff session immediately and permanently.
+  INSERT INTO public.schools(npsn, nama_sekolah, jenjang)
+  VALUES ('99887766', 'Temporary Session Guard School', 'SD')
+  RETURNING id INTO v_school_id;
+
+  INSERT INTO public.staff_accounts(role, login_id, pin_code, nama_lengkap, school_id)
+  VALUES (
+    'teacher',
+    'school_guard_' || substr(replace(extensions.gen_random_uuid()::text, '-', ''), 1, 12),
+    '246810',
+    'Temporary School Session Guard Test',
+    v_school_id
+  )
+  RETURNING id INTO v_school_staff_id;
+
+  v_school_session_token := 'school-session-guard-' || extensions.gen_random_uuid()::text;
+  INSERT INTO public.staff_monitoring_sessions(staff_id, token_hash, expires_at)
+  VALUES (
+    v_school_staff_id,
+    extensions.digest(convert_to(v_school_session_token, 'UTF8'), 'sha256'),
+    now() + interval '1 hour'
+  );
+
+  v_session_result := public.staff_validate_monitoring_session(v_school_session_token);
+  IF coalesce((v_session_result->>'success')::boolean, false) IS NOT TRUE THEN
+    RAISE EXCEPTION 'Active school staff session should validate before school deactivation.';
+  END IF;
+
+  UPDATE public.schools SET is_active = false WHERE id = v_school_id;
+
+  SELECT revoked_at INTO v_revoked_at
+  FROM public.staff_monitoring_sessions
+  WHERE token_hash = extensions.digest(convert_to(v_school_session_token, 'UTF8'), 'sha256');
+  IF v_revoked_at IS NULL THEN
+    RAISE EXCEPTION 'Deactivating a school must revoke its existing staff sessions.';
+  END IF;
+
+  v_session_result := public.staff_validate_monitoring_session(v_school_session_token);
+  IF coalesce((v_session_result->>'success')::boolean, false) IS TRUE THEN
+    RAISE EXCEPTION 'Staff session must be rejected after its school is deactivated.';
+  END IF;
+
+  UPDATE public.schools SET is_active = true WHERE id = v_school_id;
+  v_session_result := public.staff_validate_monitoring_session(v_school_session_token);
+  IF coalesce((v_session_result->>'success')::boolean, false) IS TRUE THEN
+    RAISE EXCEPTION 'Reactivating a school must not revive previously revoked staff sessions.';
+  END IF;
+
+  DELETE FROM public.staff_monitoring_sessions WHERE staff_id = v_school_staff_id;
+  DELETE FROM public.staff_accounts WHERE id = v_school_staff_id;
+  DELETE FROM public.schools WHERE id = v_school_id;
 
   DELETE FROM public.staff_monitoring_sessions
   WHERE staff_id IN (SELECT id FROM public.staff_accounts WHERE login_id IN (v_login, v_default_login));
