@@ -27,7 +27,19 @@ BEGIN
   SELECT count(*) INTO v_count
   FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
   WHERE n.nspname='public' AND c.relkind='r' AND c.relrowsecurity;
-  IF v_count <> 55 THEN RAISE EXCEPTION 'All 55 public tables must have RLS enabled, found %',v_count; END IF;
+  IF v_count <> 57 THEN RAISE EXCEPTION 'All 57 public tables must have RLS enabled, found %',v_count; END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+    WHERE n.nspname='public' AND c.relname='tka_question_cognitive_classifications'
+      AND c.relrowsecurity AND c.relforcerowsecurity
+  ) OR NOT EXISTS (
+    SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+    WHERE n.nspname='public' AND c.relname='tka_question_cognitive_classification_events'
+      AND c.relrowsecurity AND c.relforcerowsecurity
+  ) THEN
+    RAISE EXCEPTION 'Official cognitive classification and its audit table must enforce RLS.';
+  END IF;
 
   IF NOT EXISTS (
     SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
