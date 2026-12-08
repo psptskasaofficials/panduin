@@ -44,6 +44,14 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'V1.1 content-review audit must enforce RLS, including for its owner.';
   END IF;
+
+  SELECT count(*) INTO v_count
+  FROM pg_indexes
+  WHERE schemaname='public'
+    AND indexname IN ('idx_tka_v1_1_diagnostic_events_session_id','idx_tka_v1_1_diagnostic_events_student_id','idx_tka_v1_1_assessment_items_competency_node_id','idx_tka_v1_1_assessment_items_mapping_id','idx_tka_v1_1_assessment_items_question_id','idx_tka_v1_1_assessment_sessions_cycle_id','idx_tka_v1_1_assessment_sessions_exam_token_id','idx_tka_v1_1_assessment_sessions_framework_version_id','idx_tka_v1_1_assessment_sessions_schedule_id','idx_tka_v1_1_assessment_sessions_school_id','idx_tka_v1_1_student_responses_assessment_item_id');
+  IF v_count <> 11 THEN
+    RAISE EXCEPTION 'Expected 11 V1.1 assessment foreign-key indexes, found %',v_count;
+  END IF;
   IF has_table_privilege('anon','public.tka_mapping_content_edit_events','SELECT')
      OR has_table_privilege('authenticated','public.tka_mapping_content_edit_events','SELECT') THEN
     RAISE EXCEPTION 'Browser roles must not read mapping content edit audit events.';
