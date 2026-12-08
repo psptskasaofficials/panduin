@@ -70,8 +70,14 @@ export async function runV11CloudflareMappingAnalysis(
     const errorCode = Array.isArray(payload?.errors)
       ? payload.errors.map((item: any) => Number(item?.code)).find((code: number) => Number.isFinite(code))
       : null;
-    if (res.status === 429 || errorCode === 3036) {
+    if (errorCode === 3036) {
       throw new Error("Kuota gratis Cloudflare Workers AI hari ini telah habis (10.000 Neurons). Analisis dapat dicoba kembali setelah kuota harian direset.");
+    }
+    if (errorCode === 3040) {
+      throw new Error("Kapasitas Cloudflare Workers AI sedang penuh. Silakan coba kembali beberapa saat lagi.");
+    }
+    if (res.status === 429) {
+      throw new Error("Cloudflare Workers AI membatasi sementara permintaan (HTTP 429). Silakan coba kembali nanti.");
     }
     if (errorCode === 5035) {
       throw new Error("Model Cloudflare ini memerlukan paket berbayar. Mapping Assistant hanya diizinkan pada paket Free.");
