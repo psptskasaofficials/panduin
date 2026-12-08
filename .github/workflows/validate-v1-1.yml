@@ -122,6 +122,14 @@ jobs:
           psql -h localhost -U postgres -d framework_verification_test -v ON_ERROR_STOP=1 -f tests/sql/framework_verification_test.sql
           dropdb -h localhost -U postgres framework_verification_test
 
+      - name: Test V1.1 mapping edit audit and withdrawal workflow
+        env:
+          PGPASSWORD: postgres
+        run: |
+          createdb -h localhost -U postgres mapping_edit_withdrawal_test
+          psql -h localhost -U postgres -d mapping_edit_withdrawal_test -v ON_ERROR_STOP=1 -f tests/sql/v1_1_mapping_edit_withdrawal_test.sql
+          dropdb -h localhost -U postgres mapping_edit_withdrawal_test
+
       - name: Test Admin-only V1.1 mapping approval guard
         env:
           PGPASSWORD: postgres
