@@ -106,7 +106,17 @@ function makeFakeClient(options: {
         insert: (value: unknown) => { operation = "insert"; payload = value; return query; },
         maybeSingle: async () => {
           queries.push({ table, filters: [...filters], operation, payload });
-          if (table === "student_auth_sessions") return { data: options.authSessionError ? null : authSession, error: options.authSessionError ? new Error("student_auth_sessions_unavailable") : null };
+          if (table === "student_auth_sessions") {
+            const revoked = filters.some(([key, value]) => key === "revoked_at" && value === null) &&
+              Boolean((authSession as any)?.revoked_at);
+            const expiryFilter = filters.some(([key]) => key === "expires_at");
+            const expired = expiryFilter && Boolean((authSession as any)?.expires_at) &&
+              new Date(String((authSession as any).expires_at)).getTime() <= Date.now();
+            return {
+              data: options.authSessionError || revoked || expired ? null : authSession,
+              error: options.authSessionError ? new Error("student_auth_sessions_unavailable") : null,
+            };
+          }
           if (table === "students") return { data: student, error: null };
           if (table === "schools") return { data: school, error: null };
           if (table === "tka_v1_1_student_assessment_sessions") {
@@ -647,4 +657,35 @@ Deno.test("Expired assessment tokens are rejected before student or assessment d
     "An expired assessment token must be rejected");
   assert(!queries.some((query) => query.table === "students"),
     "An expired assessment must be rejected before student data is read");
+});
+
+
+Deno.test("Revoked and expired student login sessions cannot be restored", async () => {
+  const scenarios = [
+    ["revoked", {
+      student_id: "student-from-server",
+      expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+      revoked_at: new Date().toISOString(),
+    }],
+    ["expired", {
+      student_id: "student-from-server",
+      expires_at: new Date(Date.now() - 60 * 1000).toISOString(),
+      revoked_at: null,
+    }],
+  ] as const;
+
+  for (const [label, authSession] of scenarios) {
+    const { client, queries } = makeFakeClient({ authSession: { ...authSession } });
+    const handler = createAssessmentHandler({ getEnv: env, createClientFactory: () => client });
+    const response = await handler(makeRequest({
+      action: "validate_student_session",
+      nisn: "1234567890",
+      studentSessionToken: "f".repeat(64),
+    }));
+    const payload = await response.json();
+    assert(response.status === 401 && payload.code === "STUDENT_LOGIN_REQUIRED",
+      `A ${label} login session must not be restored`);
+    assert(queries.some((query) => query.table === "student_auth_sessions"),
+      `The server must check the ${label} session against persisted state`);
+  }
 });
