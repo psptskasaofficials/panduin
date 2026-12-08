@@ -3395,9 +3395,9 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         </div>
       )}
 
-      {/* TAB BARU: MENU REPORT BERJENJANG (ADMIN DINAS, PENGAWAS, & KEPALA SEKOLAH) */}
+      {/* MENU REPORT BERJENJANG UNTUK ADMIN, PENGAWAS, KS, DAN GURU */}
       {activeTab === 'laporan' &&
-        (role === 'super_admin' || role === 'supervisor' || role === 'headmaster') && (
+        (role === 'super_admin' || role === 'supervisor' || role === 'headmaster' || role === 'teacher') && (
         <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-5">
           {role === 'headmaster' && (
             <div className="space-y-4">
