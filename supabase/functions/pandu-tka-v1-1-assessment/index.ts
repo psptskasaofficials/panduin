@@ -75,10 +75,10 @@ export function createAssessmentHandler(deps: {
   }
 
   const action = body.action;
-  if (!["validate_student_session", "verify_exam_token", "start_assessment", "get_assessment", "save_responses", "submit_assessment", "get_result", "get_latest_result"].includes(String(action))) {
+  if (!["validate_student_session", "verify_exam_token", "get_staff_reports", "start_assessment", "get_assessment", "save_responses", "submit_assessment", "get_result", "get_latest_result"].includes(String(action))) {
     return json({ success: false, message: "Aksi belum didukung." }, 400);
   }
-  if (!["validate_student_session", "verify_exam_token"].includes(String(action)) && readEnv("PANDU_TKA_V1_1_DIAGNOSTIC_ENABLED") !== "true") {
+  if (!["validate_student_session", "verify_exam_token", "get_staff_reports"].includes(String(action)) && readEnv("PANDU_TKA_V1_1_DIAGNOSTIC_ENABLED") !== "true") {
     return json({ success: false, code: "V11_DIAGNOSTIC_DISABLED", message: "Asesmen diagnosis V1.1 belum diaktifkan." }, 503);
   }
 
@@ -101,6 +101,168 @@ export function createAssessmentHandler(deps: {
   const db = makeClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+
+  if (action === "get_staff_reports") {
+    const staffSessionToken = typeof body.staffSessionToken === "string" ? body.staffSessionToken.trim() : "";
+    const isUuid = (value: unknown): value is string =>
+      typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+    const supervisorId = body.supervisorId == null || body.supervisorId === "" ? null : body.supervisorId;
+    const schoolId = body.schoolId == null || body.schoolId === "" ? null : body.schoolId;
+    const cycleId = body.cycleId == null || body.cycleId === "" ? null : body.cycleId;
+    const scheduleId = body.scheduleId == null || body.scheduleId === "" ? null : body.scheduleId;
+    if (!/^[a-f0-9]{64}$/i.test(staffSessionToken)) {
+      return json({ success: false, message: "Sesi staf tidak valid. Silakan masuk kembali." }, 401);
+    }
+    if ([supervisorId, schoolId, cycleId, scheduleId].some((value) => value !== null && !isUuid(value))) {
+      return json({ success: false, message: "Filter laporan tidak valid." }, 400);
+    }
+    const staffTokenHash = await hashOpaqueToken(staffSessionToken);
+    const { data: staffSession, error: staffSessionError } = await db.from("staff_monitoring_sessions")
+      .select("staff_id")
+      .eq("token_hash", `\\x${staffTokenHash}`)
+      .is("revoked_at", null)
+      .gt("expires_at", new Date().toISOString())
+      .maybeSingle();
+    if (staffSessionError) return json({ success: false, message: "Sesi staf belum dapat diverifikasi." }, 503);
+    if (!staffSession?.staff_id) return json({ success: false, message: "Sesi staf berakhir. Silakan masuk kembali." }, 401);
+
+    const { data: staff, error: staffError } = await db.from("staff_accounts")
+      .select("id,role,nama_lengkap,school_id,kelas_binaan,is_active")
+      .eq("id", staffSession.staff_id).eq("is_active", true).maybeSingle();
+    if (staffError || !staff || !["super_admin", "supervisor", "headmaster", "teacher"].includes(staff.role)) {
+      return json({ success: false, message: "Akun staf tidak memiliki akses laporan." }, 403);
+    }
+    if (staff.role === "supervisor" && supervisorId && supervisorId !== staff.id) {
+      return json({ success: false, message: "Filter wilayah berada di luar cakupan Pengawas." }, 403);
+    }
+    if (["headmaster", "teacher"].includes(staff.role) && schoolId && schoolId !== staff.school_id) {
+      return json({ success: false, message: "Filter sekolah berada di luar satuan pendidikan Anda." }, 403);
+    }
+
+    let schoolsQuery = db.from("schools")
+      .select("id,npsn,nama_sekolah,jenjang,kecamatan,supervisor_id")
+      .order("nama_sekolah", { ascending: true });
+    if (staff.role === "supervisor") schoolsQuery = schoolsQuery.eq("supervisor_id", staff.id);
+    if (staff.role === "headmaster" || staff.role === "teacher") schoolsQuery = schoolsQuery.eq("id", staff.school_id);
+    if (staff.role === "super_admin" && supervisorId) schoolsQuery = schoolsQuery.eq("supervisor_id", supervisorId);
+    if (schoolId) schoolsQuery = schoolsQuery.eq("id", schoolId);
+    const { data: schools, error: schoolsError } = await schoolsQuery;
+    if (schoolsError) return json({ success: false, message: "Daftar sekolah dalam cakupan laporan belum dapat dimuat." }, 503);
+    const scopedSchools = schools || [];
+    const schoolIds = scopedSchools.map((school: any) => school.id);
+    if (!schoolIds.length) {
+      return json({ success: true, meta: { role: staff.role, generatedAt: new Date().toISOString() }, students: [] });
+    }
+
+    if (scheduleId) {
+      const { data: schedule, error: scheduleError } = await db.from("school_exam_schedules")
+        .select("id,school_id,cycle_id").eq("id", scheduleId).maybeSingle();
+      if (scheduleError) return json({ success: false, message: "Jadwal laporan belum dapat diverifikasi." }, 503);
+      if (!schedule || !schoolIds.includes(schedule.school_id)) {
+        return json({ success: false, message: "Jadwal berada di luar cakupan laporan Anda." }, 403);
+      }
+      if (cycleId && schedule.cycle_id && schedule.cycle_id !== cycleId) {
+        return json({ success: false, message: "Filter siklus dan jadwal tidak sesuai." }, 400);
+      }
+    }
+
+    const { data: studentsData, error: studentsError } = await db.from("students")
+      .select("id,nama_siswa,kelas,school_id,teacher_id,active_level_bindo,active_level_mtk,active_level_bing")
+      .in("school_id", schoolIds)
+      .order("kelas", { ascending: true }).order("nama_siswa", { ascending: true });
+    if (studentsError) return json({ success: false, message: "Daftar murid dalam cakupan laporan belum dapat dimuat." }, 503);
+    let scopedStudents = studentsData || [];
+    if (staff.role === "teacher") {
+      scopedStudents = scopedStudents.filter((student: any) =>
+        student.teacher_id === staff.id || !student.teacher_id ||
+        (staff.kelas_binaan && student.kelas === staff.kelas_binaan)
+      );
+    }
+
+    const supervisorIds = [...new Set(scopedSchools.map((school: any) => school.supervisor_id).filter(Boolean))];
+    const supervisorNames = new Map<string, string>();
+    if (supervisorIds.length) {
+      const { data: supervisorRows, error: supervisorError } = await db.from("staff_accounts")
+        .select("id,nama_lengkap").in("id", supervisorIds);
+      if (supervisorError) return json({ success: false, message: "Nama Pengawas belum dapat dimuat." }, 503);
+      for (const row of supervisorRows || []) supervisorNames.set(String(row.id), String(row.nama_lengkap || ""));
+    }
+    const schoolById = new Map<string, any>(scopedSchools.map((school: any) => [String(school.id), school]));
+    const reportsByStudent = new Map<string, any[]>();
+    const studentIds = scopedStudents.map((student: any) => String(student.id));
+
+    for (let offset = 0; offset < studentIds.length; offset += 100) {
+      const batchIds = studentIds.slice(offset, offset + 100);
+      const { data: diagnosticRows, error: diagnosticError } = await db.from("tka_v1_1_diagnostic_results")
+        .select("id,session_id,student_id,school_id,jenjang,mapel,eligible_evidence,is_preliminary,result_payload,created_at")
+        .in("student_id", batchIds);
+      if (diagnosticError) return json({ success: false, message: "Hasil diagnosis V1.1 belum dapat dimuat." }, 503);
+      const resultRows = diagnosticRows || [];
+      const sessionIds = [...new Set(resultRows.map((row: any) => row.session_id).filter(Boolean))];
+      const sessionById = new Map<string, any>();
+      for (let sessionOffset = 0; sessionOffset < sessionIds.length; sessionOffset += 100) {
+        const sessionBatch = sessionIds.slice(sessionOffset, sessionOffset + 100);
+        const { data: sessionRows, error: sessionError } = await db.from("tka_v1_1_student_assessment_sessions")
+          .select("id,cycle_id,schedule_id,submitted_at,status")
+          .in("id", sessionBatch);
+        if (sessionError) return json({ success: false, message: "Riwayat sesi diagnosis V1.1 belum dapat dimuat." }, 503);
+        for (const row of sessionRows || []) sessionById.set(String(row.id), row);
+      }
+      for (const result of resultRows) {
+        const session = sessionById.get(String(result.session_id));
+        if (!session || session.status !== "submitted") continue;
+        if (cycleId && session.cycle_id !== cycleId) continue;
+        if (scheduleId && session.schedule_id !== scheduleId) continue;
+        const rows = reportsByStudent.get(String(result.student_id)) || [];
+        rows.push({
+          id: result.id,
+          mapel: result.mapel,
+          jenjang: result.jenjang,
+          eligibleEvidence: Number(result.eligible_evidence || 0),
+          isPreliminary: result.is_preliminary === true,
+          result: result.result_payload || {},
+          submittedAt: session.submitted_at || result.created_at,
+        });
+        reportsByStudent.set(String(result.student_id), rows);
+      }
+    }
+
+    const reportStudents = scopedStudents.map((student: any) => {
+      const school = schoolById.get(String(student.school_id));
+      const sessions = (reportsByStudent.get(String(student.id)) || [])
+        .sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)));
+      return {
+        id: student.id,
+        nama_siswa: student.nama_siswa,
+        kelas: student.kelas,
+        school_id: student.school_id,
+        nama_sekolah: school?.nama_sekolah || "",
+        npsn: school?.npsn || "",
+        jenjang: school?.jenjang || "",
+        kecamatan: school?.kecamatan || "",
+        supervisor_id: school?.supervisor_id || null,
+        supervisor_nama: school?.supervisor_id
+          ? supervisorNames.get(String(school.supervisor_id)) || (staff.role === "supervisor" ? staff.nama_lengkap : "")
+          : "",
+        active_level_bindo: student.active_level_bindo || "level_0",
+        active_level_mtk: student.active_level_mtk || "level_0",
+        active_level_bing: student.active_level_bing || "level_0",
+        sessions,
+      };
+    });
+    return json({
+      success: true,
+      meta: {
+        role: staff.role,
+        generatedAt: new Date().toISOString(),
+        cycleId: cycleId || null,
+        scheduleId: scheduleId || null,
+        schoolCount: scopedSchools.length,
+        studentCount: reportStudents.length,
+      },
+      students: reportStudents,
+    });
+  }
 
   let studentId: string;
   let student: any;
