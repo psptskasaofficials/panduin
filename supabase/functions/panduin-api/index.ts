@@ -703,8 +703,8 @@ Deno.serve(async (req: Request) => {
           return response({ success: false, message: "Mapping sudah diproses atau tidak tersedia untuk persetujuan." }, 409);
         }
         const { data: question, error: questionError } = await admin.from("question_bank")
-          .select("id,jenjang,mapel,is_active").eq("id", mapping.question_id).maybeSingle();
-        if (questionError || !question || question.is_active !== true ||
+          .select("id,jenjang,mapel,is_active,is_official_exam").eq("id", mapping.question_id).maybeSingle();
+        if (questionError || !question || question.is_active !== true || question.is_official_exam !== true ||
             !["SD", "SMP"].includes(String(question.jenjang).toUpperCase()) ||
             !["Bahasa Indonesia", "Matematika"].includes(question.mapel)) {
           return response({ success: false, message: "Soal tidak termasuk cakupan aktif V1.1 SD/SMP." }, 409);
