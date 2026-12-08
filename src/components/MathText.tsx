@@ -227,18 +227,18 @@ export const MathText: React.FC<MathTextProps> = ({ text, className }) => {
   let match: RegExpExecArray | null;
   while ((match = pattern.exec(str)) !== null) {
     if (match.index > cursor) {
-      parts.push(<React.Fragment key={\`plain-\${cursor}\`}>{str.slice(cursor, match.index)}</React.Fragment>);
+      parts.push(<React.Fragment key={`plain-${cursor}`}>{str.slice(cursor, match.index)}</React.Fragment>);
     }
     const expression = match[1] ?? match[2] ?? match[3] ?? '';
     parts.push(
-      <span key={\`math-\${match.index}\`} className="font-serif tracking-wide">
-        {renderMathExpression(expression, \`m-\${match.index}\`)}
+      <span key={`math-${match.index}`} className="font-serif tracking-wide">
+        {renderMathExpression(expression, `m-${match.index}`)}
       </span>
     );
     cursor = match.index + match[0].length;
   }
   if (cursor < str.length) {
-    parts.push(<React.Fragment key={\`tail-\${cursor}\`}>{str.slice(cursor)}</React.Fragment>);
+    parts.push(<React.Fragment key={`tail-${cursor}`}>{str.slice(cursor)}</React.Fragment>);
   }
 
   if (parts.length === 0) {
