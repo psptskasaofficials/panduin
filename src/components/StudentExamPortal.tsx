@@ -28,6 +28,7 @@ import {
   type NormalizedQuestion,
 } from '../lib/questionPackage';
 import { MathText } from './MathText';
+import { QuestionImage } from './QuestionImage';
 import { StudentRankBadge } from './StudentRankBadge';
 import { maskLevelTermsForStudent } from '../lib/studentRank';
 
@@ -95,7 +96,7 @@ const ExamStimulusViewer: React.FC<{
       <div className="space-y-2.5 text-slate-800">
         {title && <h4 className={`${f.stimulusTitle} text-slate-900`}>{title}</h4>}
         {allImgs.map((src, i) => (
-          <img
+          <QuestionImage
             key={i}
             src={src}
             alt={title ? `${title} (${i + 1})` : `Ilustrasi Bacaan ${i + 1}`}
@@ -181,7 +182,7 @@ const ExamStimulusViewer: React.FC<{
       <div className="space-y-2.5">
         {content.title && <p className={`${f.stimulusTitle} text-slate-800`}>{content.title}</p>}
         {allImgs.map((u, i) => (
-          <img
+          <QuestionImage
             key={i}
             src={u}
             alt={content.title ? `${content.title} (${i + 1})` : `Ilustrasi Soal ${i + 1}`}
@@ -707,7 +708,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
                         </span>
                       )}
                       {parsedOpt.images.map((imgSrc, imgIdx) => (
-                        <img
+                        <QuestionImage
                           key={imgIdx}
                           src={imgSrc}
                           alt={`Opsi ${String.fromCharCode(65 + idx)}`}
