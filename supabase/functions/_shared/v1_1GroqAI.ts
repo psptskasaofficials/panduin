@@ -9,7 +9,7 @@ function parseJsonObject(value: unknown): Record<string, unknown> {
   if (typeof value !== "string" || !value.trim()) {
     throw new Error("Groq tidak menghasilkan analisis terstruktur.");
   }
-  const cleaned = value.trim().replace(/^\x60\x60\x60json\\s*/i, "").replace(/\\s*\x60\x60\x60$/, "");
+  const cleaned = value.trim().replace(/^\x60\x60\x60json\s*/i, "").replace(/\s*\x60\x60\x60$/, "");
   try {
     const parsed = JSON.parse(cleaned);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
