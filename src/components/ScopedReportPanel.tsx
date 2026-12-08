@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { BarChart3, RefreshCw, School, Users, Layers, PieChart } from 'lucide-react';
+import { BarChart3, RefreshCw, School, Users, Layers, PieChart, FileDown, FileSpreadsheet } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { toUserFacingError } from '../lib/userFacingErrors';
 import { isEnglishHiddenForJenjang } from '../lib/studentRank';
+import { downloadExcelWorkbook, printReportDocument, type ReportSheet } from '../lib/reportExport';
 
 interface LevelDist {
   intervensi?: number;
@@ -75,6 +76,9 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [report, setReport] = useState<any | null>(null);
   const [barScope, setBarScope] = useState<'school' | 'supervisor'>('school');
+  const [exportLoading, setExportLoading] = useState(false);
+  const [exportProgress, setExportProgress] = useState('');
+  const [exportError, setExportError] = useState<string | null>(null);
 
   const loadReport = async () => {
     if (!staffId) return;
@@ -104,6 +108,100 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
   useEffect(() => {
     loadReport();
   }, [staffId, role, cycleId, supervisorId, schoolId, scheduleId]);
+  const buildExportSheets = async (): Promise<ReportSheet[]> => {
+    if (!sessionToken) throw new Error('Sesi staf tidak tersedia. Silakan masuk kembali.');
+    const { data: overview, error: overviewError } = await supabase.rpc('staff_get_monitoring_overview', {
+      p_session_token: sessionToken,
+    });
+    if (overviewError) throw overviewError;
+    if (!overview?.success) throw new Error(toUserFacingError(overview?.message, 'Data murid tidak dapat dimuat.'));
+    let students: any[] = Array.isArray(overview.students) ? overview.students : [];
+    if (role === 'super_admin') {
+      if (supervisorId && supervisorId !== 'ALL') students = students.filter((st) => st.supervisor_id === supervisorId);
+      if (schoolId && schoolId !== 'ALL') students = students.filter((st) => st.school_id === schoolId);
+    } else if (role === 'supervisor' && schoolId && schoolId !== 'ALL') {
+      students = students.filter((st) => st.school_id === schoolId);
+    }
+    const detailRows: any[] = [];
+    const batchSize = 6;
+    for (let offset = 0; offset < students.length; offset += batchSize) {
+      const batch = students.slice(offset, offset + batchSize);
+      setExportProgress(`Memuat detail murid ${Math.min(offset + batch.length, students.length)} dari ${students.length}...`);
+      const batchResults = await Promise.all(batch.map(async (st) => {
+        const { data, error } = await supabase.rpc('staff_get_student_diagnostic_report', {
+          p_session_token: sessionToken,
+          p_student_id: st.id,
+        });
+        if (error) throw error;
+        if (!data?.success) throw new Error(toUserFacingError(data?.message, `Detail laporan ${st.nama_siswa || 'murid'} gagal dimuat.`));
+        return { overview: st, detail: data };
+      }));
+      detailRows.push(...batchResults);
+    }
+
+    const summaryRows: Array<Array<string | number | null>> = [
+      ['Peran', 'Cakupan', 'Jumlah sekolah', 'Jumlah murid', 'Murid sudah tes', 'Jumlah sesi', 'Rerata skor (%)'],
+      [role, role === 'super_admin' ? 'Seluruh wilayah' : role === 'supervisor' ? 'Sekolah binaan' : 'Satuan pendidikan', schoolRows.length, students.length, totalAssessed, totalSessions, report?.overall_avg_score ?? null],
+    ];
+    const supervisorSheet: Array<Array<string | number | null>> = [
+      ['Pengawas', 'Jumlah sekolah', 'Jumlah murid', 'Sudah tes', 'Jumlah sesi', 'Rerata skor (%)', 'Intervensi', 'Level 0', 'Level 1–2', 'Cakap', 'Mahir'],
+      ...supervisorRows.map((sp) => [sp.supervisor_nama || '', Number(sp.school_count || 0), Number(sp.student_count || 0), Number(sp.assessed_students || 0), Number(sp.sessions_count || 0), sp.avg_score ?? '', Number(sp.levels?.intervensi || 0), Number(sp.levels?.level_0 || 0), Number(sp.levels?.level_1_2 || 0), Number(sp.levels?.cakap || 0), Number(sp.levels?.mahir || 0)]),
+    ];
+    const schoolSheet: Array<Array<string | number | null>> = [
+      ['Sekolah', 'NPSN', 'Jenjang', 'Kecamatan', 'Pengawas', 'Jumlah murid', 'Sudah tes', 'Jumlah sesi', 'BI', 'Matematika', 'Inggris', 'Rerata skor (%)', 'Intervensi', 'Level 0', 'Level 1–2', 'Cakap', 'Mahir'],
+      ...schoolRows.map((sc) => [sc.nama_sekolah || '', sc.npsn || '', sc.jenjang || '', sc.kecamatan || '', sc.supervisor_nama || '', Number(sc.student_count || 0), Number(sc.assessed_students || 0), Number(sc.sessions_count || 0), Number(sc.bindo_count || 0), Number(sc.mtk_count || 0), Number(sc.bing_count || 0), sc.avg_score ?? '', Number(sc.levels?.intervensi || 0), Number(sc.levels?.level_0 || 0), Number(sc.levels?.level_1_2 || 0), Number(sc.levels?.cakap || 0), Number(sc.levels?.mahir || 0)]),
+    ];
+    const classSheet: Array<Array<string | number | null>> = [
+      ['Kelas', 'Jumlah murid', 'Sudah tes', 'Jumlah sesi', 'BI', 'Matematika', 'Inggris', 'Rerata skor (%)', 'Intervensi', 'Level 0', 'Level 1–2', 'Cakap', 'Mahir'],
+      ...classRows.map((cl) => [cl.kelas || '', Number(cl.student_count || 0), Number(cl.assessed_students || 0), Number(cl.sessions_count || 0), Number(cl.bindo_count || 0), Number(cl.mtk_count || 0), Number(cl.bing_count || 0), cl.avg_score ?? '', Number(cl.levels?.intervensi || 0), Number(cl.levels?.level_0 || 0), Number(cl.levels?.level_1_2 || 0), Number(cl.levels?.cakap || 0), Number(cl.levels?.mahir || 0)]),
+    ];
+    const studentSheet: Array<Array<string | number | null>> = [
+      ['Nama murid', 'Kelas', 'Sekolah', 'NPSN', 'Pengawas', 'Level Bahasa Indonesia', 'Level Matematika', 'Level Bahasa Inggris', 'Jumlah sesi pada cakupan aktif', 'Rerata skor (%)'],
+      ...detailRows.map(({ overview: st }) => [st.nama_siswa || '', st.kelas || '', st.nama_sekolah || '', st.npsn || '', st.supervisor_nama || '', st.active_level_bindo || '', st.active_level_mtk || '', st.active_level_bing || '', Number(st.scoped_sessions_count || 0), st.scoped_avg_score ?? '']),
+    ];
+    const sessionSheet: Array<Array<string | number | null>> = [
+      ['Nama murid', 'Kelas', 'Sekolah', 'Mata pelajaran', 'Tanggal', 'Skor (%)', 'Level hasil', 'Analisis / rekomendasi kompetensi'],
+    ];
+    for (const item of detailRows) {
+      const st = item.detail?.student || item.overview;
+      const sessions = Array.isArray(item.detail?.sessions) ? item.detail.sessions : [];
+      for (const session of sessions) {
+        const analysis = session.cognitive_analysis;
+        const analysisText = typeof analysis === 'string' ? analysis : analysis ? JSON.stringify(analysis) : '';
+        sessionSheet.push([st.nama_siswa || item.overview.nama_siswa || '', st.kelas || item.overview.kelas || '', st.nama_sekolah || item.overview.nama_sekolah || '', session.mapel || '', session.created_at ? new Date(session.created_at).toLocaleDateString('id-ID') : '', Number(session.score_percentage || 0), session.determined_level || '', analysisText.slice(0, 3000)]);
+      }
+    }
+    const sheets: ReportSheet[] = [
+      { name: 'Ikhtisar', rows: summaryRows },
+      ...(supervisorRows.length ? [{ name: 'Per Wilayah', rows: supervisorSheet }] : []),
+      ...(schoolRows.length ? [{ name: 'Per Sekolah', rows: schoolSheet }] : []),
+      ...(classRows.length ? [{ name: 'Per Kelas', rows: classSheet }] : []),
+      { name: 'Per Murid', rows: studentSheet },
+      { name: 'Riwayat Tes', rows: sessionSheet },
+    ];
+    return sheets;
+  };
+
+  const handleExport = async (format: 'pdf' | 'excel') => {
+    if (exportLoading) return;
+    setExportLoading(true);
+    setExportError(null);
+    setExportProgress('Menyiapkan data laporan...');
+    try {
+      const sheets = await buildExportSheets();
+      const filename = `PANDU-TKA-Laporan-${new Date().toISOString().slice(0, 10)}`;
+      const caption = subtitle || meta.cycle_name || meta.session_label || 'Laporan sesuai cakupan akun dan filter yang dipilih';
+      if (format === 'excel') downloadExcelWorkbook(filename, sheets);
+      else printReportDocument('Laporan PANDU TKA', caption, sheets);
+      setExportProgress('');
+    } catch (err: any) {
+      setExportError(toUserFacingError(err, 'Laporan gagal diekspor. Silakan coba kembali.'));
+      setExportProgress('');
+    } finally {
+      setExportLoading(false);
+    }
+  };
+
 
   const meta = report?.meta || {};
   const supervisorRows: any[] = report?.supervisor_summaries || [];
@@ -217,15 +315,17 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={loadReport}
-          disabled={loading}
-          className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-          <span>Muat Ulang</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={() => handleExport('pdf')} disabled={exportLoading || !report} className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-xl border border-rose-200 text-rose-700 hover:bg-rose-50 disabled:opacity-50">
+            <FileDown className="w-3.5 h-3.5" /><span>PDF</span>
+          </button>
+          <button type="button" onClick={() => handleExport('excel')} disabled={exportLoading || !report} className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-xl border border-emerald-200 text-emerald-700 hover:bg-emerald-50 disabled:opacity-50">
+            <FileSpreadsheet className="w-3.5 h-3.5" /><span>Excel</span>
+          </button>
+          <button type="button" onClick={loadReport} disabled={loading || exportLoading} className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50">
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /><span>Muat Ulang</span>
+          </button>
+        </div>
       </div>
 
       {errorMsg && (
@@ -233,6 +333,8 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
           {errorMsg}
         </div>
       )}
+      {exportProgress && <p className="text-xs text-slate-500" role="status">{exportProgress}</p>}
+      {exportError && <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">{exportError}</div>}
 
       {/* KARTU METRIK RINGKAS */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
