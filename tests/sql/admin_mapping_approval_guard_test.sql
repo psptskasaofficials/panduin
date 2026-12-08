@@ -43,7 +43,7 @@ create table public.tka_question_competency_mappings (
   review_note text
 );
 
-\ir ../../supabase/migrations/20261206120000_pandu_tka_v1_1_admin_mapping_approval_guard.sql
+\ir ../../supabase/migrations/20261207042816_pandu_tka_v1_1_admin_mapping_approval_guard.sql
 
 insert into public.staff_accounts(id,role,is_active) values
  ('00000000-0000-4000-8000-000000000001','super_admin',true),
