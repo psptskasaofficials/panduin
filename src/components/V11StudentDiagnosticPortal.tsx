@@ -4,6 +4,7 @@ import { decodeV11Answer, serializeV11Answer } from '../lib/v1_1AssessmentAnswer
 import { extractKategoriLabels, parseOptionContent } from '../lib/questionPackage';
 import { MathText } from './MathText';
 import { StimulusRenderer } from './StimulusRenderer';
+import { QuestionImage } from './QuestionImage';
 import { V11CompetencyTendencyReport } from './V11CompetencyTendencyReport';
 import { friendlyError } from '../lib/errors';
 
@@ -296,7 +297,7 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
                           <div className="min-w-0 flex-1 space-y-2 text-sm leading-relaxed text-slate-800">
                             {parsedOption.text && <MathText text={parsedOption.text} />}
                             {parsedOption.images.map((imageUrl, imageIndex) => (
-                              <img key={imageIndex} src={imageUrl} alt={`Ilustrasi opsi ${optionIndex + 1}`} className="max-h-44 rounded-lg border border-slate-200 bg-white p-1 object-contain" />
+                              <QuestionImage key={imageIndex} src={imageUrl} alt={`Ilustrasi opsi ${optionIndex + 1}`} className="max-h-44 rounded-lg border border-slate-200 bg-white p-1 object-contain" />
                             ))}
                           </div>
                         </div>
