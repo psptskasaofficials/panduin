@@ -1,5 +1,8 @@
-const SUPPORTED_JENJANG = new Set(["SD", "SMP", "SMA/SMK"]);
-const SUPPORTED_MAPEL = new Set(["Bahasa Indonesia", "Matematika", "Bahasa Inggris"]);
+const SUPPORTED_SUBJECTS_BY_LEVEL = new Map([
+  ["SD", new Set(["Bahasa Indonesia", "Matematika"])],
+  ["SMP", new Set(["Bahasa Indonesia", "Matematika"])],
+  ["SMA/SMK", new Set(["Bahasa Inggris"])],
+]);
 
 /**
  * Fail-closed V1.1 question release check.
@@ -15,7 +18,7 @@ export function isV11QuestionReleasable(question, gate) {
 
   const jenjang = typeof question.jenjang === "string" ? question.jenjang.trim().toUpperCase() : "";
   const mapel = typeof question.mapel === "string" ? question.mapel.trim() : "";
-  if (!SUPPORTED_JENJANG.has(jenjang) || !SUPPORTED_MAPEL.has(mapel)) return false;
+  if (!SUPPORTED_SUBJECTS_BY_LEVEL.get(jenjang)?.has(mapel)) return false;
   if (gate.jenjang !== jenjang || gate.mapel !== mapel) return false;
 
   return gate.review_status === "content_pass" &&
