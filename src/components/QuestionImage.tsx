@@ -23,10 +23,10 @@ export const QuestionImage: React.FC<QuestionImageProps> = ({ src, alt, classNam
     if (!clean) return [];
 
     const urls = [clean];
-    if (/blogger\\.googleusercontent\\.com/i.test(clean)) {
-      if (/\\/s1600\\//i.test(clean)) urls.push(clean.replace(/\\/s1600\\//i, '/s0/'));
-      if (/\\/s0\\//i.test(clean)) urls.push(clean.replace(/\\/s0\\//i, '/s1600/'));
-      if (/\\/s\\d+\\//i.test(clean)) urls.push(clean.replace(/\\/s\\d+\\//i, '/s800/'));
+    if (/blogger\.googleusercontent\.com/i.test(clean)) {
+      if (/\/s1600\//i.test(clean)) urls.push(clean.replace(/\/s1600\//i, '/s0/'));
+      if (/\/s0\//i.test(clean)) urls.push(clean.replace(/\/s0\//i, '/s1600/'));
+      if (/\/s\d+\//i.test(clean)) urls.push(clean.replace(/\/s\d+\//i, '/s800/'));
     }
 
     const uniqueUrls = [...new Set(urls)];
@@ -34,7 +34,7 @@ export const QuestionImage: React.FC<QuestionImageProps> = ({ src, alt, classNam
       src: url,
       referrerPolicy: 'strict-origin-when-cross-origin' as const,
     }));
-    const noReferrerCandidates = /^https?:\\/\\//i.test(clean)
+    const noReferrerCandidates = /^https?:\/\//i.test(clean)
       ? [{ src: clean, referrerPolicy: 'no-referrer' as const }]
       : [];
     return [...normalCandidates, ...noReferrerCandidates];
@@ -49,12 +49,12 @@ export const QuestionImage: React.FC<QuestionImageProps> = ({ src, alt, classNam
   }, [src]);
 
   if (!candidates.length || failed) {
-    const sourceUrl = /^https?:\\/\\//i.test(String(src || '').trim()) ? String(src).trim() : null;
+    const sourceUrl = /^https?:\/\//i.test(String(src || '').trim()) ? String(src).trim() : null;
     return (
       <div
         role="group"
         aria-label={alt + ' — gambar tidak dapat dimuat'}
-        className={`inline-flex min-h-20 min-w-28 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-amber-300 bg-amber-50 px-3 py-4 text-center text-xs font-semibold text-amber-800 ${className}`}
+        className={\`inline-flex min-h-20 min-w-28 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-amber-300 bg-amber-50 px-3 py-4 text-center text-xs font-semibold text-amber-800 \${className}\`}
       >
         <span className="inline-flex items-center gap-2">
           <ImageOff className="h-4 w-4 shrink-0" />
