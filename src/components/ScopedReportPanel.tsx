@@ -139,9 +139,15 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
       detailRows.push(...batchResults);
     }
 
+    const weightedRows = role === 'headmaster' || role === 'teacher' ? classRows : schoolRows;
+    const weightedSessions = weightedRows.reduce((sum, row) => sum + Number(row.sessions_count || 0), 0);
+    const overallAverage = weightedSessions > 0
+      ? Math.round(weightedRows.reduce((sum, row) => sum + (Number(row.avg_score || 0) * Number(row.sessions_count || 0)), 0) / weightedSessions)
+      : '';
+    const scopedSchoolCount = role === 'headmaster' || role === 'teacher' ? 1 : schoolRows.length;
     const summaryRows: Array<Array<string | number | null>> = [
       ['Peran', 'Cakupan', 'Jumlah sekolah', 'Jumlah murid', 'Murid sudah tes', 'Jumlah sesi', 'Rerata skor (%)'],
-      [role, role === 'super_admin' ? 'Seluruh wilayah' : role === 'supervisor' ? 'Sekolah binaan' : 'Satuan pendidikan', schoolRows.length, students.length, totalAssessed, totalSessions, report?.overall_avg_score ?? null],
+      [role, role === 'super_admin' ? 'Seluruh wilayah' : role === 'supervisor' ? 'Sekolah binaan' : 'Satuan pendidikan', scopedSchoolCount, students.length, totalAssessed, totalSessions, overallAverage],
     ];
     const supervisorSheet: Array<Array<string | number | null>> = [
       ['Pengawas', 'Jumlah sekolah', 'Jumlah murid', 'Sudah tes', 'Jumlah sesi', 'Rerata skor (%)', 'Intervensi', 'Level 0', 'Level 1–2', 'Cakap', 'Mahir'],
@@ -172,8 +178,8 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
       }
     }
     const sheets: ReportSheet[] = [
-      { name: 'Ikhtisar', rows: summaryRows },
-      ...(supervisorRows.length ? [{ name: 'Per Wilayah', rows: supervisorSheet }] : []),
+      { name: 'Keseluruhan', rows: summaryRows },
+      ...(supervisorRows.length ? [{ name: 'Per Wilayah', rows: supervisorSheet }] : role === 'supervisor' ? [{ name: 'Per Wilayah', rows: [['Cakupan wilayah', 'Jumlah sekolah', 'Jumlah murid', 'Sudah tes', 'Jumlah sesi', 'Rerata skor (%)'], ['Wilayah binaan Pengawas', schoolRows.length, students.length, totalAssessed, totalSessions, overallAverage]] }] : []),
       ...(schoolRows.length ? [{ name: 'Per Sekolah', rows: schoolSheet }] : []),
       ...(classRows.length ? [{ name: 'Per Kelas', rows: classSheet }] : []),
       { name: 'Per Murid', rows: studentSheet },
