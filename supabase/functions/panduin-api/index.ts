@@ -509,8 +509,8 @@ Deno.serve(async (req: Request) => {
       if (action === "admin_list_v1_1_mapping_approvals") {
         const { data: mappings, error: mappingsError } = await admin.from("tka_question_competency_mappings")
           .select("id,question_id,competency_node_id,mapping_role,mapping_status,confidence,rationale,evidence_note,review_note,updated_at")
-          .eq("mapping_role", "primary").eq("mapping_status", "proposed")
-          .order("created_at", { ascending: true }).limit(500);
+          .eq("mapping_role", "primary").in("mapping_status", ["proposed", "approved", "rejected", "withdrawn"])
+          .order("created_at", { ascending: true }).limit(2000);
         if (mappingsError) return response({ success: false, message: "Antrean mapping belum dapat dimuat." }, 503);
         const questionIds = [...new Set((mappings || []).map((m: any) => m.question_id))];
         const nodeIds = [...new Set((mappings || []).map((m: any) => m.competency_node_id))];
