@@ -51,7 +51,7 @@ values (
 insert into public.student_exam_monitoring_sessions(id,student_id)
 values ('30000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001');
 
-\ir ../../supabase/migrations/20261207130000_secure_student_password_change_session.sql
+\ir ../../supabase/migrations/20261207042842_secure_student_password_change_session.sql
 
 do $tests$
 declare
