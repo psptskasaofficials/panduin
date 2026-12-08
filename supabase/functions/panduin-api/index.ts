@@ -625,11 +625,6 @@ Deno.serve(async (req: Request) => {
             !["Bahasa Indonesia", "Matematika"].includes(question.mapel)) {
           return response({ success: false, message: "Soal tidak termasuk cakupan aktif V1.1 SD/SMP." }, 409);
         }
-        const { data: gate, error: gateError } = await admin.from("tka_v1_1_question_release_gate")
-          .select("review_status").eq("question_id", mapping.question_id).maybeSingle();
-        if (gateError || gate?.review_status !== "content_pass") {
-          return response({ success: false, message: "Soal belum lulus gerbang kualitas konten." }, 409);
-        }
         const { data: node, error: nodeError } = await admin.from("tka_competency_nodes")
           .select("id,framework_version_id,node_type")
           .eq("id", competencyNodeId).maybeSingle();
