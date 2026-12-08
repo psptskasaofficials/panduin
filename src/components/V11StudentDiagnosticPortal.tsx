@@ -33,10 +33,10 @@ interface V11StudentDiagnosticPortalProps {
   nisn: string;
   studentSessionToken: string | null;
   examToken: string;
-  mapel: SupportedSubjectringify(stimulus);
-  }
-  return String(stimulus);
-};
+  mapel: SupportedSubject;
+  schoolJenjang?: string;
+  onClose: () => void;
+}
 
 /**
  * Isolated V1.1 student assessment UI.
