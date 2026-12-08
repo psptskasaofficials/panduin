@@ -468,6 +468,28 @@ BEGIN
     RAISE EXCEPTION 'Staff session must be rejected after its school is deactivated.';
   END IF;
 
+  v_session_result := public.staff_get_monitoring_overview(v_school_session_token);
+  IF coalesce((v_session_result->>'success')::boolean, false) IS TRUE THEN
+    RAISE EXCEPTION 'Monitoring overview must reject a session revoked by school deactivation.';
+  END IF;
+
+  v_session_result := public.staff_get_student_diagnostic_report(
+    v_school_session_token, extensions.gen_random_uuid()
+  );
+  IF coalesce((v_session_result->>'success')::boolean, false) IS TRUE THEN
+    RAISE EXCEPTION 'Student diagnostic RPC must reject a session revoked by school deactivation.';
+  END IF;
+
+  v_session_result := public.staff_get_question_preview(v_school_session_token, ARRAY[]::text[]);
+  IF coalesce((v_session_result->>'success')::boolean, false) IS TRUE THEN
+    RAISE EXCEPTION 'Question preview RPC must reject a session revoked by school deactivation.';
+  END IF;
+
+  v_session_result := public.staff_get_live_exam_monitoring(v_school_session_token);
+  IF coalesce((v_session_result->>'success')::boolean, false) IS TRUE THEN
+    RAISE EXCEPTION 'Live exam monitoring RPC must reject a session revoked by school deactivation.';
+  END IF;
+
   UPDATE public.schools SET is_active = true WHERE id = v_school_id;
   v_session_result := public.staff_validate_monitoring_session(v_school_session_token);
   IF coalesce((v_session_result->>'success')::boolean, false) IS TRUE THEN
