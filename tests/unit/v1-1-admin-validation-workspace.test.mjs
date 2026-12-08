@@ -1,0 +1,53 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
+
+test('Admin unmapped queue is restricted to active official SD/SMP questions and returns verified leaf choices', async () => {
+  const api = await read('../../supabase/functions/panduin-api/index.ts');
+  const start = api.indexOf('if (action === "admin_list_v1_1_unmapped_questions")');
+  const end = api.indexOf('if (action === "admin_create_v1_1_mapping")', start);
+  const block = api.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(block, /eq\("is_active", true\)/);
+  assert.match(block, /eq\("is_official_exam", true\)/);
+  assert.match(block, /\.is\("school_id", null\)/);
+  assert.match(block, /\.in\("jenjang", \["SD", "SMP"\]\)/);
+  assert.match(block, /\.in\("node_type", \["subkompetensi", "subelemen"\]\)/);
+  assert.match(block, /!mappedIds\.has\(question\.id\)/);
+});
+
+test('Admin can create only a proposed primary mapping after validating official scope and framework match', async () => {
+  const api = await read('../../supabase/functions/panduin-api/index.ts');
+  const start = api.indexOf('if (action === "admin_create_v1_1_mapping")');
+  const end = api.indexOf('if (action === "admin_list_v1_1_mapping_approvals")', start);
+  const block = api.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(block, /question\.is_official_exam !== true/);
+  assert.match(block, /question\.school_id !== null/);
+  assert.match(block, /framework\.status/);
+  assert.match(block, /framework\.mapel !== question\.mapel/);
+  assert.match(block, /mapping_status: "proposed"/);
+  assert.doesNotMatch(block, /mapping_status: "approved"/);
+});
+
+test('Admin UI includes unmapped questions in a separate one-by-one queue', async () => {
+  const ui = await read('../../src/components/V11MappingApprovalPanel.tsx');
+  assert.match(ui, /admin_list_v1_1_unmapped_questions/);
+  assert.match(ui, /Belum dipetakan/);
+  assert.match(ui, /Buat Usulan Mapping/);
+  assert.match(ui, /Status yang dibuat hanya proposed/);
+});
+
+test('official cognitive classification has a separate audit schema and is not equated with student mastery', async () => {
+  const migration = await read('../../supabase/migrations/20261208230000_v1_1_question_cognitive_classification.sql');
+  assert.match(migration, /tka_question_cognitive_classifications/);
+  assert.match(migration, /tka_question_cognitive_classification_events/);
+  assert.match(migration, /node_type <> 'level_kognitif'/);
+  assert.match(migration, /gate_status <> 'content_pass'/);
+  assert.match(migration, /approved_primary_count <> 1/);
+  assert.match(migration, /enable row level security/i);
+  assert.match(migration, /force row level security/i);
+  assert.match(migration, /Cognitive classification audit events are immutable/);
+});
