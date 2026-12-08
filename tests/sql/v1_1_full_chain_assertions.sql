@@ -17,6 +17,11 @@ DECLARE
   v_signature text;
   v_proc regprocedure;
   v_function_def text;
+  v_attempt_count integer;
+  v_locked_until timestamptz;
+  v_expired_token text;
+  v_inactive_token text;
+  v_auth_error boolean;
 BEGIN
   SELECT count(*) INTO v_count
   FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
@@ -251,6 +256,49 @@ BEGIN
   IF (v_result->'staff') ? 'pin_code' THEN
     RAISE EXCEPTION 'Staff login response must not expose the PIN hash.';
   END IF;
+  -- Wrong PIN attempts must not authenticate and must trigger a per-login lockout.
+  FOR v_attempt_count IN 1..5 LOOP
+    v_result := public.staff_login_with_pin(v_login, '000000');
+    IF coalesce((v_result->>'success')::boolean, false) IS TRUE
+       OR nullif(v_result->>'session_token', '') IS NOT NULL THEN
+      RAISE EXCEPTION 'Incorrect staff PIN must never authenticate or issue a session.';
+    END IF;
+  END LOOP;
+
+  SELECT attempt_count, locked_until
+  INTO v_attempt_count, v_locked_until
+  FROM public.staff_login_attempts
+  WHERE login_id_hash = extensions.digest(convert_to(lower(v_login), 'UTF8'), 'sha256');
+  IF v_attempt_count <> 5 OR v_locked_until IS NULL OR v_locked_until <= now() THEN
+    RAISE EXCEPTION 'Five failed staff PIN attempts must activate a temporary login lock.';
+  END IF;
+
+  v_result := public.staff_login_with_pin(v_login, '246810');
+  IF coalesce((v_result->>'success')::boolean, false) IS TRUE
+     OR nullif(v_result->>'session_token', '') IS NOT NULL THEN
+    RAISE EXCEPTION 'Correct PIN must remain blocked while the login lock is active.';
+  END IF;
+
+  -- Simulate lock expiry without waiting 15 minutes; successful login must clear the counter.
+  UPDATE public.staff_login_attempts
+  SET locked_until = now() - interval '1 second',
+      window_started_at = now() - interval '16 minutes'
+  WHERE login_id_hash = extensions.digest(convert_to(lower(v_login), 'UTF8'), 'sha256');
+
+  v_result := public.staff_login_with_pin(v_login, '246810');
+  IF coalesce((v_result->>'success')::boolean, false) IS NOT TRUE THEN
+    RAISE EXCEPTION 'Correct PIN should authenticate after the temporary lock expires.';
+  END IF;
+  SELECT attempt_count, locked_until
+  INTO v_attempt_count, v_locked_until
+  FROM public.staff_login_attempts
+  WHERE login_id_hash = extensions.digest(convert_to(lower(v_login), 'UTF8'), 'sha256');
+  IF v_attempt_count <> 0 OR v_locked_until IS NOT NULL THEN
+    RAISE EXCEPTION 'Successful staff login must reset failed-attempt state.';
+  END IF;
+  IF (v_result->'staff') ? 'pin_code' THEN
+    RAISE EXCEPTION 'Staff login response must not expose the PIN hash.';
+  END IF;
 
   UPDATE public.staff_accounts SET pin_code = '135790' WHERE id = v_staff_id;
   SELECT pin_code INTO v_hash FROM public.staff_accounts WHERE id = v_staff_id;
@@ -270,6 +318,44 @@ BEGIN
     RAISE EXCEPTION 'Second staff session could not authenticate.';
   END IF;
   v_token_two := v_result->>'session_token';
+
+  -- Expired and inactive-account sessions must fail validation even when their token hash exists.
+  v_expired_token := 'expired-staff-session-' || extensions.gen_random_uuid()::text;
+  INSERT INTO public.staff_monitoring_sessions(staff_id, token_hash, expires_at)
+  VALUES (
+    v_staff_id,
+    extensions.digest(convert_to(v_expired_token, 'UTF8'), 'sha256'),
+    now() - interval '1 minute'
+  );
+  v_session_result := public.staff_validate_monitoring_session(v_expired_token);
+  IF coalesce((v_session_result->>'success')::boolean, false) IS TRUE THEN
+    RAISE EXCEPTION 'Expired staff session must be rejected.';
+  END IF;
+
+  v_inactive_token := 'inactive-staff-session-' || extensions.gen_random_uuid()::text;
+  INSERT INTO public.staff_monitoring_sessions(staff_id, token_hash, expires_at)
+  VALUES (
+    v_staff_id,
+    extensions.digest(convert_to(v_inactive_token, 'UTF8'), 'sha256'),
+    now() + interval '1 hour'
+  );
+  UPDATE public.staff_accounts SET is_active = false WHERE id = v_staff_id;
+  v_session_result := public.staff_validate_monitoring_session(v_inactive_token);
+  IF coalesce((v_session_result->>'success')::boolean, false) IS TRUE THEN
+    RAISE EXCEPTION 'Inactive staff account must invalidate its sessions.';
+  END IF;
+  UPDATE public.staff_accounts SET is_active = true WHERE id = v_staff_id;
+
+  -- A teacher session must not satisfy an Admin-only role guard.
+  v_auth_error := false;
+  BEGIN
+    PERFORM public.staff_require_role_session(v_token_two, 'super_admin');
+  EXCEPTION WHEN OTHERS THEN
+    v_auth_error := true;
+  END;
+  IF NOT v_auth_error THEN
+    RAISE EXCEPTION 'Teacher session must be rejected by the Admin-only role guard.';
+  END IF;
 
   IF coalesce(v_token_one, '') = '' OR coalesce(v_token_two, '') = ''
      OR v_token_one = v_token_two THEN
