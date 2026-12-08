@@ -283,7 +283,7 @@ export function App() {
           {
             id: 'default-2',
             title: 'Sinergi Pendampingan Belajar Terpadu Kab. Pacitan',
-            subtitle: 'Dasbor Admin, Pengawas, Kepala Sekolah, Guru, dan Buku Penghubung Orang Tua.',
+            subtitle: 'Dasbor Admin, Korwil, Kepala Sekolah, Guru, dan Buku Penghubung Orang Tua.',
             cta_label: 'Cek selengkapnya',
             target_role: 'staff',
             theme_style: 'deep_blue',
@@ -303,7 +303,7 @@ export function App() {
         {
           id: 'default-2',
           title: 'Sinergi Pendampingan Belajar Terpadu Kab. Pacitan',
-          subtitle: 'Dasbor Admin, Pengawas, Kepala Sekolah, Guru, dan Buku Penghubung Orang Tua.',
+          subtitle: 'Dasbor Admin, Korwil, Kepala Sekolah, Guru, dan Buku Penghubung Orang Tua.',
           cta_label: 'Cek selengkapnya',
           target_role: 'staff',
           theme_style: 'deep_blue',
@@ -414,7 +414,7 @@ export function App() {
     } else if (parentSession) {
       document.title = `Buku Penghubung Orang Tua • ${base}`;
     } else if (staffSession) {
-      document.title = `Ruang Pendidik & Pengawas • ${base}`;
+      document.title = `Ruang Pendidik & Korwil • ${base}`;
     } else {
       document.title = `${base} — Pemetaan & Pendampingan Belajar`;
     }
@@ -883,7 +883,7 @@ export function App() {
     },
     {
       id: 'ruang-pendidik',
-      title: 'Ruang Pendidik & Pengawas',
+      title: 'Ruang Pendidik & Korwil',
       desc: 'Kelola Bank Soal, terbitkan Token Ujian, bagi 3 Kelompok Belajar, & pantau grafik sekolah binaan.',
       icon: ShieldCheck,
       iconBg: 'bg-indigo-100 text-indigo-700',
