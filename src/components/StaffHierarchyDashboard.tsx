@@ -1547,126 +1547,56 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         </div>
       )}
 
-      {/* NAVIGASI SUB-TAB ADMIN DINAS (DATA PENGAWAS, MONITORING, LAPORAN PENGAWAS, & PENGUMUMAN BANNER) */}
+      {/* NAVIGASI ADMIN DINAS: DROPDOWN PER KATEGORI */}
       {role === 'super_admin' && (
-        <div className="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs flex flex-nowrap gap-1.5 overflow-x-auto overscroll-x-contain" role="tablist" aria-label="Navigasi dashboard staf">
-          <button
-            type="button"
-            aria-pressed={activeTab === 'master'}
-            onClick={() => setActiveTab('master')}
-            className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
-              activeTab === 'master'
-                ? 'bg-[#1868DB] text-white shadow-2xs'
-                : 'text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            <Users className="w-4 h-4" />
-            <span>Data Pengawas ({supervisorsList.length})</span>
-          </button>
+        <nav className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2" aria-label="Navigasi kategori Admin Dinas">
+          <details open={['master', 'sekolah_npsn'].includes(activeTab)} className="group bg-white rounded-2xl border border-slate-200 shadow-2xs">
+            <summary className="min-h-[48px] cursor-pointer list-none flex items-center justify-between gap-2 px-4 py-3 text-xs font-extrabold text-slate-800">
+              <span className="inline-flex items-center gap-2"><Users className="w-4 h-4 text-[#1868DB]" /> Data &amp; Wilayah</span>
+              <span className="text-slate-400 transition-transform group-open:rotate-180">▾</span>
+            </summary>
+            <div className="px-2 pb-2 space-y-1">
+              <button type="button" role="tab" aria-selected={activeTab === 'master'} onClick={() => setActiveTab('master')} className={`w-full min-h-[42px] text-left px-3 py-2 rounded-xl text-xs font-bold transition ${activeTab === 'master' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Data Pengawas ({supervisorsList.length})</button>
+              <button type="button" role="tab" aria-selected={activeTab === 'sekolah_npsn'} onClick={() => setActiveTab('sekolah_npsn')} className={`w-full min-h-[42px] text-left px-3 py-2 rounded-xl text-xs font-bold transition ${activeTab === 'sekolah_npsn' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Data Sekolah NPSN ({schoolsList.length})</button>
+            </div>
+          </details>
 
-          <button
-            type="button"
-            aria-pressed={activeTab === 'sekolah_npsn'}
-            onClick={() => setActiveTab('sekolah_npsn')}
-            className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
-              activeTab === 'sekolah_npsn'
-                ? 'bg-[#1868DB] text-white shadow-2xs'
-                : 'text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            <School className="w-4 h-4" />
-            <span>Data Sekolah NPSN ({schoolsList.length})</span>
-          </button>
+          <details open={['monitoring', 'laporan'].includes(activeTab)} className="group bg-white rounded-2xl border border-slate-200 shadow-2xs">
+            <summary className="min-h-[48px] cursor-pointer list-none flex items-center justify-between gap-2 px-4 py-3 text-xs font-extrabold text-slate-800">
+              <span className="inline-flex items-center gap-2"><BarChart3 className="w-4 h-4 text-[#1868DB]" /> Monitoring &amp; Laporan</span>
+              <span className="text-slate-400 transition-transform group-open:rotate-180">▾</span>
+            </summary>
+            <div className="px-2 pb-2 space-y-1">
+              <button type="button" role="tab" aria-selected={activeTab === 'monitoring'} onClick={() => setActiveTab('monitoring')} className={`w-full min-h-[42px] text-left px-3 py-2 rounded-xl text-xs font-bold transition ${activeTab === 'monitoring' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Monitoring</button>
+              <button type="button" role="tab" aria-selected={activeTab === 'laporan'} onClick={() => setActiveTab('laporan')} className={`w-full min-h-[42px] text-left px-3 py-2 rounded-xl text-xs font-bold transition flex items-center justify-between gap-2 ${activeTab === 'laporan' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>
+                <span>Menu Report ({reportsList.length})</span>
+                {unreviewedReportsCount > 0 && <span className="px-1.5 py-0.5 rounded-full text-xs bg-amber-400 text-slate-900 font-extrabold">{unreviewedReportsCount}</span>}
+              </button>
+            </div>
+          </details>
 
-          <button
-            type="button"
-            aria-pressed={activeTab === 'monitoring'}
-            onClick={() => setActiveTab('monitoring')}
-            className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
-              activeTab === 'monitoring'
-                ? 'bg-[#1868DB] text-white shadow-2xs'
-                : 'text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            <BarChart3 className="w-4 h-4" />
-            <span>Monitoring</span>
-          </button>
+          <details open={['content_review_v1_1', 'mapping_v1_1', 'premium_school_questions'].includes(activeTab)} className="group bg-white rounded-2xl border border-slate-200 shadow-2xs">
+            <summary className="min-h-[48px] cursor-pointer list-none flex items-center justify-between gap-2 px-4 py-3 text-xs font-extrabold text-slate-800">
+              <span className="inline-flex items-center gap-2"><BookOpen className="w-4 h-4 text-[#1868DB]" /> Kurasi &amp; Bank Soal V1.1</span>
+              <span className="text-slate-400 transition-transform group-open:rotate-180">▾</span>
+            </summary>
+            <div className="px-2 pb-2 space-y-1">
+              <button type="button" role="tab" aria-selected={activeTab === 'content_review_v1_1'} onClick={() => setActiveTab('content_review_v1_1')} className={`w-full min-h-[42px] text-left px-3 py-2 rounded-xl text-xs font-bold transition ${activeTab === 'content_review_v1_1' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Review Konten V1.1</button>
+              <button type="button" role="tab" aria-selected={activeTab === 'mapping_v1_1'} onClick={() => setActiveTab('mapping_v1_1')} className={`w-full min-h-[42px] text-left px-3 py-2 rounded-xl text-xs font-bold transition ${activeTab === 'mapping_v1_1' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Approve Mapping V1.1</button>
+              <button type="button" role="tab" aria-selected={activeTab === 'premium_school_questions'} onClick={() => setActiveTab('premium_school_questions')} className={`w-full min-h-[42px] text-left px-3 py-2 rounded-xl text-xs font-bold transition ${activeTab === 'premium_school_questions' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Antrean Soal Premium</button>
+            </div>
+          </details>
 
-          <button
-            type="button"
-            aria-pressed={activeTab === 'laporan'}
-            onClick={() => setActiveTab('laporan')}
-            className={`shrink-0 min-w-[44px] min-h-[44px] px-3 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
-              activeTab === 'laporan'
-                ? 'bg-[#1868DB] text-white shadow-2xs'
-                : 'text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            <FileText className="w-4 h-4" />
-            <span>Menu Report ({reportsList.length})</span>
-            {unreviewedReportsCount > 0 && (
-              <span className="px-1.5 py-0.5 rounded-full text-xs bg-amber-400 text-slate-900 font-extrabold">
-                {unreviewedReportsCount}
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            aria-pressed={activeTab === 'content_review_v1_1'}
-            onClick={() => setActiveTab('content_review_v1_1')}
-            className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
-              activeTab === 'content_review_v1_1'
-                ? 'bg-[#1868DB] text-white shadow-2xs'
-                : 'text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            <ShieldAlert className="w-4 h-4" />
-            <span>Review Konten V1.1</span>
-          </button>
-
-          <button
-            type="button"
-            aria-pressed={activeTab === 'mapping_v1_1'}
-            onClick={() => setActiveTab('mapping_v1_1')}
-            className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
-              activeTab === 'mapping_v1_1'
-                ? 'bg-[#1868DB] text-white shadow-2xs'
-                : 'text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            <CheckCircle2 className="w-4 h-4" />
-            <span>Approve Mapping V1.1</span>
-          </button>
-
-          <button
-            type="button"
-            aria-pressed={activeTab === 'premium_school_questions'}
-            onClick={() => setActiveTab('premium_school_questions')}
-            className={`shrink-0 min-w-[44px] min-h-[44px] px-3 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
-              activeTab === 'premium_school_questions'
-                ? 'bg-[#1868DB] text-white shadow-2xs'
-                : 'text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            <ShieldAlert className="w-4 h-4" />
-            <span>Antrean Soal Premium</span>
-          </button>
-
-          <button
-            type="button"
-            aria-pressed={activeTab === 'pengumuman'}
-            onClick={() => setActiveTab('pengumuman')}
-            className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
-              activeTab === 'pengumuman'
-                ? 'bg-[#1868DB] text-white shadow-2xs'
-                : 'text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            <Megaphone className="w-4 h-4" />
-            <span>Pengumuman Banner ({announcementsList.length})</span>
-          </button>
-        </div>
+          <details open={activeTab === 'pengumuman'} className="group bg-white rounded-2xl border border-slate-200 shadow-2xs">
+            <summary className="min-h-[48px] cursor-pointer list-none flex items-center justify-between gap-2 px-4 py-3 text-xs font-extrabold text-slate-800">
+              <span className="inline-flex items-center gap-2"><Megaphone className="w-4 h-4 text-[#1868DB]" /> Informasi</span>
+              <span className="text-slate-400 transition-transform group-open:rotate-180">▾</span>
+            </summary>
+            <div className="px-2 pb-2">
+              <button type="button" role="tab" aria-selected={activeTab === 'pengumuman'} onClick={() => setActiveTab('pengumuman')} className={`w-full min-h-[42px] text-left px-3 py-2 rounded-xl text-xs font-bold transition ${activeTab === 'pengumuman' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Pengumuman Banner ({announcementsList.length})</button>
+            </div>
+          </details>
+        </nav>
       )}
 
       {/* NAVIGASI SUB-TAB PENGAWAS / KS / GURU */}
