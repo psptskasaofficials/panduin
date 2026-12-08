@@ -22,6 +22,7 @@ import {
   type NormalizedQuestion,
 } from '../lib/questionPackage';
 import { StimulusRenderer } from './StimulusRenderer';
+import { QuestionImage } from './QuestionImage';
 import { MathText } from './MathText';
 import { isEnglishHiddenForStudent, isEnglishMapel } from '../lib/studentRank';
 
@@ -328,7 +329,7 @@ export const StudentIndependentPractice: React.FC<StudentIndependentPracticeProp
                         </span>
                       )}
                       {parsed.images?.map((src, k) => (
-                        <img key={k} src={src} alt="opsi" className="max-h-24 rounded border bg-white p-1" />
+                        <QuestionImage key={k} src={src} alt={`Gambar pilihan ${String.fromCharCode(65 + i)}`} className="max-h-24 rounded border bg-white p-1 object-contain" />
                       ))}
                     </div>
 
