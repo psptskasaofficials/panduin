@@ -227,6 +227,12 @@ BEGIN
     RAISE EXCEPTION 'Student diagnostic persistence migration is missing.';
   END IF;
 
+  -- The legacy profile-only login must never be callable by browser roles.
+  IF has_function_privilege('anon', 'public.staff_login(character varying,character varying)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.staff_login(character varying,character varying)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Legacy staff_login must remain unavailable to browser roles.';
+  END IF;
+
   -- Staff PINs must be bcrypt-hashed on insert/update and verified by both login RPCs.
   v_login := 'pin_hash_' || substr(replace(extensions.gen_random_uuid()::text, '-', ''), 1, 12);
   v_default_login := 'pin_default_' || substr(replace(extensions.gen_random_uuid()::text, '-', ''), 1, 10);
@@ -300,7 +306,24 @@ BEGIN
     RAISE EXCEPTION 'Staff login response must not expose the PIN hash.';
   END IF;
 
+  -- Changing a staff PIN must revoke every pre-existing session for that account.
+  v_token_one := v_result->>'session_token';
+  IF coalesce(v_token_one, '') = '' THEN
+    RAISE EXCEPTION 'Expected an active session before PIN rotation.';
+  END IF;
+
   UPDATE public.staff_accounts SET pin_code = '135790' WHERE id = v_staff_id;
+
+  v_session_result := public.staff_validate_monitoring_session(v_token_one);
+  IF coalesce((v_session_result->>'success')::boolean, false) IS TRUE THEN
+    RAISE EXCEPTION 'PIN rotation must invalidate the previous staff session.';
+  END IF;
+  SELECT revoked_at INTO v_revoked_at
+  FROM public.staff_monitoring_sessions
+  WHERE token_hash = extensions.digest(convert_to(v_token_one, 'UTF8'), 'sha256');
+  IF v_revoked_at IS NULL THEN
+    RAISE EXCEPTION 'PIN rotation must persist revocation for previous staff sessions.';
+  END IF;
   SELECT pin_code INTO v_hash FROM public.staff_accounts WHERE id = v_staff_id;
   IF extensions.crypt('135790', v_hash) <> v_hash
      OR extensions.crypt('246810', v_hash) = v_hash THEN
