@@ -489,8 +489,8 @@ Deno.serve(async (req: Request) => {
         const decision = str(body?.decision, 40);
         const reviewNote = str(body?.reviewNote, 2000);
         const allowedDecisions = ["content_pass", "revised_pending_recheck", "hold_visual", "hold_source", "hold_evidence", "hold_safety"];
-        if (!uuidPattern.test(questionId) || !allowedDecisions.includes(decision) || reviewNote.length < 12) {
-          return response({ success: false, message: "ID soal, keputusan, atau catatan pemeriksaan (minimal 12 karakter) tidak valid." }, 400);
+        if (!uuidPattern.test(questionId) || !allowedDecisions.includes(decision)) {
+          return response({ success: false, message: "ID soal atau keputusan pemeriksaan tidak valid." }, 400);
         }
         const { data: result, error: reviewError } = await admin.rpc("admin_review_v1_1_question_content", {
           p_question_id: questionId,
