@@ -580,7 +580,8 @@ Deno.serve(async (req: Request) => {
         const { data: framework, error: frameworkError } = await admin.from("tka_framework_versions")
           .select("id,status,jenjang,mapel,version_label,source_name,source_url")
           .eq("id", node.framework_version_id).eq("status", "verified").maybeSingle();
-        if (frameworkError || !framework || framework.jenjang !== String(question.jenjang).toUpperCase() ||
+        if (frameworkError || !framework || framework.status !== "verified" ||
+            framework.jenjang !== String(question.jenjang).toUpperCase() ||
             framework.mapel !== question.mapel) {
           return response({ success: false, message: "Kompetensi harus berasal dari kerangka resmi terverifikasi yang cocok." }, 409);
         }
