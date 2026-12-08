@@ -144,16 +144,30 @@ export function createAssessmentHandler(deps: {
       return json({ success: false, message: "Filter sekolah berada di luar satuan pendidikan Anda." }, 403);
     }
 
-    let schoolsQuery = db.from("schools")
-      .select("id,npsn,nama_sekolah,jenjang,kecamatan,supervisor_id")
-      .order("nama_sekolah", { ascending: true });
-    if (staff.role === "supervisor") schoolsQuery = schoolsQuery.eq("supervisor_id", staff.id);
-    if (staff.role === "headmaster" || staff.role === "teacher") schoolsQuery = schoolsQuery.eq("id", staff.school_id);
-    if (staff.role === "super_admin" && supervisorId) schoolsQuery = schoolsQuery.eq("supervisor_id", supervisorId);
-    if (schoolId) schoolsQuery = schoolsQuery.eq("id", schoolId);
-    const { data: schools, error: schoolsError } = await schoolsQuery;
-    if (schoolsError) return json({ success: false, message: "Daftar sekolah dalam cakupan laporan belum dapat dimuat." }, 503);
-    const scopedSchools = schools || [];
+    const fetchAllRows = async (buildQuery: () => any) => {
+      const rows: any[] = [];
+      for (let offset = 0; offset < 50000; offset += 1000) {
+        const { data, error } = await buildQuery().range(offset, offset + 999);
+        if (error) return { data: null, error };
+        const page = data || [];
+        rows.push(...page);
+        if (page.length < 1000) return { data: rows, error: null };
+      }
+      return { data: null, error: new Error("report_row_limit_exceeded") };
+    };
+
+    const schoolsResult = await fetchAllRows(() => {
+      let query = db.from("schools")
+        .select("id,npsn,nama_sekolah,jenjang,kecamatan,supervisor_id")
+        .order("nama_sekolah", { ascending: true });
+      if (staff.role === "supervisor") query = query.eq("supervisor_id", staff.id);
+      if (staff.role === "headmaster" || staff.role === "teacher") query = query.eq("id", staff.school_id);
+      if (staff.role === "super_admin" && supervisorId) query = query.eq("supervisor_id", supervisorId);
+      if (schoolId) query = query.eq("id", schoolId);
+      return query;
+    });
+    if (schoolsResult.error) return json({ success: false, message: "Daftar sekolah dalam cakupan laporan belum dapat dimuat." }, 503);
+    const scopedSchools = schoolsResult.data || [];
     const schoolIds = scopedSchools.map((school: any) => school.id);
     if (!schoolIds.length) {
       return json({ success: true, meta: { role: staff.role, generatedAt: new Date().toISOString() }, students: [] });
@@ -171,12 +185,12 @@ export function createAssessmentHandler(deps: {
       }
     }
 
-    const { data: studentsData, error: studentsError } = await db.from("students")
+    const studentsResult = await fetchAllRows(() => db.from("students")
       .select("id,nama_siswa,kelas,school_id,teacher_id")
       .in("school_id", schoolIds)
-      .order("kelas", { ascending: true }).order("nama_siswa", { ascending: true });
-    if (studentsError) return json({ success: false, message: "Daftar murid dalam cakupan laporan belum dapat dimuat." }, 503);
-    let scopedStudents = studentsData || [];
+      .order("kelas", { ascending: true }).order("nama_siswa", { ascending: true }));
+    if (studentsResult.error) return json({ success: false, message: "Daftar murid dalam cakupan laporan belum dapat dimuat." }, 503);
+    let scopedStudents = studentsResult.data || [];
     if (staff.role === "teacher") {
       scopedStudents = scopedStudents.filter((student: any) =>
         student.teacher_id === staff.id || !student.teacher_id ||
@@ -187,10 +201,10 @@ export function createAssessmentHandler(deps: {
     const supervisorIds = [...new Set(scopedSchools.map((school: any) => school.supervisor_id).filter(Boolean))];
     const supervisorNames = new Map<string, string>();
     if (supervisorIds.length) {
-      const { data: supervisorRows, error: supervisorError } = await db.from("staff_accounts")
-        .select("id,nama_lengkap").in("id", supervisorIds);
-      if (supervisorError) return json({ success: false, message: "Nama Pengawas belum dapat dimuat." }, 503);
-      for (const row of supervisorRows || []) supervisorNames.set(String(row.id), String(row.nama_lengkap || ""));
+      const supervisorResult = await fetchAllRows(() => db.from("staff_accounts")
+        .select("id,nama_lengkap").in("id", supervisorIds));
+      if (supervisorResult.error) return json({ success: false, message: "Nama Pengawas belum dapat dimuat." }, 503);
+      for (const row of supervisorResult.data || []) supervisorNames.set(String(row.id), String(row.nama_lengkap || ""));
     }
     const schoolById = new Map<string, any>(scopedSchools.map((school: any) => [String(school.id), school]));
     const reportsByStudent = new Map<string, any[]>();
@@ -198,20 +212,20 @@ export function createAssessmentHandler(deps: {
 
     for (let offset = 0; offset < studentIds.length; offset += 100) {
       const batchIds = studentIds.slice(offset, offset + 100);
-      const { data: diagnosticRows, error: diagnosticError } = await db.from("tka_v1_1_diagnostic_results")
+      const diagnosticResult = await fetchAllRows(() => db.from("tka_v1_1_diagnostic_results")
         .select("id,session_id,student_id,school_id,jenjang,mapel,eligible_evidence,is_preliminary,result_payload,created_at")
-        .in("student_id", batchIds);
-      if (diagnosticError) return json({ success: false, message: "Hasil diagnosis V1.1 belum dapat dimuat." }, 503);
-      const resultRows = diagnosticRows || [];
+        .in("student_id", batchIds));
+      if (diagnosticResult.error) return json({ success: false, message: "Hasil diagnosis V1.1 belum dapat dimuat." }, 503);
+      const resultRows = diagnosticResult.data || [];
       const sessionIds = [...new Set(resultRows.map((row: any) => row.session_id).filter(Boolean))];
       const sessionById = new Map<string, any>();
       for (let sessionOffset = 0; sessionOffset < sessionIds.length; sessionOffset += 100) {
         const sessionBatch = sessionIds.slice(sessionOffset, sessionOffset + 100);
-        const { data: sessionRows, error: sessionError } = await db.from("tka_v1_1_student_assessment_sessions")
+        const sessionResult = await fetchAllRows(() => db.from("tka_v1_1_student_assessment_sessions")
           .select("id,cycle_id,schedule_id,submitted_at,status")
-          .in("id", sessionBatch);
-        if (sessionError) return json({ success: false, message: "Riwayat sesi diagnosis V1.1 belum dapat dimuat." }, 503);
-        for (const row of sessionRows || []) sessionById.set(String(row.id), row);
+          .in("id", sessionBatch));
+        if (sessionResult.error) return json({ success: false, message: "Riwayat sesi diagnosis V1.1 belum dapat dimuat." }, 503);
+        for (const row of sessionResult.data || []) sessionById.set(String(row.id), row);
       }
       for (const result of resultRows) {
         const session = sessionById.get(String(result.session_id));
