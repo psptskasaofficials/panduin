@@ -172,7 +172,7 @@ export function createAssessmentHandler(deps: {
     }
 
     const { data: studentsData, error: studentsError } = await db.from("students")
-      .select("id,nama_siswa,kelas,school_id,teacher_id,active_level_bindo,active_level_mtk,active_level_bing")
+      .select("id,nama_siswa,kelas,school_id,teacher_id")
       .in("school_id", schoolIds)
       .order("kelas", { ascending: true }).order("nama_siswa", { ascending: true });
     if (studentsError) return json({ success: false, message: "Daftar murid dalam cakupan laporan belum dapat dimuat." }, 503);
