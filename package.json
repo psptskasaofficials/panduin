@@ -8,7 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test:v1.1": "node --test tests/unit/v1-1-diagnostic-analysis.test.mjs tests/unit/v1-1-question-gate.test.mjs tests/unit/browser-credential-persistence.test.mjs tests/unit/v1-1-student-diagnostic-integration.test.mjs tests/unit/v1-1-role-surface-contract.test.mjs tests/unit/v1-1-mapping-fast-track-contract.test.mjs"
+    "test:v1.1": "node --test tests/unit/v1-1-diagnostic-analysis.test.mjs tests/unit/v1-1-question-gate.test.mjs tests/unit/browser-credential-persistence.test.mjs tests/unit/v1-1-student-diagnostic-integration.test.mjs tests/unit/v1-1-role-surface-contract.test.mjs tests/unit/v1-1-mapping-fast-track-contract.test.mjs tests/unit/v1-1-admin-validation-workspace.test.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.1",
