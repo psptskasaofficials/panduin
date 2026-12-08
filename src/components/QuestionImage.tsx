@@ -52,7 +52,7 @@ export const QuestionImage: React.FC<QuestionImageProps> = ({ src, alt, classNam
       className={className}
       loading="lazy"
       decoding="async"
-      referrerPolicy="no-referrer"
+      referrerPolicy="strict-origin-when-cross-origin"
       onError={() => {
         if (attempt + 1 < candidates.length) setAttempt((value) => value + 1);
         else setFailed(true);
