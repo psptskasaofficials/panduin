@@ -122,7 +122,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     | 'premium_school_questions';
   const staffTabStorageKey = `pandu_tka_staff_tab_${staff?.id || 'default'}`;
   const [activeTab, setActiveTabState] = useState<StaffTab>(() => {
-    // Admin Dinas must always enter the dashboard overview; stale review-tab
+    // Admin PANDU TKA must always enter the dashboard overview; stale review-tab
     // state from an earlier build must never hijack the initial route.
     if (role === 'super_admin') {
       try { window.localStorage.removeItem(staffTabStorageKey); } catch { /* ignore storage errors */ }
@@ -1492,7 +1492,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         <div>
           <span className="inline-block text-xs font-bold uppercase tracking-wider bg-blue-50 text-[#1868DB] px-2.5 py-0.5 rounded-full mb-1">
             {role === 'super_admin'
-              ? 'Admin Dinas Pendidikan'
+              ? 'Admin PANDU TKA'
               : role === 'supervisor'
               ? 'Pengawas Sekolah'
               : role === 'headmaster'
@@ -1547,9 +1547,9 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         </div>
       )}
 
-      {/* NAVIGASI ADMIN DINAS: DROPDOWN PER KATEGORI */}
+      {/* NAVIGASI ADMIN PANDU TKA: DROPDOWN PER KATEGORI */}
       {role === 'super_admin' && (
-        <nav className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2" role="tablist" aria-label="Navigasi kategori Admin Dinas">
+        <nav className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2" role="tablist" aria-label="Navigasi kategori Admin PANDU TKA">
           <details open={['master', 'sekolah_npsn'].includes(activeTab)} className="group bg-white rounded-2xl border border-slate-200 shadow-2xs">
             <summary className="min-h-[48px] cursor-pointer list-none flex items-center justify-between gap-2 px-4 py-3 text-xs font-extrabold text-slate-800">
               <span className="inline-flex items-center gap-2"><Users className="w-4 h-4 text-[#1868DB]" /> Data &amp; Wilayah</span>
@@ -1927,7 +1927,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                 </table>
               </div>
 
-              {/* DETAIL SEKOLAH BINAAN PENGAWAS (ADMIN DINAS) */}
+              {/* DETAIL SEKOLAH BINAAN PENGAWAS (ADMIN PANDU TKA) */}
               <div className="rounded-2xl border border-blue-200 bg-blue-50/40 p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
@@ -2305,7 +2305,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         </div>
       )}
 
-      {/* TAB KHUSUS ADMIN DINAS: PENGUMUMAN HERO BANNER BERANDA */}
+      {/* TAB KHUSUS ADMIN PANDU TKA: PENGUMUMAN HERO BANNER BERANDA */}
       {activeTab === 'pengumuman' && role === 'super_admin' && (
         <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
           <div className="pb-3 border-b border-slate-100">
@@ -3476,10 +3476,10 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             <>
               <div>
                 <h3 className="font-bold text-sm text-slate-900">
-                  Kirim Laporan Pengawasan ke Admin Dinas
+                  Kirim Laporan Pengawasan ke Admin PANDU TKA
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Laporkan hasil pendampingan sekolah binaan, kendala asesmen, serta rencana tindak lanjut agar terbaca oleh Admin Dinas Pendidikan.
+                  Laporkan hasil pendampingan sekolah binaan, kendala asesmen, serta rencana tindak lanjut agar terbaca oleh Admin PANDU TKA.
                 </p>
               </div>
 
@@ -3569,7 +3569,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                     className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#1868DB] hover:bg-blue-700 text-white font-bold"
                   >
                     <Send className="w-3.5 h-3.5" />
-                    <span>{submitting ? 'Mengirim...' : 'Kirim Laporan ke Dinas'}</span>
+                    <span>{submitting ? 'Mengirim...' : 'Kirim Laporan ke Admin PANDU TKA'}</span>
                   </button>
                 </div>
               </form>
@@ -3651,7 +3651,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             {filteredReports.length === 0 ? (
               <p className="text-xs text-slate-400 py-8 text-center">
                 {role === 'supervisor'
-                  ? 'Anda belum mengirim laporan ke Admin Dinas.'
+                  ? 'Anda belum mengirim laporan ke Admin PANDU TKA.'
                   : 'Belum ada laporan yang masuk dari Pengawas.'}
               </p>
             ) : (
@@ -3698,7 +3698,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                     {rp.admin_feedback && (
                       <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-950">
                         <span className="font-bold block text-xs text-blue-800">
-                          Tanggapan Admin Dinas:
+                          Tanggapan Admin PANDU TKA:
                         </span>
                         {rp.admin_feedback}
                       </div>
@@ -3723,7 +3723,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                           onChange={(e) =>
                             setAdminReplyDrafts((prev) => ({ ...prev, [rp.id]: e.target.value }))
                           }
-                          placeholder="Tulis arahan / tanggapan resmi Dinas untuk pengawas..."
+                          placeholder="Tulis arahan / tanggapan dari Admin PANDU TKA untuk pengawas..."
                           className="flex-1 min-w-[200px] border border-slate-300 rounded-xl px-3 py-1.5 bg-white"
                         />
                         <button
