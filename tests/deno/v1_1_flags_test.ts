@@ -1,11 +1,9 @@
 import { isV11SupportedJenjang, V11_GENERATOR_ENABLED, V11_MAPPING_ASSIST_ENABLED } from "../../supabase/functions/_shared/v1_1Flags.ts";
 
-Deno.test("V1.1 supports SD, SMP, SMA and SMK", () => {
+Deno.test("V1.1 only supports SD and SMP", () => {
   if (!isV11SupportedJenjang("SD")) throw new Error("SD must be supported");
   if (!isV11SupportedJenjang(" smp ")) throw new Error("SMP normalization must be supported");
-  if (!isV11SupportedJenjang("SMA")) throw new Error("SMA must be supported");
-  if (!isV11SupportedJenjang("SMK")) throw new Error("SMK must be supported");
-  for (const value of ["MA", "MAK", "SMA/SMK", "", null, undefined, 7]) {
+  for (const value of ["SMA", "SMK", "MA", "MAK", "", null, undefined, 7]) {
     if (isV11SupportedJenjang(value)) throw new Error("Out-of-scope jenjang accepted: " + String(value));
   }
 });
