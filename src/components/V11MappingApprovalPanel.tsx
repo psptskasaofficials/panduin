@@ -3,6 +3,10 @@ import { CheckCircle2, XCircle, RefreshCw, ShieldCheck, AlertCircle, Sparkles, P
 import { supabase } from "../lib/supabase";
 import { toUserFacingError } from "../lib/userFacingErrors";
 import { useConfirm } from "./ConfirmDialog";
+import { StimulusRenderer } from "./StimulusRenderer";
+import { MathText } from "./MathText";
+import { QuestionImage } from "./QuestionImage";
+import { parseOptionContent } from "../lib/questionPackage";
 
 type MappingItem = {
   id: string;
@@ -208,6 +212,11 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
   const { confirm } = useConfirm();
 
   const decide = async (item: MappingItem, decision: "approved" | "rejected") => {
+    const reviewNote = (notes[item.id] || "").trim();
+    if (reviewNote.length < 12) {
+      setError("Catatan Admin wajib diisi minimal 12 karakter untuk approve atau menolak mapping.");
+      return;
+    }
     const verb = decision === "approved" ? "menyetujui" : "menolak";
     const proceed = await confirm({
       title: decision === "approved" ? "Approve Mapping" : "Tolak Mapping",
@@ -226,7 +235,7 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
           adminSessionToken,
           mappingId: item.id,
           decision,
-          reviewNote: notes[item.id] || "",
+          reviewNote,
         },
       });
       if (invokeError) throw invokeError;
@@ -242,7 +251,9 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
 
   const questionText = (q: any) => q.question_text || q.pertanyaan || "Teks soal tidak tersedia.";
   const options = (q: any) => Array.isArray(q.options_json) ? q.options_json :
-    (Array.isArray(q.opsi_kunci_json) ? q.opsi_kunci_json : []);
+    Array.isArray(q.opsi_kunci_json?.opsi) ? q.opsi_kunci_json.opsi :
+    Array.isArray(q.opsi_kunci_json) ? q.opsi_kunci_json : [];
+  const stimulus = (q: any) => q.stimulus_content ?? q.stimulus_data ?? q.stimulus_payload ?? null;
 
   return (
     <section className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
@@ -329,11 +340,19 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
                 <span className="text-slate-500">Kerangka: {item.framework?.version_label || "Terverifikasi"}</span>
               </div>
               {q.elemen && <p className="text-xs text-slate-500">Elemen: {q.elemen}</p>}
-              {q.stimulus_data && <div className="rounded-lg bg-slate-50 p-3 text-xs whitespace-pre-wrap"><strong>Stimulus:</strong> {typeof q.stimulus_data === "string" ? q.stimulus_data : JSON.stringify(q.stimulus_data, null, 2).slice(0, 1800)}</div>}
-              <div className="text-sm font-semibold text-slate-900 whitespace-pre-wrap">{questionText(q)}</div>
+              {stimulus(q) && <StimulusRenderer type={q.stimulus_type || "none"} payload={stimulus(q)} />}
+              <div className="text-sm font-semibold text-slate-900 whitespace-pre-wrap"><MathText text={questionText(q)} /></div>
               {choices.length > 0 && (
                 <ol className="list-[upper-alpha] pl-5 space-y-1 text-xs text-slate-700">
-                  {choices.map((choice: any, index: number) => <li key={index}>{typeof choice === "string" ? choice : JSON.stringify(choice)}</li>)}
+                  {choices.map((choice: any, index: number) => {
+                    const parsed = parseOptionContent(choice);
+                    return <li key={index} className="space-y-1">
+                      {parsed.text && <MathText text={parsed.text} />}
+                      {parsed.images.length > 0 && <div className="flex flex-wrap gap-2">{parsed.images.map((src, imageIndex) =>
+                        <QuestionImage key={imageIndex} src={src} alt={`Pilihan ${String.fromCharCode(65 + index)} gambar ${imageIndex + 1}`} className="max-h-40 max-w-full rounded-lg border border-slate-200 bg-white object-contain" />
+                      )}</div>}
+                    </li>;
+                  })}
                 </ol>
               )}
               <div className="rounded-lg border border-blue-100 bg-blue-50/60 p-3 space-y-1">
@@ -448,7 +467,7 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
               </div>}
               {statusFilter === "proposed" && <>
               <textarea value={notes[item.id] || ""} onChange={(e) => setNotes((prev) => ({ ...prev, [item.id]: e.target.value }))}
-                rows={2} placeholder="Catatan Admin (opsional untuk keputusan; wajib 12 karakter untuk pembatalan)"
+                rows={2} placeholder="Catatan Admin (wajib minimal 12 karakter untuk approve/tolak; pembatalan minimal 12 karakter)"
                 className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs" />
               <div className="flex flex-wrap justify-end gap-2">
                 <button type="button" disabled={busyId === item.id || editingId === item.id} onClick={() => void withdrawMapping(item)}
