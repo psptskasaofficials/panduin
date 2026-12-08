@@ -73,7 +73,7 @@ jobs:
       - name: Test V1.1 Cloudflare Workers AI mapping provider (no live API calls)
         run: deno test tests/deno/v1_1_cloudflare_ai_test.ts
 
-      - name: Test V1.1 hybrid mapping provider failover (no live API calls)
+      - name: Test V1.1 Cloudflare-only Free-plan mapping provider (no live API calls)
         run: deno test tests/deno/v1_1_hybrid_ai_test.ts
 
       - name: Test V1.1 Edge Function authentication and result ownership
