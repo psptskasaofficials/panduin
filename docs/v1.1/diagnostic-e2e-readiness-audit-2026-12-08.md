@@ -51,3 +51,16 @@ Tes ini melengkapi tes endpoint yang sudah ada untuk autentikasi sesi, kepemilik
 - Tidak ada mapping yang disetujui.
 - Tidak ada perubahan pada `main`, RPC V1, database V1 produksi, Supabase hosted, atau deployment.
 - Perubahan pada audit ini dibatasi ke branch `feat/pandu-tka-v1-1`.
+
+
+## Tambahan pemeriksaan integrasi UI — 8 Desember 2026
+
+Ditambahkan `tests/unit/v1-1-student-diagnostic-integration.test.mjs` dan dimasukkan ke skrip `npm run test:v1.1`. Empat pemeriksaan kontrak memverifikasi:
+- UI diagnosis V1.1 hanya dipasang ketika feature flag UI eksplisit aktif, menerima token sesi murid, dan tidak mengganti portal lama secara default.
+- Portal memakai token login murid untuk memulai asesmen dan token asesmen untuk membaca, menyimpan, mengirim, serta membuka hasil.
+- Payload soal yang dikirim ke browser dibentuk secara eksplisit tanpa kunci jawaban; UI tidak memiliki fungsi penilaian lokal.
+- Rute Bahasa Inggris tetap berada di luar jalur diagnosis V1.1 SD/SMP.
+
+Ini adalah **uji kontrak integrasi berbasis source**, bukan browser E2E. Browser E2E tetap menunggu environment V1.1 terisolasi dan fixture soal yang eligible.
+
+Commit tambahan pengujian endpoint dan kontrak UI telah masuk ke branch. CI untuk head setelah penambahan kontrak UI belum terdeteksi pada saat pencatatan; jangan anggap validasi tersebut lulus sebelum workflow pada head terbaru selesai.
