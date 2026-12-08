@@ -79,6 +79,13 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
   const [exportLoading, setExportLoading] = useState(false);
   const [exportProgress, setExportProgress] = useState('');
   const [exportError, setExportError] = useState<string | null>(null);
+  const [reviewChartData, setReviewChartData] = useState<{
+    subjects: Array<{ label: string; value: number }>;
+    adequate: number;
+    preliminary: number;
+    loading: boolean;
+    error: string | null;
+  }>({ subjects: [], adequate: 0, preliminary: 0, loading: true, error: null });
 
   const loadReport = async () => {
     if (!staffId) return;
@@ -108,6 +115,63 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
   useEffect(() => {
     loadReport();
   }, [staffId, role, cycleId, supervisorId, schoolId, scheduleId]);
+
+  // Muat data diagnostik V1.1 untuk grafik review yang tampil langsung di panel.
+  useEffect(() => {
+    let cancelled = false;
+    const loadReviewChartData = async () => {
+      if (!sessionToken) {
+        setReviewChartData({ subjects: [], adequate: 0, preliminary: 0, loading: false, error: 'Sesi staf tidak tersedia.' });
+        return;
+      }
+      setReviewChartData((current) => ({ ...current, loading: true, error: null }));
+      try {
+        const { data, error } = await supabase.functions.invoke('pandu-tka-v1-1-assessment', {
+          body: {
+            action: 'get_staff_reports',
+            staffSessionToken: sessionToken,
+            cycleId: cycleId || null,
+            supervisorId: supervisorId && supervisorId !== 'ALL' ? supervisorId : null,
+            schoolId: schoolId && schoolId !== 'ALL' ? schoolId : null,
+            scheduleId: scheduleId || null,
+          },
+        });
+        if (error) throw error;
+        if (!data?.success) throw new Error(toUserFacingError(data?.message, 'Data grafik review V1.1 belum dapat dimuat.'));
+        const students: any[] = Array.isArray(data.students) ? data.students : [];
+        const sessions = students.flatMap((student) =>
+          (Array.isArray(student.sessions) ? student.sessions : []).map((session: any) => session)
+        );
+        const subjectValues = new Map<string, number[]>();
+        for (const session of sessions) {
+          const subject = String(session.mapel || 'Tidak diketahui');
+          const competencies = Array.isArray(session?.result?.competencies) ? session.result.competencies : [];
+          const values = competencies.map((item: any) => Number(item.accuracyPct)).filter(Number.isFinite);
+          if (!subjectValues.has(subject)) subjectValues.set(subject, []);
+          subjectValues.get(subject)!.push(...values);
+        }
+        const subjects = [...subjectValues.entries()].map(([label, values]) => ({
+          label,
+          value: values.length ? Math.round(values.reduce((sum, value) => sum + value, 0) / values.length) : 0,
+        }));
+        const preliminary = sessions.filter((session: any) => session.isPreliminary === true).length;
+        if (!cancelled) setReviewChartData({
+          subjects,
+          adequate: Math.max(0, sessions.length - preliminary),
+          preliminary,
+          loading: false,
+          error: null,
+        });
+      } catch (err: any) {
+        if (!cancelled) setReviewChartData({
+          subjects: [], adequate: 0, preliminary: 0, loading: false,
+          error: toUserFacingError(err, 'Grafik review gagal dimuat.'),
+        });
+      }
+    };
+    loadReviewChartData();
+    return () => { cancelled = true; };
+  }, [sessionToken, cycleId, supervisorId, schoolId, scheduleId]);
   const buildExportSheets = async (): Promise<ReportSheet[]> => {
     if (!sessionToken) throw new Error('Sesi staf tidak tersedia. Silakan masuk kembali.');
     const { data, error } = await supabase.functions.invoke('pandu-tka-v1-1-assessment', {
@@ -436,6 +500,64 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
       )}
       {exportProgress && <p className="text-xs text-slate-500" role="status">{exportProgress}</p>}
       {exportError && <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">{exportError}</div>}
+
+      {/* GRAFIK REVIEW DI TAMPILAN LAPORAN V1.1 */}
+      <section className="space-y-3">
+        <div>
+          <h5 className="text-sm font-extrabold text-slate-900">Grafik Review V1.1</h5>
+          <p className="text-xs text-slate-500">Ringkasan ketepatan kompetensi dan status bukti diagnosis sesuai cakupan akun serta filter aktif.</p>
+        </div>
+        {reviewChartData.loading ? (
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-500">Memuat grafik review V1.1...</div>
+        ) : reviewChartData.error ? (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800">{reviewChartData.error}</div>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+              <p className="text-xs font-extrabold text-slate-800">Batang — Rerata Ketepatan Kompetensi per Mata Pelajaran</p>
+              {reviewChartData.subjects.length === 0 ? (
+                <p className="text-xs text-slate-500">Belum ada data kompetensi V1.1 untuk ditampilkan pada cakupan ini.</p>
+              ) : (
+                <div className="space-y-3">
+                  {reviewChartData.subjects.map((item) => (
+                    <div key={item.label} className="space-y-1">
+                      <div className="flex justify-between gap-3 text-xs">
+                        <span className="font-semibold text-slate-700">{item.label}</span>
+                        <span className="font-bold tabular-nums text-slate-900">{item.value}%</span>
+                      </div>
+                      <div className="h-3 rounded-full bg-slate-100 overflow-hidden">
+                        <div className="h-full rounded-full bg-[#2563eb]" style={{ width: `${Math.max(0, Math.min(100, item.value))}%` }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+              <p className="text-xs font-extrabold text-slate-800">Pie — Komposisi Status Bukti Diagnosis</p>
+              {reviewChartData.adequate + reviewChartData.preliminary === 0 ? (
+                <p className="text-xs text-slate-500">Belum ada sesi diagnosis V1.1 untuk ditampilkan pada cakupan ini.</p>
+              ) : (
+                <div className="flex flex-col sm:flex-row items-center gap-4">
+                  <div
+                    className="w-32 h-32 rounded-full shrink-0 border border-slate-200"
+                    role="img"
+                    aria-label={`Bukti memadai: ${reviewChartData.adequate}; indikasi awal: ${reviewChartData.preliminary}`}
+                    style={{
+                      background: `conic-gradient(#10b981 0% ${(reviewChartData.adequate / (reviewChartData.adequate + reviewChartData.preliminary)) * 100}%, #f59e0b ${(reviewChartData.adequate / (reviewChartData.adequate + reviewChartData.preliminary)) * 100}% 100%)`,
+                    }}
+                  />
+                  <div className="space-y-2 text-xs">
+                    <div className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-emerald-500" /><span className="text-slate-700">Bukti memadai: <strong>{reviewChartData.adequate}</strong></span></div>
+                    <div className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-amber-500" /><span className="text-slate-700">Indikasi awal: <strong>{reviewChartData.preliminary}</strong></span></div>
+                    <p className="text-slate-500">Total sesi: {reviewChartData.adequate + reviewChartData.preliminary}</p>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </section>
 
       {/* KARTU METRIK RINGKAS */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
