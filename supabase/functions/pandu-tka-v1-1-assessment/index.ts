@@ -206,7 +206,7 @@ export function createAssessmentHandler(deps: {
       if (supervisorResult.error) return json({ success: false, message: "Nama Pengawas belum dapat dimuat." }, 503);
       for (const row of supervisorResult.data || []) supervisorNames.set(String(row.id), String(row.nama_lengkap || ""));
     }
-    const schoolById = new Map<string, any>(scopedSchools.map((school: any) => [String(school.id), school]));
+    const schoolById = new Map<string, any>(scopedSchools.map((school: any): [string, any] => [String(school.id), school]));
     const reportsByStudent = new Map<string, any[]>();
     const studentIds = scopedStudents.map((student: any) => String(student.id));
 
