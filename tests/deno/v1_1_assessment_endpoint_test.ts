@@ -9,8 +9,8 @@ function makeRequest(body: Record<string, unknown>) {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "Authorization": "Bearer public-anon-jwt",
-      "apikey": "public-anon-key",
+      // Supabase publishable keys are project identifiers, not user JWTs.
+      "apikey": "sb_publishable-test-key",
     },
     body: JSON.stringify(body),
   });
@@ -18,7 +18,6 @@ function makeRequest(body: Record<string, unknown>) {
 
 const env = (name: string) => ({
   PANDU_TKA_V1_1_DIAGNOSTIC_ENABLED: "true",
-  SUPABASE_ANON_KEY: "public-anon-key",
   SUPABASE_URL: "https://example.supabase.co",
   SUPABASE_SERVICE_ROLE_KEY: "server-only-secret",
 } as Record<string, string>)[name];
