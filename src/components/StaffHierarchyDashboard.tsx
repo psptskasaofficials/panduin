@@ -184,11 +184,11 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [admSchoolCuratorActive, setAdmSchoolCuratorActive] = useState(false);
   const [generatedCuratorPin, setGeneratedCuratorPin] = useState<{ schoolName: string; npsn: string; pin: string } | null>(null);
 
-  // Form Modal Super Admin -> Pengawas
+  // Form Modal Super Admin -> Korwil
   const [editingSupervisorId, setEditingSupervisorId] = useState<string | null>(null);
   const [supNip, setSupNip] = useState('');
   const [supNama, setSupNama] = useState('');
-  const [supJabatan, setSupJabatan] = useState('Pengawas Sekolah');
+  const [supJabatan, setSupJabatan] = useState('Korwil');
   const [supPin, setSupPin] = useState('123456');
 
   // Form Pengumuman Hero Banner Admin
@@ -203,7 +203,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [annCtaUrl, setAnnCtaUrl] = useState('');
   const [annImgErr, setAnnImgErr] = useState<string | null>(null);
 
-  // Form Modal Pengawas -> Sekolah & KS (Tambah & Edit)
+  // Form Modal Korwil -> Sekolah & KS (Tambah & Edit)
   const [editingSchoolId, setEditingSchoolId] = useState<string | null>(null);
   const [npsn, setNpsn] = useState('');
   const [namaSekolah, setNamaSekolah] = useState('');
@@ -263,7 +263,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [newJournalActivity, setNewJournalActivity] = useState('Pendampingan Belajar Terarah (10 Menit di Rumah)');
   const [newJournalNote, setNewJournalNote] = useState('');
 
-  // State Detail Sekolah Binaan Pengawas (Admin) & Laporan Berjenjang
+  // State Detail Sekolah Binaan Korwil (Admin) & Laporan Berjenjang
   const [selectedSupervisorDetailId, setSelectedSupervisorDetailId] = useState<string>('ALL');
   const [adminDetailCycleId, setAdminDetailCycleId] = useState<string>('');
   const [reportsList, setReportsList] = useState<any[]>([]);
@@ -381,7 +381,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   };
 
   // =========================================================================
-  // HANDLER SUPER ADMIN -> PENGAWAS & PENGUMUMAN BANNER
+  // HANDLER SUPER ADMIN -> KORWIL & PENGUMUMAN BANNER
   // =========================================================================
   const openSupervisorModal = (sp?: any) => {
     setFeedback(null);
@@ -389,13 +389,13 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       setEditingSupervisorId(sp.id);
       setSupNip(sp.login_id);
       setSupNama(sp.nama_lengkap);
-      setSupJabatan(sp.jabatan || 'Pengawas Sekolah');
+      setSupJabatan(sp.jabatan || 'Korwil');
       setSupPin(sp.pin_code || '123456');
     } else {
       setEditingSupervisorId(null);
       setSupNip('');
       setSupNama('');
-      setSupJabatan('Pengawas Sekolah');
+      setSupJabatan('Korwil');
       setSupPin('123456');
     }
     setModalType('supervisor');
@@ -423,7 +423,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         fetchAllData();
       }
     } catch (err: any) {
-      setFeedback({ type: 'err', text: toUserFacingError(err, 'Gagal menyimpan data Pengawas.') });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Gagal menyimpan data Korwil.') });
     } finally {
       setSubmitting(false);
     }
@@ -431,8 +431,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
 
   const handleDeleteSupervisor = async (sp: any) => {
     const proceedDelete = await confirm({
-      title: 'Hapus Akun Pengawas',
-      message: `Hapus akun Pengawas "${sp.nama_lengkap}" (NIP: ${sp.login_id})?`,
+      title: 'Hapus Akun Korwil',
+      message: `Hapus akun Korwil "${sp.nama_lengkap}" (NIP: ${sp.login_id})?`,
       confirmText: 'Ya, Hapus',
       danger: true,
     });
@@ -684,7 +684,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   };
 
   // =========================================================================
-  // HANDLER PENGAWAS -> SEKOLAH BINAAN & KEPALA SEKOLAH
+  // HANDLER KORWIL -> SEKOLAH BINAAN & KEPALA SEKOLAH
   // =========================================================================
   const openSchoolModal = (sc?: any) => {
     setFeedback(null);
@@ -1136,7 +1136,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     if (!activeCycle) {
       setFeedback({
         type: 'err',
-        text: 'Menunggu Pengawas membuka periode siklus aktif terlebih dahulu.',
+        text: 'Menunggu Korwil membuka periode siklus aktif terlebih dahulu.',
       });
       return;
     }
@@ -1155,14 +1155,14 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     if (!activeCycle) {
       setFeedback({
         type: 'err',
-        text: 'Siklus aktif dari Pengawas belum tersedia.',
+        text: 'Siklus aktif dari Korwil belum tersedia.',
       });
       return;
     }
     if (!examDate || examDate < activeCycle.start_date || examDate > activeCycle.end_date) {
       setFeedback({
         type: 'err',
-        text: `Tanggal uji sekolah hanya dapat ditentukan dalam rentang tanggal Pengawas (${activeCycle.start_date} s.d. ${activeCycle.end_date}).`,
+        text: `Tanggal uji sekolah hanya dapat ditentukan dalam rentang tanggal Korwil (${activeCycle.start_date} s.d. ${activeCycle.end_date}).`,
       });
       return;
     }
@@ -1378,7 +1378,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       });
       if (error) throw error;
       if (!data?.success) {
-        setFeedback({ type: 'err', text: toUserFacingError(data?.message, 'Gagal mengirim laporan pengawas.') });
+        setFeedback({ type: 'err', text: toUserFacingError(data?.message, 'Gagal mengirim laporan Korwil.') });
       } else {
         setFeedback({ type: 'ok', text: data.message });
         setReportTitle('');
@@ -1494,7 +1494,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             {role === 'super_admin'
               ? 'Admin PANDU TKA'
               : role === 'supervisor'
-              ? 'Pengawas Sekolah'
+              ? 'Korwil'
               : role === 'headmaster'
               ? 'Kepala Sekolah'
               : 'Guru Kelas / Mata Pelajaran'}
@@ -1556,7 +1556,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
               <span className="text-slate-400 transition-transform group-open:rotate-180">▾</span>
             </summary>
             <div className="px-2 pb-2 space-y-1">
-              <button type="button" role="tab" aria-selected={activeTab === 'master'} onClick={() => setActiveTab('master')} className={`w-full min-h-[42px] text-left px-3 py-2 rounded-xl text-xs font-bold transition ${activeTab === 'master' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Data Pengawas ({supervisorsList.length})</button>
+              <button type="button" role="tab" aria-selected={activeTab === 'master'} onClick={() => setActiveTab('master')} className={`w-full min-h-[42px] text-left px-3 py-2 rounded-xl text-xs font-bold transition ${activeTab === 'master' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Data Korwil ({supervisorsList.length})</button>
               <button type="button" role="tab" aria-selected={activeTab === 'sekolah_npsn'} onClick={() => setActiveTab('sekolah_npsn')} className={`w-full min-h-[42px] text-left px-3 py-2 rounded-xl text-xs font-bold transition ${activeTab === 'sekolah_npsn' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Data Sekolah NPSN ({schoolsList.length})</button>
             </div>
           </details>
@@ -1599,7 +1599,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         </nav>
       )}
 
-      {/* NAVIGASI SUB-TAB PENGAWAS / KS / GURU */}
+      {/* NAVIGASI SUB-TAB KORWIL / KS / GURU */}
       {role !== 'super_admin' && (
         <div className="flex bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs flex-nowrap gap-1.5 overflow-x-auto overscroll-x-contain" role="tablist" aria-label="Navigasi dashboard staf">
           <button
@@ -1744,7 +1744,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
           <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
             <div>
               <h3 className="font-bold text-sm text-slate-900">
-                {role === 'super_admin' && `Daftar Pengawas Sekolah (${supervisorsList.length})`}
+                {role === 'super_admin' && `Daftar Korwil (${supervisorsList.length})`}
                 {role === 'supervisor' && `Daftar Sekolah Binaan & Kepala Sekolah (${schoolsList.length})`}
                 {role === 'headmaster' && `Daftar Guru Satuan Pendidikan (${teachersList.length})`}
                 {role === 'teacher' && `Daftar Peserta TKA & Akses Orang Tua (${studentsList.length})`}
@@ -1762,7 +1762,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                   className="inline-flex items-center gap-1.5 bg-[#1868DB] hover:bg-blue-700 text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow-2xs transition"
                 >
                   <Plus className="w-4 h-4" />
-                  Tambah Pengawas
+                  Tambah Korwil
                 </button>
               )}
 
@@ -1829,7 +1829,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                   <thead>
                     <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
                       <th className="p-3 font-bold">NIP &amp; PIN</th>
-                      <th className="p-3 font-bold">Nama Pengawas</th>
+                      <th className="p-3 font-bold">Nama Korwil</th>
                       <th className="p-3 font-bold text-center">Sekolah Binaan</th>
                       <th className="p-3 font-bold text-center">Laporan</th>
                       <th className="p-3 font-bold text-right">Aksi</th>
@@ -1839,7 +1839,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                     {supervisorsList.length === 0 ? (
                       <tr>
                         <td colSpan={5} className="p-6 text-center text-slate-400">
-                          Belum ada data Pengawas. Klik "Tambah Pengawas".
+                          Belum ada data Korwil. Klik "Tambah Korwil".
                         </td>
                       </tr>
                     ) : (
@@ -1869,7 +1869,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                                     ? 'bg-[#1868DB] text-white'
                                     : 'bg-blue-50 text-[#1868DB] hover:bg-blue-100'
                                 }`}
-                                title="Lihat detail sekolah binaan pengawas ini"
+                                title="Lihat detail sekolah binaan Korwil ini"
                               >
                                 <School className="w-3.5 h-3.5" />
                                 <span>{sp.school_count || 0} Sekolah</span>
@@ -1905,7 +1905,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                                   type="button"
                                   onClick={() => openSupervisorModal(sp)}
                                   className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100"
-                                  title="Edit Pengawas"
+                                  title="Edit Korwil"
                                 >
                                   <Pencil className="w-3.5 h-3.5" />
                                 </button>
@@ -1913,7 +1913,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                                   type="button"
                                   onClick={() => handleDeleteSupervisor(sp)}
                                   className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100"
-                                  title="Hapus Pengawas"
+                                  title="Hapus Korwil"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                 </button>
@@ -1927,7 +1927,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                 </table>
               </div>
 
-              {/* DETAIL SEKOLAH BINAAN PENGAWAS (ADMIN PANDU TKA) */}
+              {/* DETAIL SEKOLAH BINAAN KORWIL (ADMIN PANDU TKA) */}
               <div className="rounded-2xl border border-blue-200 bg-blue-50/40 p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
@@ -1937,7 +1937,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                         Detail Sekolah Binaan{' '}
                         {selectedSupervisorObj
                           ? `• ${selectedSupervisorObj.nama_lengkap}`
-                          : '(Seluruh Pengawas)'}
+                          : '(Seluruh Korwil)'}
                       </span>
                     </h4>
                     <p className="text-xs text-slate-600">
@@ -1951,7 +1951,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                       onChange={(e) => setSelectedSupervisorDetailId(e.target.value)}
                       className="border border-slate-300 rounded-xl px-3 py-1.5 bg-white font-semibold text-slate-700"
                     >
-                      <option value="ALL">Semua Pengawas ({schoolsList.length} Sekolah)</option>
+                      <option value="ALL">Semua Korwil ({schoolsList.length} Sekolah)</option>
                       {supervisorsList.map((sp) => (
                         <option key={sp.id} value={sp.id}>
                           {sp.nama_lengkap} ({sp.school_count || 0} Sekolah)
@@ -1964,7 +1964,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                       onChange={(e) => setAdminDetailCycleId(e.target.value)}
                       className="border border-slate-300 rounded-xl px-3 py-1.5 bg-white font-semibold text-slate-700"
                     >
-                      <option value="">Siklus Aktif Masing-Masing Pengawas</option>
+                      <option value="">Siklus Aktif Masing-Masing Korwil</option>
                       {cyclesList
                         .filter(
                           (c) =>
@@ -1973,7 +1973,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                         )
                         .map((c) => (
                           <option key={c.id} value={c.id}>
-                            {c.cycle_name} ({c.supervisor_nama || 'Pengawas'}) {c.status === 'active' ? '• Aktif' : ''}
+                            {c.cycle_name} ({c.supervisor_nama || 'Korwil'}) {c.status === 'active' ? '• Aktif' : ''}
                           </option>
                         ))}
                     </select>
@@ -1986,7 +1986,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                       <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
                         <th className="p-3 font-bold">NPSN &amp; Sekolah</th>
                         <th className="p-3 font-bold">Kepala Sekolah</th>
-                        <th className="p-3 font-bold">Pengawas Pembina</th>
+                        <th className="p-3 font-bold">Korwil Pembina</th>
                         <th className="p-3 font-bold text-center">Guru</th>
                         <th className="p-3 font-bold text-center">Murid</th>
                         <th className="p-3 font-bold text-center">Sudah Tes TKA</th>
@@ -2611,7 +2611,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                 <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
                   <th className="p-3 font-bold">NPSN &amp; Satuan Pendidikan</th>
                   <th className="p-3 font-bold text-center">Jenjang</th>
-                  <th className="p-3 font-bold">Pengawas &amp; Kepsek</th>
+                  <th className="p-3 font-bold">Korwil &amp; Kepsek</th>
                   <th className="p-3 font-bold text-center">Status Sekolah</th>
                   <th className="p-3 font-bold text-center">Checkbox Aktif Kurator &amp; Latihan Mandiri</th>
                   <th className="p-3 font-bold text-right">Aksi</th>
@@ -2788,13 +2788,13 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                       />
                     </div>
                     <div>
-                      <label className="block font-bold text-slate-700 mb-1">Pengawas Pembina</label>
+                      <label className="block font-bold text-slate-700 mb-1">Korwil Pembina</label>
                       <select
                         value={admSchoolSupId}
                         onChange={(e) => setAdmSchoolSupId(e.target.value)}
                         className="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white"
                       >
-                        <option value="">-- Pilih Pengawas --</option>
+                        <option value="">-- Pilih Korwil --</option>
                         {supervisorsList.map((sp) => (
                           <option key={sp.id} value={sp.id}>
                             {sp.nama_lengkap}
@@ -2908,7 +2908,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
               <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
                 <div>
                   <h3 className="font-bold text-sm text-slate-900">
-                    Periode Siklus Pemetaan (Kendali Waktu Pengawas)
+                    Periode Siklus Pemetaan (Kendali Waktu Korwil)
                   </h3>
                   <p className="text-xs text-slate-500">
                     Tetapkan rentang waktu siklus (misal 1 minggu) sebagai acuan jadwal sekolah binaan
@@ -3041,8 +3041,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                   </h3>
                   <p className="text-xs text-slate-500">
                     {activeCycle
-                      ? `Rentang Tanggal Pengawas (${activeCycle.cycle_name}): ${activeCycle.start_date} s.d. ${activeCycle.end_date}`
-                      : 'Menunggu Pengawas membuka periode siklus aktif'}
+                      ? `Rentang Tanggal Korwil (${activeCycle.cycle_name}): ${activeCycle.start_date} s.d. ${activeCycle.end_date}`
+                      : 'Menunggu Korwil membuka periode siklus aktif'}
                   </p>
                 </div>
                 <button
@@ -3395,7 +3395,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         </div>
       )}
 
-      {/* MENU REPORT BERJENJANG UNTUK ADMIN, PENGAWAS, KS, DAN GURU */}
+      {/* MENU REPORT BERJENJANG UNTUK ADMIN, KORWIL, KS, DAN GURU */}
       {activeTab === 'laporan' &&
         (role === 'super_admin' || role === 'supervisor' || role === 'headmaster' || role === 'teacher') && (
         <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-5">
@@ -3476,7 +3476,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             <>
               <div>
                 <h3 className="font-bold text-sm text-slate-900">
-                  Kirim Laporan Pengawasan ke Admin PANDU TKA
+                  Kirim Laporan Korwilan ke Admin PANDU TKA
                 </h3>
                 <p className="text-xs text-slate-500">
                   Laporkan hasil pendampingan sekolah binaan, kendala asesmen, serta rencana tindak lanjut agar terbaca oleh Admin PANDU TKA.
@@ -3580,8 +3580,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
                 <div>
-                  <h3 className="font-bold text-sm text-slate-900">Report Pengawas</h3>
-                  <p className="text-xs text-slate-500">Ringkasan pemetaan dan laporan masuk dari seluruh pengawas.</p>
+                  <h3 className="font-bold text-sm text-slate-900">Report Korwil</h3>
+                  <p className="text-xs text-slate-500">Ringkasan pemetaan dan laporan masuk dari seluruh Korwil.</p>
                 </div>
                 <span className="px-3 py-1.5 rounded-lg bg-blue-50 text-[#1868DB] text-xs font-bold">
                   {filteredReports.length} laporan ditemukan
@@ -3595,7 +3595,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                 </button>
                 <button type="button" onClick={() => { setAdminReportTab('reports'); setReportPage(1); }}
                   className={`px-3.5 py-2 rounded-lg text-xs font-bold transition ${adminReportTab === 'reports' ? 'bg-[#1868DB] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>
-                  Laporan Pengawas
+                  Laporan Korwil
                 </button>
               </div>
 
@@ -3619,7 +3619,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                       className="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white font-semibold text-slate-700">
                       <option value="">Semua / Siklus Aktif</option>
                       {cyclesList.filter((c) => reportFilterSupervisor === 'ALL' || c.supervisor_id === reportFilterSupervisor).map((c) => (
-                        <option key={c.id} value={c.id}>{c.cycle_name} ({c.supervisor_nama || 'Pengawas'})</option>
+                        <option key={c.id} value={c.id}>{c.cycle_name} ({c.supervisor_nama || 'Korwil'})</option>
                       ))}
                     </select>
                   </label>
@@ -3627,7 +3627,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                     <span className="font-bold text-slate-600">Pengawas</span>
                     <select value={reportFilterSupervisor} onChange={(e) => { setReportFilterSupervisor(e.target.value); setAdminReportSchoolId('ALL'); setReportPage(1); }}
                       className="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white font-semibold text-slate-700">
-                      <option value="ALL">Semua Pengawas</option>
+                      <option value="ALL">Semua Korwil</option>
                       {supervisorsList.map((sp) => <option key={sp.id} value={sp.id}>{sp.nama_lengkap}</option>)}
                     </select>
                   </label>
@@ -3671,7 +3671,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                       <div>
                         <p className="font-extrabold text-sm text-slate-900">{rp.report_title}</p>
                         <p className="text-xs text-slate-600">
-                          {rp.supervisor_nama ? `Pengawas: ${rp.supervisor_nama} • ` : ''}
+                          {rp.supervisor_nama ? `Korwil: ${rp.supervisor_nama} • ` : ''}
                           Sekolah: <strong>{rp.nama_sekolah}</strong>
                           {rp.report_period ? ` • ${rp.report_period}` : ''} •{' '}
                           {new Date(rp.created_at).toLocaleDateString('id-ID')}
@@ -3723,7 +3723,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                           onChange={(e) =>
                             setAdminReplyDrafts((prev) => ({ ...prev, [rp.id]: e.target.value }))
                           }
-                          placeholder="Tulis arahan / tanggapan dari Admin PANDU TKA untuk pengawas..."
+                          placeholder="Tulis arahan / tanggapan dari Admin PANDU TKA untuk Korwil..."
                           className="flex-1 min-w-[200px] border border-slate-300 rounded-xl px-3 py-1.5 bg-white"
                         />
                         <button
@@ -3979,7 +3979,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
               <h3 className="font-extrabold text-sm text-slate-900">
                 {modalType === 'supervisor' &&
-                  (editingSupervisorId ? 'Ubah Data Pengawas' : 'Tambah Pengawas Sekolah')}
+                  (editingSupervisorId ? 'Ubah Data Korwil' : 'Tambah Korwil')}
                 {modalType === 'school' &&
                   (editingSchoolId
                     ? 'Ubah Data Sekolah & Kepala Sekolah'
@@ -4006,7 +4006,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             {modalType === 'supervisor' && (
               <form onSubmit={handleSaveSupervisor} className="p-5 space-y-3 text-xs">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">NIP Pengawas *</label>
+                  <label className="block font-bold text-slate-700 mb-1">NIP Korwil *</label>
                   <input
                     type="text"
                     required
@@ -4060,7 +4060,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                     disabled={submitting}
                     className="px-4 py-2 rounded-xl bg-[#1868DB] text-white font-bold"
                   >
-                    {submitting ? 'Menyimpan...' : 'Simpan Pengawas'}
+                    {submitting ? 'Menyimpan...' : 'Simpan Korwil'}
                   </button>
                 </div>
               </form>
@@ -4396,7 +4396,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                   </div>
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Catatan Arahan Pengawas</label>
+                  <label className="block font-bold text-slate-700 mb-1">Catatan Arahan Korwil</label>
                   <input
                     type="text"
                     value={cycleNotes}
@@ -4431,7 +4431,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             {modalType === 'schedule' && (
               <form onSubmit={handleCreateSchedule} className="p-5 space-y-3 text-xs">
                 <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-xs">
-                  <p className="font-bold">Batas Rentang Tanggal dari Pengawas:</p>
+                  <p className="font-bold">Batas Rentang Tanggal dari Korwil:</p>
                   <p>
                     {activeCycle
                       ? `${activeCycle.cycle_name}: ${activeCycle.start_date} s.d. ${activeCycle.end_date}`
@@ -4450,7 +4450,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                 </div>
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">
-                    Tanggal Uji (Hanya dalam rentang Pengawas) *
+                    Tanggal Uji (Hanya dalam rentang Korwil) *
                   </label>
                   <input
                     type="date"
