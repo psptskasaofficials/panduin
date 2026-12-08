@@ -269,7 +269,7 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
                     {item.questionType === 'pgk_mcma' ? 'Pilih lebih dari satu' : item.questionType === 'pgk_kategori' ? 'Tentukan kategori tiap pernyataan' : 'Pilih satu jawaban'}
                   </span>
                 </div>
-                {item.stimulus != null && item.stimulusType !== 'none' && (
+                {item.stimulus != null && (
                   <StimulusRenderer
                     type={(item.stimulusType || 'none') as 'teks' | 'tabel_json' | 'chart_json' | 'gambar_url' | 'text' | 'table' | 'chart' | 'none'}
                     payload={item.stimulus}
