@@ -17,7 +17,7 @@ create table public.schools (
 );
 create table public.curator_auth_sessions (id uuid primary key);
 
-\ir ../../supabase/migrations/20261206150000_school_premium_question_workflow.sql
+\ir ../../supabase/migrations/20261207042821_school_premium_question_workflow.sql
 
 insert into public.schools(id,npsn,nama_sekolah,jenjang)
 values ('10000000-0000-4000-8000-000000000001','10000001','Sekolah Uji A','SD'),
