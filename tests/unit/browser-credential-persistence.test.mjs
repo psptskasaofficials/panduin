@@ -35,8 +35,13 @@ test('parent sessions and reusable access codes stay out of browser storage', ()
   assert.ok(app.includes("fetch('/api/parent-session'"));
   assert.ok(app.includes('method: \'POST\''));
   assert.ok(app.includes('body: JSON.stringify({ nisn: cleanNisn, accessCode: cleanCode })'));
-  assert.doesNotMatch(app, /stored\\.role === 'parent'|stored\\.parentCreds|localStorage\\.(?:getItem|setItem)\\([^\\n]*(?:parentCreds|accessCode)/i);
-  assert.match(app, /const safePayload = sanitizeStoredAuthPayload\\(payload\\);[\\s\\S]*?if \\(!safePayload\\) \\{[\\s\\S]*?localStorage\\.removeItem\\(AUTH_STORAGE_KEY\\)/);
+  assert.ok(!app.includes("stored.role === 'parent'"));
+  assert.ok(!app.includes('stored.parentCreds'));
+  assert.ok(!app.includes('parentCreds'));
+  assert.ok(!app.includes('accessCode'));
+  assert.ok(app.includes('const safePayload = sanitizeStoredAuthPayload(payload);'));
+  assert.ok(app.includes('if (!safePayload) {'));
+  assert.ok(app.includes('localStorage.removeItem(AUTH_STORAGE_KEY)'));
 });
 
 test('staff logout requests server session revocation before clearing local state', () => {
