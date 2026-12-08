@@ -290,32 +290,43 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
         getCompetencies(session).length,
       ]),
     ];
-    const subjectAccuracyMap = new Map<string, number[]>();
-    for (const { session } of sessions) {
-      const subject = String(session.mapel || 'Tidak diketahui');
-      const values = getCompetencies(session).map((item: any) => Number(item.accuracyPct)).filter(Number.isFinite);
-      if (!subjectAccuracyMap.has(subject)) subjectAccuracyMap.set(subject, []);
-      subjectAccuracyMap.get(subject)!.push(...values);
-    }
-    const subjectAccuracyRows = [...subjectAccuracyMap.entries()].map(([subject, values]) => ({
-      label: subject,
-      value: values.length ? Math.round(values.reduce((sum, value) => sum + value, 0) / values.length) : 0,
-    }));
-    const adequateSessions = Math.max(0, sessions.length - preliminarySessions);
-    const reviewStatusRows = [
-      { label: 'Bukti memadai', value: adequateSessions },
-      { label: 'Indikasi awal', value: preliminarySessions },
-    ];
+    const reviewSummary = data.reviewSummary || {};
+    const normalizeReviewCounts = (items: any[]) => (Array.isArray(items) ? items : [])
+      .map((item: any) => ({
+        label: String(item.status || 'unknown').replace(/_/g, ' ').replace(/\\b\\w/g, (char) => char.toUpperCase()),
+        value: Math.max(0, Number(item.count) || 0),
+      }))
+      .filter((item: any) => item.value > 0);
+    const mappingStatusRows = normalizeReviewCounts(reviewSummary.competencyMapping);
+    const contentReviewRows = normalizeReviewCounts(reviewSummary.releaseGate);
+    const mappingTotal = mappingStatusRows.reduce((sum: number, item: any) => sum + item.value, 0);
+    const contentReviewTotal = contentReviewRows.reduce((sum: number, item: any) => sum + item.value, 0);
     const chartSheet: ReportSheet = {
       name: 'Grafik Review',
       rows: [
-        ['Grafik Review', 'Nilai', 'Keterangan'],
-        ...subjectAccuracyRows.map((item) => [item.label, item.value, 'Rerata ketepatan kompetensi (%)']),
-        ...reviewStatusRows.map((item) => [item.label, item.value, 'Jumlah sesi diagnosis']),
+        ['Jenis Grafik', 'Status', 'Jumlah', 'Persentase (%)'],
+        ...mappingStatusRows.map((item: any) => [
+          'Mapping Kompetensi', item.label, item.value,
+          mappingTotal ? Math.round(item.value / mappingTotal * 1000) / 10 : 0,
+        ]),
+        ...contentReviewRows.map((item: any) => [
+          'Review Konten Soal', item.label, item.value,
+          contentReviewTotal ? Math.round(item.value / contentReviewTotal * 1000) / 10 : 0,
+        ]),
+        ['Catatan', 'Jumlah adalah jumlah baris status mapping/review, bukan jumlah soal unik.'],
       ],
       charts: [
-        { type: 'bar', title: 'Rerata Ketepatan Kompetensi per Mata Pelajaran (%)', data: subjectAccuracyRows },
-        { type: 'pie', title: 'Komposisi Status Bukti Diagnosis', data: reviewStatusRows },
+        {
+          type: 'bar',
+          title: 'Progres Mapping Kompetensi berdasarkan Status',
+          valueSuffix: ' mapping',
+          data: mappingStatusRows,
+        },
+        {
+          type: 'pie',
+          title: 'Komposisi Status Review Konten Soal',
+          data: contentReviewRows,
+        },
       ],
     };
     const competencySheet: Array<Array<string | number | null>> = [
