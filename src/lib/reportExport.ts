@@ -115,7 +115,7 @@ export function downloadExcelWorkbook(filename: string, sheets: ReportSheet[]): 
   URL.revokeObjectURL(url);
 }
 
-export function printReportDocument(title: string, subtitle: string, sheets: ReportSheet[]): void {
+export function printReportDocument(title: string, subtitle: string, sheets: ReportSheet[], targetWindow?: Window | null): void {
   if (!sheets.some((sheet) => sheet.rows.length > 1)) throw new Error('Tidak ada data laporan untuk dicetak.');
   const sections = sheets.map((sheet) => {
     const [headers, ...rows] = sheet.rows;
@@ -123,7 +123,7 @@ export function printReportDocument(title: string, subtitle: string, sheets: Rep
     const body = rows.map((row) => `<tr>${row.map((cell) => `<td>${xmlEscape(String(cell ?? ''))}</td>`).join('')}</tr>`).join('');
     return `<section><h2>${xmlEscape(sheet.name)}</h2><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></section>`;
   }).join('');
-  const win = window.open('', '_blank');
+  const win = targetWindow || window.open('', '_blank');
   if (!win) throw new Error('Jendela cetak diblokir browser. Izinkan pop-up untuk mengunduh PDF.');
   win.document.write(`<!doctype html><html lang="id"><head><meta charset="utf-8"><title>${xmlEscape(title)}</title><style>
     @page{size:A4 landscape;margin:14mm}body{font:11px Arial,sans-serif;color:#172033}h1{font-size:20px;margin:0 0 6px}h2{font-size:14px;margin:18px 0 8px}p{color:#475569;margin:0 0 14px}table{width:100%;border-collapse:collapse;font-size:9px}th,td{border:1px solid #cbd5e1;padding:5px;text-align:left;vertical-align:top}th{background:#eaf0f8}tr{break-inside:avoid}section{break-inside:auto}section+section{break-before:page}@media screen{body{padding:18px}}
