@@ -12,9 +12,21 @@ export const StimulusRenderer: React.FC<StimulusRendererProps> = ({ type, payloa
   if (!payload) return null;
 
   const normalizedPayload = typeof payload === 'string'
-    ? (payload.trim().startsWith('https://') || payload.trim().startsWith('http://') || payload.trim().startsWith('data:image/')
-        ? { gambar_url: payload.trim() }
-        : { body: payload })
+    ? (() => {
+        const trimmed = payload.trim();
+        if (trimmed.startsWith('https://') || trimmed.startsWith('http://') || trimmed.startsWith('data:image/')) {
+          return { gambar_url: trimmed };
+        }
+        if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+          try {
+            const parsed = JSON.parse(trimmed);
+            if (parsed && typeof parsed === 'object') return parsed;
+          } catch {
+            // Keep malformed JSON visible as readable stimulus text below.
+          }
+        }
+        return { body: payload };
+      })()
     : payload;
   const inferredType = type === 'none'
     ? (normalizedPayload.gambar_url || normalizedPayload.image_url || normalizedPayload.url || normalizedPayload.src
