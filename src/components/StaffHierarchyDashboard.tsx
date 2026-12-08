@@ -1549,7 +1549,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
 
       {/* NAVIGASI ADMIN DINAS: DROPDOWN PER KATEGORI */}
       {role === 'super_admin' && (
-        <nav className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2" aria-label="Navigasi kategori Admin Dinas">
+        <nav className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2" role="tablist" aria-label="Navigasi kategori Admin Dinas">
           <details open={['master', 'sekolah_npsn'].includes(activeTab)} className="group bg-white rounded-2xl border border-slate-200 shadow-2xs">
             <summary className="min-h-[48px] cursor-pointer list-none flex items-center justify-between gap-2 px-4 py-3 text-xs font-extrabold text-slate-800">
               <span className="inline-flex items-center gap-2"><Users className="w-4 h-4 text-[#1868DB]" /> Data &amp; Wilayah</span>
