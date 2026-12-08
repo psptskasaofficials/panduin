@@ -250,6 +250,19 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
   };
 
   const questionText = (q: any) => q.question_text || q.pertanyaan || "Teks soal tidak tersedia.";
+  const answerLabel = (q: any) => {
+    const answer = q.correct_answer;
+    if (q.question_type === "pg_tunggal" && Number.isInteger(Number(answer))) {
+      return String.fromCharCode(65 + Number(answer));
+    }
+    if (q.question_type === "pgk_mcma" && Array.isArray(answer)) {
+      return answer.map((index: number) => String.fromCharCode(65 + Number(index))).join(", ");
+    }
+    if (q.question_type === "pgk_kategori" && Array.isArray(answer)) {
+      return answer.map((value: boolean, index: number) => `${index + 1}. ${value ? "Benar" : "Salah"}`).join("; ");
+    }
+    return "Perlu pemeriksaan manual";
+  };
   const options = (q: any) => Array.isArray(q.options_json) ? q.options_json :
     Array.isArray(q.opsi_kunci_json?.opsi) ? q.opsi_kunci_json.opsi :
     Array.isArray(q.opsi_kunci_json) ? q.opsi_kunci_json : [];
@@ -340,7 +353,9 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
                 <span className="text-slate-500">Kerangka: {item.framework?.version_label || "Terverifikasi"}</span>
               </div>
               {q.elemen && <p className="text-xs text-slate-500">Elemen: {q.elemen}</p>}
-              {stimulus(q) && <StimulusRenderer type={q.stimulus_type || "none"} payload={stimulus(q)} />}
+              {stimulus(q)
+                ? <StimulusRenderer type={q.stimulus_type || "none"} payload={stimulus(q)} />
+                : <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">Stimulus tidak tersedia pada data soal ini. Periksa apakah soal memang tidak memerlukan stimulus sebelum memberi keputusan.</p>}
               <div className="text-sm font-semibold text-slate-900 whitespace-pre-wrap"><MathText text={questionText(q)} /></div>
               {choices.length > 0 && (
                 <ol className="list-[upper-alpha] pl-5 space-y-1 text-xs text-slate-700">
@@ -355,6 +370,15 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
                   })}
                 </ol>
               )}
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-1">
+                <p className="text-xs font-bold text-slate-800">Kunci jawaban (khusus review Admin)</p>
+                <p className="text-sm font-semibold text-slate-900">{answerLabel(q)}</p>
+                {q.explanation_text && <p className="text-xs leading-relaxed text-slate-700"><MathText text={q.explanation_text} /></p>}
+              </div>
+              {item.review_note && <div className="rounded-lg border border-emerald-100 bg-emerald-50 p-3 space-y-1">
+                <p className="text-xs font-bold text-emerald-900">Catatan keputusan Admin</p>
+                <p className="text-xs text-emerald-800 whitespace-pre-wrap">{item.review_note}</p>
+              </div>}
               <div className="rounded-lg border border-blue-100 bg-blue-50/60 p-3 space-y-1">
                 <p className="text-xs font-bold text-blue-900">Mapping yang direkomendasikan</p>
                 <p className="text-sm font-bold text-slate-900">{item.competency?.code} — {item.competency?.label}</p>
