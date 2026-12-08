@@ -90,14 +90,32 @@ BEGIN
   IF v_count <> 392 THEN RAISE EXCEPTION 'Expected 392 initial proposal events, found %',v_count; END IF;
 
   SELECT count(*) INTO v_count FROM public.tka_v1_1_question_release_gate;
-  IF v_count <> 304 THEN RAISE EXCEPTION 'Expected 304 question release gates, found %',v_count; END IF;
+  IF v_count <> 349 THEN RAISE EXCEPTION 'Expected 349 question release gates including SMA/SMK English, found %',v_count; END IF;
 
   SELECT count(*) INTO v_count FROM public.tka_v1_1_question_release_gate
    WHERE review_status <> 'pending_review' OR reviewed_by IS NOT NULL OR reviewed_at IS NOT NULL;
   IF v_count <> 0 THEN RAISE EXCEPTION 'All imported question gates must be pending_review; invalid rows: %',v_count; END IF;
 
   SELECT count(*) INTO v_count FROM public.tka_v1_1_question_release_gate_events;
-  IF v_count <> 304 THEN RAISE EXCEPTION 'Expected 304 initial gate events, found %',v_count; END IF;
+  IF v_count <> 349 THEN RAISE EXCEPTION 'Expected 349 initial gate events including SMA/SMK English, found %',v_count; END IF;
+
+  SELECT count(*) INTO v_count
+  FROM public.tka_v1_1_question_release_gate g
+  JOIN public.question_bank q ON q.id = g.question_id
+  WHERE q.jenjang = 'SMA/SMK' AND q.mapel = 'Bahasa Inggris'
+    AND g.review_status = 'pending_review';
+  IF v_count <> 45 THEN
+    RAISE EXCEPTION 'All 45 SMA/SMK English questions must be registered pending_review; found %',v_count;
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.tka_v1_1_question_release_gate g
+    JOIN public.question_bank q ON q.id = g.question_id
+    WHERE q.jenjang = 'SMA/SMK' AND q.mapel = 'Bahasa Inggris'
+      AND g.review_status <> 'pending_review'
+  ) THEN
+    RAISE EXCEPTION 'SMA/SMK English questions must not be auto-passed by the scope extension.';
+  END IF;
 
   SELECT count(*) INTO v_count FROM public.students;
   IF v_count <> 0 THEN RAISE EXCEPTION 'Student records must not be imported into clean V1.1.'; END IF;
