@@ -22,9 +22,9 @@ export const AdminPremiumQuestionQueue: React.FC<Props> = ({ adminSessionToken }
         supabase.functions.invoke("panduin-api",{body:{action:"admin_list_school_premium_subscriptions",adminSessionToken}})
       ]);
       if(queueResult.error) throw queueResult.error;
-      if(!queueResult.data?.success) throw new Error(queueResult.data?.message||"Antrean Premium gagal dimuat.");
+      if(!queueResult.data?.success) throw new Error(queueResult.data?.message||"Antrean soal sekolah gagal dimuat.");
       if(schoolResult.error) throw schoolResult.error;
-      if(!schoolResult.data?.success) throw new Error(schoolResult.data?.message||"Daftar langganan Premium gagal dimuat.");
+      if(!schoolResult.data?.success) throw new Error(schoolResult.data?.message||"Daftar akses sekolah gagal dimuat.");
       setItems(queueResult.data.items||[]);
       setSchools(schoolResult.data.schools||[]);
       if(!selectedNpsn && schoolResult.data.schools?.length) setSelectedNpsn(schoolResult.data.schools[0].npsn);
@@ -61,17 +61,17 @@ export const AdminPremiumQuestionQueue: React.FC<Props> = ({ adminSessionToken }
     finally{setBusyId(null);}
   };
   return <section className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
-    <header className="flex justify-between items-start gap-3"><div><h3 className="font-bold text-sm">Antrean Soal Premium Sekolah</h3><p className="text-xs text-slate-500 mt-1">Persetujuan Admin hanya meneruskan soal ke kurasi bank bersama; tidak memublikasikannya otomatis.</p></div>
+    <header className="flex justify-between items-start gap-3"><div><h3 className="font-bold text-sm">Antrean Soal Sekolah</h3><p className="text-xs text-slate-500 mt-1">Persetujuan Admin hanya meneruskan soal ke kurasi bank bersama; tidak memublikasikannya otomatis.</p></div>
       <button onClick={()=>void load()} disabled={loading} className="inline-flex items-center gap-2 border rounded-lg px-3 py-2 text-xs font-bold"><RefreshCw className={`w-3.5 h-3.5 ${loading?"animate-spin":""}`}/>Muat ulang</button></header>
     <div className="rounded-xl border border-indigo-100 bg-indigo-50/40 p-4 space-y-3">
-      <div><h4 className="font-bold text-sm">Aktivasi Paket Premium Sekolah</h4><p className="text-xs text-slate-500 mt-1">Aktifkan hanya setelah pembayaran diverifikasi. Fitur Premium dikunci otomatis setelah tanggal akhir.</p></div>
+      <div><h4 className="font-bold text-sm">Aktivasi Akses Sekolah</h4><p className="text-xs text-slate-500 mt-1">Aktifkan setelah status akses dari KITAPANDU diverifikasi. Akses sekolah berakhir otomatis pada tanggal akhir.</p></div>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
         <select value={selectedNpsn} onChange={e=>setSelectedNpsn(e.target.value)} className="border rounded-lg p-2 text-xs bg-white">
           {schools.map((school:any)=><option key={school.id} value={school.npsn}>{school.nama_sekolah} • {school.npsn}</option>)}
         </select>
         <input type="date" value={endsAt} onChange={e=>setEndsAt(e.target.value)} className="border rounded-lg p-2 text-xs bg-white"/>
         <div className="flex gap-2">
-          <button disabled={entitlementBusy||!selectedNpsn||!endsAt} onClick={()=>void setEntitlement("active")} className="rounded-lg bg-indigo-600 text-white px-3 py-2 text-xs font-bold disabled:opacity-40">Aktifkan Premium</button>
+          <button disabled={entitlementBusy||!selectedNpsn||!endsAt} onClick={()=>void setEntitlement("active")} className="rounded-lg bg-indigo-600 text-white px-3 py-2 text-xs font-bold disabled:opacity-40">Aktifkan Akses</button>
           <button disabled={entitlementBusy||!selectedNpsn} onClick={()=>void setEntitlement("cancelled")} className="rounded-lg border border-rose-200 text-rose-700 px-3 py-2 text-xs font-bold disabled:opacity-40">Nonaktifkan</button>
         </div>
       </div>
@@ -95,6 +95,6 @@ export const AdminPremiumQuestionQueue: React.FC<Props> = ({ adminSessionToken }
         </div>
       </article>;
     })}
-    {!loading&&items.length===0&&<div className="rounded-lg border p-5 text-center text-xs text-slate-500">Belum ada soal Premium dalam antrean.</div>}
+    {!loading&&items.length===0&&<div className="rounded-lg border p-5 text-center text-xs text-slate-500">Belum ada soal sekolah dalam antrean.</div>}
   </section>;
 };
