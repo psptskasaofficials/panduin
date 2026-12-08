@@ -37,6 +37,22 @@ test("missing gate records and inactive or out-of-scope items fail closed", () =
   assert.equal(isV11QuestionReleasable(question(), gate({ question_id: "another-question" })), false);
 });
 
+test("SMA/SMK English is in scope but remains blocked until every gate passes", () => {
+  const englishQuestion = question({ id: "english-1", jenjang: "SMA/SMK", mapel: "Bahasa Inggris" });
+  const pendingEnglishGate = gate({
+    question_id: "english-1", jenjang: "SMA/SMK", mapel: "Bahasa Inggris",
+    review_status: "pending_review", mapping_status: "proposed", framework_status: "draft",
+  });
+  assert.equal(isV11QuestionReleasable(englishQuestion, pendingEnglishGate), false);
+  assert.equal(isV11QuestionReleasable(englishQuestion, {
+    ...pendingEnglishGate, review_status: "content_pass", mapping_status: "approved", framework_status: "verified",
+  }), true);
+  assert.equal(isV11QuestionReleasable(
+    question({ id: "english-2", jenjang: "SMA/SMK", mapel: "Bahasa Inggris" }),
+    { ...pendingEnglishGate, question_id: "english-2", jenjang: "SMA", review_status: "content_pass", mapping_status: "approved", framework_status: "verified" },
+  ), false);
+});
+
 test("candidate pool filtering excludes unknown, held, and incomplete records", () => {
   const questions = [
     question(),
