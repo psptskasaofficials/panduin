@@ -518,7 +518,7 @@ Deno.serve(async (req: Request) => {
 
         const [questionsResult, nodesResult, gatesResult] = await Promise.all([
           admin.from("question_bank")
-            .select("id,jenjang,mapel,elemen,sub_elemen,competency_indicator,question_text,pertanyaan,options_json,opsi_kunci_json,correct_answer,stimulus_type,stimulus_data,stimulus_payload,stimulus_content,is_active")
+            .select("id,jenjang,mapel,elemen,sub_elemen,competency_indicator,question_text,pertanyaan,question_type,options_json,opsi_kunci_json,correct_answer,explanation_text,stimulus_type,stimulus_data,stimulus_payload,stimulus_content,is_active")
             .in("id", questionIds).eq("is_active", true).in("jenjang", ["SD", "SMP"])
             .in("mapel", ["Bahasa Indonesia", "Matematika"]),
           admin.from("tka_competency_nodes")
