@@ -80,7 +80,6 @@ export const V11ContentReviewPanel: React.FC<{ adminSessionToken: string }> = ({
 
   const decide = async (item: ReviewItem, decision: string) => {
     const note = (notes[item.question_id] || "").trim();
-    if (note.length < 12) { setError("Catatan pemeriksaan wajib diisi minimal 12 karakter."); return; }
     setBusyId(item.question_id); setError(null); setMessage(null);
     try {
       const { data, error: invokeError } = await supabase.functions.invoke("panduin-api", {
@@ -160,7 +159,7 @@ export const V11ContentReviewPanel: React.FC<{ adminSessionToken: string }> = ({
                 <p><strong>Indikator:</strong> {q.competency_indicator || q.sub_elemen || "—"}</p>
               </div>
               <textarea value={notes[item.question_id] || ""} onChange={(e) => setNotes((prev) => ({ ...prev, [item.question_id]: e.target.value }))}
-                rows={3} maxLength={2000} placeholder="Catatan hasil pemeriksaan wajib, minimal 12 karakter. Jelaskan alasan keputusan dan bukti yang diperiksa."
+                rows={3} maxLength={2000} placeholder="Catatan hasil pemeriksaan (opsional). Jelaskan alasan keputusan atau bukti jika diperlukan."
                 className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs" />
               <div className="flex flex-wrap gap-2">
                 {decisions.map((decision) => <button key={decision.value} type="button" disabled={busyId === item.question_id}
