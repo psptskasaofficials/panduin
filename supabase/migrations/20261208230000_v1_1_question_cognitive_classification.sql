@@ -73,7 +73,7 @@ begin
   end if;
 
   select id, framework_version_id, node_type into n
-    from public.tka_competency_nodes where id = new.cognitive_level_node_id;
+    from public.tka_competency_nodes where id = new.official_cognitive_node_id;
   if not found or n.framework_version_id <> f.id then
     raise exception 'Selected node is not part of the verified framework';
   end if;
@@ -119,7 +119,7 @@ begin
   end if;
 
   if new.classification_status is distinct from old.classification_status
-     or new.cognitive_level_node_id is distinct from old.cognitive_level_node_id
+     or new.official_cognitive_node_id is distinct from old.official_cognitive_node_id
      or new.rationale is distinct from old.rationale
      or new.evidence_note is distinct from old.evidence_note then
     insert into public.tka_question_cognitive_classification_events
