@@ -11,6 +11,7 @@ DECLARE
   v_token_two text;
   v_revoked_at timestamptz;
   v_school_id uuid;
+  v_scope_school_id uuid;
   v_school_staff_id uuid;
   v_school_session_token text;
   v_session_result jsonb;
@@ -448,6 +449,31 @@ BEGIN
   IF v_revoked_at IS NOT NULL THEN
     RAISE EXCEPTION 'Staff logout must not revoke a different active session.';
   END IF;
+
+  -- Role and school reassignment must invalidate existing sessions.
+  UPDATE public.staff_accounts SET role = 'headmaster' WHERE id = v_staff_id;
+  v_session_result := public.staff_validate_monitoring_session(v_token_two);
+  IF coalesce((v_session_result->>'success')::boolean, false) IS TRUE THEN
+    RAISE EXCEPTION 'Changing a staff role must revoke existing sessions.';
+  END IF;
+  UPDATE public.staff_accounts SET role = 'teacher' WHERE id = v_staff_id;
+
+  v_result := public.staff_login_with_pin(v_login, '135790');
+  IF coalesce((v_result->>'success')::boolean, false) IS NOT TRUE THEN
+    RAISE EXCEPTION 'Staff should be able to log in after role restoration.';
+  END IF;
+  v_token_two := v_result->>'session_token';
+
+  INSERT INTO public.schools(npsn, nama_sekolah, jenjang)
+  VALUES ('99887765', 'Temporary Staff Scope Change School', 'SD')
+  RETURNING id INTO v_scope_school_id;
+  UPDATE public.staff_accounts SET school_id = v_scope_school_id WHERE id = v_staff_id;
+  v_session_result := public.staff_validate_monitoring_session(v_token_two);
+  IF coalesce((v_session_result->>'success')::boolean, false) IS TRUE THEN
+    RAISE EXCEPTION 'Changing a staff school assignment must revoke existing sessions.';
+  END IF;
+  UPDATE public.staff_accounts SET school_id = NULL WHERE id = v_staff_id;
+  DELETE FROM public.schools WHERE id = v_scope_school_id;
 
   -- Deactivation revokes all sessions permanently, even after re-activation.
   v_inactive_token := 'inactive-staff-session-' || extensions.gen_random_uuid()::text;
