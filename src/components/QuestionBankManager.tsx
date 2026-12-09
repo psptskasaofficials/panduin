@@ -29,6 +29,7 @@ import { StudentQuestionPreview } from './StudentQuestionPreview';
 import { QuestionImage } from './QuestionImage';
 import { MathText } from './MathText';
 import { MathNotationToolbar } from './MathNotationToolbar';
+import { PaginationControls } from './PaginationControls';
 
 interface QuestionBankManagerProps {
   staffSession: any;
@@ -176,6 +177,9 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
   const [returnToPreviewId, setReturnToPreviewId] = useState<string | null>(null);
   const [filterMapel, setFilterMapel] = useState<string>('Semua');
   const [filterJenjang, setFilterJenjang] = useState<string>('SEMUA');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const PAGE_SIZE = 10;
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -493,6 +497,18 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
     (filterJenjang as StandardJenjang) || 'SEMUA'
   );
   const bankAuditIssues = auditQuestionBank(questions);
+  const filteredQuestions = questions.map((question, index) => ({ question, index })).filter(({ question }) => {
+    const query = searchQuery.trim().toLocaleLowerCase('id');
+    const searchable = [
+      question.id, question.question_text, question.pertanyaan, question.mapel,
+      question.jenjang, question.elemen, question.sub_elemen, question.competency_indicator,
+      typeof question.stimulus_content === 'string' ? question.stimulus_content : JSON.stringify(question.stimulus_content || question.stimulus_data || ''),
+    ].filter(Boolean).join(' ').toLocaleLowerCase('id');
+    return (!query || searchable.includes(query)) &&
+      (filterMapel === 'Semua' || question.mapel === filterMapel) &&
+      (filterJenjang === 'SEMUA' || question.jenjang === filterJenjang);
+  });
+  const pageQuestions = filteredQuestions.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
   return (
     <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
@@ -511,7 +527,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
         <div className="flex flex-wrap items-center gap-2">
           <select
             value={filterMapel}
-            onChange={(e) => setFilterMapel(e.target.value)}
+            onChange={(e) => { setFilterMapel(e.target.value); setCurrentPage(1); }}
             className="text-xs font-bold border border-slate-200 rounded-xl px-3 py-2 bg-slate-50"
           >
             <option value="Semua">Semua Mata Uji</option>
@@ -522,7 +538,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
 
           <select
             value={filterJenjang}
-            onChange={(e) => setFilterJenjang(e.target.value)}
+            onChange={(e) => { setFilterJenjang(e.target.value); setCurrentPage(1); }}
             className="text-xs font-bold border border-slate-200 rounded-xl px-3 py-2 bg-slate-50"
           >
             <option value="SEMUA">Semua Jenjang</option>
@@ -534,7 +550,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
           <button
             type="button"
             disabled={questions.length === 0}
-            onClick={() => setPreviewIndex(0)}
+            onClick={() => setPreviewIndex(filteredQuestions[0]?.index ?? 0)}
             className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white font-bold text-xs px-3.5 py-2 rounded-xl"
           >
             <Eye className="w-4 h-4" />
@@ -722,7 +738,13 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
         </div>
       ) : (
         <div className="space-y-3">
-          {questions.map((q, idx) => (
+          <div className="flex flex-wrap items-center gap-2">
+            <input type="search" value={searchQuery} onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
+              aria-label="Cari item bank soal" placeholder="Cari soal, ID, elemen, atau kompetensi..."
+              className="min-w-[220px] flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs" />
+            <span className="text-xs text-slate-500">{filteredQuestions.length} hasil</span>
+          </div>
+          {pageQuestions.map(({ question: q, index: idx }) => (
             <div key={q.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold">
@@ -810,6 +832,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
               </p>
             </div>
           ))}
+          <PaginationControls page={currentPage} pageSize={PAGE_SIZE} totalItems={filteredQuestions.length} onPageChange={setCurrentPage} />
         </div>
       )}
 
