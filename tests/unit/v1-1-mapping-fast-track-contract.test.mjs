@@ -66,16 +66,18 @@ test('mapping rationale, evidence, and edit notes have no minimum character thre
   assert.doesNotMatch(editBlock, /reviewNote\.length\s*</);
 });
 
-test('Admin decision and withdrawal require a 12-character note; rejection is not blocked by content gate', async () => {
+test('Admin approve/reject notes are optional; withdrawal still requires a 12-character note', async () => {
   const api = await read('../../supabase/functions/panduin-api/index.ts');
   const ui = await read('../../src/components/V11MappingApprovalPanel.tsx');
   const reviewStart = api.indexOf('if (action === "admin_review_v1_1_mapping")');
   const withdrawStart = api.indexOf('if (action === "admin_withdraw_v1_1_mapping")');
   const reviewBlock = api.slice(reviewStart, api.indexOf('if (action === "admin_', reviewStart + 10));
   const withdrawBlock = api.slice(withdrawStart, reviewStart);
-  assert.match(reviewBlock, /reviewNote\.length < 12/);
+  assert.doesNotMatch(reviewBlock, /reviewNote\.length < 12/);
   assert.match(withdrawBlock, /reviewNote\.length < 12/);
-  assert.match(ui, /reviewNote\.length < 12/);
+  assert.doesNotMatch(ui, /reviewNote\.length < 12/);
+  assert.match(ui, /Catatan Admin \(opsional untuk approve\/tolak/);
   assert.match(ui, /onClick=\{\(\) => void decide\(item, "rejected"\)\}/);
+  assert.match(reviewBlock, /reviewNote \|\|/);
   assert.match(reviewBlock, /if \(decision === "approved"\)\s*\{/);
 });
