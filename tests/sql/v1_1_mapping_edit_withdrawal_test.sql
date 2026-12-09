@@ -74,6 +74,7 @@ AFTER UPDATE OF mapping_status ON public.tka_question_competency_mappings
 FOR EACH ROW EXECUTE FUNCTION public.tka_log_mapping_review_event();
 
 \ir ../../supabase/migrations/20261208090000_v1_1_mapping_edit_withdrawal_audit.sql
+\ir ../../supabase/migrations/20261209130000_v1_1_optional_mapping_notes.sql
 
 INSERT INTO public.tka_competency_nodes(id) VALUES
  ('00000000-0000-4000-8000-000000000001'),
@@ -130,19 +131,40 @@ BEGIN
 END
 $assert_actor$;
 
--- Content edits without an Admin audit note must fail.
+-- Optional edit notes are accepted, but the Admin identity remains mandatory.
+UPDATE public.tka_question_competency_mappings
+SET evidence_note='Bukti diperbarui tanpa catatan tambahan',
+    reviewer_ref='admin:00000000-0000-4000-8000-000000000099',
+    review_note=NULL
+WHERE id='00000000-0000-4000-8000-000000000011';
+
 DO $assert_note$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.tka_mapping_content_edit_events
+    WHERE mapping_id='00000000-0000-4000-8000-000000000011'
+      AND edit_note=''
+  ) THEN
+    RAISE EXCEPTION 'An optional edit note should be recorded as an empty audit note.';
+  END IF;
+END
+$assert_note$;
+
+-- A missing Admin identity must still be rejected even when the edit note is optional.
+DO $assert_actor_ref$
 BEGIN
   BEGIN
     UPDATE public.tka_question_competency_mappings
-    SET evidence_note='Bukti diubah tanpa catatan', reviewer_ref=NULL, review_note=NULL
+    SET evidence_note='Bukti tanpa identitas Admin',
+        reviewer_ref=NULL,
+        review_note=NULL
     WHERE id='00000000-0000-4000-8000-000000000011';
-    RAISE EXCEPTION 'Expected missing audit note to be rejected.';
+    RAISE EXCEPTION 'Expected missing Admin identity to be rejected.';
   EXCEPTION WHEN OTHERS THEN
-    IF SQLERRM = 'Expected missing audit note to be rejected.' THEN RAISE; END IF;
+    IF SQLERRM = 'Expected missing Admin identity to be rejected.' THEN RAISE; END IF;
   END;
 END
-$assert_note$;
+$assert_actor_ref$;
 
 -- A mapping that has been reviewed cannot be edited.
 UPDATE public.tka_question_competency_mappings
