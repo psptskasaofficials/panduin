@@ -465,7 +465,7 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
               </article>
             );
           })}
-          {!loading && unmappedItems.length === 0 && <div className="rounded-xl border border-slate-200 bg-slate-50 p-5 text-center text-xs text-slate-600">Tidak ada soal tanpa mapping pada cakupan aktif SD/SMP.</div>}
+          {!loading && filteredUnmapped.length === 0 && <div className="rounded-xl border border-slate-200 bg-slate-50 p-5 text-center text-xs text-slate-600">{unmappedItems.length === 0 ? "Tidak ada soal tanpa mapping pada cakupan aktif SD/SMP." : "Tidak ada item yang cocok dengan pencarian atau filter."}</div>}
           <PaginationControls page={unmappedPage} pageSize={PAGE_SIZE} totalItems={filteredUnmapped.length} onPageChange={setUnmappedPage} />
         </div>
       ) : (
