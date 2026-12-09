@@ -105,7 +105,7 @@ export async function onRequest({ request, env }: PagesContext): Promise<Respons
       return json({ success: false, message: "Isi file tidak dikenali sebagai gambar WebP." }, 415);
     }
 
-    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(binary));
+    const digest = await crypto.subtle.digest("SHA-256", Uint8Array.from(binary, (character) => character.charCodeAt(0)));
     const hash = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
     const path = `public/assets/question-stimuli/${hash}.webp`;
     const githubToken = env.GITHUB_ASSET_TOKEN;
