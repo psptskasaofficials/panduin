@@ -55,8 +55,9 @@ test('mapping rationale, evidence, and edit notes have no minimum character thre
   const createStart = api.indexOf('if (action === "admin_create_v1_1_mapping")');
   const editStart = api.indexOf('if (action === "admin_edit_v1_1_mapping")');
   const reviewStart = api.indexOf('if (action === "admin_review_v1_1_mapping")');
-  const createBlock = api.slice(createStart, api.indexOf('if (action === "admin_', createStart + 10));
-  const editBlock = api.slice(editStart, reviewStart);
+  const withdrawStart = api.indexOf('if (action === "admin_withdraw_v1_1_mapping")');
+  const createBlock = api.slice(createStart, editStart);
+  const editBlock = api.slice(editStart, withdrawStart);
   assert.doesNotMatch(createBlock, /rationale\.length\s*</);
   assert.doesNotMatch(createBlock, /evidenceNote\.length\s*</);
   assert.doesNotMatch(createBlock, /reviewNote\.length\s*</);
