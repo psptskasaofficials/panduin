@@ -19,6 +19,7 @@ import { useConfirm } from './ConfirmDialog';
 import { supabase } from '../lib/supabase';
 import { toUserFacingError, withTimeout } from '../lib/userFacingErrors';
 import { compressImageFileToDataUrl, isValidImageSrc } from '../lib/imageUpload';
+import { uploadQuestionAssetToGitHub } from '../lib/githubQuestionAssets';
 import {
   analyzeQuestionBank,
   auditQuestionBank,
@@ -284,10 +285,21 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
     if (!file) return;
     setImageUploadError(null);
     try {
-      const dataUrl = await compressImageFileToDataUrl(file);
-      setStimImageUrl(dataUrl);
+      if (role === 'super_admin') {
+        const uploaded = await uploadQuestionAssetToGitHub(file);
+        setStimImageUrl(uploaded.path);
+        setImageUploadError(null);
+        setFeedback({
+          type: 'ok',
+          text: `Gambar tersimpan di GitHub sebagai WebP (${Math.round(uploaded.outputBytes / 1024)} KB; hemat ${uploaded.savedPercent}%).`,
+        });
+      } else {
+        // School/staff-authored content keeps its existing isolated upload behavior.
+        const dataUrl = await compressImageFileToDataUrl(file);
+        setStimImageUrl(dataUrl);
+      }
     } catch (err: any) {
-      setImageUploadError(toUserFacingError(err, 'Gagal memproses gambar.'));
+      setImageUploadError(toUserFacingError(err, 'Gagal memproses atau menyimpan gambar.'));
     } finally {
       e.target.value = '';
     }
