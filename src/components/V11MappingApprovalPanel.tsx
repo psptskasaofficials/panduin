@@ -564,7 +564,7 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
                       className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white" />
                   </label>
                   <label className="block space-y-1">
-                    <span className="text-xs font-semibold text-slate-700">Catatan audit perubahan (wajib)</span>
+                    <span className="text-xs font-semibold text-slate-700">Catatan perubahan (opsional)</span>
                     <textarea value={editNote} onChange={(e) => setEditNote(e.target.value)}
                       rows={2} maxLength={2000} placeholder="Catatan perubahan (opsional)."
                       className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white" />
