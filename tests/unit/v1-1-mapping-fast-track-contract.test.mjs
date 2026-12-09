@@ -75,7 +75,14 @@ test('Admin approve/reject notes are optional; withdrawal still requires a 12-ch
   const withdrawBlock = api.slice(withdrawStart, reviewStart);
   assert.doesNotMatch(reviewBlock, /reviewNote\.length < 12/);
   assert.match(withdrawBlock, /reviewNote\.length < 12/);
-  assert.doesNotMatch(ui, /reviewNote\.length < 12/);
+  const decideStart = ui.indexOf("const decide = async");
+  const decideEnd = ui.indexOf("const questionText", decideStart);
+  const decideBlock = ui.slice(decideStart, decideEnd);
+  const withdrawUiStart = ui.indexOf("const withdrawMapping = async");
+  const withdrawUiEnd = ui.indexOf("const decide = async", withdrawUiStart);
+  const withdrawUiBlock = ui.slice(withdrawUiStart, withdrawUiEnd);
+  assert.doesNotMatch(decideBlock, /reviewNote\.length < 12/);
+  assert.match(withdrawUiBlock, /reviewNote\.length < 12/);
   assert.match(ui, /Catatan Admin \(opsional untuk approve\/tolak/);
   assert.match(ui, /onClick=\{\(\) => void decide\(item, "rejected"\)\}/);
   assert.match(reviewBlock, /reviewNote \|\|/);
