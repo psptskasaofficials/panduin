@@ -28,6 +28,7 @@ import {
   type NormalizedQuestion,
 } from '../lib/questionPackage';
 import { MathText } from './MathText';
+import { MarkdownTextWithTables } from './MarkdownTextWithTables';
 import { QuestionImage } from './QuestionImage';
 import { StudentRankBadge } from './StudentRankBadge';
 import { maskLevelTermsForStudent } from '../lib/studentRank';
@@ -105,7 +106,7 @@ const ExamStimulusViewer: React.FC<{
         ))}
         {body && (
           <p className={`${f.stimulusBody} whitespace-pre-line text-slate-800`}>
-            <MathText text={body} />
+            <MarkdownTextWithTables text={body} className={f.stimulusBody} />
           </p>
         )}
       </div>
