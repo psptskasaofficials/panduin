@@ -744,6 +744,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
               className="min-w-[220px] flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs" />
             <span className="text-xs text-slate-500">{filteredQuestions.length} hasil</span>
           </div>
+          {filteredQuestions.length === 0 && <p className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-center text-xs text-slate-500">Tidak ada item Bank Soal yang cocok dengan pencarian atau filter.</p>}
           {pageQuestions.map(({ question: q, index: idx }) => (
             <div key={q.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
