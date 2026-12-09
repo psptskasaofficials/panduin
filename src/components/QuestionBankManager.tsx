@@ -803,6 +803,20 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
                     </option>
                   ))}
                 </select>
+                {canModifyExisting && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const selectedQuestion = questions[previewIndex];
+                      setPreviewIndex(null);
+                      openEditQuestionModal(selectedQuestion);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-100 text-amber-800 hover:bg-amber-200 text-xs font-bold"
+                    title="Edit butir soal ini"
+                  >
+                    <Pencil className="w-3.5 h-3.5" /> Edit Soal
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setPreviewIndex(null)}
