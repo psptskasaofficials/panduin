@@ -792,8 +792,8 @@ Deno.serve(async (req: Request) => {
         const mappingId = str(body?.mappingId, 64);
         const decision = str(body?.decision, 20);
         const reviewNote = str(body?.reviewNote, 2000);
-        if (!uuidPattern.test(mappingId) || !["approved", "rejected"].includes(decision) || reviewNote.length < 12) {
-          return response({ success: false, message: "Mapping, keputusan, atau catatan Admin (minimal 12 karakter) tidak valid." }, 400);
+        if (!uuidPattern.test(mappingId) || !["approved", "rejected"].includes(decision)) {
+          return response({ success: false, message: "ID mapping atau keputusan Admin tidak valid." }, 400);
         }
         const { data: mapping, error: mappingError } = await admin.from("tka_question_competency_mappings")
           .select("id,question_id,competency_node_id,mapping_role,mapping_status")
