@@ -41,6 +41,8 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
   const [showUnmapped, setShowUnmapped] = useState(false);
   const [unmappedForms, setUnmappedForms] = useState<Record<string, { nodeId: string; rationale: string; evidence: string; note: string }>>({});
   const [notes, setNotes] = useState<Record<string, string>>({});
+  const [selectedMappingIds, setSelectedMappingIds] = useState<string[]>([]);
+  const [bulkBusy, setBulkBusy] = useState(false);
   const [jenjang, setJenjang] = useState("ALL");
   const [mapel, setMapel] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
@@ -80,6 +82,7 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
       if (!unmappedResponse.data?.success) throw new Error(toUserFacingError(unmappedResponse.data?.message, "Antrean soal tanpa mapping gagal dimuat."));
       setItems(mappingResponse.data.items || []);
       setUnmappedItems(unmappedResponse.data.items || []);
+      setSelectedMappingIds([]);
       setAnalysisById({});
     } catch (err: any) {
       setError(toUserFacingError(err, "Antrean persetujuan gagal dimuat."));
@@ -235,8 +238,13 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
       if (!data?.success) throw new Error(toUserFacingError(data?.message, "Perubahan mapping gagal disimpan."));
       setEditingId(null);
       setEditOptions([]);
-      setMessage(data.message || "Usulan mapping diperbarui dan tercatat dalam audit.");
-      await load();
+      setItems((current) => current.map((row) => row.id === item.id
+        ? { ...row, competency_node_id: data.mapping?.competency_node_id || editNodeId,
+            mapping_status: "proposed", rationale: editRationale.trim(), evidence_note: editEvidence.trim(),
+            review_note: data.mapping?.review_note, updated_at: data.mapping?.updated_at || new Date().toISOString() }
+        : row));
+      setSelectedMappingIds((current) => current.filter((id) => id !== item.id));
+      setMessage(data.message || "Mapping diperbarui; keputusan sebelumnya dicabut dan menunggu persetujuan ulang.");
     } catch (err: any) {
       setError(toUserFacingError(err, "Perubahan mapping gagal disimpan."));
     } finally {
@@ -273,8 +281,9 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
       if (invokeError) throw invokeError;
       if (!data?.success) throw new Error(toUserFacingError(data?.message, "Usulan mapping gagal dibatalkan."));
       if (data?.mapping?.mapping_status !== "withdrawn") throw new Error("Status pembatalan belum terkonfirmasi dari database. Muat ulang antrean.");
+      setItems((current) => current.map((row) => row.id === item.id ? { ...row, mapping_status: "withdrawn", updated_at: data.mapping.updated_at } : row));
+      setSelectedMappingIds((current) => current.filter((id) => id !== item.id));
       setMessage(data.message || "Usulan dibatalkan dan riwayat tetap tersimpan.");
-      await load();
     } catch (err: any) {
       setError(toUserFacingError(err, "Usulan mapping gagal dibatalkan."));
     } finally {
@@ -310,13 +319,48 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
       if (invokeError) throw invokeError;
       if (!data?.success) throw new Error(toUserFacingError(data?.message, "Keputusan Admin gagal disimpan."));
       if (data?.mapping?.mapping_status !== decision) throw new Error("Status keputusan belum terkonfirmasi dari database. Muat ulang antrean.");
+      setItems((current) => current.map((row) => row.id === item.id ? { ...row, mapping_status: decision, review_note: data.mapping.review_note, updated_at: data.mapping.updated_at } : row));
+      setSelectedMappingIds((current) => current.filter((id) => id !== item.id));
       setMessage(data.message || "Keputusan berhasil disimpan.");
-      await load();
     } catch (err: any) {
       setError(toUserFacingError(err, "Keputusan Admin gagal disimpan."));
     } finally {
       setBusyId(null);
     }
+  };
+
+  const toggleMappingSelection = (mappingId: string, checked: boolean) => {
+    setSelectedMappingIds((current) => checked
+      ? current.includes(mappingId) ? current : [...current, mappingId]
+      : current.filter((id) => id !== mappingId));
+  };
+
+  const approveSelected = async () => {
+    const eligible = filtered.filter((item) => selectedMappingIds.includes(item.id) &&
+      item.mapping_status === "proposed" && item.contentGateStatus === "content_pass");
+    if (!eligible.length) { setError("Pilih minimal satu mapping usulan yang sudah lulus Gate Konten."); return; }
+    if (eligible.length > 25) { setError("Maksimal 25 mapping dalam satu proses."); return; }
+    const proceed = await confirm({
+      title: "Approve Mapping Terpilih",
+      message: "Setiap mapping akan diperiksa kembali di server. Item yang tidak memenuhi syarat akan dilewati.",
+      confirmText: `Approve ${eligible.length} Mapping`,
+    });
+    if (!proceed) return;
+    setBulkBusy(true); setError(null); setMessage(null);
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke("panduin-api", {
+        body: { action: "admin_bulk_review_v1_1_mapping", adminSessionToken, mappingIds: eligible.map((item) => item.id), decision: "approved" },
+      });
+      if (invokeError) throw invokeError;
+      if (!data?.success || !Array.isArray(data.results)) throw new Error(toUserFacingError(data?.message, "Approve masal gagal diproses."));
+      const succeeded = data.results.filter((result: any) => result.success).map((result: any) => result.mappingId);
+      setItems((current) => current.map((row) => succeeded.includes(row.id) ? { ...row, mapping_status: "approved" } : row));
+      setSelectedMappingIds((current) => current.filter((id) => !succeeded.includes(id)));
+      const failed = data.results.filter((result: any) => !result.success);
+      setMessage(`${succeeded.length} mapping disetujui; ${failed.length} gagal.`);
+      if (failed.length) setError(failed.slice(0, 5).map((result: any) => `${result.mappingId}: ${result.message}`).join(" • "));
+    } catch (err: any) { setError(toUserFacingError(err, "Approve masal gagal diproses.")); }
+    finally { setBulkBusy(false); }
   };
 
   const questionText = (q: any) => q.question_text || q.pertanyaan || "Teks soal tidak tersedia.";
@@ -425,6 +469,23 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
         <span className="text-xs text-slate-500">{showUnmapped ? filteredUnmapped.length + " soal belum dipetakan" : filtered.length + " mapping ditampilkan"}</span>
       </div>
 
+      {!showUnmapped && statusFilter === "proposed" && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-blue-100 bg-blue-50/60 p-3">
+          <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700">
+            <input type="checkbox" checked={pageFiltered.length > 0 && pageFiltered.filter((item) => item.contentGateStatus === "content_pass").every((item) => selectedMappingIds.includes(item.id))}
+              onChange={(event) => {
+                const ids = pageFiltered.filter((item) => item.contentGateStatus === "content_pass").map((item) => item.id);
+                setSelectedMappingIds((current) => event.target.checked ? Array.from(new Set([...current, ...ids])) : current.filter((id) => !ids.includes(id)));
+              }} />
+            Pilih semua yang memenuhi syarat di halaman ini
+          </label>
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-slate-600">{selectedMappingIds.length} dipilih</span>
+            <button type="button" onClick={() => void approveSelected()} disabled={bulkBusy || selectedMappingIds.length === 0}
+              className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">{bulkBusy ? "Memproses..." : "Approve Terpilih"}</button>
+          </div>
+        </div>
+      )}
       {error && <div role="alert" aria-live="assertive" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 flex gap-2"><AlertCircle className="w-4 h-4 shrink-0" />{error}</div>}
       {message && <div role="status" aria-live="polite" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">{message}</div>}
       {loading && <p className="text-xs text-slate-500">Memuat antrean mapping...</p>}
@@ -473,6 +534,11 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
           const choices = options(q);
           return (
             <article key={item.id} className="rounded-xl border border-slate-200 p-4 space-y-3">
+              {statusFilter === "proposed" && <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600">
+                <input type="checkbox" checked={selectedMappingIds.includes(item.id)} disabled={item.contentGateStatus !== "content_pass" || bulkBusy}
+                  onChange={(event) => toggleMappingSelection(item.id, event.target.checked)} />
+                Pilih untuk approve masal
+              </label>}
               <div className="flex flex-wrap gap-2 items-center text-xs">
                 <span className="font-bold text-slate-700">{q.jenjang} • {q.mapel}</span>
                 <span className="text-slate-400">|</span>
@@ -534,8 +600,8 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
               {editingId === item.id && (
                 <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-3 space-y-3">
                   <div>
-                    <p className="text-xs font-bold text-amber-900">Edit usulan mapping</p>
-                    <p className="text-[11px] text-slate-600 mt-1">Pilihan hanya berasal dari node kompetensi pada kerangka resmi terverifikasi yang sesuai. Status tetap proposed sampai Admin memberi keputusan.</p>
+                    <p className="text-xs font-bold text-amber-900">Edit mapping</p>
+                    <p className="text-[11px] text-slate-600 mt-1">Jika mapping telah disetujui atau ditolak, revisi akan mencabut keputusan sebelumnya dan mengembalikannya ke Menunggu Persetujuan. Riwayat tetap tersimpan.</p>
                   </div>
                   <label className="block space-y-1">
                     <span className="text-xs font-semibold text-slate-700">Kompetensi resmi</span>
@@ -623,7 +689,7 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
                   </p>
                 </div>
               )}
-              {statusFilter === "proposed" && <div className="flex flex-wrap justify-end gap-2">
+              {["proposed", "approved", "rejected"].includes(statusFilter) && <div className="flex flex-wrap justify-end gap-2">
                 <button type="button" disabled={Boolean(analyzingId) || busyId === item.id || editLoadingId === item.id}
                   onClick={() => void analyzeMapping(item)}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-violet-200 px-3 py-2 text-xs font-bold text-violet-800 disabled:opacity-50">
