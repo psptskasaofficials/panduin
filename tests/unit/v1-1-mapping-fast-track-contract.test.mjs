@@ -88,3 +88,32 @@ test('Admin approve/reject notes are optional; withdrawal still requires a 12-ch
   assert.match(reviewBlock, /reviewNote \|\|/);
   assert.match(reviewBlock, /if \(decision === "approved"\)\s*\{/);
 });
+
+
+test('bulk mapping approval is Admin-session protected, bounded, and revalidates every mapping', async () => {
+  const api = await read('../../supabase/functions/panduin-api/index.ts');
+  const ui = await read('../../src/components/V11MappingApprovalPanel.tsx');
+  assert.match(api, /adminMappingActions\s*=\s*\[[^\]]*admin_bulk_review_v1_1_mapping/s);
+  const start = api.indexOf('if (action === "admin_bulk_review_v1_1_mapping")');
+  const end = api.indexOf('if (action === "admin_review_v1_1_mapping")', start);
+  const block = api.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(block, /mappingIds\.length > 25/);
+  assert.match(block, /mapping\.mapping_status !== "proposed"/);
+  assert.match(block, /gate\?\.review_status !== "content_pass"/);
+  assert.match(block, /framework\.status|\.eq\("status", "verified"\)/);
+  assert.match(ui, /admin_bulk_review_v1_1_mapping/);
+  assert.match(ui, /Approve Terpilih/);
+});
+
+test('editing approved or rejected mappings returns them to proposed', async () => {
+  const api = await read('../../supabase/functions/panduin-api/index.ts');
+  const editStart = api.indexOf('if (action === "admin_edit_v1_1_mapping")');
+  const withdrawStart = api.indexOf('if (action === "admin_withdraw_v1_1_mapping")');
+  const block = api.slice(editStart, withdrawStart);
+  assert.match(block, /\["proposed", "approved", "rejected"\]/);
+  assert.match(block, /mapping_status:\s*"proposed"/);
+  const migration = await read('../../supabase/migrations/20261209170000_v1_1_reopen_mapping_after_revision.sql');
+  assert.match(migration, /OLD\.mapping_status NOT IN \('proposed', 'approved', 'rejected'\)/);
+  assert.match(migration, /NEW\.mapping_status <> 'proposed'/);
+});
