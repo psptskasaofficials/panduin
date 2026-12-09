@@ -19,7 +19,7 @@ import { useConfirm } from './ConfirmDialog';
 import { supabase } from '../lib/supabase';
 import { toUserFacingError, withTimeout } from '../lib/userFacingErrors';
 import { compressImageFileToDataUrl, isValidImageSrc } from '../lib/imageUpload';
-import { uploadQuestionAssetToGitHub } from '../lib/githubQuestionAssets';
+import { uploadQuestionAssetToGitHub, uploadQuestionDataUrlToGitHub } from '../lib/githubQuestionAssets';
 import {
   analyzeQuestionBank,
   auditQuestionBank,
@@ -196,6 +196,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
   const [stimKategoriLabels, setStimKategoriLabels] = useState<string[] | null>(null);
   const [stimExtraImages, setStimExtraImages] = useState<string[]>([]);
   const [imageUploadError, setImageUploadError] = useState<string | null>(null);
+  const [migratingEmbeddedImage, setMigratingEmbeddedImage] = useState(false);
   const [tableHeadersText, setTableHeadersText] = useState('Kolom 1, Kolom 2, Kolom 3');
   const [tableRowsText, setTableRowsText] = useState('Data A1, Data A2, Data A3\nData B1, Data B2, Data B3');
   const [chartUnit, setChartUnit] = useState('buah');
@@ -302,6 +303,24 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
       setImageUploadError(toUserFacingError(err, 'Gagal memproses atau menyimpan gambar.'));
     } finally {
       e.target.value = '';
+    }
+  };
+
+  const handleMigrateEmbeddedImage = async () => {
+    if (role !== 'super_admin' || !stimImageUrl.startsWith('data:image/')) return;
+    setMigratingEmbeddedImage(true);
+    setImageUploadError(null);
+    try {
+      const uploaded = await uploadQuestionDataUrlToGitHub(stimImageUrl);
+      setStimImageUrl(uploaded.path);
+      setFeedback({
+        type: 'ok',
+        text: `Gambar tertanam berhasil dipindahkan ke GitHub sebagai WebP (${Math.round(uploaded.outputBytes / 1024)} KB). Klik Simpan untuk memperbarui referensi soal.`,
+      });
+    } catch (err: any) {
+      setImageUploadError(toUserFacingError(err, 'Gagal memindahkan gambar ke GitHub.'));
+    } finally {
+      setMigratingEmbeddedImage(false);
     }
   };
 
@@ -1001,6 +1020,16 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
                         />
                         {imageUploadError && (
                           <p className="text-xs text-rose-600 font-semibold">{imageUploadError}</p>
+                        )}
+                        {role === 'super_admin' && stimImageUrl.startsWith('data:image/') && (
+                          <button
+                            type="button"
+                            onClick={handleMigrateEmbeddedImage}
+                            disabled={migratingEmbeddedImage}
+                            className="px-3 py-2 rounded-lg bg-indigo-50 text-indigo-700 font-bold disabled:opacity-50"
+                          >
+                            {migratingEmbeddedImage ? 'Memindahkan ke GitHub...' : 'Pindahkan gambar tertanam ke GitHub (WebP)'}
+                          </button>
                         )}
                       </div>
                     )}
