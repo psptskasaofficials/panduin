@@ -707,8 +707,9 @@ Deno.serve(async (req: Request) => {
         const { data: mapping, error: mappingError } = await admin.from("tka_question_competency_mappings")
           .select("id,question_id,competency_node_id,mapping_role,mapping_status,rationale,evidence_note,updated_at")
           .eq("id", mappingId).maybeSingle();
-        if (mappingError || !mapping || mapping.mapping_role !== "primary" || mapping.mapping_status !== "proposed") {
-          return response({ success: false, message: "Hanya mapping usulan yang belum diproses yang dapat diedit." }, 409);
+        if (mappingError || !mapping || mapping.mapping_role !== "primary" ||
+            !["proposed", "approved", "rejected"].includes(mapping.mapping_status)) {
+          return response({ success: false, message: "Hanya mapping utama berstatus usulan, disetujui, atau ditolak yang dapat direvisi." }, 409);
         }
         if (mapping.updated_at !== expectedUpdatedAt) {
           return response({ success: false, message: "Mapping telah berubah sejak dibuka. Muat ulang antrean sebelum mengedit." }, 409);
@@ -742,11 +743,12 @@ Deno.serve(async (req: Request) => {
             competency_node_id: competencyNodeId,
             rationale,
             evidence_note: evidenceNote,
+            mapping_status: "proposed",
             reviewer_ref: "admin:" + adminStaffId,
-            review_note: reviewNote,
+            review_note: reviewNote || "Mapping direvisi Admin; keputusan sebelumnya dicabut dan menunggu persetujuan ulang.",
             updated_at: new Date().toISOString(),
           })
-          .eq("id", mappingId).eq("mapping_role", "primary").eq("mapping_status", "proposed")
+          .eq("id", mappingId).eq("mapping_role", "primary").in("mapping_status", ["proposed", "approved", "rejected"])
           .eq("updated_at", expectedUpdatedAt)
           .select("id,competency_node_id,mapping_status,rationale,evidence_note,reviewer_ref,review_note,updated_at")
           .maybeSingle();
@@ -786,6 +788,57 @@ Deno.serve(async (req: Request) => {
           return response({ success: false, message: "Usulan tidak dapat dibatalkan; statusnya mungkin telah berubah." }, 409);
         }
         return response({ success: true, mapping: updated, message: "Usulan dibatalkan. Data dan riwayat mapping tetap tersimpan." });
+      }
+
+      if (action === "admin_bulk_review_v1_1_mapping") {
+        const rawIds = Array.isArray(body?.mappingIds) ? body.mappingIds : [];
+        const mappingIds = [...new Set(rawIds.map((id: unknown) => str(id, 64)))];
+        const decision = str(body?.decision, 20);
+        if (!mappingIds.length || mappingIds.length > 25 || mappingIds.some((id: string) => !uuidPattern.test(id)) || decision !== "approved") {
+          return response({ success: false, message: "Pilih 1–25 ID mapping valid untuk persetujuan masal." }, 400);
+        }
+        const results: Array<{ mappingId: string; success: boolean; message: string; mapping?: any }> = [];
+        for (let offset = 0; offset < mappingIds.length; offset += 5) {
+          const chunk = mappingIds.slice(offset, offset + 5);
+          const chunkResults = await Promise.all(chunk.map(async (mappingId: string) => {
+            try {
+              const { data: mapping, error: mappingError } = await admin.from("tka_question_competency_mappings")
+                .select("id,question_id,competency_node_id,mapping_role,mapping_status").eq("id", mappingId).maybeSingle();
+              if (mappingError || !mapping || mapping.mapping_role !== "primary" || mapping.mapping_status !== "proposed")
+                return { mappingId, success: false, message: "Mapping tidak lagi berstatus usulan." };
+              const { data: question, error: questionError } = await admin.from("question_bank")
+                .select("id,jenjang,mapel,is_active,is_official_exam").eq("id", mapping.question_id).maybeSingle();
+              if (questionError || !question || question.is_active !== true || question.is_official_exam !== true ||
+                  !["SD", "SMP"].includes(String(question.jenjang).toUpperCase()) ||
+                  !["Bahasa Indonesia", "Matematika"].includes(question.mapel))
+                return { mappingId, success: false, message: "Soal di luar cakupan aktif SD/SMP." };
+              const { data: gate, error: gateError } = await admin.from("tka_v1_1_question_release_gate")
+                .select("review_status").eq("question_id", mapping.question_id).maybeSingle();
+              if (gateError || gate?.review_status !== "content_pass") return { mappingId, success: false, message: "Gate konten belum lulus." };
+              const { data: node, error: nodeError } = await admin.from("tka_competency_nodes")
+                .select("id,framework_version_id,node_type").eq("id", mapping.competency_node_id).maybeSingle();
+              if (nodeError || !node || !["subkompetensi", "subelemen"].includes(node.node_type))
+                return { mappingId, success: false, message: "Mapping belum menunjuk subkompetensi/subelemen." };
+              const { data: framework, error: frameworkError } = await admin.from("tka_framework_versions")
+                .select("id,status,jenjang,mapel").eq("id", node.framework_version_id).eq("status", "verified").maybeSingle();
+              if (frameworkError || !framework || framework.jenjang !== String(question.jenjang).toUpperCase() || framework.mapel !== question.mapel)
+                return { mappingId, success: false, message: "Kerangka resmi belum terverifikasi atau tidak cocok." };
+              const auditNote = "Disetujui Admin PANDU TKA melalui persetujuan masal setelah pemeriksaan kelayakan.";
+              const { data: updated, error: updateError } = await admin.from("tka_question_competency_mappings")
+                .update({ mapping_status: "approved", reviewer_ref: "admin:" + adminStaffId, review_note: auditNote, updated_at: new Date().toISOString() })
+                .eq("id", mappingId).eq("mapping_role", "primary").eq("mapping_status", "proposed")
+                .select("id,mapping_status,reviewer_ref,review_note,updated_at").maybeSingle();
+              if (updateError || !updated) return { mappingId, success: false, message: "Gagal menyimpan keputusan; status mungkin berubah." };
+              return { mappingId, success: true, message: "Disetujui.", mapping: updated };
+            } catch (_error) {
+              return { mappingId, success: false, message: "Terjadi kesalahan saat memeriksa mapping." };
+            }
+          }));
+          results.push(...chunkResults);
+        }
+        const successCount = results.filter((result) => result.success).length;
+        return response({ success: true, results, successCount, failedCount: results.length - successCount,
+          message: `${successCount} mapping disetujui; ${results.length - successCount} gagal.` });
       }
 
       if (action === "admin_review_v1_1_mapping") {
