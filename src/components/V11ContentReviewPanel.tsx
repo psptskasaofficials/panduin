@@ -5,6 +5,7 @@ import { toUserFacingError } from "../lib/userFacingErrors";
 import { parseOptionContent } from "../lib/questionPackage";
 import { StimulusRenderer } from "./StimulusRenderer";
 import { QuestionImage } from "./QuestionImage";
+import { PaginationControls } from "./PaginationControls";
 
 type ReviewItem = {
   question_id: string;
@@ -61,6 +62,8 @@ export const V11ContentReviewPanel: React.FC<{ adminSessionToken: string }> = ({
   const [jenjang, setJenjang] = useState("ALL");
   const [mapel, setMapel] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const PAGE_SIZE = 10;
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -97,6 +100,8 @@ export const V11ContentReviewPanel: React.FC<{ adminSessionToken: string }> = ({
         (!query || searchable.includes(query));
     });
   }, [items, jenjang, mapel, searchQuery]);
+
+  const pageItems = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
   const decide = async (item: ReviewItem, decision: string) => {
     const note = (notes[item.question_id] || "").trim();
@@ -135,13 +140,13 @@ export const V11ContentReviewPanel: React.FC<{ adminSessionToken: string }> = ({
         </button>
       </div>
       <div className="flex flex-wrap gap-2 items-center">
-        <select aria-label="Filter jenjang pemeriksaan" value={jenjang} onChange={(e) => setJenjang(e.target.value)} className="border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white">
+        <select aria-label="Filter jenjang pemeriksaan" value={jenjang} onChange={(e) => { setJenjang(e.target.value); setCurrentPage(1); }} className="border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white">
           <option value="ALL">Semua jenjang</option><option value="SD">SD</option><option value="SMP">SMP</option><option value="SMA/SMK">SMA/SMK</option>
         </select>
-        <select aria-label="Filter mata pelajaran pemeriksaan" value={mapel} onChange={(e) => setMapel(e.target.value)} className="border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white">
+        <select aria-label="Filter mata pelajaran pemeriksaan" value={mapel} onChange={(e) => { setMapel(e.target.value); setCurrentPage(1); }} className="border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white">
           <option value="ALL">Semua mata pelajaran</option><option value="Bahasa Indonesia">Bahasa Indonesia</option><option value="Matematika">Matematika</option><option value="Bahasa Inggris">Bahasa Inggris</option>
         </select>
-        <input type="search" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
+        <input type="search" value={searchQuery} onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
           aria-label="Cari soal untuk pemeriksaan konten" placeholder="Cari teks soal, elemen, atau ID..."
           className="min-w-[220px] flex-1 border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white" />
         <span className="text-xs text-slate-500">{filtered.length} dari {items.length} soal pada antrean</span>
@@ -151,7 +156,7 @@ export const V11ContentReviewPanel: React.FC<{ adminSessionToken: string }> = ({
       {loading && <p className="text-xs text-slate-500">Memuat antrean pemeriksaan...</p>}
       {!loading && !filtered.length && !error && <div className="rounded-xl bg-slate-50 border border-slate-200 p-5 text-center text-xs text-slate-500">Tidak ada soal pada antrean/filter ini.</div>}
       <div className="space-y-3">
-        {filtered.map((item) => {
+        {pageItems.map((item) => {
           const q = item.question || {};
           const choices = options(q);
           const stimulusPayload = stimulus(q);
@@ -191,6 +196,7 @@ export const V11ContentReviewPanel: React.FC<{ adminSessionToken: string }> = ({
             </article>
           );
         })}
+        <PaginationControls page={currentPage} pageSize={PAGE_SIZE} totalItems={filtered.length} onPageChange={setCurrentPage} />
       </div>
     </section>
   );
