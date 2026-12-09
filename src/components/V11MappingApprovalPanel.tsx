@@ -640,9 +640,18 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
                 </button>
               </div>}
               {statusFilter === "proposed" && <>
-              <textarea value={notes[item.id] || ""} onChange={(e) => setNotes((prev) => ({ ...prev, [item.id]: e.target.value }))}
-                rows={2} placeholder="Catatan Admin (wajib minimal 12 karakter untuk approve/tolak atau membatalkan usulan)"
-                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs" />
+              <div className="space-y-1">
+                <textarea value={notes[item.id] || ""} onChange={(e) => { setNotes((prev) => ({ ...prev, [item.id]: e.target.value })); setError(null); }}
+                  rows={2} maxLength={2000} aria-label="Catatan Admin untuk keputusan mapping"
+                  placeholder="Catatan Admin (wajib minimal 12 karakter untuk approve/tolak atau membatalkan usulan)"
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs" />
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className={(notes[item.id] || "").trim().length >= 12 ? "text-emerald-700" : "text-amber-700"}>
+                    {(notes[item.id] || "").trim().length >= 12 ? "Catatan memenuhi syarat." : "Tambahkan catatan minimal 12 karakter (spasi di awal/akhir tidak dihitung)."}
+                  </span>
+                  <span className="tabular-nums text-slate-500">{(notes[item.id] || "").trim().length}/12</span>
+                </div>
+              </div>
               <div className="flex flex-wrap justify-end gap-2">
                 <button type="button" disabled={busyId === item.id || editingId === item.id} onClick={() => void withdrawMapping(item)}
                   title="Batalkan usulan tanpa menghapus data atau riwayat"
