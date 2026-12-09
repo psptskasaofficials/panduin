@@ -28,6 +28,7 @@ import {
 import { StudentQuestionPreview } from './StudentQuestionPreview';
 import { QuestionImage } from './QuestionImage';
 import { MathText } from './MathText';
+import { MarkdownTextWithTables } from './MarkdownTextWithTables';
 import { MathNotationToolbar } from './MathNotationToolbar';
 import { PaginationControls } from './PaginationControls';
 
@@ -96,7 +97,7 @@ const StimulusPreviewBox: React.FC<{ type: string; data: any }> = ({ type, data 
             className="max-h-44 max-w-full rounded-lg mx-auto border border-slate-200 object-contain"
           />
         )}
-        <p className="text-slate-700 leading-relaxed whitespace-pre-line">{data.body || data.text}</p>
+        <MarkdownTextWithTables text={data.body || data.text || ''} className="text-slate-700 leading-relaxed" />
       </div>
     );
   }
