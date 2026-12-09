@@ -172,6 +172,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
   const { confirm, node: confirmNode } = useConfirm();
   const [questions, setQuestions] = useState<any[]>([]);
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
+  const [returnToPreviewId, setReturnToPreviewId] = useState<string | null>(null);
   const [filterMapel, setFilterMapel] = useState<string>('Semua');
   const [filterJenjang, setFilterJenjang] = useState<string>('SEMUA');
   const [loading, setLoading] = useState(false);
@@ -236,6 +237,13 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
   useEffect(() => {
     loadQuestions();
   }, [staff?.id, filterMapel, filterJenjang]);
+
+  useEffect(() => {
+    if (!returnToPreviewId || loading) return;
+    const updatedIndex = questions.findIndex((question) => question.id === returnToPreviewId);
+    if (updatedIndex >= 0) setPreviewIndex(updatedIndex);
+    setReturnToPreviewId(null);
+  }, [questions, loading, returnToPreviewId]);
 
   const buildStimulusPayload = () => {
     const cleanImg = stimImageUrl.trim();
@@ -411,6 +419,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
       } else {
         setFeedback({ type: 'ok', text: data.message });
         setIsModalOpen(false);
+        if (editingId) setReturnToPreviewId(editingId);
         loadQuestions();
       }
     } catch (err: any) {
@@ -808,6 +817,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
                     type="button"
                     onClick={() => {
                       const selectedQuestion = questions[previewIndex];
+                      setReturnToPreviewId(selectedQuestion.id);
                       setPreviewIndex(null);
                       openEditQuestionModal(selectedQuestion);
                     }}
