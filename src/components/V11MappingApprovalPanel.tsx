@@ -353,8 +353,11 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
       });
       if (invokeError) throw invokeError;
       if (!data?.success || !Array.isArray(data.results)) throw new Error(toUserFacingError(data?.message, "Approve masal gagal diproses."));
-      const succeeded = data.results.filter((result: any) => result.success).map((result: any) => result.mappingId);
-      setItems((current) => current.map((row) => succeeded.includes(row.id) ? { ...row, mapping_status: "approved" } : row));
+      const successfulMappings = new Map(data.results.filter((result: any) => result.success)
+        .map((result: any) => [result.mappingId, result.mapping]));
+      const succeeded = Array.from(successfulMappings.keys());
+      setItems((current) => current.map((row) => successfulMappings.has(row.id)
+        ? { ...row, ...successfulMappings.get(row.id) } : row));
       setSelectedMappingIds((current) => current.filter((id) => !succeeded.includes(id)));
       const failed = data.results.filter((result: any) => !result.success);
       setMessage(`${succeeded.length} mapping disetujui; ${failed.length} gagal.`);
