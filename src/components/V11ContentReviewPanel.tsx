@@ -166,9 +166,12 @@ export const V11ContentReviewPanel: React.FC<{ adminSessionToken: string }> = ({
                 <strong>{item.jenjang} • {item.mapel}</strong><span className="text-slate-500">Status: {item.review_status}</span>
                 {q.elemen && <span className="text-slate-500">Elemen: {q.elemen}</span>}
               </div>
-              {stimulusPayload != null && (typeof stimulusPayload === "string"
-                ? <div className="rounded-lg bg-slate-50 p-3 text-xs whitespace-pre-wrap"><strong>Stimulus:</strong>{" "}{stimulusPayload}</div>
-                : <StimulusRenderer type={resolveStimulusType(q, stimulusPayload)} payload={stimulusPayload} />)}
+              {stimulusPayload != null && (
+                <div className="space-y-2">
+                  <strong className="text-xs text-slate-600">Stimulus:</strong>
+                  <StimulusRenderer type={resolveStimulusType(q, stimulusPayload)} payload={stimulusPayload} />
+                </div>
+              )}
               <div className="text-sm font-semibold text-slate-900 whitespace-pre-wrap">{questionText(q)}</div>
               {choices.length > 0 && <ol className="list-[upper-alpha] pl-5 space-y-2 text-xs text-slate-700">{choices.map((choice: any, index: number) => {
                 const parsed = parseOptionContent(typeof choice === "string" ? choice : JSON.stringify(choice));
