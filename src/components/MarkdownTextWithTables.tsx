@@ -53,7 +53,7 @@ export const MarkdownTextWithTables: React.FC<{ text: string; className?: string
   }
 
   return (
-    <div className={\`space-y-3 \${className}\`}>
+    <div className={`space-y-3 ${className}`}>
       {blocks.map((block, index) => block.type === "text" ? (
         block.value.trim()
           ? <div key={index} className="whitespace-pre-wrap"><MathText text={block.value} /></div>
