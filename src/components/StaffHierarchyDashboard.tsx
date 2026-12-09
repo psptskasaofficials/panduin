@@ -1566,6 +1566,9 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
               <span className="text-slate-400 transition-transform group-open:rotate-180">▾</span>
             </summary>
             <div className="px-2 pb-2 space-y-1">
+              {role === 'super_admin' && (
+                <button type="button" role="tab" aria-selected={activeTab === 'bank_soal'} onClick={() => setActiveTab('bank_soal')} className={`w-full min-h-[42px] text-left px-3 py-2 rounded-xl text-xs font-bold transition ${activeTab === 'bank_soal' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Bank Soal Bersama</button>
+              )}
               <button type="button" role="tab" aria-selected={activeTab === 'master'} onClick={() => setActiveTab('master')} className={`w-full min-h-[42px] text-left px-3 py-2 rounded-xl text-xs font-bold transition ${activeTab === 'master' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Data Korwil ({supervisorsList.length})</button>
               <button type="button" role="tab" aria-selected={activeTab === 'sekolah_npsn'} onClick={() => setActiveTab('sekolah_npsn')} className={`w-full min-h-[42px] text-left px-3 py-2 rounded-xl text-xs font-bold transition ${activeTab === 'sekolah_npsn' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Data Sekolah NPSN ({schoolsList.length})</button>
             </div>
@@ -1585,7 +1588,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             </div>
           </details>
 
-          <details open={['content_review_v1_1', 'mapping_v1_1', 'premium_school_questions'].includes(activeTab)} className="group bg-white rounded-2xl border border-slate-200 shadow-2xs">
+          <details open={['bank_soal', 'content_review_v1_1', 'mapping_v1_1', 'premium_school_questions'].includes(activeTab)} className="group bg-white rounded-2xl border border-slate-200 shadow-2xs">
             <summary className="min-h-[48px] cursor-pointer list-none flex items-center justify-between gap-2 px-4 py-3 text-xs font-extrabold text-slate-800">
               <span className="inline-flex items-center gap-2"><BookOpen className="w-4 h-4 text-[#1868DB]" /> Kurasi &amp; Bank Soal V1.1</span>
               <span className="text-slate-400 transition-transform group-open:rotate-180">▾</span>
