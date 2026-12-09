@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   BookOpen,
   Sparkles,
@@ -28,6 +28,7 @@ import {
 import { StudentQuestionPreview } from './StudentQuestionPreview';
 import { QuestionImage } from './QuestionImage';
 import { MathText } from './MathText';
+import { MathNotationToolbar } from './MathNotationToolbar';
 
 interface QuestionBankManagerProps {
   staffSession: any;
@@ -210,6 +211,33 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
   const [catCorrect, setCatCorrect] = useState<boolean[]>([true, false, true]);
   const [hintText, setHintText] = useState('');
   const [explanationText, setExplanationText] = useState('');
+
+  const stimBodyRef = useRef<HTMLTextAreaElement | null>(null);
+  const questionTextRef = useRef<HTMLTextAreaElement | null>(null);
+  const optionInputRefs = useRef<Array<HTMLInputElement | null>>([]);
+  const hintTextRef = useRef<HTMLInputElement | null>(null);
+  const explanationTextRef = useRef<HTMLInputElement | null>(null);
+
+  const insertAtCursor = (
+    el: HTMLTextAreaElement | HTMLInputElement | null,
+    currentValue: string,
+    snippet: string,
+    onApply: (nextValue: string) => void
+  ) => {
+    if (!el || typeof el.selectionStart !== 'number') {
+      onApply(`${currentValue}${snippet}`);
+      return;
+    }
+    const start = el.selectionStart;
+    const end = el.selectionEnd ?? start;
+    const nextValue = `${currentValue.slice(0, start)}${snippet}${currentValue.slice(end)}`;
+    onApply(nextValue);
+    requestAnimationFrame(() => {
+      el.focus();
+      const caret = start + snippet.length;
+      el.setSelectionRange(caret, caret);
+    });
+  };
   const [isOfficialExam, setIsOfficialExam] = useState(true);
   const [isDrillAvailable, setIsDrillAvailable] = useState(true);
 
@@ -996,7 +1024,13 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
                       className="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white"
                     />
                     {stimulusType === 'text' && (
+                      <MathNotationToolbar
+                        label="Notasi pada Stimulus"
+                        previewText={stimBody}
+                        onInsert={(snippet) => insertAtCursor(stimBodyRef.current, stimBody, snippet, setStimBody)}
+                      />
                       <textarea
+                        ref={stimBodyRef}
                         rows={3}
                         value={stimBody}
                         onChange={(e) => setStimBody(e.target.value)}
@@ -1106,8 +1140,14 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
 
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Pertanyaan Soal *</label>
+                <MathNotationToolbar
+                  label="Notasi pada Pertanyaan"
+                  previewText={questionText}
+                  onInsert={(snippet) => insertAtCursor(questionTextRef.current, questionText, snippet, setQuestionText)}
+                />
                 <textarea
-                  rows={2}
+                  ref={questionTextRef}
+                  rows={3}
                   required
                   value={questionText}
                   onChange={(e) => setQuestionText(e.target.value)}
@@ -1152,18 +1192,28 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
                         <option value="false">Salah</option>
                       </select>
                     )}
-                    <input
-                      type="text"
-                      required={idx < 3}
-                      value={opt}
-                      onChange={(e) => {
-                        const next = [...options];
-                        next[idx] = e.target.value;
-                        setOptions(next);
-                      }}
-                      placeholder={`Opsi / Pernyataan ${idx + 1}`}
-                      className="flex-1 border border-slate-300 rounded-xl px-3 py-1.5"
-                    />
+                    <div className="flex-1 min-w-0 space-y-1">
+                      <input
+                        ref={(el) => { optionInputRefs.current[idx] = el; }}
+                        type="text"
+                        required={idx < 3}
+                        value={opt}
+                        onChange={(e) => {
+                          const next = [...options];
+                          next[idx] = e.target.value;
+                          setOptions(next);
+                        }}
+                        placeholder={`Opsi / Pernyataan ${idx + 1}`}
+                        className="w-full border border-slate-300 rounded-xl px-3 py-1.5"
+                      />
+                      <MathNotationToolbar
+                        label={`Notasi Opsi ${idx + 1}`}
+                        previewText={opt}
+                        onInsert={(snippet) => insertAtCursor(optionInputRefs.current[idx], opt, snippet, (value) => {
+                          const next = [...options]; next[idx] = value; setOptions(next);
+                        })}
+                      />
+                    </div>
                   </div>
                 ))}
               </div>
@@ -1172,19 +1222,31 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Petunjuk (Hint untuk Drill)</label>
                   <input
+                    ref={hintTextRef}
                     type="text"
                     value={hintText}
                     onChange={(e) => setHintText(e.target.value)}
                     className="w-full border border-slate-300 rounded-xl px-3 py-2"
                   />
+                  <MathNotationToolbar
+                    label="Notasi Petunjuk"
+                    previewText={hintText}
+                    onInsert={(snippet) => insertAtCursor(hintTextRef.current, hintText, snippet, setHintText)}
+                  />
                 </div>
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Pembahasan Singkat</label>
                   <input
+                    ref={explanationTextRef}
                     type="text"
                     value={explanationText}
                     onChange={(e) => setExplanationText(e.target.value)}
                     className="w-full border border-slate-300 rounded-xl px-3 py-2"
+                  />
+                  <MathNotationToolbar
+                    label="Notasi Pembahasan"
+                    previewText={explanationText}
+                    onInsert={(snippet) => insertAtCursor(explanationTextRef.current, explanationText, snippet, setExplanationText)}
                   />
                 </div>
               </div>
