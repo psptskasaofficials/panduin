@@ -560,8 +560,7 @@ Deno.serve(async (req: Request) => {
         const rationale = str(body?.rationale, 3000);
         const evidenceNote = str(body?.evidenceNote, 3000);
         const reviewNote = str(body?.reviewNote, 2000);
-        if (!uuidPattern.test(questionId) || !uuidPattern.test(competencyNodeId) ||
-            rationale.length < 12 || evidenceNote.length < 8 || reviewNote.length < 8) {
+        if (!uuidPattern.test(questionId) || !uuidPattern.test(competencyNodeId)) {
           return response({ success: false, message: "Soal, kompetensi, alasan, bukti, dan catatan audit wajib diisi." }, 400);
         }
         const { data: question, error: questionError } = await admin.from("question_bank")
@@ -702,8 +701,7 @@ Deno.serve(async (req: Request) => {
         const evidenceNote = str(body?.evidenceNote, 3000);
         const reviewNote = str(body?.reviewNote, 2000);
         const expectedUpdatedAt = str(body?.expectedUpdatedAt, 80);
-        if (!uuidPattern.test(mappingId) || !uuidPattern.test(competencyNodeId) ||
-            rationale.length < 12 || evidenceNote.length < 8 || reviewNote.length < 8 || !expectedUpdatedAt) {
+        if (!uuidPattern.test(mappingId) || !uuidPattern.test(competencyNodeId) || !expectedUpdatedAt) {
           return response({ success: false, message: "Kompetensi, alasan, bukti, dan catatan audit wajib diisi dengan benar." }, 400);
         }
         const { data: mapping, error: mappingError } = await admin.from("tka_question_competency_mappings")
@@ -803,6 +801,7 @@ Deno.serve(async (req: Request) => {
         if (mappingError || !mapping || mapping.mapping_role !== "primary" || mapping.mapping_status !== "proposed") {
           return response({ success: false, message: "Mapping sudah diproses atau tidak tersedia untuk persetujuan." }, 409);
         }
+        if (decision === "approved") {
         const { data: question, error: questionError } = await admin.from("question_bank")
           .select("id,jenjang,mapel,is_active,is_official_exam").eq("id", mapping.question_id).maybeSingle();
         if (questionError || !question || question.is_active !== true || question.is_official_exam !== true ||
@@ -824,6 +823,7 @@ Deno.serve(async (req: Request) => {
           .select("id,status,jenjang,mapel").eq("id", node.framework_version_id).eq("status", "verified").maybeSingle();
         if (frameworkError || !framework || framework.jenjang !== String(question.jenjang).toUpperCase() || framework.mapel !== question.mapel) {
           return response({ success: false, message: "Kerangka resmi belum terverifikasi atau tidak cocok dengan soal." }, 409);
+        }
         }
         const auditNote = reviewNote || (decision === "approved"
           ? "Disetujui Admin PANDU TKA setelah pemeriksaan mapping dan kesesuaian kerangka resmi."
