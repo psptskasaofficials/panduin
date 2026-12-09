@@ -1,6 +1,7 @@
 import React from 'react';
 import { isValidImageSrc } from '../lib/imageUpload';
 import { MathText } from './MathText';
+import { MarkdownTextWithTables } from './MarkdownTextWithTables';
 import { QuestionImage } from './QuestionImage';
 
 interface StimulusRendererProps {
@@ -76,7 +77,7 @@ export const StimulusRenderer: React.FC<StimulusRendererProps> = ({ type, payloa
         )}
         {bodyText && (
           <p className="text-gray-700 leading-relaxed whitespace-pre-line text-justify">
-            <MathText text={bodyText} />
+            <MarkdownTextWithTables text={bodyText} />
           </p>
         )}
       </div>
