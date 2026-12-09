@@ -665,7 +665,8 @@ Deno.serve(async (req: Request) => {
         const { data: mapping, error: mappingError } = await admin.from("tka_question_competency_mappings")
           .select("id,question_id,mapping_role,mapping_status")
           .eq("id", mappingId).maybeSingle();
-        if (mappingError || !mapping || mapping.mapping_role !== "primary" || mapping.mapping_status !== "proposed") {
+        if (mappingError || !mapping || mapping.mapping_role !== "primary" ||
+            !["proposed", "approved", "rejected"].includes(mapping.mapping_status)) {
           return response({ success: false, message: "Mapping tidak lagi tersedia untuk diedit." }, 409);
         }
         const { data: question, error: questionError } = await admin.from("question_bank")
