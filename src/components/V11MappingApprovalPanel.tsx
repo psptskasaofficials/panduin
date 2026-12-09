@@ -282,7 +282,7 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
     }
   };
 
-  const { confirm } = useConfirm();
+  const { confirm, node: confirmDialog } = useConfirm();
 
   const decide = async (item: MappingItem, decision: "approved" | "rejected") => {
     const reviewNote = (notes[item.id] || "").trim();
@@ -665,6 +665,7 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
         <PaginationControls page={currentPage} pageSize={PAGE_SIZE} totalItems={filtered.length} onPageChange={setCurrentPage} />
       </div>
       )}
+      {confirmDialog}
     </section>
   );
 };
