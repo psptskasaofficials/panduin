@@ -76,3 +76,15 @@ export async function uploadQuestionAssetToGitHub(file: File): Promise<GithubQue
     sha256: String(payload.sha256 || ""),
   };
 }
+
+/** Convert an existing embedded image (data URI) and store it in the GitHub asset repository. */
+export async function uploadQuestionDataUrlToGitHub(dataUrl: string): Promise<GithubQuestionAssetResult> {
+  if (!/^data:image\//i.test(dataUrl)) {
+    throw new Error("Sumber gambar tertanam tidak valid.");
+  }
+  const response = await fetch(dataUrl);
+  if (!response.ok) throw new Error("Gambar tertanam tidak dapat dibaca.");
+  const blob = await response.blob();
+  const file = new File([blob], "question-stimulus", { type: blob.type || "image/png" });
+  return uploadQuestionAssetToGitHub(file);
+}
