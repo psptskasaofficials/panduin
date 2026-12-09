@@ -6,8 +6,8 @@ type Block =
   | { type: "table"; headers: string[]; rows: string[][] };
 
 const splitCells = (line: string): string[] => {
-  const trimmed = line.trim().replace(/^\\|/, "").replace(/\\|$/, "");
-  return trimmed.split("|").map((cell) => cell.trim().replace(/\\\\\\|/g, "|"));
+  const trimmed = line.trim().replace(/^\|/, "").replace(/\|$/, "");
+  return trimmed.split("|").map((cell) => cell.trim());
 };
 
 const isSeparator = (line: string): boolean => {
@@ -16,11 +16,11 @@ const isSeparator = (line: string): boolean => {
 };
 
 export function parseMarkdownTableBlocks(source: string): Block[] {
-  const lines = source.replace(/\\r\\n?/g, "\\n").split("\\n");
+  const lines = source.replace(/\r\n?/g, "\n").split("\n");
   const blocks: Block[] = [];
   let textLines: string[] = [];
   const flushText = () => {
-    if (textLines.length) blocks.push({ type: "text", value: textLines.join("\\n") });
+    if (textLines.length) blocks.push({ type: "text", value: textLines.join("\n") });
     textLines = [];
   };
 
@@ -53,7 +53,7 @@ export const MarkdownTextWithTables: React.FC<{ text: string; className?: string
   }
 
   return (
-    <div className={`space-y-3 ${className}`}>
+    <div className={\`space-y-3 \${className}\`}>
       {blocks.map((block, index) => block.type === "text" ? (
         block.value.trim()
           ? <div key={index} className="whitespace-pre-wrap"><MathText text={block.value} /></div>
