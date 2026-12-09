@@ -75,6 +75,7 @@ FOR EACH ROW EXECUTE FUNCTION public.tka_log_mapping_review_event();
 
 \ir ../../supabase/migrations/20261208090000_v1_1_mapping_edit_withdrawal_audit.sql
 \ir ../../supabase/migrations/20261209130000_v1_1_optional_mapping_notes.sql
+\ir ../../supabase/migrations/20261209170000_v1_1_reopen_mapping_after_revision.sql
 
 INSERT INTO public.tka_competency_nodes(id) VALUES
  ('00000000-0000-4000-8000-000000000001'),
@@ -166,24 +167,42 @@ BEGIN
 END
 $assert_actor_ref$;
 
--- A mapping that has been reviewed cannot be edited.
+-- Revising an approved mapping revokes the prior decision and returns it to proposed.
 UPDATE public.tka_question_competency_mappings
 SET mapping_status='approved', reviewer_ref='admin:00000000-0000-4000-8000-000000000099',
     review_note='Persetujuan uji'
 WHERE id='00000000-0000-4000-8000-000000000012';
 
-DO $assert_locked$
+UPDATE public.tka_question_competency_mappings
+SET competency_node_id='00000000-0000-4000-8000-000000000002',
+    rationale='Alasan revisi setelah approval',
+    reviewer_ref='admin:00000000-0000-4000-8000-000000000099',
+    review_note='Revisi mapping setelah persetujuan'
+WHERE id='00000000-0000-4000-8000-000000000012';
+
+DO $assert_reopened$
 BEGIN
-  BEGIN
-    UPDATE public.tka_question_competency_mappings
-    SET rationale='Tidak boleh diubah setelah review'
-    WHERE id='00000000-0000-4000-8000-000000000012';
-    RAISE EXCEPTION 'Expected reviewed mapping edit to be rejected.';
-  EXCEPTION WHEN OTHERS THEN
-    IF SQLERRM = 'Expected reviewed mapping edit to be rejected.' THEN RAISE; END IF;
-  END;
+  IF (SELECT mapping_status FROM public.tka_question_competency_mappings
+      WHERE id='00000000-0000-4000-8000-000000000012') <> 'proposed' THEN
+    RAISE EXCEPTION 'Editing an approved mapping must revoke approval and return it to proposed.';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.tka_mapping_review_events
+    WHERE mapping_id='00000000-0000-4000-8000-000000000012'
+      AND previous_status='approved' AND new_status='proposed'
+  ) THEN
+    RAISE EXCEPTION 'The revoked approval must remain in the immutable status history.';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.tka_mapping_content_edit_events
+    WHERE mapping_id='00000000-0000-4000-8000-000000000012'
+      AND previous_competency_node_id='00000000-0000-4000-8000-000000000001'
+      AND new_competency_node_id='00000000-0000-4000-8000-000000000002'
+  ) THEN
+    RAISE EXCEPTION 'The revised mapping must have an immutable before/after edit record.';
+  END IF;
 END
-$assert_locked$;
+$assert_reopened$;
 
 -- Withdrawal is a status decision, not a physical delete, and remains in the status audit log.
 UPDATE public.tka_question_competency_mappings
