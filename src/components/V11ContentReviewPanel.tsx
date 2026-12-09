@@ -113,8 +113,13 @@ export const V11ContentReviewPanel: React.FC<{ adminSessionToken: string }> = ({
       });
       if (invokeError) throw invokeError;
       if (!data?.success) throw new Error(toUserFacingError(data?.message, "Keputusan pemeriksaan gagal disimpan."));
+      if (data?.review?.review_status !== decision) {
+        throw new Error("Status keputusan belum terkonfirmasi dari database. Muat ulang antrean sebelum melanjutkan.");
+      }
       setMessage(data.message || "Keputusan pemeriksaan tersimpan dan tercatat.");
-      setItems((current) => current.filter((row) => row.question_id !== item.question_id));
+      // Re-fetch the authoritative queue so a stale/failed database update cannot be
+      // mistaken for a successful removal from the review list.
+      await load();
     } catch (err: any) {
       setError(toUserFacingError(err, "Keputusan pemeriksaan gagal disimpan."));
     } finally { setBusyId(null); }
