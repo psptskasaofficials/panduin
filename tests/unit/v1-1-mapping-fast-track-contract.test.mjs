@@ -48,3 +48,33 @@ test('mapping UI shows the actual gate status and disables approval while conten
   assert.match(ui, /item\.contentGateStatus !== "content_pass"/);
   assert.match(ui, /Mapping saat ini menunjuk node induk/);
 });
+
+
+test('mapping rationale, evidence, and edit notes have no minimum character threshold', async () => {
+  const api = await read('../../supabase/functions/panduin-api/index.ts');
+  const createStart = api.indexOf('if (action === "admin_create_v1_1_mapping")');
+  const editStart = api.indexOf('if (action === "admin_edit_v1_1_mapping")');
+  const reviewStart = api.indexOf('if (action === "admin_review_v1_1_mapping")');
+  const createBlock = api.slice(createStart, api.indexOf('if (action === "admin_', createStart + 10));
+  const editBlock = api.slice(editStart, reviewStart);
+  assert.doesNotMatch(createBlock, /rationale\.length\s*</);
+  assert.doesNotMatch(createBlock, /evidenceNote\.length\s*</);
+  assert.doesNotMatch(createBlock, /reviewNote\.length\s*</);
+  assert.doesNotMatch(editBlock, /rationale\.length\s*</);
+  assert.doesNotMatch(editBlock, /evidenceNote\.length\s*</);
+  assert.doesNotMatch(editBlock, /reviewNote\.length\s*</);
+});
+
+test('Admin decision and withdrawal require a 12-character note; rejection is not blocked by content gate', async () => {
+  const api = await read('../../supabase/functions/panduin-api/index.ts');
+  const ui = await read('../../src/components/V11MappingApprovalPanel.tsx');
+  const reviewStart = api.indexOf('if (action === "admin_review_v1_1_mapping")');
+  const withdrawStart = api.indexOf('if (action === "admin_withdraw_v1_1_mapping")');
+  const reviewBlock = api.slice(reviewStart, api.indexOf('if (action === "admin_', reviewStart + 10));
+  const withdrawBlock = api.slice(withdrawStart, reviewStart);
+  assert.match(reviewBlock, /reviewNote\.length < 12/);
+  assert.match(withdrawBlock, /reviewNote\.length < 12/);
+  assert.match(ui, /reviewNote\.length < 12/);
+  assert.match(ui, /onClick=\{\(\) => void decide\(item, "rejected"\)\}/);
+  assert.match(reviewBlock, /if \(decision === "approved"\)\s*\{/);
+});
