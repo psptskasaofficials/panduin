@@ -26,6 +26,26 @@ const resolveStimulusType = (question: Record<string, any>, payload: any): "teks
   return "none";
 };
 
+const formatAnswerKey = (value: any): string => {
+  if (Array.isArray(value)) return value.map(formatAnswerKey).join(", ");
+  if (typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 4) {
+    return ["A", "B", "C", "D", "E"][value];
+  }
+  if (typeof value === "boolean") return value ? "Benar" : "Salah";
+  if (typeof value === "string") {
+    const normalized = value.trim().toLowerCase();
+    if (/^[0-4]$/.test(normalized)) return ["A", "B", "C", "D", "E"][Number(normalized)];
+    if (normalized === "true") return "Benar";
+    if (normalized === "false") return "Salah";
+    return value;
+  }
+  if (value && typeof value === "object") {
+    const mapped = Object.fromEntries(Object.entries(value).map(([key, nested]) => [key, formatAnswerKey(nested)]));
+    return JSON.stringify(mapped);
+  }
+  return value == null ? "—" : String(value);
+};
+
 const decisions = [
   { value: "content_pass", label: "Lulus konten", style: "bg-emerald-600 text-white" },
   { value: "revised_pending_recheck", label: "Perlu cek ulang", style: "bg-amber-100 text-amber-900" },
@@ -153,7 +173,7 @@ export const V11ContentReviewPanel: React.FC<{ adminSessionToken: string }> = ({
                 </li>;
               })}</ol>}
               <div className="rounded-lg border border-amber-100 bg-amber-50/60 p-3 space-y-1 text-xs">
-                <p><strong>Kunci jawaban:</strong> {JSON.stringify(q.correct_answer ?? q.opsi_kunci_json ?? null)}</p>
+                <p><strong>Kunci jawaban:</strong> {formatAnswerKey(q.correct_answer ?? q.opsi_kunci_json ?? null)}</p>
                 <p><strong>Petunjuk:</strong> {q.hint_text || q.petunjuk_visual || "—"}</p>
                 <p><strong>Pembahasan:</strong> {q.explanation_text || "—"}</p>
                 <p><strong>Indikator:</strong> {q.competency_indicator || q.sub_elemen || "—"}</p>
