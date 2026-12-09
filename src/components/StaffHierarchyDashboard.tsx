@@ -3282,7 +3282,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       )}
 
       {/* TAB 4: BANK SOAL TERSTANDAR */}
-      {activeTab === 'bank_soal' && role !== 'super_admin' && (
+      {activeTab === 'bank_soal' && (
         <QuestionBankManager
           staffSession={staffSession}
           onOpenCuratorPortal={onOpenCuratorPortal}
