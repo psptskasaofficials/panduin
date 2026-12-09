@@ -549,7 +549,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
 
           <button
             type="button"
-            disabled={questions.length === 0}
+            disabled={filteredQuestions.length === 0}
             onClick={() => setPreviewIndex(filteredQuestions[0]?.index ?? 0)}
             className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white font-bold text-xs px-3.5 py-2 rounded-xl"
           >
