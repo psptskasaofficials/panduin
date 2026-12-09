@@ -1024,19 +1024,21 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
                       className="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white"
                     />
                     {stimulusType === 'text' && (
-                      <MathNotationToolbar
-                        label="Notasi pada Stimulus"
-                        previewText={stimBody}
-                        onInsert={(snippet) => insertAtCursor(stimBodyRef.current, stimBody, snippet, setStimBody)}
-                      />
-                      <textarea
-                        ref={stimBodyRef}
-                        rows={3}
-                        value={stimBody}
-                        onChange={(e) => setStimBody(e.target.value)}
-                        placeholder="Tuliskan paragraf bacaan..."
-                        className="w-full border border-slate-300 rounded-xl p-2.5 bg-white"
-                      />
+                      <>
+                        <MathNotationToolbar
+                          label="Notasi pada Stimulus"
+                          previewText={stimBody}
+                          onInsert={(snippet) => insertAtCursor(stimBodyRef.current, stimBody, snippet, setStimBody)}
+                        />
+                        <textarea
+                          ref={stimBodyRef}
+                          rows={3}
+                          value={stimBody}
+                          onChange={(e) => setStimBody(e.target.value)}
+                          placeholder="Tuliskan paragraf bacaan..."
+                          className="w-full border border-slate-300 rounded-xl p-2.5 bg-white"
+                        />
+                      </>
                     )}
                     {(stimulusType === 'gambar_url' || stimulusType === 'text') && (
                       <div className="p-3 rounded-xl bg-white border border-dashed border-slate-300 space-y-2">
