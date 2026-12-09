@@ -137,8 +137,8 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
   const saveUnmapped = async (item: UnmappedItem) => {
     const q = item.question;
     const form = unmappedForms[q.id];
-    if (!form?.nodeId || form.rationale.trim().length < 12 || form.evidence.trim().length < 8 || form.note.trim().length < 8) {
-      setError("Pilih kompetensi dan isi alasan (minimal 12 karakter), bukti (8 karakter), serta catatan audit (8 karakter).");
+    if (!form?.nodeId) {
+      setError("Pilih kompetensi resmi terlebih dahulu.");
       return;
     }
     setBusyId(q.id); setError(null); setMessage(null);
@@ -211,8 +211,8 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
   };
 
   const saveEdit = async (item: MappingItem) => {
-    if (editRationale.trim().length < 12 || editEvidence.trim().length < 8 || editNote.trim().length < 8 || !editNodeId) {
-      setError("Kompetensi, alasan (minimal 12 karakter), bukti (minimal 8 karakter), dan catatan audit (minimal 8 karakter) wajib diisi.");
+    if (!editNodeId) {
+      setError("Pilih kompetensi resmi terlebih dahulu.");
       return;
     }
     setBusyId(item.id);
@@ -272,8 +272,9 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
       });
       if (invokeError) throw invokeError;
       if (!data?.success) throw new Error(toUserFacingError(data?.message, "Usulan mapping gagal dibatalkan."));
-      setItems((current) => current.filter((row) => row.id !== item.id));
+      if (data?.mapping?.mapping_status !== "withdrawn") throw new Error("Status pembatalan belum terkonfirmasi dari database. Muat ulang antrean.");
       setMessage(data.message || "Usulan dibatalkan dan riwayat tetap tersimpan.");
+      await load();
     } catch (err: any) {
       setError(toUserFacingError(err, "Usulan mapping gagal dibatalkan."));
     } finally {
@@ -312,8 +313,9 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
       });
       if (invokeError) throw invokeError;
       if (!data?.success) throw new Error(toUserFacingError(data?.message, "Keputusan Admin gagal disimpan."));
+      if (data?.mapping?.mapping_status !== decision) throw new Error("Status keputusan belum terkonfirmasi dari database. Muat ulang antrean.");
       setMessage(data.message || "Keputusan berhasil disimpan.");
-      setItems((current) => current.filter((row) => row.id !== item.id));
+      await load();
     } catch (err: any) {
       setError(toUserFacingError(err, "Keputusan Admin gagal disimpan."));
     } finally {
@@ -355,7 +357,7 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
             <ShieldCheck className="w-4 h-4 text-[#1868DB]" /> Ruang Validasi Kompetensi TKA
           </h3>
           <p className="text-xs text-slate-500 mt-1">
-            Validasi satu per satu terhadap kerangka resmi SD/SMP. Mapping dapat ditelaah sebelum gate konten lulus; persetujuan tetap terkunci sampai gate lulus.
+            Validasi satu per satu terhadap kerangka resmi SD/SMP. Persetujuan hanya tersedia setelah soal lulus gerbang kualitas konten.
           </p>
         </div>
         <button type="button" onClick={() => void load()} disabled={loading}
@@ -458,7 +460,7 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
                   </label>
                   <label className="block space-y-1"><span className="text-xs font-semibold">Alasan pemetaan</span><textarea value={form.rationale} onChange={(e) => updateForm({ rationale: e.target.value })} rows={2} maxLength={3000} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" placeholder="Mengapa tuntutan soal sesuai dengan kompetensi ini?" /></label>
                   <label className="block space-y-1"><span className="text-xs font-semibold">Bukti dari soal</span><textarea value={form.evidence} onChange={(e) => updateForm({ evidence: e.target.value })} rows={2} maxLength={3000} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" placeholder="Bukti spesifik pada stimulus, pertanyaan, atau proses berpikir." /></label>
-                  <label className="block space-y-1"><span className="text-xs font-semibold">Catatan audit Admin</span><textarea value={form.note} onChange={(e) => updateForm({ note: e.target.value })} rows={2} maxLength={2000} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" placeholder="Mengapa kompetensi ini dipilih?" /></label>
+                  <label className="block space-y-1"><span className="text-xs font-semibold">Catatan audit Admin</span><textarea value={form.note} onChange={(e) => updateForm({ note: e.target.value })} rows={2} maxLength={2000} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" placeholder="Catatan tambahan (opsional)." /></label>
                   <div className="flex justify-end"><button type="button" disabled={busyId === q.id || !item.options.length} onClick={() => void saveUnmapped(item)} className="rounded-lg bg-blue-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">{busyId === q.id ? "Menyimpan..." : "Buat Usulan Mapping"}</button></div>
                   <p className="text-[11px] text-slate-500">Status yang dibuat hanya proposed. Tidak menyetujui mapping dan tidak membuka soal untuk diagnosis.</p>
                 </div>
@@ -564,7 +566,7 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
                   <label className="block space-y-1">
                     <span className="text-xs font-semibold text-slate-700">Catatan audit perubahan (wajib)</span>
                     <textarea value={editNote} onChange={(e) => setEditNote(e.target.value)}
-                      rows={2} maxLength={2000} placeholder="Mengapa mapping ini diubah? Minimal 8 karakter."
+                      rows={2} maxLength={2000} placeholder="Catatan perubahan (opsional)."
                       className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white" />
                   </label>
                   <div className="flex flex-wrap justify-end gap-2">
@@ -639,7 +641,7 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
               </div>}
               {statusFilter === "proposed" && <>
               <textarea value={notes[item.id] || ""} onChange={(e) => setNotes((prev) => ({ ...prev, [item.id]: e.target.value }))}
-                rows={2} placeholder="Catatan Admin (wajib minimal 12 karakter untuk approve/tolak; pembatalan minimal 12 karakter)"
+                rows={2} placeholder="Catatan Admin (wajib minimal 12 karakter untuk approve/tolak atau membatalkan usulan)"
                 className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs" />
               <div className="flex flex-wrap justify-end gap-2">
                 <button type="button" disabled={busyId === item.id || editingId === item.id} onClick={() => void withdrawMapping(item)}
@@ -647,7 +649,7 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
                   className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 px-3 py-2 text-xs font-bold text-amber-800 disabled:opacity-50">
                   <Ban className="w-4 h-4" /> {busyId === item.id ? "Menyimpan..." : "Batalkan Usulan"}
                 </button>
-                <button type="button" disabled={busyId === item.id || editingId === item.id || item.contentGateStatus !== "content_pass"} onClick={() => void decide(item, "rejected")}
+                <button type="button" disabled={busyId === item.id || editingId === item.id} onClick={() => void decide(item, "rejected")}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 disabled:opacity-50">
                   <XCircle className="w-4 h-4" /> {busyId === item.id ? "Menyimpan..." : "Tolak"}
                 </button>
