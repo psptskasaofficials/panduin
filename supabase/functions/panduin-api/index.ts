@@ -793,7 +793,7 @@ Deno.serve(async (req: Request) => {
 
       if (action === "admin_bulk_review_v1_1_mapping") {
         const rawIds = Array.isArray(body?.mappingIds) ? body.mappingIds : [];
-        const mappingIds = [...new Set(rawIds.map((id: unknown) => str(id, 64)))];
+        const mappingIds: string[] = Array.from(new Set<string>(rawIds.map((id: unknown): string => str(id, 64))));
         const decision = str(body?.decision, 20);
         if (!mappingIds.length || mappingIds.length > 25 || mappingIds.some((id: string) => !uuidPattern.test(id)) || decision !== "approved") {
           return response({ success: false, message: "Pilih 1–25 ID mapping valid untuk persetujuan masal." }, 400);
@@ -831,7 +831,7 @@ Deno.serve(async (req: Request) => {
                 .select("id,mapping_status,reviewer_ref,review_note,updated_at").maybeSingle();
               if (updateError || !updated) return { mappingId, success: false, message: "Gagal menyimpan keputusan; status mungkin berubah." };
               return { mappingId, success: true, message: "Disetujui.", mapping: updated };
-            } catch (_error) {
+            } catch {
               return { mappingId, success: false, message: "Terjadi kesalahan saat memeriksa mapping." };
             }
           }));
