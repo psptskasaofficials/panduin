@@ -6,6 +6,7 @@ import { useConfirm } from "./ConfirmDialog";
 import { StimulusRenderer } from "./StimulusRenderer";
 import { MathText } from "./MathText";
 import { QuestionImage } from "./QuestionImage";
+import { PaginationControls } from "./PaginationControls";
 import { parseOptionContent } from "../lib/questionPackage";
 
 type UnmappedItem = {
@@ -43,6 +44,9 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
   const [jenjang, setJenjang] = useState("ALL");
   const [mapel, setMapel] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [unmappedPage, setUnmappedPage] = useState(1);
+  const PAGE_SIZE = 10;
   const [statusFilter, setStatusFilter] = useState<"proposed" | "approved" | "rejected" | "withdrawn">("proposed");
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -101,6 +105,24 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
         (!query || searchable.includes(query));
     });
   }, [items, jenjang, mapel, searchQuery, statusFilter]);
+
+  const filteredUnmapped = useMemo(() => {
+    const query = searchQuery.trim().toLocaleLowerCase("id");
+    return unmappedItems.filter((item) => {
+      const q = item.question || {};
+      const searchable = [
+        q.id, q.question_text, q.pertanyaan, q.elemen, q.sub_elemen,
+        q.competency_indicator, q.explanation_text,
+        typeof q.stimulus_content === "string" ? q.stimulus_content : JSON.stringify(q.stimulus_content || q.stimulus_data || ""),
+      ].filter(Boolean).join(" ").toLocaleLowerCase("id");
+      return (jenjang === "ALL" || q.jenjang === jenjang) &&
+        (mapel === "ALL" || q.mapel === mapel) &&
+        (!query || searchable.includes(query));
+    });
+  }, [unmappedItems, jenjang, mapel, searchQuery]);
+
+  const pageFiltered = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const pageUnmapped = filteredUnmapped.slice((unmappedPage - 1) * PAGE_SIZE, unmappedPage * PAGE_SIZE);
 
   const validationSummary = useMemo(() => ({
     totalQuestions: new Set(items.map((item) => item.question?.id).filter(Boolean)).size + unmappedItems.length,
@@ -363,9 +385,9 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
       </p>
 
       <div className="flex flex-wrap gap-2 items-center">
-        <button type="button" onClick={() => setShowUnmapped(false)} aria-pressed={!showUnmapped}
+        <button type="button" onClick={() => { setShowUnmapped(false); setCurrentPage(1); }} aria-pressed={!showUnmapped}
           className={`rounded-lg border px-3 py-2 text-xs font-bold ${!showUnmapped ? "border-blue-700 bg-blue-700 text-white" : "border-slate-200 bg-white text-slate-700"}`}>Mapping yang sudah ada ({items.length})</button>
-        <button type="button" onClick={() => setShowUnmapped(true)} aria-pressed={showUnmapped}
+        <button type="button" onClick={() => { setShowUnmapped(true); setUnmappedPage(1); }} aria-pressed={showUnmapped}
           className={`rounded-lg border px-3 py-2 text-xs font-bold ${showUnmapped ? "border-amber-600 bg-amber-600 text-white" : "border-slate-200 bg-white text-slate-700"}`}>Belum dipetakan ({unmappedItems.length})</button>
       </div>
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="Status mapping">
@@ -379,7 +401,7 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
           const active = statusFilter === status;
           return (
             <button key={status} type="button" role="tab" aria-selected={active}
-              onClick={() => setStatusFilter(status)}
+              onClick={() => { setStatusFilter(status); setCurrentPage(1); }}
               className={`rounded-lg border px-3 py-2 text-xs font-bold transition-colors ${
                 active ? "border-blue-700 bg-blue-700 text-white" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
               }`}>
@@ -390,19 +412,19 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
       </div>
 
       <div className="flex flex-wrap gap-2 items-center">
-        <select aria-label="Filter jenjang" value={jenjang} onChange={(e) => setJenjang(e.target.value)}
+        <select aria-label="Filter jenjang" value={jenjang} onChange={(e) => { setJenjang(e.target.value); setCurrentPage(1); setUnmappedPage(1); }}
           className="border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white">
           <option value="ALL">Semua jenjang</option><option value="SD">SD</option><option value="SMP">SMP</option>
         </select>
-        <select aria-label="Filter mata pelajaran" value={mapel} onChange={(e) => setMapel(e.target.value)}
+        <select aria-label="Filter mata pelajaran" value={mapel} onChange={(e) => { setMapel(e.target.value); setCurrentPage(1); setUnmappedPage(1); }}
           className="border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white">
           <option value="ALL">Semua mata pelajaran</option>
           <option value="Bahasa Indonesia">Bahasa Indonesia</option><option value="Matematika">Matematika</option>
         </select>
-        <input type="search" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
+        <input type="search" value={searchQuery} onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); setUnmappedPage(1); }}
           aria-label="Cari mapping kompetensi" placeholder="Cari teks soal, kompetensi, atau kode..."
           className="min-w-[220px] flex-1 border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white" />
-        <span className="text-xs text-slate-500">{showUnmapped ? unmappedItems.length + " soal belum dipetakan" : filtered.length + " mapping ditampilkan"}</span>
+        <span className="text-xs text-slate-500">{showUnmapped ? filteredUnmapped.length + " soal belum dipetakan" : filtered.length + " mapping ditampilkan"}</span>
       </div>
 
       {error && <div role="alert" aria-live="assertive" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 flex gap-2"><AlertCircle className="w-4 h-4 shrink-0" />{error}</div>}
@@ -416,7 +438,7 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
 
       {showUnmapped ? (
         <div className="space-y-3">
-          {unmappedItems.map((item) => {
+          {pageUnmapped.map((item) => {
             const q = item.question || {};
             const choices = options(q);
             const form = unmappedForms[q.id] || { nodeId: "", rationale: "", evidence: "", note: "" };
@@ -444,10 +466,11 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
             );
           })}
           {!loading && unmappedItems.length === 0 && <div className="rounded-xl border border-slate-200 bg-slate-50 p-5 text-center text-xs text-slate-600">Tidak ada soal tanpa mapping pada cakupan aktif SD/SMP.</div>}
+          <PaginationControls page={unmappedPage} pageSize={PAGE_SIZE} totalItems={filteredUnmapped.length} onPageChange={setUnmappedPage} />
         </div>
       ) : (
       <div className="space-y-3">
-        {filtered.map((item) => {
+        {pageFiltered.map((item) => {
           const q = item.question || {};
           const choices = options(q);
           return (
@@ -637,6 +660,7 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
             </article>
           );
         })}
+        <PaginationControls page={currentPage} pageSize={PAGE_SIZE} totalItems={filtered.length} onPageChange={setCurrentPage} />
       </div>
       )}
     </section>
