@@ -42,8 +42,7 @@ BEGIN
     NEW.id, OLD.competency_node_id, NEW.competency_node_id,
     OLD.rationale, NEW.rationale, OLD.evidence_note, NEW.evidence_note,
     NEW.reviewer_ref,
-    coalesce(nullif(trim(NEW.review_note), ''),
-      'Mapping direvisi Admin; keputusan sebelumnya dicabut dan menunggu persetujuan ulang.')
+    coalesce(nullif(trim(NEW.review_note), ''), '')
   );
 
   RETURN NEW;
