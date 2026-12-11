@@ -319,9 +319,18 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
       if (invokeError) throw invokeError;
       if (!data?.success) throw new Error(toUserFacingError(data?.message, "Keputusan Admin gagal disimpan."));
       if (data?.mapping?.mapping_status !== decision) throw new Error("Status keputusan belum terkonfirmasi dari database. Muat ulang antrean.");
-      setItems((current) => current.map((row) => row.id === item.id ? { ...row, mapping_status: decision, review_note: data.mapping.review_note, updated_at: data.mapping.updated_at } : row));
+      // Update the visible item immediately, then reconcile with the authoritative
+      // server list so the proposed/approved/rejected counts and tabs cannot go stale.
+      setItems((current) => current.map((row) => row.id === item.id
+        ? { ...row, mapping_status: decision, review_note: data.mapping.review_note, updated_at: data.mapping.updated_at }
+        : row));
       setSelectedMappingIds((current) => current.filter((id) => id !== item.id));
-      setMessage(data.message || "Keputusan berhasil disimpan.");
+      setCurrentPage(1);
+      setStatusFilter(decision);
+      await load();
+      setMessage(data.message || (decision === "approved"
+        ? "Mapping berhasil dipindahkan dari Usulan ke Disetujui."
+        : "Mapping berhasil dipindahkan dari Usulan ke Ditolak."));
     } catch (err: any) {
       setError(toUserFacingError(err, "Keputusan Admin gagal disimpan."));
     } finally {
