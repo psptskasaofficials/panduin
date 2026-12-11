@@ -686,13 +686,37 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
                     f.optionText
                   } ${
                     isSingleSelected || isMcmaSelected
-                      ? 'border-[#1868DB] bg-blue-50/80 font-bold text-slate-900 ring-1 ring-blue-200'
+                      ? 'border-blue-500 bg-blue-50 font-bold text-slate-900 ring-2 ring-blue-200 shadow-sm'
                       : 'border-slate-200 hover:bg-slate-50 text-slate-700'
                   }`}
                 >
-                  <div className="flex items-start gap-3">
+                  <div className="flex items-start gap-3 min-w-0">
                     {currentQ.question_type !== 'pgk_kategori' && (
-                      <span
+                      <>
+                        <input
+                          type={currentQ.question_type === 'pgk_mcma' ? 'checkbox' : 'radio'}
+                          name={currentQ.question_type === 'pg_tunggal' ? `answer-${currentQ.id}` : undefined}
+                          checked={currentQ.question_type === 'pg_tunggal' ? isSingleSelected : isMcmaSelected}
+                          onClick={(event) => event.stopPropagation()}
+                          onChange={() => {
+                            if (currentQ.question_type === 'pg_tunggal') {
+                              setAnswersMap((prev) => ({ ...prev, [currentQ.id]: idx }));
+                            } else if (currentQ.question_type === 'pgk_mcma') {
+                              setAnswersMap((prev) => {
+                                const selected: number[] = Array.isArray(prev[currentQ.id])
+                                  ? prev[currentQ.id]
+                                  : [];
+                                const next = selected.includes(idx)
+                                  ? selected.filter((item) => item !== idx)
+                                  : [...selected, idx];
+                                return { ...prev, [currentQ.id]: next };
+                              });
+                            }
+                          }}
+                          aria-label={`Pilih jawaban ${String.fromCharCode(65 + idx)}`}
+                          className="mt-1 h-4 w-4 shrink-0 cursor-pointer accent-[#1868DB] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1868DB]"
+                        />
+                        <span
                         className={`w-6 h-6 rounded-lg flex items-center justify-center text-xs font-extrabold shrink-0 mt-0.5 ${
                           isSingleSelected || isMcmaSelected
                             ? 'bg-[#1868DB] text-white'
@@ -701,8 +725,9 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
                       >
                         {String.fromCharCode(65 + idx)}
                       </span>
+                      </>
                     )}
-                    <div className="space-y-2">
+                    <div className="space-y-2 min-w-0">
                       {parsedOpt.text && (
                         <span>
                           <MathText text={parsedOpt.text} />
