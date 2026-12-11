@@ -31,10 +31,12 @@ test('mapping queue exposes parent-node proposals and carries the separate conte
 test('Admin may edit official question mapping proposals before content pass, but cannot approve them', async () => {
   const api = await read('../../supabase/functions/panduin-api/index.ts');
   const editStart = api.indexOf('if (action === "admin_edit_v1_1_mapping")');
-  const reviewStart = api.indexOf('if (action === "admin_review_v1_1_mapping")', editStart);
-  const editBlock = api.slice(editStart, reviewStart);
+  const withdrawStart = api.indexOf('if (action === "admin_withdraw_v1_1_mapping")', editStart);
+  const reviewStart = api.indexOf('if (action === "admin_review_v1_1_mapping")', withdrawStart);
+  const editBlock = api.slice(editStart, withdrawStart);
   const reviewEnd = api.indexOf('if (action === "admin_', reviewStart + 10);
   const reviewBlock = api.slice(reviewStart, reviewEnd > reviewStart ? reviewEnd : undefined);
+  assert.ok(editStart >= 0 && withdrawStart > editStart && reviewStart > withdrawStart);
   assert.match(editBlock, /question\.is_official_exam !== true/);
   assert.doesNotMatch(editBlock, /tka_v1_1_question_release_gate/);
   assert.match(reviewBlock, /question\.is_official_exam !== true/);
