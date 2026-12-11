@@ -176,6 +176,7 @@ WHERE id='00000000-0000-4000-8000-000000000012';
 UPDATE public.tka_question_competency_mappings
 SET competency_node_id='00000000-0000-4000-8000-000000000002',
     rationale='Alasan revisi setelah approval',
+    mapping_status='proposed',
     reviewer_ref='admin:00000000-0000-4000-8000-000000000099',
     review_note='Revisi mapping setelah persetujuan'
 WHERE id='00000000-0000-4000-8000-000000000012';
