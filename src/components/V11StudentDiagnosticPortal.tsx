@@ -183,7 +183,7 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
         .catch(() => undefined)
         .then(async () => {
           const pendingIds = Array.from(dirtyAnswerIds.current);
-          const sentValues = new Map<string, string>();
+          const sentValues = new Map<string, string | undefined>();
           const snapshot = pendingIds.flatMap((itemId) => {
             const encoded = latestAnswers.current[itemId];
             const isFlagged = flaggedItems[itemId] === true;
@@ -233,6 +233,8 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
         answer: serializeV11Answer(item.questionType, decodeV11Answer(latestAnswers.current[item.itemId]), Array.isArray(item.options) ? item.options.length : 0),
         isFlagged: flaggedItems[item.itemId] === true,
       }));
+      // Flush every answer and doubt marker before final submission; do not rely on the debounce timer.
+      await invoke({ action: 'save_responses', assessmentToken, assessmentId: assessment.id, answers: answerPayload });
       await invoke({ action: 'submit_assessment', assessmentToken, assessmentId: assessment.id, answers: answerPayload });
       const resultData = await invoke({ action: 'get_result', assessmentToken, assessmentId: assessment.id });
       const resultPayload = resultData.result?.result_payload;
