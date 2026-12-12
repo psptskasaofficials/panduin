@@ -344,7 +344,7 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
     ];
     // Satu lembar kompetensi untuk satu murid: identitas hanya ditampilkan pada judul lembar,
     // bukan diulang pada setiap baris kompetensi. Semua mata uji murid digabung dalam lembar yang sama.
-    const competencyHeaders: Array<string | number | null> = [
+    const studentCompetencyHeaders: Array<string | number | null> = [
       'Mata pelajaran', 'Kompetensi', 'Benar / Total', 'Ketepatan (%)',
       'Kecenderungan', 'Keyakinan', 'Rekomendasi belajar', 'Status bukti',
     ];
