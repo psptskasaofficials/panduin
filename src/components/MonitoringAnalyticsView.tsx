@@ -1160,6 +1160,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
             </button>
           </div>
         </div>
+        </div>
       )}
 
       {/* MODAL PRATINJAU BUTIR ON-DEMAND ("TINJAU" DARI TABEL AUDIT MURID) */}
