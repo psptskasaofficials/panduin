@@ -147,5 +147,7 @@ test('content review queue includes mapped official questions without a release-
   assert.match(block, /tka_question_competency_mappings/);
   assert.match(block, /missingGateIds/);
   assert.match(block, /review_status: "missing"/);
-  assert.match(block, /pending_review/);
+  assert.match(block, /row\.review_status !== "content_pass"/);
+  assert.match(block, /gate\.review_status === "content_pass"/);
+  assert.match(block, /hold_visual/);
 });
