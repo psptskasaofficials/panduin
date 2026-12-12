@@ -67,3 +67,16 @@ test('Supabase client provides a gateway JWT header for Edge Function requests',
   const client = await read('../../src/lib/supabase.ts');
   assert.match(client, /global:\s*\{\s*headers:\s*\{\s*Authorization:\s*`Bearer \$\{supabaseAnonKey\}`/);
 });
+
+
+test('confirmed Admin mapping decision moves the item out of Usulan and returns the UI to the proposed queue', async () => {
+  const ui = await read('../../src/components/V11MappingApprovalPanel.tsx');
+  const start = ui.indexOf('const decide = async');
+  const end = ui.indexOf('const toggleMappingSelection', start);
+  const block = ui.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(block, /data\?\.mapping\?\.mapping_status !== decision/);
+  assert.match(block, /mapping_status: decision/);
+  assert.match(block, /setStatusFilter\("proposed"\);[\s\S]*?await load\(\);[\s\S]*?setStatusFilter\("proposed"\);/);
+  assert.doesNotMatch(block, /setStatusFilter\(decision\)/);
+});
