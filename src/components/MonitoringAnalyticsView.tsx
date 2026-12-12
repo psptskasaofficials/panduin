@@ -834,22 +834,29 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                 body * { visibility: hidden !important; }
                 .v11-print-report, .v11-print-report * { visibility: visible !important; }
                 /* Lepaskan modal, panel, dan scroll container dari batas layar saat dicetak. */
+                /* Mulai cetak dari awal dokumen, bukan setelah tinggi dashboard.
+                   Ini mencegah halaman kosong sebelum modal laporan. */
                 .fixed.inset-0:has(.v11-print-report) {
-                  position: static !important; display: block !important; inset: auto !important;
-                  width: auto !important; height: auto !important; max-height: none !important;
-                  padding: 0 !important; margin: 0 !important; overflow: visible !important;
-                  background: #fff !important; backdrop-filter: none !important;
+                  position: absolute !important; top: 0 !important; left: 0 !important;
+                  right: auto !important; bottom: auto !important;
+                  display: block !important; inset: 0 auto auto 0 !important;
+                  width: 100% !important; height: auto !important; min-height: 0 !important;
+                  max-height: none !important; padding: 0 !important; margin: 0 !important;
+                  overflow: visible !important; background: #fff !important;
+                  backdrop-filter: none !important; transform: none !important;
                 }
                 .fixed.inset-0:has(.v11-print-report) > div {
-                  display: block !important; position: static !important; width: 100% !important;
-                  max-width: none !important; height: auto !important; max-height: none !important;
+                  display: block !important; position: static !important; transform: none !important;
+                  width: 100% !important; max-width: none !important; min-height: 0 !important;
+                  height: auto !important; max-height: none !important;
                   margin: 0 !important; padding: 0 !important; overflow: visible !important;
                   border: 0 !important; border-radius: 0 !important; box-shadow: none !important;
                 }
                 .v11-print-report {
                   display: block !important; position: static !important; inset: auto !important;
-                  width: 100% !important; height: auto !important; max-height: none !important;
-                  margin: 0 !important; padding: 0 !important; overflow: visible !important;
+                  width: 100% !important; height: auto !important; min-height: 0 !important;
+                  max-height: none !important; margin: 0 !important; padding: 0 !important;
+                  overflow: visible !important; transform: none !important;
                   background: #fff !important; color: #172033 !important; font-size: 9pt !important;
                 }
                 .v11-print-report .flex-1.min-h-0.overflow-y-auto,
@@ -872,7 +879,12 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                 .v11-print-report table { width: 100% !important; border-collapse: collapse !important; table-layout: fixed !important; }
                 .v11-print-report thead { display: table-header-group !important; }
                 .v11-print-report tr { break-inside: avoid !important; page-break-inside: avoid !important; }
-                .v11-print-report th, .v11-print-report td { padding: 4px !important; font-size: 8pt !important; white-space: normal !important; overflow-wrap: anywhere !important; }
+                .v11-print-report th, .v11-print-report td { padding: 5px 6px !important; font-size: 8.5pt !important; line-height: 1.35 !important; white-space: normal !important; overflow-wrap: anywhere !important; vertical-align: top !important; }
+                .v11-print-report table th:nth-child(1) { width: 8% !important; }
+                .v11-print-report table th:nth-child(2) { width: 15% !important; }
+                .v11-print-report table th:nth-child(3) { width: 52% !important; }
+                .v11-print-report table th:nth-child(4) { width: 25% !important; }
+                .v11-print-report section, .v11-print-report .subject-card { break-inside: avoid-page; }
                 .v11-print-report button, .v11-print-hide { display: none !important; }
                 .v11-print-report .overflow-x-auto { overflow: visible !important; }
                 .v11-print-report .grid { grid-template-columns: 1fr !important; gap: 3mm !important; break-inside: auto !important; }
