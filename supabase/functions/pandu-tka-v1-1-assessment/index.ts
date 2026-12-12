@@ -46,6 +46,78 @@ function shuffle<T>(values: T[]): T[] {
   return result;
 }
 
+const MASTERY_LEVELS = [
+  { key: "intervensi", label: "Intervensi" },
+  { key: "level_0", label: "Level 0" },
+  { key: "level_1_2", label: "Level 1–2" },
+  { key: "cakap", label: "Cakap" },
+  { key: "mahir", label: "Mahir" },
+] as const;
+
+async function buildMasterySnapshot(db: any, sessionId: string) {
+  const [itemsResult, responsesResult] = await Promise.all([
+    db.from("tka_v1_1_student_assessment_items")
+      .select("id,question_id,question_payload").eq("session_id", sessionId),
+    db.from("tka_v1_1_student_responses")
+      .select("assessment_item_id,is_correct").eq("session_id", sessionId),
+  ]);
+  if (itemsResult.error || responsesResult.error) return null;
+
+  const items = itemsResult.data || [];
+  const responses = new Map((responsesResult.data || []).map((row: any) => [String(row.assessment_item_id), row.is_correct]));
+  const missingQuestionIds = [...new Set(items
+    .filter((item: any) => !item.question_payload?.levelCode && item.question_id)
+    .map((item: any) => item.question_id))];
+  let questionLevels = new Map<string, string>();
+  if (missingQuestionIds.length) {
+    const levelsResult = await db.from("question_bank")
+      .select("id,level_code,cognitive_level").in("id", missingQuestionIds);
+    if (!levelsResult.error) {
+      questionLevels = new Map((levelsResult.data || []).map((row: any) => [
+        String(row.id), String(row.level_code || row.cognitive_level || ""),
+      ]));
+    }
+  }
+
+  const aliases: Record<string, string> = {
+    prasyarat: "intervensi", warrior: "intervensi",
+    master: "level_0",
+    level_1: "level_1_2", epic: "level_1_2",
+    legend: "cakap",
+    mythic: "mahir",
+  };
+  const counts = new Map<string, { total: number; correct: number }>(
+    MASTERY_LEVELS.map((level) => [level.key, { total: 0, correct: 0 }]),
+  );
+  for (const item of items) {
+    const rawLevel = String(item.question_payload?.levelCode || questionLevels.get(String(item.question_id)) || "").trim().toLowerCase();
+    const level = aliases[rawLevel] || rawLevel;
+    if (!counts.has(level)) continue;
+    const answerCorrect = responses.get(String(item.id));
+    if (answerCorrect !== true && answerCorrect !== false) continue;
+    const count = counts.get(level)!;
+    count.total += 1;
+    if (answerCorrect === true) count.correct += 1;
+  }
+
+  const levelBreakdown = MASTERY_LEVELS.map((level) => {
+    const count = counts.get(level.key)!;
+    const accuracyPct = count.total ? Math.round((count.correct / count.total) * 100) : null;
+    return {
+      key: level.key, label: level.label, total: count.total, correct: count.correct,
+      accuracyPct, passed: count.total >= 2 && count.correct >= Math.ceil(count.total * 0.5),
+    };
+  });
+  const hasEvidence = levelBreakdown.some((level) => level.total > 0);
+  let masteryRank: string | null = hasEvidence ? "intervensi" : null;
+  for (const level of levelBreakdown) {
+    if (level.total === 0) continue; // A level absent from this package is not treated as a failure.
+    if (level.total < 2 || !level.passed) break;
+    masteryRank = level.key;
+  }
+  return { levelBreakdown, masteryRank };
+}
+
 
 /**
  * Isolated V1.1 assessment delivery endpoint.
@@ -619,7 +691,11 @@ export function createAssessmentHandler(deps: {
       .eq("school_id", student.school_id).maybeSingle();
     if (error) return json({ success: false, message: "Hasil diagnosis belum dapat dimuat." }, 503);
     if (!result) return json({ success: false, message: "Hasil diagnosis belum tersedia." }, 404);
-    return json({ success: true, result });
+    const masterySnapshot = await buildMasterySnapshot(db, assessmentId);
+    const resultPayload = masterySnapshot
+      ? { ...(result.result_payload || {}), ...masterySnapshot }
+      : result.result_payload;
+    return json({ success: true, result: { ...result, result_payload: resultPayload } });
   }
 
   if (action === "save_responses") {
