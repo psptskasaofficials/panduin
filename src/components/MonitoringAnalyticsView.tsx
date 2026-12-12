@@ -803,20 +803,21 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
               .v11-one-page-summary { display: block; }
               @media print {
                 @page { size: A4 landscape; margin: 10mm; }
-                html, body { height: auto !important; overflow: visible !important; }
+                html, body, #root { height: auto !important; min-height: 0 !important; overflow: visible !important; }
                 body * { visibility: hidden !important; }
-                .v11-one-page-summary, .v11-one-page-summary * { visibility: visible !important; }
-                /* Lepaskan ringkasan dari modal dan scroll container saat dicetak.
-                   Elemen fixed menghindari halaman kosong akibat tinggi popup. */
-                .v11-one-page-summary {
+                .v11-print-report, .v11-print-report * { visibility: visible !important; }
+                .v11-print-report {
                   display: block !important; position: fixed !important;
-                  top: 0 !important; left: 0 !important; right: 0 !important;
+                  inset: 0 !important; width: 100% !important; height: auto !important;
+                  max-height: none !important; margin: 0 !important; padding: 0 !important;
+                  overflow: visible !important; background: #fff !important; color: #172033 !important;
+                  font-size: 9pt !important;
+                }
+                .v11-one-page-summary {
+                  display: block !important; position: static !important; inset: auto !important;
                   width: 100% !important; height: auto !important; max-height: none !important;
-                  margin: 0 !important; padding: 0 !important;
-                  overflow: visible !important; color: #172033 !important; background: #fff !important;
-                  font-size: 9pt !important; page-break-before: avoid !important;
-                  page-break-after: avoid !important; break-before: avoid-page !important;
-                  break-after: avoid-page !important;
+                  overflow: visible !important; margin: 0 0 8mm !important; padding: 0 !important;
+                  page-break-after: auto !important; break-after: auto !important;
                 }
                 .v11-one-page-summary .subject-grid {
                   display: grid !important; grid-template-columns: 1fr 1fr !important;
@@ -826,17 +827,19 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                   min-width: 0 !important; height: auto !important;
                   break-inside: avoid !important; page-break-inside: avoid !important;
                 }
-                .v11-one-page-summary footer { break-inside: avoid !important; page-break-inside: avoid !important; }
-                .v11-one-page-summary h2 { font-size: 15pt !important; }
-                .v11-one-page-summary h3 { font-size: 10pt !important; }
-                .v11-one-page-summary p, .v11-one-page-summary li { font-size: 8pt !important; line-height: 1.3 !important; }
-                .v11-one-page-summary .subject-grid { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 5mm !important; }
-                .v11-one-page-summary .subject-card { break-inside: avoid !important; page-break-inside: avoid !important; padding: 3mm !important; }
-                .v11-one-page-summary footer, .v11-one-page-summary header { break-inside: avoid !important; }
-                .v11-one-page-summary * { print-color-adjust: exact !important; -webkit-print-color-adjust: exact !important; }
+                .v11-print-report h4 { font-size: 11pt !important; margin-bottom: 3mm !important; }
+                .v11-print-report table { width: 100% !important; border-collapse: collapse !important; }
+                .v11-print-report thead { display: table-header-group !important; }
+                .v11-print-report tr { break-inside: avoid !important; page-break-inside: avoid !important; }
+                .v11-print-report th, .v11-print-report td { padding: 5px !important; font-size: 8pt !important; }
+                .v11-print-report button, .v11-print-hide { display: none !important; }
+                .v11-print-report .overflow-x-auto { overflow: visible !important; }
+                .v11-print-report .grid { break-inside: avoid-page; }
+                .v11-print-report * { print-color-adjust: exact !important; -webkit-print-color-adjust: exact !important; }
               }
             `}</style>
             <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
+            <div className="v11-print-report">
             {reportData?.student && (
               <section className="v11-one-page-summary shrink-0 p-2 space-y-3">
                 <header className="border-b-2 border-slate-800 pb-2">
@@ -932,7 +935,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                 </div>
 
                 {/* Pemilih Mata Uji Laporan */}
-                <div className="flex flex-wrap bg-slate-100 p-1 rounded-xl font-bold gap-1">
+                <div className="v11-print-hide flex flex-wrap bg-slate-100 p-1 rounded-xl font-bold gap-1">
                   <button
                     type="button"
                     onClick={() => {
@@ -1126,7 +1129,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                             <th className="p-2.5 font-bold">Level</th>
                             <th className="p-2.5 font-bold">Indikator Kompetensi</th>
                             <th className="p-2.5 font-bold text-center">Status</th>
-                            <th className="p-2.5 font-bold text-center w-24">Aksi</th>
+                            <th className="v11-print-hide p-2.5 font-bold text-center w-24">Aksi</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
@@ -1146,11 +1149,11 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                                   </span>
                                 )}
                               </td>
-                              <td className="p-2.5 text-center">
+                              <td className="v11-print-hide p-2.5 text-center">
                                 <button
                                   type="button"
                                   onClick={() => handleOpenItemReview(idx, auditItems)}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-[#1D63DC] hover:bg-blue-100 font-bold text-sm transition"
+                                  className="v11-print-hide inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-[#1D63DC] hover:bg-blue-100 font-bold text-sm transition"
                                 >
                                   <Eye className="w-3.5 h-3.5" />
                                   <span>Tinjau</span>
@@ -1185,6 +1188,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                 </div>
               </div>
             ) : null}
+            </div>
             </div>
           <div className="shrink-0 flex items-center justify-between gap-3 border-t border-slate-200 bg-white px-5 py-3">
             <p className="hidden text-sm text-slate-500 sm:block">Laporan individu • sesuai kewenangan akun</p>
