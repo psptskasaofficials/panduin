@@ -402,6 +402,24 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
   const visibleCompetencyItems = competencyChartData.items.filter((item) => item.mapel === selectedReportMapel);
   const competencyNeedsSupport = visibleCompetencyItems.slice(0, 6);
   const competencyStrengths = visibleCompetencyItems.slice(-3).reverse();
+  const subjectMastery = LEVEL_SEGMENTS.map((level) => ({ ...level, sessions: 0, students: new Set<string>() }));
+  const subjectMasteryIndex = new Map(subjectMastery.map((level, index) => [level.key, index]));
+  for (const student of (Array.isArray(report?.students) ? report.students : [])) {
+    for (const session of (Array.isArray(student.sessions) ? student.sessions : [])) {
+      const rawMapel = String(session?.mapel || '').toLowerCase();
+      const normalizedMapel = rawMapel.includes('indonesia') || rawMapel === 'bindo' ? 'Bahasa Indonesia'
+        : rawMapel.includes('matematika') || rawMapel === 'mtk' ? 'Matematika'
+        : rawMapel.includes('inggris') || rawMapel === 'bing' ? 'Bahasa Inggris' : '';
+      if (normalizedMapel !== selectedReportMapel || session?.isPreliminary === true) continue;
+      const masteryRank = String(session?.result?.masteryRank || '');
+      const index = subjectMasteryIndex.get(masteryRank);
+      if (index === undefined) continue;
+      subjectMastery[index].sessions += 1;
+      const studentKey = String(student.id || student.student_id || student.nisn || student.nama_siswa || '');
+      if (studentKey) subjectMastery[index].students.add(studentKey);
+    }
+  }
+  const subjectMasterySessions = subjectMastery.reduce((sum, level) => sum + level.sessions, 0);
   // Data Bar Chart perbandingan antar-sekolah atau antar-pengawas
   const barItems =
     role === 'super_admin' && barScope === 'supervisor' && supervisorRows.length > 0
@@ -544,6 +562,43 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
               ))}
             </div>
           </div>
+        )}
+      </section>
+
+      {/* DISTRIBUSI MASTERY PER MATA PELAJARAN */}
+      <section className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+        <div>
+          <h5 className="text-sm font-extrabold text-slate-900">Sebaran Penguasaan — {selectedReportMapel}</h5>
+          <p className="text-xs leading-relaxed text-slate-600 mt-1">
+            Jumlah sesi diagnosis dengan bukti memadai yang masuk pada tiap tingkat. Pemilihan mata pelajaran di atas mengubah bagian ini juga.
+          </p>
+        </div>
+        {subjectMasterySessions === 0 ? (
+          <p className="rounded-lg bg-slate-50 border border-slate-200 px-3 py-4 text-sm text-slate-600">
+            Belum ada hasil {selectedReportMapel} dengan tingkat penguasaan yang dapat ditampilkan.
+          </p>
+        ) : (
+          <>
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+              {subjectMastery.map((level) => {
+                const pct = Math.round((level.sessions / subjectMasterySessions) * 100);
+                return (
+                  <div key={level.key} className="rounded-lg border border-slate-200 bg-slate-50 p-3 min-w-0">
+                    <span className="block text-xs font-semibold text-slate-600">{level.label}</span>
+                    <strong className="block text-xl leading-tight text-slate-900 tabular-nums mt-1">{level.sessions}</strong>
+                    <span className="block text-xs text-slate-500 mt-0.5">{pct}% sesi</span>
+                    <span className="block text-xs text-slate-500 mt-1">{level.students.size} murid</span>
+                    <div className="h-2 rounded-full bg-slate-200 overflow-hidden mt-2" aria-label={`${level.label}: ${pct}%`}>
+                      <div className={`h-full rounded-full ${level.dotCls}`} style={{ width: `${pct}%` }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <p className="text-xs text-slate-500">
+              Total {subjectMasterySessions} sesi terklasifikasi. Satu murid dapat memiliki lebih dari satu sesi; angka murid per tingkat tidak dijumlahkan sebagai murid unik keseluruhan.
+            </p>
+          </>
         )}
       </section>
 
