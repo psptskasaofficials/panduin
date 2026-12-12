@@ -52,7 +52,6 @@ export const V11CompetencyTendencyReport: React.FC<V11CompetencyTendencyReportPr
     cakap: 'Penalaranmu berkembang dengan baik. Jaga konsistensi dan terus berlatih dengan variasi soal.',
     mahir: 'Kamu menunjukkan penguasaan pada tantangan tingkat tinggi. Pertahankan rasa ingin tahu dan ketelitianmu.',
   };
-  const totalCorrect = competencies.reduce((sum, item) => sum + Math.max(0, Number(item.correct) || 0), 0);
   const rankMessage = result?.masteryRank ? rankFeedback[result.masteryRank] : null;
   const hasStrength = competencies.some((item) => item.evidenceStatus === 'strength');
   const studentAffirmation = hasStrength
