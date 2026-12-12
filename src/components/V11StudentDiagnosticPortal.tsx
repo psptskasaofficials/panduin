@@ -74,6 +74,7 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
     : 0;
   const currentItem = assessment?.items[currentIndex] || null;
   const flaggedCount = assessment ? assessment.items.filter((item) => flaggedItems[item.itemId]).length : 0;
+  const timeExpired = Boolean(assessment && remainingSeconds <= 0);
   const countdownLabel = `${Math.floor(remainingSeconds / 60).toString().padStart(2, '0')}:${(remainingSeconds % 60).toString().padStart(2, '0')}`;
 
   const invoke = useCallback(async (body: Record<string, unknown>) => {
@@ -306,6 +307,7 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
               </div>
             </div>
 
+            {timeExpired && <div role="alert" className="rounded-xl border border-rose-300 bg-rose-50 p-3 text-xs font-extrabold text-rose-900">Waktu ujian telah habis. Sesi sudah melewati batas waktu; hubungi Guru untuk tindak lanjut.</div>}
             {showQuestionNav && (
               <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-3">
                 <div className="flex flex-wrap gap-3 text-xs font-semibold text-slate-600">
@@ -330,7 +332,7 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
               </div>
             )}
 
-            <article className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6 space-y-4">
+            <article className={`rounded-xl border border-slate-200 bg-white p-4 sm:p-6 space-y-4 ${timeExpired ? 'pointer-events-none opacity-60' : ''}`}>
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
                 <p className="text-sm font-extrabold text-blue-700">Soal {currentIndex + 1} dari {assessment.items.length}</p>
                 <span className="text-xs font-semibold text-slate-500">
@@ -413,13 +415,13 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
             </article>
 
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <button type="button" disabled={currentIndex === 0} onClick={() => setCurrentIndex((value) => Math.max(0, value - 1))}
+              <button type="button" disabled={currentIndex === 0 || timeExpired} onClick={() => setCurrentIndex((value) => Math.max(0, value - 1))}
                 className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 disabled:opacity-40">Soal sebelumnya</button>
               {currentIndex < assessment.items.length - 1 ? (
-                <button type="button" onClick={() => setCurrentIndex((value) => Math.min(assessment.items.length - 1, value + 1))}
+                <button type="button" disabled={timeExpired} onClick={() => setCurrentIndex((value) => Math.min(assessment.items.length - 1, value + 1))}
                   className="rounded-xl bg-blue-700 px-5 py-2.5 text-xs font-extrabold text-white">Soal berikutnya</button>
               ) : (
-                <button type="button" onClick={() => { setShowSubmitConfirm(true); setSureToSubmit(false); }}
+                <button type="button" disabled={timeExpired} onClick={() => { setShowSubmitConfirm(true); setSureToSubmit(false); }}
                   className="rounded-xl bg-blue-700 px-5 py-2.5 text-xs font-extrabold text-white">Periksa & akhiri tes</button>
               )}
             </div>
