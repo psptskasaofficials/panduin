@@ -104,6 +104,14 @@ test('bulk mapping approval sends every selected proposed mapping and preserves 
   assert.match(apiBlock, /results\.push\(\.\.\.chunkResults\)/);
 });
 
+test('mapping approval clearly explains why an item remains in Usulan when its content gate is not passed', async () => {
+  const ui = await read('../../src/components/V11MappingApprovalPanel.tsx');
+  assert.match(ui, /Belum dapat di-approve: gerbang konten belum lulus/);
+  assert.match(ui, /Menunggu Gate Konten/);
+  assert.match(ui, /content_pass/);
+  assert.match(ui, /Tidak aktif: soal harus lulus Review Content/);
+});
+
 test('editing competency updates the visible competency details and returns revised mapping to Usulan', async () => {
   const ui = await read('../../src/components/V11MappingApprovalPanel.tsx');
   const start = ui.indexOf('const saveEdit = async');
