@@ -307,13 +307,16 @@ export function createAssessmentHandler(deps: {
         if (cycleId && session.cycle_id !== cycleId) continue;
         if (scheduleId && session.schedule_id !== scheduleId) continue;
         const rows = reportsByStudent.get(String(result.student_id)) || [];
+        const masterySnapshot = result.is_preliminary === true
+          ? null
+          : await buildMasterySnapshot(db, String(result.session_id));
         rows.push({
           id: result.id,
           mapel: result.mapel,
           jenjang: result.jenjang,
           eligibleEvidence: Number(result.eligible_evidence || 0),
           isPreliminary: result.is_preliminary === true,
-          result: result.result_payload || {},
+          result: { ...(result.result_payload || {}), ...(masterySnapshot || {}) },
           submittedAt: session.submitted_at || result.created_at,
         });
         reportsByStudent.set(String(result.student_id), rows);
