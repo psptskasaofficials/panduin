@@ -71,10 +71,10 @@ async function buildMasterySnapshot(db: any, sessionId: string) {
   let questionLevels = new Map<string, string>();
   if (missingQuestionIds.length) {
     const levelsResult = await db.from("question_bank")
-      .select("id,level_code,cognitive_level").in("id", missingQuestionIds);
+      .select("id,level_code,level,cognitive_level").in("id", missingQuestionIds);
     if (!levelsResult.error) {
       questionLevels = new Map<string, string>((levelsResult.data || []).map((row: any) => [
-        String(row.id), String(row.level_code || row.cognitive_level || ""),
+        String(row.id), String(row.level_code || row.level || row.cognitive_level || ""),
       ] as [string, string]));
     }
   }
