@@ -442,7 +442,7 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
                 <div className="flex flex-wrap gap-2">
                   <button type="button" onClick={() => { setShowSubmitConfirm(false); setSureToSubmit(false); }} disabled={busy}
                     className="rounded-lg border border-amber-400 bg-white px-4 py-2 text-xs font-bold text-amber-900">Kembali periksa jawaban</button>
-                  <button type="button" onClick={submitAssessment} disabled={busy || !sureToSubmit}
+                  <button type="button" onClick={submitAssessment} disabled={busy || !sureToSubmit || flaggedCount > 0 || timeExpired}
                     className="rounded-lg bg-blue-700 px-4 py-2 text-xs font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-40">
                     {busy ? 'Mengirim jawaban...' : 'Ya, kirim dan akhiri tes'}
                   </button>
