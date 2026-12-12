@@ -187,7 +187,6 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
           const snapshot = pendingIds.flatMap((itemId) => {
             const encoded = latestAnswers.current[itemId];
             const isFlagged = flaggedItems[itemId] === true;
-            if (typeof encoded !== 'string' && !isFlagged) return [];
             const item = assessment.items.find((candidate) => candidate.itemId === itemId);
             if (!item) return [];
             sentValues.set(itemId, encoded);
