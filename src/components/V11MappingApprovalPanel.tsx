@@ -236,15 +236,22 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
       });
       if (invokeError) throw invokeError;
       if (!data?.success) throw new Error(toUserFacingError(data?.message, "Perubahan mapping gagal disimpan."));
+      const savedNodeId = data.mapping?.competency_node_id || editNodeId;
+      const savedNode = editOptions.find((option) => option.id === savedNodeId);
+      if (!savedNode) throw new Error("Kompetensi tersimpan tetapi detail kompetensi tidak ditemukan. Muat ulang antrean untuk menyinkronkan tampilan.");
       setEditingId(null);
       setEditOptions([]);
       setItems((current) => current.map((row) => row.id === item.id
-        ? { ...row, competency_node_id: data.mapping?.competency_node_id || editNodeId,
+        ? { ...row, competency_node_id: savedNodeId, competency: savedNode,
             mapping_status: "proposed", rationale: editRationale.trim(), evidence_note: editEvidence.trim(),
             review_note: data.mapping?.review_note, updated_at: data.mapping?.updated_at || new Date().toISOString() }
         : row));
       setSelectedMappingIds((current) => current.filter((id) => id !== item.id));
-      setMessage(data.message || "Mapping diperbarui; keputusan sebelumnya dicabut dan menunggu persetujuan ulang.");
+      setCurrentPage(1);
+      setStatusFilter("proposed");
+      await load();
+      setStatusFilter("proposed");
+      setMessage(data.message || "Kompetensi mapping berhasil diperbarui. Keputusan sebelumnya dicabut dan kembali ke Usulan untuk persetujuan ulang.");
     } catch (err: any) {
       setError(toUserFacingError(err, "Perubahan mapping gagal disimpan."));
     } finally {
@@ -349,20 +356,21 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
   };
 
   const approveSelected = async () => {
-    const eligible = filtered.filter((item) => selectedMappingIds.includes(item.id) &&
-      item.mapping_status === "proposed" && item.contentGateStatus === "content_pass");
-    if (!eligible.length) { setError("Pilih minimal satu mapping usulan yang sudah lulus Gate Konten."); return; }
-    if (eligible.length > 25) { setError("Maksimal 25 mapping dalam satu proses."); return; }
+    // Send every selected proposed mapping. The server validates each record
+    // independently and commits eligible rows even when another row fails.
+    const selected = filtered.filter((item) => selectedMappingIds.includes(item.id) && item.mapping_status === "proposed");
+    if (!selected.length) { setError("Pilih minimal satu mapping berstatus Usulan."); return; }
+    if (selected.length > 25) { setError("Maksimal 25 mapping dalam satu proses."); return; }
     const proceed = await confirm({
       title: "Approve Mapping Terpilih",
-      message: "Setiap mapping akan diperiksa kembali di server. Item yang tidak memenuhi syarat akan dilewati.",
-      confirmText: `Approve ${eligible.length} Mapping`,
+      message: `${selected.length} mapping akan diperiksa satu per satu. Mapping yang lolos akan disetujui; mapping yang tidak lolos tetap menjadi Usulan dan tidak menghentikan item lainnya.`,
+      confirmText: `Proses ${selected.length} Mapping`,
     });
     if (!proceed) return;
     setBulkBusy(true); setError(null); setMessage(null);
     try {
       const { data, error: invokeError } = await supabase.functions.invoke("panduin-api", {
-        body: { action: "admin_bulk_review_v1_1_mapping", adminSessionToken, mappingIds: eligible.map((item) => item.id), decision: "approved" },
+        body: { action: "admin_bulk_review_v1_1_mapping", adminSessionToken, mappingIds: selected.map((item) => item.id), decision: "approved" },
       });
       if (invokeError) throw invokeError;
       if (!data?.success || !Array.isArray(data.results)) throw new Error(toUserFacingError(data?.message, "Approve masal gagal diproses."));
@@ -370,12 +378,18 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
         .filter((result: any) => result.success)
         .map((result: any): [string, any] => [result.mappingId, result.mapping]));
       const succeeded = Array.from(successfulMappings.keys());
+      const failed = data.results.filter((result: any) => !result.success);
       setItems((current) => current.map((row) => successfulMappings.has(row.id)
         ? { ...row, ...successfulMappings.get(row.id) } : row));
-      setSelectedMappingIds((current) => current.filter((id) => !succeeded.includes(id)));
-      const failed = data.results.filter((result: any) => !result.success);
-      setMessage(`${succeeded.length} mapping disetujui; ${failed.length} gagal.`);
-      if (failed.length) setError(failed.slice(0, 5).map((result: any) => `${result.mappingId}: ${result.message}`).join(" • "));
+      setSelectedMappingIds([]);
+      setCurrentPage(1);
+      setStatusFilter("proposed");
+      // Re-fetch authoritative statuses. Failed/ineligible records remain in
+      // Usulan; successful records disappear from this queue.
+      await load();
+      setStatusFilter("proposed");
+      setMessage(`${succeeded.length} mapping disetujui; ${failed.length} dilewati karena tidak memenuhi syarat. Mapping yang gagal tetap berada di Usulan.`);
+      if (failed.length) setError(failed.slice(0, 8).map((result: any) => `${result.mappingId}: ${result.message}`).join(" • "));
     } catch (err: any) { setError(toUserFacingError(err, "Approve masal gagal diproses.")); }
     finally { setBulkBusy(false); }
   };
