@@ -64,7 +64,7 @@ async function buildMasterySnapshot(db: any, sessionId: string) {
   if (itemsResult.error || responsesResult.error) return null;
 
   const items = itemsResult.data || [];
-  const responses = new Map((responsesResult.data || []).map((row: any) => [String(row.assessment_item_id), row.is_correct]));
+  const responses = new Map<string, boolean | null>((responsesResult.data || []).map((row: any) => [String(row.assessment_item_id), row.is_correct] as [string, boolean | null]));
   const missingQuestionIds = [...new Set(items
     .filter((item: any) => !item.question_payload?.levelCode && item.question_id)
     .map((item: any) => item.question_id))];
@@ -73,9 +73,9 @@ async function buildMasterySnapshot(db: any, sessionId: string) {
     const levelsResult = await db.from("question_bank")
       .select("id,level_code,cognitive_level").in("id", missingQuestionIds);
     if (!levelsResult.error) {
-      questionLevels = new Map((levelsResult.data || []).map((row: any) => [
+      questionLevels = new Map<string, string>((levelsResult.data || []).map((row: any) => [
         String(row.id), String(row.level_code || row.cognitive_level || ""),
-      ]));
+      ] as [string, string]));
     }
   }
 
@@ -87,7 +87,7 @@ async function buildMasterySnapshot(db: any, sessionId: string) {
     mythic: "mahir",
   };
   const counts = new Map<string, { total: number; correct: number }>(
-    MASTERY_LEVELS.map((level) => [level.key, { total: 0, correct: 0 }]),
+    MASTERY_LEVELS.map((level) => [level.key, { total: 0, correct: 0 }] as [string, { total: number; correct: number }]),
   );
   for (const item of items) {
     const rawLevel = String(item.question_payload?.levelCode || questionLevels.get(String(item.question_id)) || "").trim().toLowerCase();
