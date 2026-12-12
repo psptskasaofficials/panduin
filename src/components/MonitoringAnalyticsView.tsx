@@ -358,7 +358,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
         <table><thead><tr><th>Mata Uji</th><th>No</th><th>Level</th><th>Indikator Kompetensi</th><th>Status</th></tr></thead><tbody>${auditRows}</tbody></table>`;
     }).join('');
     const html = `<html><head><meta charset="utf-8"><style>
-      @page { size: A4 landscape; margin: 12mm; }
+      @page { size: A4 portrait; margin: 12mm; }
       body { font-family: Arial, sans-serif; color: #172033; font-size: 10pt; }
       h2 { font-size: 16pt; margin: 0 0 12px; }
       table { border-collapse: collapse; width: 100%; table-layout: fixed; }
@@ -828,39 +828,54 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
             <style>{`
               .v11-one-page-summary { display: block; }
               @media print {
-                @page { size: A4 landscape; margin: 10mm; }
+                @page { size: A4 portrait; margin: 12mm; }
                 html, body, #root { height: auto !important; min-height: 0 !important; overflow: visible !important; }
+                body { margin: 0 !important; background: #fff !important; }
                 body * { visibility: hidden !important; }
                 .v11-print-report, .v11-print-report * { visibility: visible !important; }
-                .v11-print-report {
-                  display: block !important; position: fixed !important;
-                  inset: 0 !important; width: 100% !important; height: auto !important;
-                  max-height: none !important; margin: 0 !important; padding: 0 !important;
-                  overflow: visible !important; background: #fff !important; color: #172033 !important;
-                  font-size: 9pt !important;
+                /* Lepaskan modal, panel, dan scroll container dari batas layar saat dicetak. */
+                .fixed.inset-0:has(.v11-print-report) {
+                  position: static !important; display: block !important; inset: auto !important;
+                  width: auto !important; height: auto !important; max-height: none !important;
+                  padding: 0 !important; margin: 0 !important; overflow: visible !important;
+                  background: #fff !important; backdrop-filter: none !important;
                 }
+                .fixed.inset-0:has(.v11-print-report) > div {
+                  display: block !important; position: static !important; width: 100% !important;
+                  max-width: none !important; height: auto !important; max-height: none !important;
+                  margin: 0 !important; padding: 0 !important; overflow: visible !important;
+                  border: 0 !important; border-radius: 0 !important; box-shadow: none !important;
+                }
+                .v11-print-report {
+                  display: block !important; position: static !important; inset: auto !important;
+                  width: 100% !important; height: auto !important; max-height: none !important;
+                  margin: 0 !important; padding: 0 !important; overflow: visible !important;
+                  background: #fff !important; color: #172033 !important; font-size: 9pt !important;
+                }
+                .v11-print-report .flex-1.min-h-0.overflow-y-auto,
+                .v11-print-report .overflow-y-auto { display: block !important; height: auto !important; max-height: none !important; overflow: visible !important; }
                 .v11-one-page-summary {
                   display: block !important; position: static !important; inset: auto !important;
                   width: 100% !important; height: auto !important; max-height: none !important;
-                  overflow: visible !important; margin: 0 0 8mm !important; padding: 0 !important;
+                  overflow: visible !important; margin: 0 0 7mm !important; padding: 0 !important;
                   page-break-after: auto !important; break-after: auto !important;
                 }
                 .v11-one-page-summary .subject-grid {
-                  display: grid !important; grid-template-columns: 1fr 1fr !important;
-                  align-items: start !important; gap: 5mm !important;
+                  display: grid !important; grid-template-columns: 1fr !important;
+                  align-items: start !important; gap: 4mm !important;
                 }
                 .v11-one-page-summary .subject-card {
                   min-width: 0 !important; height: auto !important;
                   break-inside: avoid !important; page-break-inside: avoid !important;
                 }
-                .v11-print-report h4 { font-size: 11pt !important; margin-bottom: 3mm !important; }
-                .v11-print-report table { width: 100% !important; border-collapse: collapse !important; }
+                .v11-print-report h4 { font-size: 11pt !important; margin: 5mm 0 2mm !important; break-after: avoid-page !important; }
+                .v11-print-report table { width: 100% !important; border-collapse: collapse !important; table-layout: fixed !important; }
                 .v11-print-report thead { display: table-header-group !important; }
                 .v11-print-report tr { break-inside: avoid !important; page-break-inside: avoid !important; }
-                .v11-print-report th, .v11-print-report td { padding: 5px !important; font-size: 8pt !important; }
+                .v11-print-report th, .v11-print-report td { padding: 4px !important; font-size: 8pt !important; white-space: normal !important; overflow-wrap: anywhere !important; }
                 .v11-print-report button, .v11-print-hide { display: none !important; }
                 .v11-print-report .overflow-x-auto { overflow: visible !important; }
-                .v11-print-report .grid { break-inside: avoid-page; }
+                .v11-print-report .grid { grid-template-columns: 1fr !important; gap: 3mm !important; break-inside: auto !important; }
                 .v11-print-report * { print-color-adjust: exact !important; -webkit-print-color-adjust: exact !important; }
               }
             `}</style>
