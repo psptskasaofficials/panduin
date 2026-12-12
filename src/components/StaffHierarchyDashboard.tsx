@@ -121,6 +121,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     | 'content_review_v1_1'
     | 'premium_school_questions';
   const staffTabStorageKey = `pandu_tka_staff_tab_${staff?.id || 'default'}`;
+  const [contentReviewQuestionId, setContentReviewQuestionId] = useState<string | null>(null);
   const [activeTab, setActiveTabState] = useState<StaffTab>(() => {
     // Admin PANDU TKA must always enter the dashboard overview; stale review-tab
     // state from an earlier build must never hijack the initial route.
@@ -1740,11 +1741,17 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       )}
 
       {activeTab === 'content_review_v1_1' && role === 'super_admin' && (
-        <V11ContentReviewPanel adminSessionToken={staffSession?.session_token || ''} />
+        <V11ContentReviewPanel adminSessionToken={staffSession?.session_token || ''} initialQuestionId={contentReviewQuestionId} />
       )}
 
       {activeTab === 'mapping_v1_1' && role === 'super_admin' && (
-        <V11MappingApprovalPanel adminSessionToken={staffSession?.session_token || ''} />
+        <V11MappingApprovalPanel
+          adminSessionToken={staffSession?.session_token || ''}
+          onOpenContentReview={(questionId) => {
+            setContentReviewQuestionId(questionId);
+            setActiveTab('content_review_v1_1');
+          }}
+        />
       )}
 
       {activeTab === 'premium_school_questions' && role === 'super_admin' && (
