@@ -79,12 +79,11 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
   const [exportLoading, setExportLoading] = useState(false);
   const [exportProgress, setExportProgress] = useState('');
   const [exportError, setExportError] = useState<string | null>(null);
-  const [reviewChartData, setReviewChartData] = useState<{
-    releaseGate: Array<{ status: string; count: number }>;
-    competencyMapping: Array<{ status: string; count: number }>;
+  const [competencyChartData, setCompetencyChartData] = useState<{
+    items: Array<{ key: string; label: string; correct: number; total: number; accuracy: number; students: number }>;
     loading: boolean;
     error: string | null;
-  }>({ releaseGate: [], competencyMapping: [], loading: true, error: null });
+  }>({ items: [], loading: true, error: null });
 
   const loadReport = async () => {
     if (!staffId) return;
@@ -115,15 +114,15 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
     loadReport();
   }, [staffId, role, cycleId, supervisorId, schoolId, scheduleId]);
 
-  // Muat agregat review konten dan mapping kompetensi V1.1 untuk grafik laporan.
+  // Ambil bukti kompetensi hasil diagnosis V1.1 untuk grafik pembelajaran.
   useEffect(() => {
     let cancelled = false;
-    const loadReviewChartData = async () => {
+    const loadCompetencyChartData = async () => {
       if (!sessionToken) {
-        setReviewChartData({ releaseGate: [], competencyMapping: [], loading: false, error: 'Sesi staf tidak tersedia.' });
+        setCompetencyChartData({ items: [], loading: false, error: 'Sesi staf tidak tersedia.' });
         return;
       }
-      setReviewChartData((current) => ({ ...current, loading: true, error: null }));
+      setCompetencyChartData((current) => ({ ...current, loading: true, error: null }));
       try {
         const { data, error } = await supabase.functions.invoke('pandu-tka-v1-1-assessment', {
           body: {
@@ -136,37 +135,48 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
           },
         });
         if (error) throw error;
-        if (!data?.success) throw new Error(toUserFacingError(data?.message, 'Data grafik review V1.1 belum dapat dimuat.'));
-        const summary = data.reviewSummary || {};
-        const normalizeCounts = (items: any[]) => (Array.isArray(items) ? items : [])
-          .map((item: any) => ({ status: String(item.status || 'unknown'), count: Math.max(0, Number(item.count) || 0) }))
-          .filter((item: any) => item.count > 0);
-        if (!cancelled) setReviewChartData({
-          releaseGate: normalizeCounts(summary.releaseGate),
-          competencyMapping: normalizeCounts(summary.competencyMapping),
-          loading: false,
-          error: null,
-        });
+        if (!data?.success) throw new Error(toUserFacingError(data?.message, 'Data kompetensi belum dapat dimuat.'));
+        const grouped = new Map<string, { label: string; correct: number; total: number; students: Set<string> }>();
+        for (const student of (Array.isArray(data.students) ? data.students : [])) {
+          const studentId = String(student.id || student.student_id || student.nisn || student.nama_siswa || '');
+          for (const session of (Array.isArray(student.sessions) ? student.sessions : [])) {
+            const competencies = Array.isArray(session?.result?.competencies) ? session.result.competencies : [];
+            for (const competency of competencies) {
+              if (competency?.isPreliminary === true) continue;
+              const label = String(competency.competencyLabel || competency.label || 'Kompetensi belum berlabel').trim();
+              const key = String(competency.competencyNodeId || competency.competency_node_id || label);
+              const total = Math.max(0, Number(competency.total) || 0);
+              const correct = Math.max(0, Math.min(total, Number(competency.correct) || 0));
+              if (!total) continue;
+              const current = grouped.get(key) || { label, correct: 0, total: 0, students: new Set<string>() };
+              current.correct += correct;
+              current.total += total;
+              if (studentId) current.students.add(studentId);
+              grouped.set(key, current);
+            }
+          }
+        }
+        const items = [...grouped.entries()]
+          .map(([key, item]) => ({
+            key,
+            label: item.label,
+            correct: item.correct,
+            total: item.total,
+            accuracy: Math.round((item.correct / item.total) * 100),
+            students: item.students.size,
+          }))
+          .sort((a, b) => a.accuracy - b.accuracy || b.total - a.total);
+        if (!cancelled) setCompetencyChartData({ items, loading: false, error: null });
       } catch (err: any) {
-        if (!cancelled) setReviewChartData({
-          releaseGate: [], competencyMapping: [], loading: false,
-          error: toUserFacingError(err, 'Grafik review gagal dimuat.'),
+        if (!cancelled) setCompetencyChartData({
+          items: [], loading: false,
+          error: toUserFacingError(err, 'Grafik kompetensi gagal dimuat.'),
         });
       }
     };
-    loadReviewChartData();
+    loadCompetencyChartData();
     return () => { cancelled = true; };
   }, [sessionToken, cycleId, supervisorId, schoolId, scheduleId]);
-
-  const releaseGateTotal = reviewChartData.releaseGate.reduce((sum, item) => sum + item.count, 0);
-  const releaseGateColors = ['#f59e0b', '#10b981', '#ef4444', '#64748b', '#2563eb', '#a855f7'];
-  let releaseGateOffset = 0;
-  const releaseGateGradient = reviewChartData.releaseGate.map((item, index) => {
-    const start = releaseGateOffset;
-    releaseGateOffset += releaseGateTotal > 0 ? (item.count / releaseGateTotal) * 100 : 0;
-    return `${releaseGateColors[index % releaseGateColors.length]} ${start}% ${releaseGateOffset}%`;
-  }).join(', ');
-  const formatReviewStatus = (status: string) => status.replace(/_/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase());
 
   const buildExportSheets = async (): Promise<ReportSheet[]> => {
     if (!sessionToken) throw new Error('Sesi staf tidak tersedia. Silakan masuk kembali.');
@@ -290,60 +300,11 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
         getCompetencies(session).length,
       ]),
     ];
-    const reviewSummary = data.reviewSummary || {};
-    const normalizeReviewCounts = (items: any[]) => (Array.isArray(items) ? items : [])
-      .map((item: any) => ({
-        label: String(item.status || 'unknown').replace(/_/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase()),
-        value: Math.max(0, Number(item.count) || 0),
-      }))
-      .filter((item: any) => item.value > 0);
-    const mappingStatusRows = normalizeReviewCounts(reviewSummary.competencyMapping);
-    const contentReviewRows = normalizeReviewCounts(reviewSummary.releaseGate);
-    const mappingTotal = mappingStatusRows.reduce((sum: number, item: any) => sum + item.value, 0);
-    const contentReviewTotal = contentReviewRows.reduce((sum: number, item: any) => sum + item.value, 0);
-    const chartRowCount = Math.max(mappingStatusRows.length, contentReviewRows.length);
-    const chartRows: Array<Array<string | number | null>> = [
-      ['Mapping Kompetensi - Status', 'Jumlah Mapping', 'Persentase (%)', null, 'Review Konten - Status', 'Jumlah Review', 'Persentase (%)'],
-      ...Array.from({ length: chartRowCount }, (_, index) => {
-        const mapping = mappingStatusRows[index];
-        const content = contentReviewRows[index];
-        return [
-          mapping?.label ?? null,
-          mapping?.value ?? null,
-          mapping && mappingTotal ? Math.round(mapping.value / mappingTotal * 1000) / 10 : null,
-          null,
-          content?.label ?? null,
-          content?.value ?? null,
-          content && contentReviewTotal ? Math.round(content.value / contentReviewTotal * 1000) / 10 : null,
-        ];
-      }),
-      ['Catatan', 'Jumlah adalah jumlah baris status mapping/review, bukan jumlah soal unik.'],
-    ];
-    const chartSheet: ReportSheet = {
-      name: 'Grafik Review',
-      rows: chartRows,
-      charts: [
-        {
-          type: 'bar',
-          title: 'Progres Mapping Kompetensi berdasarkan Status',
-          valueSuffix: ' mapping',
-          data: mappingStatusRows,
-          excelRange: mappingStatusRows.length ? { categoryColumn: 0, valueColumn: 1, startRow: 2, endRow: mappingStatusRows.length + 1 } : undefined,
-        },
-        {
-          type: 'pie',
-          title: 'Komposisi Status Review Konten Soal',
-          data: contentReviewRows,
-          excelRange: contentReviewRows.length ? { categoryColumn: 4, valueColumn: 5, startRow: 2, endRow: contentReviewRows.length + 1 } : undefined,
-        },
-      ],
-    };
     const competencySheet: Array<Array<string | number | null>> = [
       ['Nama murid', 'Kelas', 'Sekolah', 'Mata pelajaran', 'Kompetensi', 'Benar / Total', 'Ketepatan (%)', 'Kecenderungan', 'Keyakinan', 'Rekomendasi belajar', 'Catatan interpretasi', 'Status bukti'],
       ...competencyRows,
     ];
     return [
-      chartSheet,
       { name: 'Keseluruhan', rows: summaryRows },
       ...(role === 'super_admin' || role === 'supervisor' ? [{ name: 'Per Wilayah', rows: supervisorSheet }] : []),
       { name: 'Per Sekolah', rows: schoolSheet },
