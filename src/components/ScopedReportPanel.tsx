@@ -439,7 +439,7 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
             <span>
               {title ||
                 (role === 'super_admin'
-                  ? 'Rekap Laporan Pengawas & Sekolah Binaan'
+                  ? 'Ringkasan Hasil Diagnosis dan Kompetensi'
                   : role === 'supervisor'
                   ? 'Rekap Sekolah Binaan per Siklus'
                   : 'Rekap Per Kelas dalam Jadwal Ujian')}
