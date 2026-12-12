@@ -1090,7 +1090,6 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                             <th className="p-2.5 font-bold w-12">No</th>
                             <th className="p-2.5 font-bold">Level</th>
                             <th className="p-2.5 font-bold">Indikator Kompetensi</th>
-                            <th className="p-2.5 font-bold">Jawaban murid</th>
                             <th className="p-2.5 font-bold text-center">Status</th>
                             <th className="p-2.5 font-bold text-center w-24">Aksi</th>
                           </tr>
@@ -1101,7 +1100,6 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                               <td className="p-2.5 font-mono font-bold text-slate-700">#{item.no || idx + 1}</td>
                               <td className="p-2.5 uppercase font-bold text-slate-600">{item.level_code}</td>
                               <td className="p-2.5 text-slate-800">{item.competency || '-'}</td>
-                              <td className="p-2.5 text-slate-700 max-w-xs break-words">{item.user_answer == null || item.user_answer === '' ? <span className="italic text-slate-400">Tidak menjawab</span> : typeof item.user_answer === 'string' ? item.user_answer : Array.isArray(item.user_answer) ? item.user_answer.join(', ') : JSON.stringify(item.user_answer)}</td>
                               <td className="p-2.5 text-center">
                                 {item.is_correct ? (
                                   <span className="inline-flex items-center gap-1 text-emerald-700 font-bold">
