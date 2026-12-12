@@ -33,9 +33,10 @@ type MappingItem = {
 
 interface Props {
   adminSessionToken: string;
+  onOpenContentReview?: (questionId: string) => void;
 }
 
-export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) => {
+export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken, onOpenContentReview }) => {
   const [items, setItems] = useState<MappingItem[]>([]);
   const [unmappedItems, setUnmappedItems] = useState<UnmappedItem[]>([]);
   const [showUnmapped, setShowUnmapped] = useState(false);
@@ -594,7 +595,12 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
                 <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 space-y-1">
                   <p className="font-bold">Belum dapat di-approve: gerbang konten belum lulus.</p>
                   <p>Status gerbang saat ini: <strong>{item.contentGateStatus === "missing" ? "Belum ada pemeriksaan konten" : item.contentGateStatus === "revised_pending_recheck" ? "Menunggu pemeriksaan ulang setelah revisi" : item.contentGateStatus === "hold_visual" ? "Tertahan: stimulus visual" : item.contentGateStatus === "hold_source" ? "Tertahan: sumber soal" : item.contentGateStatus === "hold_evidence" ? "Tertahan: bukti soal" : item.contentGateStatus === "hold_safety" ? "Tertahan: keamanan konten" : item.contentGateStatus}</strong>.</p>
-                  <p>Mapping tetap berada di Usulan dan tombol persetujuan dinonaktifkan sampai Review Content menetapkan status <strong>content_pass</strong>. Perbaiki/review konten terlebih dahulu, lalu muat ulang antrean mapping.</p>
+                  <p>Mapping tetap berada di Usulan dan tombol persetujuan dinonaktifkan sampai Review Konten menetapkan status <strong>content_pass</strong>. Periksa atau perbaiki soal terlebih dahulu.</p>
+                  <button type="button" onClick={() => onOpenContentReview?.(String(q.id || item.question?.id || ""))}
+                    disabled={!onOpenContentReview || !q.id}
+                    className="mt-2 inline-flex items-center gap-2 rounded-lg bg-amber-700 px-3 py-2 text-xs font-bold text-white hover:bg-amber-800 disabled:opacity-50">
+                    Buka Review Konten untuk soal ini
+                  </button>
                 </div>
               )}
               {q.elemen && <p className="text-xs text-slate-500">Elemen: {q.elemen}</p>}
