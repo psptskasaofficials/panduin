@@ -320,28 +320,6 @@ export function createAssessmentHandler(deps: {
       }
     }
 
-    // Aggregate V1.1 content-review and competency-mapping states for the review charts.
-    // These are review workflow metrics, not student diagnostic results.
-    const [releaseGateResult, mappingResult] = await Promise.all([
-      fetchAllRows(() => db.from("tka_v1_1_question_release_gate").select("review_status")),
-      fetchAllRows(() => db.from("tka_question_competency_mappings").select("mapping_status")),
-    ]);
-    if (releaseGateResult.error || mappingResult.error) {
-      return json({ success: false, message: "Ringkasan review konten V1.1 belum dapat dimuat." }, 503);
-    }
-    const countStatuses = (rows: any[], key: string) => {
-      const counts = new Map<string, number>();
-      for (const row of rows) {
-        const status = String(row?.[key] || "unknown");
-        counts.set(status, (counts.get(status) || 0) + 1);
-      }
-      return [...counts.entries()].map(([status, count]) => ({ status, count }));
-    };
-    const reviewSummary = {
-      releaseGate: countStatuses(releaseGateResult.data || [], "review_status"),
-      competencyMapping: countStatuses(mappingResult.data || [], "mapping_status"),
-    };
-
     const reportStudents = scopedStudents.map((student: any) => {
       const school = schoolById.get(String(student.school_id));
       const sessions = (reportsByStudent.get(String(student.id)) || [])
@@ -382,7 +360,6 @@ export function createAssessmentHandler(deps: {
         supervisor_nama: school.supervisor_id ? supervisorNames.get(String(school.supervisor_id)) || "" : "",
       })),
       students: reportStudents,
-      reviewSummary,
     });
   }
 
