@@ -372,7 +372,7 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
           name: sheetName,
           rows: [
             ['Nama murid', studentName, 'Kelas', className, 'Sekolah', schoolName],
-            competencyHeaders,
+            studentCompetencyHeaders,
             ...rows,
           ],
         };
