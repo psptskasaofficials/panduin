@@ -109,11 +109,13 @@ async function buildMasterySnapshot(db: any, sessionId: string) {
     };
   });
   const hasEvidence = levelBreakdown.some((level) => level.total > 0);
-  let masteryRank: string | null = hasEvidence ? "intervensi" : null;
-  for (const level of levelBreakdown) {
-    if (level.total === 0) continue; // A level absent from this package is not treated as a failure.
-    if (level.total < 2 || !level.passed) break;
-    masteryRank = level.key;
+  let masteryRank: string | null = null;
+  if (hasEvidence) {
+    if (!levelBreakdown[0].passed) masteryRank = "intervensi";
+    else if (!levelBreakdown[1].passed) masteryRank = "level_0";
+    else if (!levelBreakdown[2].passed) masteryRank = "level_1_2";
+    else if (!levelBreakdown[3].passed) masteryRank = "cakap";
+    else masteryRank = levelBreakdown[4].passed && levelBreakdown[4].correct > 0 ? "mahir" : "cakap";
   }
   return { levelBreakdown, masteryRank };
 }
