@@ -54,9 +54,18 @@ export const V11CompetencyTendencyReport: React.FC<V11CompetencyTendencyReportPr
   };
   const totalCorrect = competencies.reduce((sum, item) => sum + Math.max(0, Number(item.correct) || 0), 0);
   const rankMessage = result?.masteryRank ? rankFeedback[result.masteryRank] : null;
+  const hasStrength = competencies.some((item) => item.evidenceStatus === 'strength');
+  const studentAffirmation = hasStrength
+    ? 'Bagus! Ada bagian yang sudah kamu kuasai. Pertahankan, lalu gunakan saran latihan untuk mengembangkan kemampuan berikutnya.'
+    : totalEvidence > 0
+      ? 'Terima kasih sudah berusaha menyelesaikan tes. Setiap jawaban memberi petunjuk tentang hal yang sudah kamu pahami dan yang masih bisa dilatih.'
+      : 'Kamu sudah mengambil langkah awal yang baik. Kita akan melihat perkembanganmu setelah tersedia jawaban yang cukup.';
 
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-4" aria-label={title}>
+      <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3">
+        <p className="text-xs font-bold leading-relaxed text-emerald-900">{studentAffirmation}</p>
+      </div>
       {result?.masteryRank && (
         <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-4 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
