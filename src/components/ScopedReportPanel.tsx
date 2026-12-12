@@ -342,16 +342,42 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
         return [subject, label, matched.length, uniqueStudents.size];
       })),
     ];
-    const competencySheets = subjectNames
-      .filter((subject) => competencyRows.some((row) => normalizeSubject(row[3]) === subject))
-      .map((subject) => ({
-        name: subject === 'Bahasa Indonesia' ? 'Kompetensi BI'
-          : subject === 'Matematika' ? 'Kompetensi Matematika' : 'Kompetensi Inggris',
-        rows: [
-          competencyHeaders,
-          ...competencyRows.filter((row) => normalizeSubject(row[3]) === subject),
-        ],
-      }));
+    // Satu lembar kompetensi untuk satu murid: identitas hanya ditampilkan pada judul lembar,
+    // bukan diulang pada setiap baris kompetensi. Semua mata uji murid digabung dalam lembar yang sama.
+    const competencyHeaders: Array<string | number | null> = [
+      'Mata pelajaran', 'Kompetensi', 'Benar / Total', 'Ketepatan (%)',
+      'Kecenderungan', 'Keyakinan', 'Rekomendasi belajar', 'Status bukti',
+    ];
+    const competencySheets = students
+      .map((student) => {
+        const studentSessions = Array.isArray(student.sessions) ? student.sessions : [];
+        const rows = studentSessions.flatMap((session: any) =>
+          getCompetencies(session).map((competency: any) => [
+            session.mapel || '',
+            competency.competencyLabel || '',
+            `${Number(competency.correct || 0)}/${Number(competency.total || 0)}`,
+            Number(competency.accuracyPct || 0),
+            competency.tendencyLabel || '',
+            competency.confidenceLabel || '',
+            competency.recommendation || '',
+            competency.isPreliminary === true ? 'Indikasi awal' : 'Bukti memadai',
+          ])
+        );
+        if (!rows.length) return null;
+        const studentName = String(student.nama_siswa || 'Murid').trim();
+        const className = String(student.kelas || '-').trim();
+        const schoolName = String(student.nama_sekolah || '').trim();
+        const sheetName = `Kompetensi ${studentName}`.slice(0, 31);
+        return {
+          name: sheetName,
+          rows: [
+            ['Nama murid', studentName, 'Kelas', className, 'Sekolah', schoolName],
+            competencyHeaders,
+            ...rows,
+          ],
+        };
+      })
+      .filter((sheet): sheet is ReportSheet => Boolean(sheet));
     return [
       { name: 'Keseluruhan', rows: summaryRows },
       ...(role === 'super_admin' || role === 'supervisor' ? [{ name: 'Per Wilayah', rows: supervisorSheet }] : []),
