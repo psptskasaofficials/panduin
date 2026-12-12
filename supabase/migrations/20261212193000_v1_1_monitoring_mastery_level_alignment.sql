@@ -32,11 +32,19 @@ AS $function$
       AND r.is_correct IS NOT NULL
     GROUP BY 1
   )
+  , first_failed AS (
+    SELECT min(lo.sort_order) AS sort_order
+    FROM level_order lo
+    JOIN evidence e ON e.level_key = lo.level_key
+    WHERE e.total < 2 OR e.correct < ceil(e.total::numeric * 0.5)
+  )
   SELECT lo.level_key
   FROM level_order lo
   JOIN evidence e ON e.level_key = lo.level_key
+  CROSS JOIN first_failed f
   WHERE e.total >= 2
     AND e.correct >= ceil(e.total::numeric * 0.5)
+    AND lo.sort_order < coalesce(f.sort_order, 99)
   ORDER BY lo.sort_order DESC
   LIMIT 1;
 $function$;
