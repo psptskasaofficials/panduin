@@ -806,12 +806,27 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                 html, body { height: auto !important; overflow: visible !important; }
                 body * { visibility: hidden !important; }
                 .v11-one-page-summary, .v11-one-page-summary * { visibility: visible !important; }
+                /* Lepaskan ringkasan dari modal dan scroll container saat dicetak.
+                   Elemen fixed menghindari halaman kosong akibat tinggi popup. */
                 .v11-one-page-summary {
-                  display: block !important; position: static !important; inset: auto !important;
+                  display: block !important; position: fixed !important;
+                  top: 0 !important; left: 0 !important; right: 0 !important;
                   width: 100% !important; height: auto !important; max-height: none !important;
+                  margin: 0 !important; padding: 0 !important;
                   overflow: visible !important; color: #172033 !important; background: #fff !important;
-                  font-size: 9pt !important; page-break-after: auto !important;
+                  font-size: 9pt !important; page-break-before: avoid !important;
+                  page-break-after: avoid !important; break-before: avoid-page !important;
+                  break-after: avoid-page !important;
                 }
+                .v11-one-page-summary .subject-grid {
+                  display: grid !important; grid-template-columns: 1fr 1fr !important;
+                  align-items: start !important; gap: 5mm !important;
+                }
+                .v11-one-page-summary .subject-card {
+                  min-width: 0 !important; height: auto !important;
+                  break-inside: avoid !important; page-break-inside: avoid !important;
+                }
+                .v11-one-page-summary footer { break-inside: avoid !important; page-break-inside: avoid !important; }
                 .v11-one-page-summary h2 { font-size: 15pt !important; }
                 .v11-one-page-summary h3 { font-size: 10pt !important; }
                 .v11-one-page-summary p, .v11-one-page-summary li { font-size: 8pt !important; line-height: 1.3 !important; }
