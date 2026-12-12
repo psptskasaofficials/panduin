@@ -31,27 +31,21 @@ AS $function$
     WHERE i.session_id = p_session_id
       AND r.is_correct IS NOT NULL
     GROUP BY 1
-  )
-  , first_failed AS (
+  ),
+  first_failed AS (
     SELECT min(lo.sort_order) AS sort_order
     FROM level_order lo
-    JOIN evidence e ON e.level_key = lo.level_key
-    WHERE e.total < 2 OR e.correct < ceil(e.total::numeric * 0.5)
+    LEFT JOIN evidence e ON e.level_key = lo.level_key
+    WHERE coalesce(e.total, 0) < 2
+       OR coalesce(e.correct, 0) < ceil(coalesce(e.total, 0)::numeric * 0.5)
   )
-  SELECT COALESCE(
-    (
-      SELECT lo.level_key
-      FROM level_order lo
-      JOIN evidence e ON e.level_key = lo.level_key
-      CROSS JOIN first_failed f
-      WHERE e.total >= 2
-        AND e.correct >= ceil(e.total::numeric * 0.5)
-        AND lo.sort_order < coalesce(f.sort_order, 99)
-      ORDER BY lo.sort_order DESC
-      LIMIT 1
-    ),
-    CASE WHEN EXISTS (SELECT 1 FROM evidence) THEN 'intervensi' END
-  );
+  SELECT CASE
+    WHEN f.sort_order IS NULL THEN 'mahir'
+    WHEN f.sort_order = 5 THEN 'cakap'
+    ELSE lo.level_key
+  END
+  FROM first_failed f
+  LEFT JOIN level_order lo ON lo.sort_order = f.sort_order;
 $function$;
 
 REVOKE ALL ON FUNCTION public.tka_v1_1_session_mastery_level(uuid) FROM PUBLIC, anon, authenticated;
