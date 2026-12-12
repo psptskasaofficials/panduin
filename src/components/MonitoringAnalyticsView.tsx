@@ -742,7 +742,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
       {/* ===================================================================== */}
       {reportModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-2xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white w-full max-w-5xl max-h-[92vh] rounded-2xl border border-slate-200 shadow-2xl overflow-hidden my-4 flex flex-col">
+          <div className="bg-white w-full max-w-5xl h-[92vh] max-h-[92vh] rounded-2xl border border-slate-200 shadow-2xl overflow-hidden my-4 flex flex-col">
             <div className="sticky top-0 z-20 shrink-0 px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3 bg-white shadow-sm">
               <div>
                 <span className="text-sm font-extrabold uppercase tracking-wider text-[#1D63DC]">
@@ -801,8 +801,9 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                 .v11-one-page-summary .subject-card { break-inside: avoid !important; padding: 3mm !important; }
               }
             `}</style>
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
             {reportData?.student && (
-              <section className="v11-one-page-summary p-2 space-y-3">
+              <section className="v11-one-page-summary shrink-0 p-2 space-y-3">
                 <header className="border-b-2 border-slate-800 pb-2">
                   <p className="text-[9px] font-extrabold uppercase tracking-wide text-blue-700">PANDU TKA • Ringkasan Kompetensi Individu</p>
                   <h2 className="font-extrabold text-slate-900">{reportData.student.nama_siswa}</h2>
@@ -864,7 +865,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                 Menyusun bukti capaian dan audit jawaban murid...
               </div>
             ) : reportData?.student ? (
-              <div className="p-5 space-y-5 text-sm flex-1 min-h-0 overflow-y-auto">
+              <div className="p-5 space-y-5 text-sm">
                 {/* Identitas Murid & Ringkasan */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-200">
                   <div>
@@ -1089,6 +1090,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                             <th className="p-2.5 font-bold w-12">No</th>
                             <th className="p-2.5 font-bold">Level</th>
                             <th className="p-2.5 font-bold">Indikator Kompetensi</th>
+                            <th className="p-2.5 font-bold">Jawaban murid</th>
                             <th className="p-2.5 font-bold text-center">Status</th>
                             <th className="p-2.5 font-bold text-center w-24">Aksi</th>
                           </tr>
@@ -1099,6 +1101,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                               <td className="p-2.5 font-mono font-bold text-slate-700">#{item.no || idx + 1}</td>
                               <td className="p-2.5 uppercase font-bold text-slate-600">{item.level_code}</td>
                               <td className="p-2.5 text-slate-800">{item.competency || '-'}</td>
+                              <td className="p-2.5 text-slate-700 max-w-xs break-words">{item.user_answer == null || item.user_answer === '' ? <span className="italic text-slate-400">Tidak menjawab</span> : typeof item.user_answer === 'string' ? item.user_answer : Array.isArray(item.user_answer) ? item.user_answer.join(', ') : JSON.stringify(item.user_answer)}</td>
                               <td className="p-2.5 text-center">
                                 {item.is_correct ? (
                                   <span className="inline-flex items-center gap-1 text-emerald-700 font-bold">
@@ -1149,8 +1152,8 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                 </div>
               </div>
             ) : null}
-          </div>
-          <div className="sticky bottom-0 z-20 flex shrink-0 items-center justify-between gap-3 border-t border-slate-200 bg-white px-5 py-3">
+            </div>
+          <div className="shrink-0 flex items-center justify-between gap-3 border-t border-slate-200 bg-white px-5 py-3">
             <p className="hidden text-sm text-slate-500 sm:block">Laporan individu • sesuai kewenangan akun</p>
             <button type="button" onClick={() => { setReportModalOpen(false); setReviewItemIndex(null); }} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-slate-800 px-5 py-2.5 text-sm font-bold text-white hover:bg-slate-700">
               <X className="h-4 w-4" /> Tutup laporan
