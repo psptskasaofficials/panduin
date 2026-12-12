@@ -76,11 +76,12 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [report, setReport] = useState<any | null>(null);
   const [barScope, setBarScope] = useState<'school' | 'supervisor'>('school');
+  const [selectedReportMapel, setSelectedReportMapel] = useState<'Bahasa Indonesia' | 'Matematika' | 'Bahasa Inggris'>('Bahasa Indonesia');
   const [exportLoading, setExportLoading] = useState(false);
   const [exportProgress, setExportProgress] = useState('');
   const [exportError, setExportError] = useState<string | null>(null);
   const [competencyChartData, setCompetencyChartData] = useState<{
-    items: Array<{ key: string; label: string; correct: number; total: number; accuracy: number; students: number }>;
+    items: Array<{ key: string; mapel: string; label: string; correct: number; total: number; accuracy: number; students: number }>;
     loading: boolean;
     error: string | null;
   }>({ items: [], loading: true, error: null });
@@ -136,19 +137,25 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
         });
         if (error) throw error;
         if (!data?.success) throw new Error(toUserFacingError(data?.message, 'Data kompetensi belum dapat dimuat.'));
-        const grouped = new Map<string, { label: string; correct: number; total: number; students: Set<string> }>();
+        const grouped = new Map<string, { mapel: string; label: string; correct: number; total: number; students: Set<string> }>();
         for (const student of (Array.isArray(data.students) ? data.students : [])) {
           const studentId = String(student.id || student.student_id || student.nisn || student.nama_siswa || '');
           for (const session of (Array.isArray(student.sessions) ? student.sessions : [])) {
+            const rawMapel = String(session?.mapel || '').toLowerCase();
+            const normalizedMapel = rawMapel.includes('indonesia') || rawMapel === 'bindo' ? 'Bahasa Indonesia'
+              : rawMapel.includes('matematika') || rawMapel === 'mtk' ? 'Matematika'
+              : rawMapel.includes('inggris') || rawMapel === 'bing' ? 'Bahasa Inggris' : '';
+            if (!normalizedMapel) continue;
             const competencies = Array.isArray(session?.result?.competencies) ? session.result.competencies : [];
             for (const competency of competencies) {
               if (competency?.isPreliminary === true) continue;
               const label = String(competency.competencyLabel || competency.label || 'Kompetensi belum berlabel').trim();
-              const key = String(competency.competencyNodeId || competency.competency_node_id || label);
+              const competencyId = String(competency.competencyNodeId || competency.competency_node_id || label);
+              const key = normalizedMapel + '::' + competencyId;
               const total = Math.max(0, Number(competency.total) || 0);
               const correct = Math.max(0, Math.min(total, Number(competency.correct) || 0));
               if (!total) continue;
-              const current = grouped.get(key) || { label, correct: 0, total: 0, students: new Set<string>() };
+              const current = grouped.get(key) || { mapel: normalizedMapel, label, correct: 0, total: 0, students: new Set<string>() };
               current.correct += correct;
               current.total += total;
               if (studentId) current.students.add(studentId);
@@ -159,6 +166,7 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
         const items = [...grouped.entries()]
           .map(([key, item]) => ({
             key,
+            mapel: item.mapel,
             label: item.label,
             correct: item.correct,
             total: item.total,
@@ -390,8 +398,10 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
     });
     return acc;
   }, []);
-  const competencyNeedsSupport = competencyChartData.items.slice(0, 6);
-  const competencyStrengths = competencyChartData.items.slice(-3).reverse();
+  const availableReportMapels = (hideEnglishForSchool ? ['Bahasa Indonesia', 'Matematika'] : ['Bahasa Indonesia', 'Matematika', 'Bahasa Inggris']) as Array<'Bahasa Indonesia' | 'Matematika' | 'Bahasa Inggris'>;
+  const visibleCompetencyItems = competencyChartData.items.filter((item) => item.mapel === selectedReportMapel);
+  const competencyNeedsSupport = visibleCompetencyItems.slice(0, 6);
+  const competencyStrengths = visibleCompetencyItems.slice(-3).reverse();
   // Data Bar Chart perbandingan antar-sekolah atau antar-pengawas
   const barItems =
     role === 'super_admin' && barScope === 'supervisor' && supervisorRows.length > 0
@@ -484,12 +494,23 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
           <h5 className="text-sm font-extrabold text-slate-900">Peta Kompetensi Inti V1.1</h5>
           <p className="text-xs text-slate-500">Capaian dihitung dari bukti diagnosis yang memadai; data dengan bukti awal terbatas tidak digunakan untuk menyimpulkan penguasaan.</p>
         </div>
+        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Pilih mata pelajaran laporan">
+          {availableReportMapels.map((mapel) => (
+            <button key={mapel} type="button" role="tab" aria-selected={selectedReportMapel === mapel}
+              onClick={() => setSelectedReportMapel(mapel)}
+              className={`px-3 py-2 rounded-lg border text-xs font-bold transition-colors ${
+                selectedReportMapel === mapel ? 'bg-blue-600 border-blue-600 text-white' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+              }`}>
+              {mapel}
+            </button>
+          ))}
+        </div>
         {competencyChartData.loading ? (
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-500">Memuat capaian kompetensi...</div>
         ) : competencyChartData.error ? (
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800">{competencyChartData.error}</div>
-        ) : competencyChartData.items.length === 0 ? (
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-500">Belum tersedia bukti kompetensi yang cukup dari diagnosis V1.1 pada cakupan ini.</div>
+        ) : visibleCompetencyItems.length === 0 ? (
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-500">Belum tersedia bukti kompetensi yang cukup untuk {selectedReportMapel} pada cakupan ini.</div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
