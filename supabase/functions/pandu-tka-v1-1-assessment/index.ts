@@ -749,6 +749,7 @@ export function createAssessmentHandler(deps: {
     });
     if (submitError) {
       const message = submitError.message || "";
+      if (message.includes("unresolved_doubt_flags")) return json({ success: false, code: "UNRESOLVED_DOUBT_FLAGS", message: "Masih ada jawaban yang ragu, periksa kembali." }, 409);
       if (message.includes("assessment_not_found")) {
         return json({ success: false, message: "Asesmen tidak ditemukan." }, 404);
       }
@@ -868,7 +869,6 @@ export function createAssessmentHandler(deps: {
       .eq("session_id", assessment.id);
     if (savedRowsError) return json({ success: false, message: "Jawaban tersimpan belum dapat dipulihkan." }, 503);
     const savedAnswers = (savedRows || [])
-      .filter((row: any) => row.answer_payload !== null)
       .map((row: any) => ({ itemId: row.assessment_item_id, answer: row.answer_payload, isFlagged: row.is_flagged === true }));
 
     return json({
