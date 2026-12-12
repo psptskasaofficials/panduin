@@ -36,6 +36,8 @@ interface V11StudentDiagnosticPortalProps {
   examToken: string;
   mapel: SupportedSubject;
   schoolJenjang?: string;
+  studentName?: string;
+  studentClass?: string;
   onClose: () => void;
 }
 
@@ -45,6 +47,8 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
   examToken,
   mapel,
   schoolJenjang,
+  studentName,
+  studentClass,
   onClose,
 }) => {
   const [assessmentToken, setAssessmentToken] = useState<string | null>(null);
@@ -58,6 +62,7 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
   const [currentIndex, setCurrentIndex] = useState(0);
   const [showQuestionNav, setShowQuestionNav] = useState(false);
   const [showSubmitConfirm, setShowSubmitConfirm] = useState(false);
+  const [showStartConfirm, setShowStartConfirm] = useState(false);
   const [sureToSubmit, setSureToSubmit] = useState(false);
   const [flaggedItems, setFlaggedItems] = useState<Record<string, boolean>>({});
   const [remainingSeconds, setRemainingSeconds] = useState(0);
@@ -494,13 +499,35 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
         ) : (
           <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4">
             <div className="rounded-xl bg-slate-50 p-3 text-xs font-bold text-slate-800">{schoolJenjang || 'SD/SMP'} • {mapel} • Token ujian terverifikasi</div>
-            <button type="button" disabled={busy} onClick={startAssessment} className="w-full rounded-xl bg-blue-700 px-4 py-3 text-sm font-extrabold text-white disabled:opacity-50">
+            <button type="button" disabled={busy} onClick={() => setShowStartConfirm(true)} className="w-full rounded-xl bg-blue-700 px-4 py-3 text-sm font-extrabold text-white disabled:opacity-50">
               {busy ? 'Menyiapkan asesmen...' : 'Mulai asesmen V1.1'}
             </button>
             <p className="text-xs leading-relaxed text-slate-500">Jika tes dengan token ini sudah pernah diselesaikan, hasil tersimpan akan dibuka kembali. Jika tes terputus, gunakan token yang sama untuk melanjutkan jawaban.</p>
           </div>
         )}
       </div>
+      {showStartConfirm && !assessment && !result && (
+        <div className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-950/60 p-4" role="dialog" aria-modal="true" aria-labelledby="v11-start-confirm-title">
+          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div><p className="text-[11px] font-extrabold uppercase tracking-wide text-blue-700">Konfirmasi Ujian Resmi</p><h3 id="v11-start-confirm-title" className="mt-1 text-lg font-extrabold text-slate-900">Pastikan data ujian benar</h3></div>
+              <button type="button" onClick={() => setShowStartConfirm(false)} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100">Tutup</button>
+            </div>
+            <dl className="mt-4 grid grid-cols-2 gap-2 text-sm">
+              <div className="col-span-2 rounded-xl bg-slate-50 p-3"><dt className="text-xs text-slate-500">Nama murid</dt><dd className="font-bold text-slate-900">{studentName || 'Murid'}</dd></div>
+              <div className="rounded-xl bg-slate-50 p-3"><dt className="text-xs text-slate-500">Kelas</dt><dd className="font-bold text-slate-900">{studentClass || '-'}</dd></div>
+              <div className="rounded-xl bg-slate-50 p-3"><dt className="text-xs text-slate-500">Mata ujian</dt><dd className="font-bold text-slate-900">{mapel}</dd></div>
+              <div className="rounded-xl bg-slate-50 p-3"><dt className="text-xs text-slate-500">Jumlah soal</dt><dd className="font-bold text-slate-900">30 soal</dd></div>
+              <div className="rounded-xl bg-slate-50 p-3"><dt className="text-xs text-slate-500">Waktu pengerjaan</dt><dd className="font-bold text-slate-900">60 menit</dd></div>
+            </dl>
+            <p className="mt-3 text-xs leading-relaxed text-slate-600">Waktu mulai dihitung setelah sesi ujian berhasil dibuat. Setelah dimulai, jawaban tersimpan otomatis dan waktu tidak berhenti saat halaman ditutup.</p>
+            <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <button type="button" onClick={() => setShowStartConfirm(false)} className="rounded-xl border border-slate-300 px-4 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50">Periksa kembali</button>
+              <button type="button" disabled={busy} onClick={() => { setShowStartConfirm(false); void startAssessment(); }} className="rounded-xl bg-blue-700 px-4 py-3 text-sm font-extrabold text-white hover:bg-blue-800 disabled:opacity-50">{busy ? 'Menyiapkan...' : 'Ya, mulai ujian'}</button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 };
