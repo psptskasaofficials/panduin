@@ -56,7 +56,7 @@ const decisions = [
   { value: "hold_safety", label: "Tahan: keamanan", style: "bg-rose-100 text-rose-800" },
 ];
 
-export const V11ContentReviewPanel: React.FC<{ adminSessionToken: string }> = ({ adminSessionToken }) => {
+export const V11ContentReviewPanel: React.FC<{ adminSessionToken: string; initialQuestionId?: string | null }> = ({ adminSessionToken, initialQuestionId }) => {
   const [items, setItems] = useState<ReviewItem[]>([]);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [jenjang, setJenjang] = useState("ALL");
@@ -85,6 +85,14 @@ export const V11ContentReviewPanel: React.FC<{ adminSessionToken: string }> = ({
   }, [adminSessionToken]);
 
   useEffect(() => { void load(); }, [load]);
+
+  useEffect(() => {
+    if (!initialQuestionId) return;
+    setSearchQuery(initialQuestionId);
+    setCurrentPage(1);
+    setJenjang("ALL");
+    setMapel("ALL");
+  }, [initialQuestionId]);
 
   const filtered = useMemo(() => {
     const query = searchQuery.trim().toLocaleLowerCase("id");
@@ -159,7 +167,9 @@ export const V11ContentReviewPanel: React.FC<{ adminSessionToken: string }> = ({
       {error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 flex gap-2"><AlertCircle className="w-4 h-4 shrink-0" />{error}</div>}
       {message && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">{message}</div>}
       {loading && <p className="text-xs text-slate-500">Memuat antrean pemeriksaan...</p>}
-      {!loading && !filtered.length && !error && <div className="rounded-xl bg-slate-50 border border-slate-200 p-5 text-center text-xs text-slate-500">Tidak ada soal pada antrean/filter ini.</div>}
+      {!loading && !filtered.length && !error && <div className="rounded-xl bg-slate-50 border border-slate-200 p-5 text-center text-xs text-slate-500">
+        {initialQuestionId ? <>Soal dengan ID <strong>{initialQuestionId}</strong> tidak ditemukan pada antrean Review Konten. Muat ulang antrean atau pastikan soal masih aktif dan termasuk Bank Soal Bersama.</> : "Tidak ada soal pada antrean/filter ini."}
+      </div>}
       <div className="space-y-3">
         {pageItems.map((item) => {
           const q = item.question || {};
