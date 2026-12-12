@@ -591,7 +591,11 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
                 <p className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-800">Mapping saat ini menunjuk node induk ({item.competency.node_type}). Arahkan ke subkompetensi/subelemen yang paling spesifik sebelum persetujuan.</p>
               )}
               {item.contentGateStatus !== "content_pass" && (
-                <p className="rounded-lg border border-slate-200 bg-slate-50 p-2 text-xs text-slate-600">Pemetaan dapat dianalisis dan diperbaiki sekarang. Persetujuan mapping dan pelepasan soal tetap menunggu gerbang konten lulus.</p>
+                <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 space-y-1">
+                  <p className="font-bold">Belum dapat di-approve: gerbang konten belum lulus.</p>
+                  <p>Status gerbang saat ini: <strong>{item.contentGateStatus === "missing" ? "Belum ada pemeriksaan konten" : item.contentGateStatus === "revised_pending_recheck" ? "Menunggu pemeriksaan ulang setelah revisi" : item.contentGateStatus === "hold_visual" ? "Tertahan: stimulus visual" : item.contentGateStatus === "hold_source" ? "Tertahan: sumber soal" : item.contentGateStatus === "hold_evidence" ? "Tertahan: bukti soal" : item.contentGateStatus === "hold_safety" ? "Tertahan: keamanan konten" : item.contentGateStatus}</strong>.</p>
+                  <p>Mapping tetap berada di Usulan dan tombol persetujuan dinonaktifkan sampai Review Content menetapkan status <strong>content_pass</strong>. Perbaiki/review konten terlebih dahulu, lalu muat ulang antrean mapping.</p>
+                </div>
               )}
               {q.elemen && <p className="text-xs text-slate-500">Elemen: {q.elemen}</p>}
               {stimulus(q)
@@ -750,9 +754,10 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
                   className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 disabled:opacity-50">
                   <XCircle className="w-4 h-4" /> {busyId === item.id ? "Menyimpan..." : "Tolak"}
                 </button>
-                <button type="button" disabled={busyId === item.id || editingId === item.id || item.contentGateStatus !== "content_pass"} onClick={() => void decide(item, "approved")}
+                <button type="button" disabled={busyId === item.id || editingId === item.id || item.contentGateStatus !== "content_pass"} title={item.contentGateStatus !== "content_pass" ? "Tidak aktif: soal harus lulus Review Content (content_pass) terlebih dahulu." : "Setujui mapping"}
+                  onClick={() => void decide(item, "approved")}
                   className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">
-                  <CheckCircle2 className="w-4 h-4" /> {busyId === item.id ? "Menyimpan..." : "Approve"}
+                  <CheckCircle2 className="w-4 h-4" /> {busyId === item.id ? "Menyimpan..." : item.contentGateStatus !== "content_pass" ? "Menunggu Gate Konten" : "Approve"}
                 </button>
               </div>
               </>}
