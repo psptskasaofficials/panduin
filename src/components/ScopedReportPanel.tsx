@@ -44,7 +44,7 @@ function renderLevelPills(levels?: LevelDist) {
         return (
           <span
             key={it.key}
-            className={`px-1.5 py-0.5 rounded border text-xs font-bold ${it.badgeCls}`}
+            className={`px-1.5 py-0.5 rounded border text-sm font-bold ${it.badgeCls}`}
             title={`${it.label}: ${val} sesi`}
           >
             {it.short}:{val}
@@ -515,7 +515,7 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
                   : 'Rekap Per Kelas dalam Jadwal Ujian')}
             </span>
           </h4>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-sm text-slate-500 mt-0.5">
             {subtitle ||
               (role === 'headmaster' || role === 'teacher'
                 ? `${cleanSessionLabel}${meta.exam_date ? ` • ${meta.exam_date}` : ''}`
@@ -528,37 +528,37 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => handleExport('pdf')} disabled={exportLoading || !report} className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-xl border border-rose-200 text-rose-700 hover:bg-rose-50 disabled:opacity-50">
+          <button type="button" onClick={() => handleExport('pdf')} disabled={exportLoading || !report} className="inline-flex items-center gap-1.5 text-sm font-bold px-3 py-1.5 rounded-xl border border-rose-200 text-rose-700 hover:bg-rose-50 disabled:opacity-50">
             <FileDown className="w-3.5 h-3.5" /><span>PDF</span>
           </button>
-          <button type="button" onClick={() => handleExport('excel')} disabled={exportLoading || !report} className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-xl border border-emerald-200 text-emerald-700 hover:bg-emerald-50 disabled:opacity-50">
+          <button type="button" onClick={() => handleExport('excel')} disabled={exportLoading || !report} className="inline-flex items-center gap-1.5 text-sm font-bold px-3 py-1.5 rounded-xl border border-emerald-200 text-emerald-700 hover:bg-emerald-50 disabled:opacity-50">
             <FileSpreadsheet className="w-3.5 h-3.5" /><span>Excel</span>
           </button>
-          <button type="button" onClick={loadReport} disabled={loading || exportLoading} className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50">
+          <button type="button" onClick={loadReport} disabled={loading || exportLoading} className="inline-flex items-center gap-1.5 text-sm font-bold px-3 py-1.5 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50">
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /><span>Muat Ulang</span>
           </button>
         </div>
       </div>
 
       {errorMsg && (
-        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm font-medium">
           {errorMsg}
         </div>
       )}
-      {exportProgress && <p className="text-xs text-slate-500" role="status">{exportProgress}</p>}
-      {exportError && <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">{exportError}</div>}
+      {exportProgress && <p className="text-sm text-slate-500" role="status">{exportProgress}</p>}
+      {exportError && <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm font-medium">{exportError}</div>}
 
       {/* PETA KOMPETENSI INTI BERDASARKAN BUKTI DIAGNOSIS */}
       <section className="space-y-3">
         <div>
           <h5 className="text-sm font-extrabold text-slate-900">Peta Kompetensi Inti V1.1</h5>
-          <p className="text-xs text-slate-500">Capaian dihitung dari bukti diagnosis yang memadai; data dengan bukti awal terbatas tidak digunakan untuk menyimpulkan penguasaan.</p>
+          <p className="text-sm text-slate-500">Capaian dihitung dari bukti diagnosis yang memadai; data dengan bukti awal terbatas tidak digunakan untuk menyimpulkan penguasaan.</p>
         </div>
         <div className="flex flex-wrap gap-2" role="tablist" aria-label="Pilih mata pelajaran laporan">
           {availableReportMapels.map((mapel) => (
             <button key={mapel} type="button" role="tab" aria-selected={selectedReportMapel === mapel}
               onClick={() => setSelectedReportMapel(mapel)}
-              className={`px-3 py-2 rounded-lg border text-xs font-bold transition-colors ${
+              className={`px-3 py-2 rounded-lg border text-sm font-bold transition-colors ${
                 selectedReportMapel === mapel ? 'bg-blue-600 border-blue-600 text-white' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
               }`}>
               {mapel}
@@ -566,18 +566,18 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
           ))}
         </div>
         {competencyChartData.loading ? (
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-500">Memuat capaian kompetensi...</div>
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-500">Memuat capaian kompetensi...</div>
         ) : competencyChartData.error ? (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800">{competencyChartData.error}</div>
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">{competencyChartData.error}</div>
         ) : visibleCompetencyItems.length === 0 ? (
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-500">Belum tersedia bukti kompetensi yang cukup untuk {selectedReportMapel} pada cakupan ini.</div>
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-500">Belum tersedia bukti kompetensi yang cukup untuk {selectedReportMapel} pada cakupan ini.</div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
-              <p className="text-xs font-extrabold text-slate-800">Kompetensi yang Perlu Penguatan</p>
+              <p className="text-sm font-extrabold text-slate-800">Kompetensi yang Perlu Penguatan</p>
               {competencyNeedsSupport.map((item) => (
                 <div key={item.key} className="space-y-1">
-                  <div className="flex justify-between gap-3 text-xs">
+                  <div className="flex justify-between gap-3 text-sm">
                     <span className="font-semibold text-slate-700">{item.label}</span>
                     <span className="font-bold tabular-nums text-slate-900">{item.accuracy}%</span>
                   </div>
@@ -589,10 +589,10 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
               ))}
             </div>
             <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
-              <p className="text-xs font-extrabold text-slate-800">Kompetensi dengan Capaian Kuat</p>
+              <p className="text-sm font-extrabold text-slate-800">Kompetensi dengan Capaian Kuat</p>
               {competencyStrengths.map((item) => (
                 <div key={item.key} className="space-y-1">
-                  <div className="flex justify-between gap-3 text-xs">
+                  <div className="flex justify-between gap-3 text-sm">
                     <span className="font-semibold text-slate-700">{item.label}</span>
                     <span className="font-bold tabular-nums text-slate-900">{item.accuracy}%</span>
                   </div>
@@ -611,7 +611,7 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
       <section className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
         <div>
           <h5 className="text-sm font-extrabold text-slate-900">Sebaran Penguasaan — {selectedReportMapel}</h5>
-          <p className="text-xs leading-relaxed text-slate-600 mt-1">
+          <p className="text-sm leading-relaxed text-slate-600 mt-1">
             Jumlah sesi diagnosis dengan bukti memadai yang masuk pada tiap tingkat. Pemilihan mata pelajaran di atas mengubah bagian ini juga.
           </p>
         </div>
@@ -626,10 +626,10 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
                 const pct = Math.round((level.sessions / subjectMasterySessions) * 100);
                 return (
                   <div key={level.key} className="rounded-lg border border-slate-200 bg-slate-50 p-3 min-w-0">
-                    <span className="block text-xs font-semibold text-slate-600">{level.label}</span>
+                    <span className="block text-sm font-semibold text-slate-600">{level.label}</span>
                     <strong className="block text-xl leading-tight text-slate-900 tabular-nums mt-1">{level.sessions}</strong>
-                    <span className="block text-xs text-slate-500 mt-0.5">{pct}% sesi</span>
-                    <span className="block text-xs text-slate-500 mt-1">{level.students.size} murid</span>
+                    <span className="block text-sm text-slate-500 mt-0.5">{pct}% sesi</span>
+                    <span className="block text-sm text-slate-500 mt-1">{level.students.size} murid</span>
                     <div className="h-2 rounded-full bg-slate-200 overflow-hidden mt-2" aria-label={`${level.label}: ${pct}%`}>
                       <div className={`h-full rounded-full ${level.dotCls}`} style={{ width: `${pct}%` }} />
                     </div>
@@ -637,7 +637,7 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
                 );
               })}
             </div>
-            <p className="text-xs text-slate-500">
+            <p className="text-sm text-slate-500">
               Total {subjectMasterySessions} sesi terklasifikasi. Satu murid dapat memiliki lebih dari satu sesi; angka murid per tingkat tidak dijumlahkan sebagai murid unik keseluruhan.
             </p>
           </>
@@ -645,9 +645,9 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
       </section>
 
       {/* KARTU METRIK RINGKAS */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-sm">
         <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-          <span className="text-xs font-bold uppercase text-slate-500 block">
+          <span className="text-sm font-bold uppercase text-slate-500 block">
             {role === 'headmaster' || role === 'teacher' ? 'Jumlah Kelas' : 'Sekolah Binaan'}
           </span>
           <span className="text-lg font-extrabold text-slate-900">
@@ -655,15 +655,15 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
           </span>
         </div>
         <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-          <span className="text-xs font-bold uppercase text-slate-500 block">Total Murid</span>
+          <span className="text-sm font-bold uppercase text-slate-500 block">Total Murid</span>
           <span className="text-lg font-extrabold text-slate-900">{totalStudents}</span>
         </div>
         <div className="p-3 rounded-xl bg-blue-50/70 border border-blue-200">
-          <span className="text-xs font-bold uppercase text-blue-700 block">Sudah Tes TKA</span>
+          <span className="text-sm font-bold uppercase text-blue-700 block">Sudah Tes TKA</span>
           <span className="text-lg font-extrabold text-blue-900">{totalAssessed} Murid</span>
         </div>
         <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200">
-          <span className="text-xs font-bold uppercase text-emerald-700 block">Total Sesi Tes</span>
+          <span className="text-sm font-bold uppercase text-emerald-700 block">Total Sesi Tes</span>
           <span className="text-lg font-extrabold text-emerald-900">{totalSessions} Sesi</span>
         </div>
       </div>
@@ -672,31 +672,31 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
       {(role === 'super_admin' || role === 'supervisor') && (
         <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
+            <p className="text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
               <BarChart3 className="w-4 h-4 text-emerald-600" />
               <span>{role === 'super_admin' && barScope === 'supervisor' ? 'Perbandingan Antar-Pengawas' : 'Perbandingan Antar-Sekolah'}</span>
             </p>
             {role === 'super_admin' && supervisorRows.length > 0 && (
-              <div className="inline-flex bg-slate-200/80 p-0.5 rounded-lg text-xs font-bold">
+              <div className="inline-flex bg-slate-200/80 p-0.5 rounded-lg text-sm font-bold">
                 <button type="button" onClick={() => setBarScope('school')} className={`px-2 py-1 rounded-md transition ${barScope === 'school' ? 'bg-white text-[#1868DB] shadow-2xs' : 'text-slate-600'}`}>Per Sekolah</button>
                 <button type="button" onClick={() => setBarScope('supervisor')} className={`px-2 py-1 rounded-md transition ${barScope === 'supervisor' ? 'bg-white text-[#1868DB] shadow-2xs' : 'text-slate-600'}`}>Per Pengawas</button>
               </div>
             )}
           </div>
           {barItems.length === 0 ? (
-            <p className="text-xs text-slate-400 py-8 text-center">Belum ada entitas untuk dibandingkan pada filter ini.</p>
+            <p className="text-sm text-slate-400 py-8 text-center">Belum ada entitas untuk dibandingkan pada filter ini.</p>
           ) : (
             <div className="space-y-2.5 max-h-56 overflow-y-auto pr-1">
               {barItems.map((item) => (
-                <div key={item.id} className="bg-white p-2.5 rounded-xl border border-slate-200/80 space-y-1.5 text-xs">
+                <div key={item.id} className="bg-white p-2.5 rounded-xl border border-slate-200/80 space-y-1.5 text-sm">
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0">
                       <p className="font-bold text-slate-900 truncate">{item.label}</p>
-                      <p className="text-xs text-slate-500 truncate">{item.sublabel}</p>
+                      <p className="text-sm text-slate-500 truncate">{item.sublabel}</p>
                     </div>
                     <div className="text-right shrink-0">
-                      <span className="inline-block px-2 py-0.5 rounded-full bg-blue-50 text-[#1868DB] font-bold text-xs">{item.assessed}/{item.total} ({item.participationPct}%)</span>
-                      <span className="block text-xs font-bold text-slate-600 mt-0.5">Skor: {item.avgScore !== null ? `${item.avgScore}%` : '-'}</span>
+                      <span className="inline-block px-2 py-0.5 rounded-full bg-blue-50 text-[#1868DB] font-bold text-sm">{item.assessed}/{item.total} ({item.participationPct}%)</span>
+                      <span className="block text-sm font-bold text-slate-600 mt-0.5">Skor: {item.avgScore !== null ? `${item.avgScore}%` : '-'}</span>
                     </div>
                   </div>
                   <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden flex">
@@ -712,12 +712,12 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
       {/* REKAP PER PENGAWAS (KHUSUS ADMIN) */}
       {role === 'super_admin' && supervisorRows.length > 0 && (
         <div className="space-y-2">
-          <p className="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
+          <p className="text-sm font-extrabold text-slate-800 flex items-center gap-1.5">
             <Users className="w-3.5 h-3.5 text-[#1868DB]" />
             <span>Ringkasan per Pengawas ({supervisorRows.length})</span>
           </p>
           <div className="overflow-x-auto border border-slate-200 rounded-xl">
-            <table className="w-full text-left border-collapse text-xs">
+            <table className="w-full text-left border-collapse text-sm">
               <thead>
                 <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
                   <th className="p-2.5 font-bold">Pengawas &amp; Siklus</th>
@@ -732,7 +732,7 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
                   <tr key={sp.supervisor_id} className="hover:bg-slate-50">
                     <td className="p-2.5">
                       <p className="font-bold text-slate-900">{sp.supervisor_nama}</p>
-                      <p className="text-xs text-slate-500">{sp.active_cycle_name}</p>
+                      <p className="text-sm text-slate-500">{sp.active_cycle_name}</p>
                     </td>
                     <td className="p-2.5 text-center font-bold text-slate-700">{sp.school_count}</td>
                     <td className="p-2.5 text-center">
@@ -754,12 +754,12 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
       {/* REKAP PER SEKOLAH (ADMIN & PENGAWAS) */}
       {(role === 'super_admin' || role === 'supervisor') && (
         <div className="space-y-2">
-          <p className="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
+          <p className="text-sm font-extrabold text-slate-800 flex items-center gap-1.5">
             <School className="w-3.5 h-3.5 text-[#1868DB]" />
             <span>Rincian per Sekolah Binaan ({schoolRows.length})</span>
           </p>
           <div className="overflow-x-auto border border-slate-200 rounded-xl">
-            <table className="w-full text-left border-collapse text-xs">
+            <table className="w-full text-left border-collapse text-sm">
               <thead>
                 <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
                   <th className="p-2.5 font-bold">Sekolah &amp; Jenjang</th>
@@ -782,7 +782,7 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
                     <tr key={sc.school_id} className="hover:bg-slate-50">
                       <td className="p-2.5">
                         <p className="font-bold text-slate-900">{sc.nama_sekolah}</p>
-                        <p className="text-xs text-slate-500">
+                        <p className="text-sm text-slate-500">
                           NPSN {sc.npsn} • {sc.jenjang || 'SD'} {sc.kecamatan ? `• ${sc.kecamatan}` : ''}
                         </p>
                       </td>
@@ -793,7 +793,7 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
                         <span className="font-bold text-blue-700">{sc.assessed_students}</span>
                         <span className="text-slate-400"> / {sc.student_count}</span>
                       </td>
-                      <td className="p-2.5 text-center font-mono text-xs text-slate-700">
+                      <td className="p-2.5 text-center font-mono text-sm text-slate-700">
                         {sc.sessions_count} ({sc.bindo_count}/{sc.mtk_count}/{sc.bing_count})
                       </td>
                       <td className="p-2.5 text-center font-extrabold text-slate-900">
@@ -812,12 +812,12 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
       {/* REKAP PER KELAS (KEPALA SEKOLAH & GURU) */}
       {(role === 'headmaster' || role === 'teacher') && (
         <div className="space-y-2">
-          <p className="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
+          <p className="text-sm font-extrabold text-slate-800 flex items-center gap-1.5">
             <Layers className="w-3.5 h-3.5 text-[#1868DB]" />
             <span>Laporan Per Kelas dalam Jadwal Uji ({classRows.length} Rombel)</span>
           </p>
           <div className="overflow-x-auto border border-slate-200 rounded-xl">
-            <table className="w-full text-left border-collapse text-xs">
+            <table className="w-full text-left border-collapse text-sm">
               <thead>
                 <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
                   <th className="p-2.5 font-bold">Kelas / Rombel</th>
@@ -844,7 +844,7 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
                         <span className="font-bold text-blue-700">{cl.assessed_students}</span>
                         <span className="text-slate-400"> / {cl.student_count}</span>
                       </td>
-                      <td className="p-2.5 text-center font-mono text-xs text-slate-700">
+                      <td className="p-2.5 text-center font-mono text-sm text-slate-700">
                         {hideEnglishForSchool
                           ? `${cl.sessions_count} (${cl.bindo_count}/${cl.mtk_count})`
                           : `${cl.sessions_count} (${cl.bindo_count}/${cl.mtk_count}/${cl.bing_count})`}
