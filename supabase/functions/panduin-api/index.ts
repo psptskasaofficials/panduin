@@ -464,14 +464,16 @@ Deno.serve(async (req: Request) => {
           .select("question_id,jenjang,mapel,review_status,review_note,reviewed_at,reviewed_by,created_at")
           .order("created_at", { ascending: true }).limit(2000);
         if (gatesError) return response({ success: false, message: "Antrean pemeriksaan konten belum dapat dimuat. Pastikan migrasi audit V1.1 sudah diterapkan." }, 503);
-        const pendingGates = (allGates || []).filter((row: any) => ["pending_review", "revised_pending_recheck"].includes(row.review_status));
+        // Every non-passed gate remains actionable in Review Konten, including
+        // hold_visual/source/evidence/safety. Only content_pass leaves this queue.
+        const actionableGates = (allGates || []).filter((row: any) => row.review_status !== "content_pass");
         const gatedIds = new Set((allGates || []).map((row: any) => row.question_id));
         const { data: mappings, error: mappingsError } = await admin.from("tka_question_competency_mappings")
           .select("question_id").eq("mapping_role", "primary").limit(1000);
         if (mappingsError) return response({ success: false, message: "Daftar soal terpetakan gagal diverifikasi." }, 503);
         const missingGateIds = (mappings || []).map((row: any) => row.question_id).filter((id: string) => !gatedIds.has(id));
-        const pendingIds = pendingGates.map((row: any) => row.question_id);
-        const ids = [...new Set([...pendingIds, ...missingGateIds])].slice(0, 1000);
+        const actionableIds = actionableGates.map((row: any) => row.question_id);
+        const ids = [...new Set([...actionableIds, ...missingGateIds])].slice(0, 1000);
         if (!ids.length) return response({ success: true, items: [] });
         const { data: questions, error: questionsError } = await admin.from("question_bank")
           .select("id,jenjang,mapel,elemen,sub_elemen,competency_indicator,question_text,pertanyaan,options_json,opsi_kunci_json,correct_answer,stimulus_data,stimulus_payload,stimulus_content,hint_text,explanation_text,stimulus_type,is_active,is_official_exam,school_id")
@@ -480,7 +482,7 @@ Deno.serve(async (req: Request) => {
         const gateById = new Map((allGates || []).map((gate: any) => [gate.question_id, gate]));
         return response({ success: true, items: (questions || []).flatMap((question: any) => {
           const gate: any = gateById.get(question.id);
-          if (gate && !["pending_review", "revised_pending_recheck"].includes(gate.review_status)) return [];
+          if (gate && gate.review_status === "content_pass") return [];
           const metadata = gate || { question_id: question.id, jenjang: question.jenjang, mapel: question.mapel, review_status: "missing", review_note: null };
           return [{ ...metadata, question }];
         }) });
