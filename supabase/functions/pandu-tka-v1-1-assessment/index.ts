@@ -884,7 +884,15 @@ export function createAssessmentHandler(deps: {
       options.every((option) => typeof option === "string") &&
       normalizeV11AnswerKey(q.question_type, q.correct_answer, options.length) !== null;
   });
-  const prepared = shuffle(supportedQuestions).slice(0, 20).map((q: any, index: number) => {
+  const targetQuestionCount = 30;
+  if (supportedQuestions.length < targetQuestionCount) {
+    return json({
+      success: false, code: "INSUFFICIENT_ELIGIBLE_QUESTIONS",
+      message: `Paket ujian membutuhkan 30 soal layak, tetapi baru tersedia ${supportedQuestions.length}. Ujian belum dimulai agar hasil diagnosis tidak bias.`,
+      requiredCount: targetQuestionCount, availableCount: supportedQuestions.length,
+    }, 409);
+  }
+  const prepared = shuffle(supportedQuestions).slice(0, targetQuestionCount).map((q: any, index: number) => {
       const mapping: any = mappingByQuestion.get(q.id);
       const node: any = mapping && nodeById.get(mapping.competency_node_id);
       const safePayload = {
