@@ -742,8 +742,8 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
       {/* ===================================================================== */}
       {reportModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-2xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white w-full max-w-5xl rounded-2xl border border-slate-200 shadow-2xl overflow-hidden my-8">
-            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+          <div className="bg-white w-full max-w-5xl max-h-[92vh] rounded-2xl border border-slate-200 shadow-2xl overflow-hidden my-4 flex flex-col">
+            <div className="sticky top-0 z-20 shrink-0 px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3 bg-white shadow-sm">
               <div>
                 <span className="text-xs font-extrabold uppercase tracking-wider text-[#1D63DC]">
                   Laporan Diagnostik Individu PANDU TKA
@@ -856,7 +856,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                         ? 'Gunakan ringkasan sesuai sekolah dan siklus yang menjadi kewenangan untuk memantau kebutuhan dukungan; tindak lanjut pembelajaran tetap dilakukan oleh sekolah.'
                         : 'Pilih satu atau dua indikator prioritas, berikan contoh bertahap, dampingi latihan singkat, lalu catat perubahan pemahaman murid.'}</p>
                 </footer>
-                <p className="text-[7px] text-slate-500">Catatan: hasil menunjukkan kecenderungan berdasarkan bukti pada sesi yang tersedia, bukan label kemampuan permanen.</p>
+                <p className="text-xs text-slate-500">Catatan: hasil menunjukkan kecenderungan berdasarkan bukti pada sesi yang tersedia, bukan label kemampuan permanen.</p>
               </section>
             )}
             {loadingReport ? (
@@ -864,7 +864,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                 Menyusun bukti capaian dan audit jawaban murid...
               </div>
             ) : reportData?.student ? (
-              <div className="p-5 space-y-5 text-sm max-h-[80vh] overflow-y-auto">
+              <div className="p-5 space-y-5 text-sm flex-1 min-h-0 overflow-y-auto">
                 {/* Identitas Murid & Ringkasan */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-200">
                   <div>
@@ -1149,6 +1149,12 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                 </div>
               </div>
             ) : null}
+          </div>
+          <div className="sticky bottom-0 z-20 flex shrink-0 items-center justify-between gap-3 border-t border-slate-200 bg-white px-5 py-3">
+            <p className="hidden text-xs text-slate-500 sm:block">Laporan individu • sesuai kewenangan akun</p>
+            <button type="button" onClick={() => { setReportModalOpen(false); setReviewItemIndex(null); }} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-slate-800 px-5 py-2.5 text-sm font-bold text-white hover:bg-slate-700">
+              <X className="h-4 w-4" /> Tutup laporan
+            </button>
           </div>
         </div>
       )}
