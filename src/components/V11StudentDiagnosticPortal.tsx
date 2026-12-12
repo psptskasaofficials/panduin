@@ -39,11 +39,6 @@ interface V11StudentDiagnosticPortalProps {
   onClose: () => void;
 }
 
-/**
- * Isolated V1.1 student assessment UI.
- * All question eligibility, student identity, answer keys, scoring and result ownership
- * are enforced by the V1.1 Edge Function/database path. This component never scores locally.
- */
 export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProps> = ({
   nisn,
   studentSessionToken,
@@ -60,6 +55,10 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [showQuestionNav, setShowQuestionNav] = useState(false);
+  const [showSubmitConfirm, setShowSubmitConfirm] = useState(false);
+  const [sureToSubmit, setSureToSubmit] = useState(false);
   const autosaveQueue = useRef<Promise<void>>(Promise.resolve());
   const latestAnswers = useRef(answers);
   const dirtyAnswerIds = useRef<Set<string>>(new Set());
@@ -68,6 +67,10 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
   const deadlineLabel = assessment?.expiresAt
     ? new Date(assessment.expiresAt).toLocaleString('id-ID')
     : null;
+  const answeredCount = assessment
+    ? assessment.items.filter((item) => answers[item.itemId] !== undefined).length
+    : 0;
+  const currentItem = assessment?.items[currentIndex] || null;
 
   const invoke = useCallback(async (body: Record<string, unknown>) => {
     const { data, error: invokeError } = await supabase.functions.invoke('pandu-tka-v1-1-assessment', { body });
@@ -75,11 +78,7 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
       let payload: any = null;
       const context = (invokeError as any).context;
       if (context && typeof context.clone === 'function') {
-        try {
-          payload = await context.clone().json();
-        } catch {
-          payload = null;
-        }
+        try { payload = await context.clone().json(); } catch { payload = null; }
       }
       const err = new Error(payload?.message || invokeError.message || 'Layanan asesmen V1.1 belum dapat dihubungi.');
       (err as Error & { payload?: any }).payload = payload;
@@ -95,12 +94,20 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
 
   const loadAssessment = async (assessmentId: string, token: string) => {
     const data = await invoke({ action: 'get_assessment', assessmentToken: token, assessmentId });
-    setAssessment(data.assessment as ActiveAssessment);
+    const loaded = data.assessment as ActiveAssessment;
+    if (!Array.isArray(loaded?.items) || loaded.items.length !== 30) {
+      throw new Error(`Paket ujian belum memenuhi 30 soal. Sistem menerima ${loaded?.items?.length || 0} soal; tes belum dapat dilanjutkan agar hasil diagnosis tidak bias.`);
+    }
+    setAssessment(loaded);
     const restoredAnswers = Array.isArray(data.savedAnswers)
       ? Object.fromEntries(data.savedAnswers.map((entry: any) => [entry.itemId, JSON.stringify(entry.answer)]))
       : {};
     dirtyAnswerIds.current.clear();
     setAnswers(restoredAnswers);
+    setCurrentIndex(0);
+    setShowQuestionNav(false);
+    setShowSubmitConfirm(false);
+    setSureToSubmit(false);
     setResult(null);
     setResultMapel(null);
     setNotice(null);
@@ -140,6 +147,17 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
     }
   };
 
+  // Native browser confirmation protects an active test from accidental tab close/navigation.
+  useEffect(() => {
+    if (!assessment || result) return;
+    const protectExit = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', protectExit);
+    return () => window.removeEventListener('beforeunload', protectExit);
+  }, [assessment, result]);
+
   useEffect(() => {
     if (!assessment || !assessmentToken || busy || dirtyAnswerIds.current.size === 0) return;
     const timer = window.setTimeout(() => {
@@ -156,11 +174,7 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
             sentValues.set(itemId, encoded);
             return [{
               itemId,
-              answer: serializeV11Answer(
-                item.questionType,
-                decodeV11Answer(encoded),
-                Array.isArray(item.options) ? item.options.length : 0,
-              ),
+              answer: serializeV11Answer(item.questionType, decodeV11Answer(encoded), Array.isArray(item.options) ? item.options.length : 0),
             }];
           });
           if (snapshot.length === 0) return;
@@ -169,49 +183,32 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
           for (const [itemId, sentValue] of sentValues) {
             if (latestAnswers.current[itemId] === sentValue) dirtyAnswerIds.current.delete(itemId);
           }
-          setNotice('Perubahan jawaban tersimpan otomatis. Anda dapat melanjutkan jika terjadi kendala.');
+          setNotice('Jawaban tersimpan otomatis.');
         })
         .catch((err) => {
-          setNotice(
-            'Penyimpanan otomatis tertunda: ' +
-              friendlyError(err, 'gangguan koneksi') +
-              '. Perubahan akan dicoba kembali pada penyimpanan berikutnya.'
-          );
+          setNotice('Penyimpanan otomatis tertunda: ' + friendlyError(err, 'gangguan koneksi') + '. Sistem akan mencoba kembali.');
         });
-    }, 1800);
+    }, 1200);
     return () => window.clearTimeout(timer);
   }, [assessment, answers, assessmentToken, busy, invoke]);
+
   const updateAnswer = (itemId: string, value: unknown) => {
     dirtyAnswerIds.current.add(itemId);
     setAnswers((current) => ({ ...current, [itemId]: JSON.stringify(value) }));
   };
 
-
   const submitAssessment = async () => {
-    if (!assessment || !assessmentToken || busy) return;
+    if (!assessment || !assessmentToken || busy || !sureToSubmit) return;
     setBusy(true);
     setError(null);
     try {
       await autosaveQueue.current.catch(() => undefined);
       const answerPayload = assessment.items.map((item) => ({
         itemId: item.itemId,
-        answer: serializeV11Answer(
-          item.questionType,
-          decodeV11Answer(answers[item.itemId]),
-          Array.isArray(item.options) ? item.options.length : 0,
-        ),
+        answer: serializeV11Answer(item.questionType, decodeV11Answer(latestAnswers.current[item.itemId]), Array.isArray(item.options) ? item.options.length : 0),
       }));
-      await invoke({
-        action: 'submit_assessment',
-        assessmentToken,
-        assessmentId: assessment.id,
-        answers: answerPayload,
-      });
-      const resultData = await invoke({
-        action: 'get_result',
-        assessmentToken,
-        assessmentId: assessment.id,
-      });
+      await invoke({ action: 'submit_assessment', assessmentToken, assessmentId: assessment.id, answers: answerPayload });
+      const resultData = await invoke({ action: 'get_result', assessmentToken, assessmentId: assessment.id });
       const resultPayload = resultData.result?.result_payload;
       if (!resultPayload) throw new Error('Jawaban sudah diterima, tetapi laporan belum dapat dimuat. Coba buka kembali hasil asesmen.');
       dirtyAnswerIds.current.clear();
@@ -219,6 +216,7 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
       setResultMapel(assessment.mapel);
       setAssessment(null);
       setAnswers({});
+      setShowSubmitConfirm(false);
     } catch (err) {
       setError(friendlyError(err, 'Jawaban belum dapat dikirim.'));
     } finally {
@@ -226,146 +224,204 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
     }
   };
 
+  const leaveBeforeStart = () => {
+    if (assessment) return;
+    onClose();
+  };
+
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-4" aria-label="Asesmen diagnostik V1.1">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="text-xs font-extrabold uppercase tracking-wide text-blue-700">Jalur terpisah V1.1</p>
-          <h3 className="mt-1 text-base font-extrabold text-slate-900">Asesmen Diagnostik Kompetensi</h3>
-          <p className="mt-1 max-w-xl text-xs leading-relaxed text-slate-600">Tes menggunakan token resmi. Sesi pengerjaan hanya dibuat setelah token terverifikasi; jawaban disimpan otomatis dan dapat dilanjutkan.</p>
-        </div>
-        <button type="button" onClick={onClose} disabled={busy} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-50">Tutup</button>
-      </header>
-
-      {error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">{error}</div>}
-      {notice && <div role="status" className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-xs text-blue-800">{notice}</div>}
-
-      {result ? (
-        <div className="space-y-3">
-          <V11CompetencyTendencyReport result={result} title={`Hasil indikasi kompetensi${resultMapel ? ` — ${resultMapel}` : ''}`} />
-          <button type="button" onClick={() => { setResult(null); setResultMapel(null); setError(null); }} className="rounded-xl bg-blue-700 px-4 py-2.5 text-xs font-bold text-white">Kembali ke pilihan asesmen</button>
-        </div>
-      ) : assessment ? (
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 p-3 text-xs">
-            <span className="font-bold text-slate-800">{assessment.jenjang} • {assessment.mapel} • {assessment.items.length} soal</span>
-            <span className="font-semibold text-slate-600">Batas waktu: {deadlineLabel}</span>
+    <section
+      className={assessment && !result
+        ? 'fixed inset-0 z-[100] overflow-y-auto bg-slate-50 p-3 sm:p-6'
+        : 'rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-4'}
+      aria-label="Asesmen diagnostik V1.1"
+    >
+      <div className={assessment && !result ? 'mx-auto max-w-5xl space-y-4' : 'space-y-4'}>
+        <header className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
+          <div>
+            <p className="text-xs font-extrabold uppercase tracking-wide text-blue-700">PANDU TKA • Ujian Bertoken</p>
+            <h3 className="mt-1 text-base font-extrabold text-slate-900">Asesmen Diagnostik Kompetensi</h3>
+            <p className="mt-1 max-w-xl text-xs leading-relaxed text-slate-600">
+              {assessment && !result
+                ? 'Mode ujian aktif. Menu lain disembunyikan; jawaban tersimpan otomatis.'
+                : 'Tes menggunakan token resmi. Sesi hanya dibuat setelah token terverifikasi.'}
+            </p>
           </div>
-          {assessment.items.map((item, index) => {
-            const options = Array.isArray(item.options) ? item.options : [];
-            const currentAnswer = decodeV11Answer(answers[item.itemId]);
-            const categoryAnswers = currentAnswer && typeof currentAnswer === 'object' && !Array.isArray(currentAnswer)
-              ? currentAnswer as Record<string, unknown>
-              : {};
-            const [trueLabel, falseLabel] = extractKategoriLabels({
-              question_text: item.questionText,
-              stimulus_content: item.stimulus,
-            });
+          {!assessment && (
+            <button type="button" onClick={leaveBeforeStart} disabled={busy} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-50">
+              Tutup
+            </button>
+          )}
+        </header>
 
-            return (
-              <article key={item.itemId} className="rounded-xl border border-slate-200 p-3.5 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs font-extrabold text-blue-700">Soal {item.position || index + 1}</p>
-                  <span className="text-xs font-semibold text-slate-500">
-                    {item.questionType === 'pgk_mcma' ? 'Pilih lebih dari satu' : item.questionType === 'pgk_kategori' ? 'Tentukan kategori tiap pernyataan' : 'Pilih satu jawaban'}
-                  </span>
-                </div>
-                {item.stimulus != null && (
-                  <StimulusRenderer
-                    type={(item.stimulusType || 'none') as 'teks' | 'tabel_json' | 'chart_json' | 'gambar_url' | 'text' | 'table' | 'chart' | 'none'}
-                    payload={item.stimulus}
-                  />
-                )}
-                <div className="text-sm font-semibold leading-relaxed text-slate-900">
-                  <MathText text={item.questionText || 'Teks soal belum tersedia.'} />
-                </div>
-                <div className="space-y-2">
-                  {options.map((option, optionIndex) => {
-                    const parsedOption = parseOptionContent(option);
-                    const selectedSingle = item.questionType === 'pg_tunggal' && currentAnswer === optionIndex;
-                    const selectedMultiple = item.questionType === 'pgk_mcma' && Array.isArray(currentAnswer) && currentAnswer.includes(optionIndex);
-                    const categoryValue = categoryAnswers[String(optionIndex)];
+        {error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">{error}</div>}
+        {notice && <div role="status" className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-xs text-blue-800">{notice}</div>}
 
+        {result ? (
+          <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
+            <V11CompetencyTendencyReport result={result} title={`Hasil indikasi kompetensi${resultMapel ? ` — ${resultMapel}` : ''}`} />
+            <button type="button" onClick={() => { setResult(null); setResultMapel(null); setError(null); }} className="rounded-xl bg-blue-700 px-4 py-2.5 text-xs font-bold text-white">
+              Kembali ke pilihan asesmen
+            </button>
+          </div>
+        ) : assessment && currentItem ? (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3">
+              <div>
+                <p className="text-sm font-extrabold text-slate-900">{assessment.jenjang} • {assessment.mapel}</p>
+                <p className="text-xs text-slate-500">Batas waktu: {deadlineLabel}</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="rounded-lg bg-blue-50 px-3 py-2 text-xs font-extrabold text-blue-800">Terjawab {answeredCount}/{assessment.items.length}</span>
+                <button type="button" onClick={() => setShowQuestionNav((value) => !value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700">
+                  {showQuestionNav ? 'Tutup nomor soal' : 'Daftar nomor soal'}
+                </button>
+              </div>
+            </div>
+
+            {showQuestionNav && (
+              <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-3">
+                <div className="flex flex-wrap gap-3 text-xs font-semibold text-slate-600">
+                  <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded bg-blue-600" />Sedang dibuka</span>
+                  <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded bg-emerald-500" />Sudah dijawab</span>
+                  <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded border border-slate-300 bg-white" />Belum dijawab</span>
+                </div>
+                <div className="grid grid-cols-5 gap-2 sm:grid-cols-10">
+                  {assessment.items.map((item, index) => {
+                    const isCurrent = index === currentIndex;
+                    const isAnswered = answers[item.itemId] !== undefined;
                     return (
-                      <div key={optionIndex} className="rounded-lg border border-slate-200 p-3 space-y-2">
-                        <div className="flex items-start gap-2">
-                          {item.questionType !== 'pgk_kategori' && (
-                            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-slate-100 text-xs font-bold text-slate-700">
-                              {String.fromCharCode(65 + optionIndex)}
-                            </span>
-                          )}
-                          <div className="min-w-0 flex-1 space-y-2 text-sm leading-relaxed text-slate-800">
-                            {parsedOption.text && <MathText text={parsedOption.text} />}
-                            {parsedOption.images.map((imageUrl, imageIndex) => (
-                              <QuestionImage key={imageIndex} src={imageUrl} alt={`Ilustrasi opsi ${optionIndex + 1}`} className="max-h-44 rounded-lg border border-slate-200 bg-white p-1 object-contain" />
-                            ))}
-                          </div>
-                        </div>
-
-                        {item.questionType === 'pgk_kategori' ? (
-                          <div className="flex flex-wrap gap-2 pl-8">
-                            {[true, false].map((value) => (
-                              <button
-                                key={String(value)}
-                                type="button"
-                                aria-pressed={categoryValue === value}
-                                onClick={() => updateAnswer(item.itemId, { ...categoryAnswers, [String(optionIndex)]: value })}
-                                className={`rounded-lg border px-3 py-2 text-xs font-bold ${categoryValue === value ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'}`}
-                              >
-                                {value ? trueLabel : falseLabel}
-                              </button>
-                            ))}
-                          </div>
-                        ) : item.questionType === 'pgk_mcma' ? (
-                          <label className="flex cursor-pointer items-center gap-2 pl-8 text-xs font-semibold text-slate-700">
-                            <input
-                              type="checkbox"
-                              checked={selectedMultiple}
-                              onChange={() => {
-                                const previous = Array.isArray(currentAnswer) ? currentAnswer.filter(Number.isInteger) as number[] : [];
-                                const next = previous.includes(optionIndex)
-                                  ? previous.filter((value) => value !== optionIndex)
-                                  : [...previous, optionIndex];
-                                updateAnswer(item.itemId, next);
-                              }}
-                            />
-                            Pilih opsi ini
-                          </label>
-                        ) : (
-                          <label className="flex cursor-pointer items-center gap-2 pl-8 text-xs font-semibold text-slate-700">
-                            <input
-                              type="radio"
-                              name={`answer-${item.itemId}`}
-                              checked={selectedSingle}
-                              onChange={() => updateAnswer(item.itemId, optionIndex)}
-                            />
-                            Pilih jawaban ini
-                          </label>
-                        )}
-                      </div>
+                      <button key={item.itemId} type="button" onClick={() => { setCurrentIndex(index); setShowQuestionNav(false); }}
+                        className={`h-10 rounded-lg border text-xs font-extrabold ${isCurrent ? 'border-blue-700 bg-blue-700 text-white ring-2 ring-blue-200' : isAnswered ? 'border-emerald-600 bg-emerald-500 text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'}`}>
+                        {index + 1}
+                      </button>
                     );
                   })}
                 </div>
-              </article>
-            );
-          })}
-          <button type="button" disabled={busy || assessment.items.length === 0} onClick={submitAssessment} className="w-full rounded-xl bg-blue-700 px-4 py-3 text-sm font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-50">
-            {busy ? 'Mengirim jawaban...' : 'Kirim jawaban dan lihat hasil'}
-          </button>
-          <p className="text-xs leading-relaxed text-slate-500">Pilihan tunggal, pilihan majemuk, dan kategori benar/salah mengikuti format jawaban resmi. Jawaban kosong atau kategori yang belum lengkap tidak dihitung sebagai bukti benar maupun salah.</p>
-          {notice && <p role="status" className="text-xs font-semibold text-blue-700">{notice}</p>}
-        </div>
-      ) : (
-        <div className="space-y-4">
-          <div className="rounded-xl bg-slate-50 p-3 text-xs font-bold text-slate-800">
-            {schoolJenjang || 'SD/SMP'} • {mapel} • Token ujian terverifikasi
+              </div>
+            )}
+
+            <article className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <p className="text-sm font-extrabold text-blue-700">Soal {currentIndex + 1} dari {assessment.items.length}</p>
+                <span className="text-xs font-semibold text-slate-500">
+                  {currentItem.questionType === 'pgk_mcma' ? 'Pilih lebih dari satu jawaban' : currentItem.questionType === 'pgk_kategori' ? 'Tentukan kategori tiap pernyataan' : 'Pilih satu jawaban'}
+                </span>
+              </div>
+
+              {currentItem.stimulus != null && (
+                <StimulusRenderer type={(currentItem.stimulusType || 'none') as 'teks' | 'tabel_json' | 'chart_json' | 'gambar_url' | 'text' | 'table' | 'chart' | 'none'} payload={currentItem.stimulus} />
+              )}
+              <div className="text-sm font-semibold leading-relaxed text-slate-900">
+                <MathText text={currentItem.questionText || 'Teks soal belum tersedia.'} />
+              </div>
+
+              {(() => {
+                const options = Array.isArray(currentItem.options) ? currentItem.options : [];
+                const currentAnswer = decodeV11Answer(answers[currentItem.itemId]);
+                const categoryAnswers = currentAnswer && typeof currentAnswer === 'object' && !Array.isArray(currentAnswer) ? currentAnswer as Record<string, unknown> : {};
+                const [trueLabel, falseLabel] = extractKategoriLabels({ question_text: currentItem.questionText, stimulus_content: currentItem.stimulus });
+                return (
+                  <div className="space-y-2">
+                    {options.map((option, optionIndex) => {
+                      const parsedOption = parseOptionContent(option);
+                      const selectedSingle = currentItem.questionType === 'pg_tunggal' && currentAnswer === optionIndex;
+                      const selectedMultiple = currentItem.questionType === 'pgk_mcma' && Array.isArray(currentAnswer) && currentAnswer.includes(optionIndex);
+                      const selected = selectedSingle || selectedMultiple;
+                      const optionContent = (
+                        <>
+                          <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold ${selected ? 'bg-blue-700 text-white' : 'bg-slate-100 text-slate-700'}`}>
+                            {String.fromCharCode(65 + optionIndex)}
+                          </span>
+                          <span className="min-w-0 flex-1 space-y-2 text-left text-sm leading-relaxed">
+                            {parsedOption.text && <MathText text={parsedOption.text} />}
+                            {parsedOption.images.map((imageUrl, imageIndex) => <QuestionImage key={imageIndex} src={imageUrl} alt={`Ilustrasi opsi ${optionIndex + 1}`} className="max-h-44 rounded-lg border border-slate-200 bg-white p-1 object-contain" />)}
+                          </span>
+                        </>
+                      );
+                      if (currentItem.questionType === 'pgk_kategori') {
+                        const categoryValue = categoryAnswers[String(optionIndex)];
+                        return (
+                          <div key={optionIndex} className="rounded-xl border border-slate-200 p-3 space-y-3">
+                            <div className="flex items-start gap-3">
+                              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-xs font-extrabold text-slate-700">{optionIndex + 1}</span>
+                              <div className="min-w-0 flex-1 text-sm leading-relaxed text-slate-800">{parsedOption.text && <MathText text={parsedOption.text} />}</div>
+                            </div>
+                            <div className="flex flex-wrap gap-2 pl-11">
+                              {[true, false].map((value) => (
+                                <button key={String(value)} type="button" aria-pressed={categoryValue === value}
+                                  onClick={() => updateAnswer(currentItem.itemId, { ...categoryAnswers, [String(optionIndex)]: value })}
+                                  className={`rounded-lg border px-4 py-2 text-xs font-bold ${categoryValue === value ? 'border-blue-700 bg-blue-700 text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'}`}>
+                                  {value ? trueLabel : falseLabel}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      }
+                      return (
+                        <button key={optionIndex} type="button" aria-pressed={selected}
+                          onClick={() => {
+                            if (currentItem.questionType === 'pg_tunggal') updateAnswer(currentItem.itemId, optionIndex);
+                            else {
+                              const previous = Array.isArray(currentAnswer) ? currentAnswer.filter(Number.isInteger) as number[] : [];
+                              updateAnswer(currentItem.itemId, previous.includes(optionIndex) ? previous.filter((value) => value !== optionIndex) : [...previous, optionIndex]);
+                            }
+                          }}
+                          className={`flex w-full items-start gap-3 rounded-xl border p-3.5 text-left transition ${selected ? 'border-blue-600 bg-blue-50 text-slate-900 ring-2 ring-blue-200' : 'border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:bg-slate-50'}`}>
+                          {optionContent}
+                        </button>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+            </article>
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button type="button" disabled={currentIndex === 0} onClick={() => setCurrentIndex((value) => Math.max(0, value - 1))}
+                className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 disabled:opacity-40">Soal sebelumnya</button>
+              {currentIndex < assessment.items.length - 1 ? (
+                <button type="button" onClick={() => setCurrentIndex((value) => Math.min(assessment.items.length - 1, value + 1))}
+                  className="rounded-xl bg-blue-700 px-5 py-2.5 text-xs font-extrabold text-white">Soal berikutnya</button>
+              ) : (
+                <button type="button" onClick={() => { setShowSubmitConfirm(true); setSureToSubmit(false); }}
+                  className="rounded-xl bg-blue-700 px-5 py-2.5 text-xs font-extrabold text-white">Periksa & akhiri tes</button>
+              )}
+            </div>
+
+            {showSubmitConfirm && (
+              <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 space-y-3">
+                <p className="text-sm font-extrabold text-amber-950">Konfirmasi mengakhiri tes</p>
+                <p className="text-xs leading-relaxed text-amber-900">
+                  Anda telah menjawab {answeredCount} dari {assessment.items.length} soal. Setelah dikirim, jawaban dikunci dan tes tidak dapat dilanjutkan.
+                </p>
+                <label className="flex cursor-pointer items-start gap-2 text-xs font-semibold text-amber-950">
+                  <input type="checkbox" checked={sureToSubmit} onChange={(event) => setSureToSubmit(event.target.checked)} className="mt-0.5 h-4 w-4 accent-blue-700" />
+                  Saya yakin ingin mengakhiri tes dan mengirim jawaban sekarang.
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={() => { setShowSubmitConfirm(false); setSureToSubmit(false); }} disabled={busy}
+                    className="rounded-lg border border-amber-400 bg-white px-4 py-2 text-xs font-bold text-amber-900">Kembali periksa jawaban</button>
+                  <button type="button" onClick={submitAssessment} disabled={busy || !sureToSubmit}
+                    className="rounded-lg bg-blue-700 px-4 py-2 text-xs font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-40">
+                    {busy ? 'Mengirim jawaban...' : 'Ya, kirim dan akhiri tes'}
+                  </button>
+                </div>
+              </div>
+            )}
+            <p className="text-xs leading-relaxed text-slate-500">Jawaban tersimpan otomatis. Pilihan tunggal, pilihan majemuk, dan kategori benar/salah mengikuti format soal. Gunakan daftar nomor untuk meninjau jawaban sebelum mengakhiri tes.</p>
           </div>
-          <button type="button" disabled={busy} onClick={startAssessment} className="w-full rounded-xl bg-blue-700 px-4 py-3 text-sm font-extrabold text-white disabled:opacity-50">
-            {busy ? 'Menyiapkan asesmen...' : 'Mulai asesmen V1.1'}
-          </button>
-          <p className="text-xs leading-relaxed text-slate-500">Jika tes dengan token ini sudah pernah diselesaikan, mulai kembali menggunakan token yang sama untuk membuka hasil tersimpan. Asesmen V1.1 hanya aktif pada lingkungan terpisah yang telah lolos pemeriksaan kesiapan; jika belum siap, sistem menolak permintaan tanpa mengubah ujian V1.</p>
-        </div>
-      )}
+        ) : (
+          <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4">
+            <div className="rounded-xl bg-slate-50 p-3 text-xs font-bold text-slate-800">{schoolJenjang || 'SD/SMP'} • {mapel} • Token ujian terverifikasi</div>
+            <button type="button" disabled={busy} onClick={startAssessment} className="w-full rounded-xl bg-blue-700 px-4 py-3 text-sm font-extrabold text-white disabled:opacity-50">
+              {busy ? 'Menyiapkan asesmen...' : 'Mulai asesmen V1.1'}
+            </button>
+            <p className="text-xs leading-relaxed text-slate-500">Jika tes dengan token ini sudah pernah diselesaikan, hasil tersimpan akan dibuka kembali. Jika tes terputus, gunakan token yang sama untuk melanjutkan jawaban.</p>
+          </div>
+        )}
+      </div>
     </section>
   );
 };
