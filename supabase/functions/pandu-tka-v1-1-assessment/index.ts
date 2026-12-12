@@ -46,6 +46,80 @@ function shuffle<T>(values: T[]): T[] {
   return result;
 }
 
+const MASTERY_LEVELS = [
+  { key: "intervensi", label: "Intervensi" },
+  { key: "level_0", label: "Level 0" },
+  { key: "level_1_2", label: "Level 1–2" },
+  { key: "cakap", label: "Cakap" },
+  { key: "mahir", label: "Mahir" },
+] as const;
+
+async function buildMasterySnapshot(db: any, sessionId: string) {
+  const [itemsResult, responsesResult] = await Promise.all([
+    db.from("tka_v1_1_student_assessment_items")
+      .select("id,question_id,question_payload").eq("session_id", sessionId),
+    db.from("tka_v1_1_student_responses")
+      .select("assessment_item_id,is_correct").eq("session_id", sessionId),
+  ]);
+  if (itemsResult.error || responsesResult.error) return null;
+
+  const items = itemsResult.data || [];
+  const responses = new Map<string, boolean | null>((responsesResult.data || []).map((row: any) => [String(row.assessment_item_id), row.is_correct] as [string, boolean | null]));
+  const missingQuestionIds = [...new Set(items
+    .filter((item: any) => !item.question_payload?.levelCode && item.question_id)
+    .map((item: any) => item.question_id))];
+  let questionLevels = new Map<string, string>();
+  if (missingQuestionIds.length) {
+    const levelsResult = await db.from("question_bank")
+      .select("id,level_code,level,cognitive_level").in("id", missingQuestionIds);
+    if (!levelsResult.error) {
+      questionLevels = new Map<string, string>((levelsResult.data || []).map((row: any) => [
+        String(row.id), String(row.level_code || row.level || row.cognitive_level || ""),
+      ] as [string, string]));
+    }
+  }
+
+  const aliases: Record<string, string> = {
+    prasyarat: "intervensi", warrior: "intervensi",
+    master: "level_0",
+    level_1: "level_1_2", epic: "level_1_2",
+    legend: "cakap",
+    mythic: "mahir",
+  };
+  const counts = new Map<string, { total: number; correct: number }>(
+    MASTERY_LEVELS.map((level) => [level.key, { total: 0, correct: 0 }] as [string, { total: number; correct: number }]),
+  );
+  for (const item of items) {
+    const rawLevel = String(item.question_payload?.levelCode || questionLevels.get(String(item.question_id)) || "").trim().toLowerCase();
+    const level = aliases[rawLevel] || rawLevel;
+    if (!counts.has(level)) continue;
+    const answerCorrect = responses.get(String(item.id));
+    if (answerCorrect !== true && answerCorrect !== false) continue;
+    const count = counts.get(level)!;
+    count.total += 1;
+    if (answerCorrect === true) count.correct += 1;
+  }
+
+  const levelBreakdown = MASTERY_LEVELS.map((level) => {
+    const count = counts.get(level.key)!;
+    const accuracyPct = count.total ? Math.round((count.correct / count.total) * 100) : null;
+    return {
+      key: level.key, label: level.label, total: count.total, correct: count.correct,
+      accuracyPct, passed: count.total >= 2 && count.correct >= Math.ceil(count.total * 0.5),
+    };
+  });
+  const hasEvidence = levelBreakdown.some((level) => level.total > 0);
+  let masteryRank: string | null = null;
+  if (hasEvidence) {
+    if (!levelBreakdown[0].passed) masteryRank = "intervensi";
+    else if (!levelBreakdown[1].passed) masteryRank = "level_0";
+    else if (!levelBreakdown[2].passed) masteryRank = "level_1_2";
+    else if (!levelBreakdown[3].passed) masteryRank = "cakap";
+    else masteryRank = levelBreakdown[4].passed && levelBreakdown[4].correct > 0 ? "mahir" : "cakap";
+  }
+  return { levelBreakdown, masteryRank };
+}
+
 
 /**
  * Isolated V1.1 assessment delivery endpoint.
@@ -233,40 +307,21 @@ export function createAssessmentHandler(deps: {
         if (cycleId && session.cycle_id !== cycleId) continue;
         if (scheduleId && session.schedule_id !== scheduleId) continue;
         const rows = reportsByStudent.get(String(result.student_id)) || [];
+        const masterySnapshot = result.is_preliminary === true
+          ? null
+          : await buildMasterySnapshot(db, String(result.session_id));
         rows.push({
           id: result.id,
           mapel: result.mapel,
           jenjang: result.jenjang,
           eligibleEvidence: Number(result.eligible_evidence || 0),
           isPreliminary: result.is_preliminary === true,
-          result: result.result_payload || {},
+          result: { ...(result.result_payload || {}), ...(masterySnapshot || {}) },
           submittedAt: session.submitted_at || result.created_at,
         });
         reportsByStudent.set(String(result.student_id), rows);
       }
     }
-
-    // Aggregate V1.1 content-review and competency-mapping states for the review charts.
-    // These are review workflow metrics, not student diagnostic results.
-    const [releaseGateResult, mappingResult] = await Promise.all([
-      fetchAllRows(() => db.from("tka_v1_1_question_release_gate").select("review_status")),
-      fetchAllRows(() => db.from("tka_question_competency_mappings").select("mapping_status")),
-    ]);
-    if (releaseGateResult.error || mappingResult.error) {
-      return json({ success: false, message: "Ringkasan review konten V1.1 belum dapat dimuat." }, 503);
-    }
-    const countStatuses = (rows: any[], key: string) => {
-      const counts = new Map<string, number>();
-      for (const row of rows) {
-        const status = String(row?.[key] || "unknown");
-        counts.set(status, (counts.get(status) || 0) + 1);
-      }
-      return [...counts.entries()].map(([status, count]) => ({ status, count }));
-    };
-    const reviewSummary = {
-      releaseGate: countStatuses(releaseGateResult.data || [], "review_status"),
-      competencyMapping: countStatuses(mappingResult.data || [], "mapping_status"),
-    };
 
     const reportStudents = scopedStudents.map((student: any) => {
       const school = schoolById.get(String(student.school_id));
@@ -308,7 +363,6 @@ export function createAssessmentHandler(deps: {
         supervisor_nama: school.supervisor_id ? supervisorNames.get(String(school.supervisor_id)) || "" : "",
       })),
       students: reportStudents,
-      reviewSummary,
     });
   }
 
@@ -619,7 +673,11 @@ export function createAssessmentHandler(deps: {
       .eq("school_id", student.school_id).maybeSingle();
     if (error) return json({ success: false, message: "Hasil diagnosis belum dapat dimuat." }, 503);
     if (!result) return json({ success: false, message: "Hasil diagnosis belum tersedia." }, 404);
-    return json({ success: true, result });
+    const masterySnapshot = await buildMasterySnapshot(db, assessmentId);
+    const resultPayload = masterySnapshot
+      ? { ...(result.result_payload || {}), ...masterySnapshot }
+      : result.result_payload;
+    return json({ success: true, result: { ...result, result_payload: resultPayload } });
   }
 
   if (action === "save_responses") {
@@ -666,6 +724,9 @@ export function createAssessmentHandler(deps: {
     if (!Array.isArray(answers) || answers.length > 60) {
       return json({ success: false, message: "Format jawaban tidak valid." }, 400);
     }
+    if (answers.some((answer: any) => answer && answer.isFlagged === true)) {
+      return json({ success: false, code: "UNRESOLVED_DOUBT_FLAGS", message: "Masih ada jawaban yang ragu, periksa kembali." }, 409);
+    }
     const { data: submitted, error: submitError } = await db.rpc("tka_v1_1_submit_student_assessment", {
       p_session_id: assessmentId,
       p_student_id: studentId,
@@ -673,6 +734,7 @@ export function createAssessmentHandler(deps: {
     });
     if (submitError) {
       const message = submitError.message || "";
+      if (message.includes("unresolved_doubt_flags")) return json({ success: false, code: "UNRESOLVED_DOUBT_FLAGS", message: "Masih ada jawaban yang ragu, periksa kembali." }, 409);
       if (message.includes("assessment_not_found")) {
         return json({ success: false, message: "Asesmen tidak ditemukan." }, 404);
       }
@@ -788,12 +850,11 @@ export function createAssessmentHandler(deps: {
     }
 
     const { data: savedRows, error: savedRowsError } = await db.from("tka_v1_1_student_responses")
-      .select("assessment_item_id,answer_payload")
+      .select("assessment_item_id,answer_payload,is_flagged")
       .eq("session_id", assessment.id);
     if (savedRowsError) return json({ success: false, message: "Jawaban tersimpan belum dapat dipulihkan." }, 503);
     const savedAnswers = (savedRows || [])
-      .filter((row: any) => row.answer_payload !== null)
-      .map((row: any) => ({ itemId: row.assessment_item_id, answer: row.answer_payload }));
+      .map((row: any) => ({ itemId: row.assessment_item_id, answer: row.answer_payload, isFlagged: row.is_flagged === true }));
 
     return json({
       success: true,
@@ -871,7 +932,7 @@ export function createAssessmentHandler(deps: {
   }
 
   const { data: questions, error: questionError } = await db.from("question_bank")
-    .select("id,jenjang,mapel,question_type,stimulus_type,question_text,options_json,stimulus_content,stimulus_data,stimulus_payload,correct_answer,explanation_text,is_active,is_official_exam,school_id")
+    .select("id,jenjang,mapel,question_type,level_code,cognitive_level,stimulus_type,question_text,options_json,stimulus_content,stimulus_data,stimulus_payload,correct_answer,explanation_text,is_active,is_official_exam,school_id")
     .in("id", eligibleQuestionIds).eq("jenjang", jenjang).eq("mapel", mapel)
     .eq("is_active", true).eq("is_official_exam", true).is("school_id", null);
   if (questionError) return json({ success: false, message: "Bank soal belum dapat dimuat." }, 503);
@@ -884,11 +945,19 @@ export function createAssessmentHandler(deps: {
       options.every((option) => typeof option === "string") &&
       normalizeV11AnswerKey(q.question_type, q.correct_answer, options.length) !== null;
   });
-  const prepared = shuffle(supportedQuestions).slice(0, 20).map((q: any, index: number) => {
+  const targetQuestionCount = 30;
+  if (supportedQuestions.length < targetQuestionCount) {
+    return json({
+      success: false, code: "INSUFFICIENT_ELIGIBLE_QUESTIONS",
+      message: `Paket ujian membutuhkan 30 soal layak, tetapi baru tersedia ${supportedQuestions.length}. Ujian belum dimulai agar hasil diagnosis tidak bias.`,
+      requiredCount: targetQuestionCount, availableCount: supportedQuestions.length,
+    }, 409);
+  }
+  const prepared = shuffle(supportedQuestions).slice(0, targetQuestionCount).map((q: any, index: number) => {
       const mapping: any = mappingByQuestion.get(q.id);
       const node: any = mapping && nodeById.get(mapping.competency_node_id);
       const safePayload = {
-        questionId: q.id, questionType: q.question_type, stimulusType: q.stimulus_type,
+        questionId: q.id, questionType: q.question_type, levelCode: q.level_code || q.cognitive_level || null, stimulusType: q.stimulus_type,
         stimulus: q.stimulus_content ?? q.stimulus_data ?? q.stimulus_payload ?? null, questionText: q.question_text ?? "",
         options: safeOptions(q.options_json), competencyNodeId: mapping?.competency_node_id,
         competencyLabel: nodeLabelById.get(mapping?.competency_node_id) || "",
