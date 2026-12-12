@@ -1,5 +1,6 @@
 import React from 'react';
-import { BookOpenCheck, Info, Target } from 'lucide-react';
+import { BookOpenCheck, Info, Target, Sparkles } from 'lucide-react';
+import { StudentRankBadge } from './StudentRankBadge';
 
 interface V11CompetencyResult {
   competencyNodeId: string;
@@ -20,6 +21,8 @@ interface V11CompetencyResult {
 interface V11DiagnosticResult {
   eligibleEvidence: number;
   competencies: V11CompetencyResult[];
+  masteryRank?: string | null;
+  levelBreakdown?: Array<{ key: string; label: string; total: number; correct: number; accuracyPct: number | null; passed: boolean }>;
 }
 
 interface V11CompetencyTendencyReportProps {
@@ -42,8 +45,44 @@ export const V11CompetencyTendencyReport: React.FC<V11CompetencyTendencyReportPr
     ? Math.max(0, result.eligibleEvidence)
     : competencies.reduce((sum, item) => sum + Math.max(0, Number(item.total) || 0), 0);
 
+  const rankFeedback: Record<string, string> = {
+    intervensi: 'Kamu sedang membangun fondasi. Terus berlatih sedikit demi sedikit; setiap usaha membuatmu semakin siap.',
+    level_0: 'Fondasi belajarmu mulai kuat. Pertahankan kebiasaan teliti dan lanjutkan ke tantangan berikutnya.',
+    level_1_2: 'Kamu mulai menunjukkan kemampuan memahami hubungan informasi. Terus asah cara berpikir dan membaca data.',
+    cakap: 'Penalaranmu berkembang dengan baik. Jaga konsistensi dan terus berlatih dengan variasi soal.',
+    mahir: 'Kamu menunjukkan penguasaan pada tantangan tingkat tinggi. Pertahankan rasa ingin tahu dan ketelitianmu.',
+  };
+  const totalCorrect = competencies.reduce((sum, item) => sum + Math.max(0, Number(item.correct) || 0), 0);
+  const rankMessage = result?.masteryRank ? rankFeedback[result.masteryRank] : null;
+
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-4" aria-label={title}>
+      {result?.masteryRank && (
+        <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-4 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="flex items-center gap-1.5 text-xs font-extrabold text-blue-800">
+              <Sparkles className="h-4 w-4" aria-hidden="true" /> Peringkat belajarmu
+            </p>
+            <StudentRankBadge level={result.masteryRank} size="md" />
+          </div>
+          <p className="text-xs leading-relaxed text-slate-800">{rankMessage}</p>
+          {Array.isArray(result.levelBreakdown) && (
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+              {result.levelBreakdown.map((level) => (
+                <div key={level.key} className="rounded-lg border border-white bg-white/80 p-2 text-center">
+                  <p className="text-[11px] font-bold text-slate-600">{level.label}</p>
+                  <p className="mt-1 text-xs font-extrabold text-slate-900">
+                    {level.total ? `${level.correct}/${level.total} • ${level.accuracyPct}%` : 'Belum diuji'}
+                  </p>
+                  <p className="mt-0.5 text-[10px] font-semibold text-slate-500">
+                    {level.total >= 2 ? (level.passed ? 'Gerbang tercapai' : 'Perlu penguatan') : 'Bukti terbatas'}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
       <header className="flex items-start gap-3">
         <div className="rounded-xl bg-blue-50 p-2 text-blue-700">
           <BookOpenCheck className="h-5 w-5" aria-hidden="true" />
