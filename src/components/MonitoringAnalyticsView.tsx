@@ -334,6 +334,29 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
           : 'Tandai informasi penting, bedakan informasi tersurat dan simpulan, lalu ceritakan kembali.';
       return `<tr><td>${esc(mapel)}</td><td>${session.answers_detail.length}</td><td>${analysis.correctCount}</td><td>${analysis.scorePct}%</td><td>${esc(analysis.levelLabel)}</td><td>${esc(analysis.strengths.slice(0,2).join('; ') || 'Bukti belum cukup')}</td><td>${esc(priorities.join('; ') || 'Belum ada prioritas terukur')}</td><td>${esc(action)} ${esc(priorities.join('; '))}</td></tr>`;
     }).join('');
+    const analysisSections = onePageSubjectReports.map(({ mapel, session, analysis }) => {
+      const masteryRows = analysis.levelBreakdown.map((level: any) =>
+        `<tr><td>${esc(level.label)}</td><td>${esc(level.cognitiveDomain)}</td><td>${level.correct}/${level.total} (${level.pct}%)</td><td>${level.passed ? 'Terpenuhi' : 'Penguatan'}</td></tr>`
+      ).join('');
+      const elementRows = analysis.elementBreakdown.map((item: any) =>
+        `<tr><td>${esc(item.elemen)}</td><td>${item.correct}/${item.total} (${item.pct}%)</td></tr>`
+      ).join('');
+      const typeRows = analysis.questionTypeBreakdown.map((item: any) =>
+        `<tr><td>${esc(item.label)}</td><td>${item.correct}/${item.total} (${item.pct}%)</td></tr>`
+      ).join('');
+      const auditRows = session.answers_detail.map((item: any, index: number) =>
+        `<tr><td>${esc(mapel)}</td><td>${esc(item.no || index + 1)}</td><td>${esc(item.level_code || '-')}</td><td>${esc(item.competency || item.competency_indicator || '-')}</td><td>${item.is_correct ? 'Tepat' : 'Perlu Penguatan'}</td></tr>`
+      ).join('');
+      return `<h3>1. Analisis Kognitif &amp; Mastery Gate — ${esc(mapel)}</h3>
+        <p><b>Ringkasan:</b> ${analysis.correctCount}/${analysis.totalCount} butir • ${analysis.scorePct}% • ${esc(analysis.levelLabel)} • ${esc(analysis.learningGroup)}</p>
+        <table><thead><tr><th>Level PANDU TKA</th><th>Domain Kognitif</th><th>Capaian</th><th>Mastery Gate</th></tr></thead><tbody>${masteryRows}</tbody></table>
+        <p><b>Kekuatan teramati:</b> ${esc(analysis.strengths.join('; ') || 'Bukti kekuatan spesifik masih terbatas.')}</p>
+        <p><b>Prioritas penguatan:</b> ${esc(analysis.weaknesses.join('; ') || 'Belum ada indikator prioritas yang terukur.')}</p>
+        <table><thead><tr><th>Elemen / Domain Materi</th><th>Capaian</th></tr></thead><tbody>${elementRows}</tbody></table>
+        <table><thead><tr><th>Bentuk Soal TKA</th><th>Capaian</th></tr></thead><tbody>${typeRows}</tbody></table>
+        <h3>2. Audit Jawaban Butir per Butir (${analysis.scorePct}% Ketepatan) — ${esc(mapel)}</h3>
+        <table><thead><tr><th>Mata Uji</th><th>No</th><th>Level</th><th>Indikator Kompetensi</th><th>Status</th></tr></thead><tbody>${auditRows}</tbody></table>`;
+    }).join('');
     const html = `<html><head><meta charset="utf-8"><style>
       @page { size: A4 landscape; margin: 12mm; }
       body { font-family: Arial, sans-serif; color: #172033; font-size: 10pt; }
@@ -344,13 +367,16 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
       .identity th { width: 13%; } .identity td { width: 37%; }
       .competency th:nth-child(1) { width: 10%; } .competency th:nth-child(2), .competency th:nth-child(3), .competency th:nth-child(4), .competency th:nth-child(5) { width: 9%; }
       .competency th:nth-child(6) { width: 15%; } .competency th:nth-child(7) { width: 15%; } .competency th:nth-child(8) { width: 24%; }
-      .competency tr { page-break-inside: avoid; }
+      .competency tr, tr { page-break-inside: avoid; }
+      h3 { margin: 18px 0 7px; font-size: 12pt; page-break-after: avoid; }
+      p { margin: 7px 0; }
       .note { margin-top: 12px; font-size: 9pt; }
     </style></head><body>
       <h2>Ringkasan Kompetensi Individu PANDU TKA</h2>
       <table class="identity"><tr><th>Nama Murid</th><td>${esc(reportData.student.nama_siswa)}</td><th>NISN</th><td>${esc(reportData.student.nisn)}</td></tr><tr><th>Kelas</th><td>${esc(reportData.student.kelas)}</td><th>Sekolah</th><td>${esc(reportData.student.nama_sekolah || '-')}</td></tr></table><br/>
       <table class="competency"><thead><tr><th>Mata Uji</th><th>Jumlah Soal</th><th>Jawaban Tepat</th><th>Ketepatan</th><th>Level</th><th>Kekuatan Teramati</th><th>Prioritas Penguatan</th><th>Panduan Belajar Berikutnya</th></tr></thead><tbody>${rows}</tbody></table>
-      <p class="note">Catatan: hasil menunjukkan kecenderungan berdasarkan bukti sesi yang tersedia, bukan label kemampuan permanen.</p>
+      ${analysisSections}
+      <p class="note">Catatan: hasil menunjukkan kecenderungan berdasarkan bukti sesi yang tersedia, bukan label kemampuan permanen. Mastery Gate dibaca berdasarkan bukti butir pada sesi yang ditampilkan.</p>
     </body></html>`;
     const blob = new Blob(['\\ufeff', html], { type: 'application/vnd.ms-excel;charset=utf-8' });
     const url = URL.createObjectURL(blob);
