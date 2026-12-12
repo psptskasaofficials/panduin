@@ -38,15 +38,20 @@ AS $function$
     JOIN evidence e ON e.level_key = lo.level_key
     WHERE e.total < 2 OR e.correct < ceil(e.total::numeric * 0.5)
   )
-  SELECT lo.level_key
-  FROM level_order lo
-  JOIN evidence e ON e.level_key = lo.level_key
-  CROSS JOIN first_failed f
-  WHERE e.total >= 2
-    AND e.correct >= ceil(e.total::numeric * 0.5)
-    AND lo.sort_order < coalesce(f.sort_order, 99)
-  ORDER BY lo.sort_order DESC
-  LIMIT 1;
+  SELECT COALESCE(
+    (
+      SELECT lo.level_key
+      FROM level_order lo
+      JOIN evidence e ON e.level_key = lo.level_key
+      CROSS JOIN first_failed f
+      WHERE e.total >= 2
+        AND e.correct >= ceil(e.total::numeric * 0.5)
+        AND lo.sort_order < coalesce(f.sort_order, 99)
+      ORDER BY lo.sort_order DESC
+      LIMIT 1
+    ),
+    CASE WHEN EXISTS (SELECT 1 FROM evidence) THEN 'intervensi' END
+  );
 $function$;
 
 REVOKE ALL ON FUNCTION public.tka_v1_1_session_mastery_level(uuid) FROM PUBLIC, anon, authenticated;
@@ -65,6 +70,9 @@ DECLARE
   v_students jsonb := '[]'::jsonb;
   v_sessions_count integer;
   v_avg_score integer;
+  v_legacy_sessions_count integer := 0;
+  v_legacy_avg_score integer;
+  v_combined_avg_score integer;
   v_levels jsonb := '{}'::jsonb;
   v_v11_total integer := 0;
   v_active_cycle_id uuid;
@@ -141,10 +149,21 @@ BEGIN
         ))
       );
 
+    v_legacy_sessions_count := COALESCE(NULLIF(v_student->>'scoped_sessions_count', '')::integer, 0);
+    v_legacy_avg_score := NULLIF(v_student->>'scoped_avg_score', '')::integer;
     v_student := jsonb_set(v_student, '{scoped_sessions_count}',
-      to_jsonb(COALESCE(v_sessions_count, 0)), true);
+      to_jsonb(v_legacy_sessions_count + COALESCE(v_sessions_count, 0)), true);
     IF v_avg_score IS NOT NULL THEN
-      v_student := jsonb_set(v_student, '{scoped_avg_score}', to_jsonb(v_avg_score), true);
+      IF v_legacy_avg_score IS NOT NULL AND v_legacy_sessions_count > 0 THEN
+        v_combined_avg_score := ROUND(
+          ((v_legacy_avg_score::numeric * v_legacy_sessions_count)
+            + (v_avg_score::numeric * COALESCE(v_sessions_count, 0)))
+          / NULLIF(v_legacy_sessions_count + COALESCE(v_sessions_count, 0), 0)
+        )::integer;
+      ELSE
+        v_combined_avg_score := v_avg_score;
+      END IF;
+      v_student := jsonb_set(v_student, '{scoped_avg_score}', to_jsonb(v_combined_avg_score), true);
     END IF;
 
     SELECT COALESCE(jsonb_object_agg(latest.mapel, latest.mastery_level), '{}'::jsonb)
