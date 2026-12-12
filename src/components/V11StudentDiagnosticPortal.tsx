@@ -260,10 +260,18 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
     <section
       className={assessment && !result
         ? 'fixed inset-0 z-[100] overflow-y-auto bg-slate-50 p-3 sm:p-6'
-        : 'rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-4'}
+        : !result
+          ? 'fixed inset-0 z-[90] flex items-center justify-center overflow-y-auto bg-slate-950/55 p-3 sm:p-6'
+          : 'rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-4'}
       aria-label="Asesmen diagnostik V1.1"
+      role={!assessment && !result ? 'dialog' : undefined}
+      aria-modal={!assessment && !result ? true : undefined}
     >
-      <div className={assessment && !result ? 'mx-auto max-w-5xl space-y-4' : 'space-y-4'}>
+      <div className={assessment && !result
+        ? 'mx-auto max-w-5xl space-y-4'
+        : !result
+          ? 'mx-auto w-full max-w-xl space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl'
+          : 'space-y-4'}>
         <header className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
           <div>
             <p className="text-xs font-extrabold uppercase tracking-wide text-blue-700">PANDU TKA • Ujian Bertoken</p>
