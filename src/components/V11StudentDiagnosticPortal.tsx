@@ -428,23 +428,56 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
             </div>
 
             {showSubmitConfirm && (
-              <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 space-y-3">
-                {flaggedCount > 0 && <p role="alert" className="rounded-lg bg-amber-100 p-3 text-xs font-extrabold text-amber-950">Masih ada jawaban yang ragu, periksa kembali ({flaggedCount} soal).</p>}
-                <p className="text-sm font-extrabold text-amber-950">Konfirmasi mengakhiri tes</p>
-                <p className="text-xs leading-relaxed text-amber-900">
-                  Anda telah menjawab {answeredCount} dari {assessment.items.length} soal. Setelah dikirim, jawaban dikunci dan tes tidak dapat dilanjutkan.
-                </p>
-                <label className="flex cursor-pointer items-start gap-2 text-xs font-semibold text-amber-950">
-                  <input type="checkbox" checked={sureToSubmit} onChange={(event) => setSureToSubmit(event.target.checked)} className="mt-0.5 h-4 w-4 accent-blue-700" />
-                  Saya yakin ingin mengakhiri tes dan mengirim jawaban sekarang.
-                </label>
-                <div className="flex flex-wrap gap-2">
-                  <button type="button" onClick={() => { setShowSubmitConfirm(false); setSureToSubmit(false); }} disabled={busy}
-                    className="rounded-lg border border-amber-400 bg-white px-4 py-2 text-xs font-bold text-amber-900">Kembali periksa jawaban</button>
-                  <button type="button" onClick={submitAssessment} disabled={busy || !sureToSubmit || flaggedCount > 0 || timeExpired}
-                    className="rounded-lg bg-blue-700 px-4 py-2 text-xs font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-40">
-                    {busy ? 'Mengirim jawaban...' : 'Ya, kirim dan akhiri tes'}
-                  </button>
+              <div className="fixed inset-0 z-[120] flex items-center justify-center overflow-y-auto bg-slate-950/55 p-3 sm:p-5" role="presentation">
+                <div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="v11-submit-confirm-title"
+                  aria-describedby="v11-submit-confirm-description"
+                  className="my-auto w-full max-w-lg space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl sm:p-6"
+                >
+                  <div className="flex items-start gap-3">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-100 text-xl text-amber-800" aria-hidden="true">!</span>
+                    <div className="min-w-0">
+                      <h4 id="v11-submit-confirm-title" className="text-base font-extrabold text-slate-900">Konfirmasi pengiriman jawaban</h4>
+                      <p className="mt-1 text-xs leading-relaxed text-slate-600">Pastikan pemeriksaan sudah selesai sebelum mengakhiri tes.</p>
+                    </div>
+                  </div>
+
+                  <div id="v11-submit-confirm-description" className="grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-3">
+                    <div>
+                      <p className="text-[11px] font-semibold text-slate-500">Sudah dijawab</p>
+                      <p className="mt-1 text-lg font-extrabold tabular-nums text-emerald-700">{answeredCount} <span className="text-xs font-semibold text-slate-500">/ {assessment.items.length}</span></p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] font-semibold text-slate-500">Belum dijawab</p>
+                      <p className="mt-1 text-lg font-extrabold tabular-nums text-slate-800">{assessment.items.length - answeredCount}</p>
+                    </div>
+                  </div>
+
+                  {flaggedCount > 0 && (
+                    <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs font-bold text-amber-900">
+                      Masih ada {flaggedCount} soal yang ditandai ragu-ragu. Tutup popup ini dan periksa kembali sebelum mengirim.
+                    </p>
+                  )}
+
+                  <p className="text-xs leading-relaxed text-slate-600">
+                    Setelah jawaban dikirim, tes akan diakhiri dan jawaban tidak dapat diubah kembali.
+                  </p>
+                  <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-3 text-xs font-semibold leading-relaxed text-slate-800 hover:bg-slate-50">
+                    <input type="checkbox" checked={sureToSubmit} onChange={(event) => setSureToSubmit(event.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-blue-700" />
+                    <span>Saya sudah memeriksa jawaban dan yakin ingin mengirim serta mengakhiri tes.</span>
+                  </label>
+                  <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                    <button type="button" onClick={() => { setShowSubmitConfirm(false); setSureToSubmit(false); }} disabled={busy}
+                      className="rounded-xl border border-slate-300 bg-white px-4 py-3 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+                      Kembali periksa
+                    </button>
+                    <button type="button" onClick={submitAssessment} disabled={busy || !sureToSubmit || flaggedCount > 0 || timeExpired}
+                      className="rounded-xl bg-blue-700 px-4 py-3 text-xs font-extrabold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-40">
+                      {busy ? 'Mengirim jawaban...' : 'Kirim dan akhiri tes'}
+                    </button>
+                  </div>
                 </div>
               </div>
             )}
