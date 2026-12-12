@@ -729,26 +729,26 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
             </div>
 
             <style>{`
-              .v11-one-page-print { display: none; }
+              .v11-one-page-summary { display: block; }
               @media print {
                 @page { size: A4 portrait; margin: 8mm; }
                 body * { visibility: hidden !important; }
-                .v11-one-page-print, .v11-one-page-print * { visibility: visible !important; }
-                .v11-one-page-print {
+                .v11-one-page-summary, .v11-one-page-summary * { visibility: visible !important; }
+                .v11-one-page-summary {
                   display: block !important; position: absolute !important; inset: 0 auto auto 0 !important;
                   width: 100% !important; height: 275mm !important; overflow: hidden !important;
                   color: #172033 !important; background: #fff !important; font-size: 9pt !important;
                   page-break-after: avoid !important;
                 }
-                .v11-one-page-print h2 { font-size: 15pt !important; }
-                .v11-one-page-print h3 { font-size: 10pt !important; }
-                .v11-one-page-print p, .v11-one-page-print li { font-size: 8pt !important; line-height: 1.25 !important; }
-                .v11-one-page-print .subject-grid { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 5mm !important; }
-                .v11-one-page-print .subject-card { break-inside: avoid !important; padding: 3mm !important; }
+                .v11-one-page-summary h2 { font-size: 15pt !important; }
+                .v11-one-page-summary h3 { font-size: 10pt !important; }
+                .v11-one-page-summary p, .v11-one-page-summary li { font-size: 8pt !important; line-height: 1.25 !important; }
+                .v11-one-page-summary .subject-grid { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 5mm !important; }
+                .v11-one-page-summary .subject-card { break-inside: avoid !important; padding: 3mm !important; }
               }
             `}</style>
             {reportData?.student && (
-              <section className="v11-one-page-print p-2 space-y-3">
+              <section className="v11-one-page-summary p-2 space-y-3">
                 <header className="border-b-2 border-slate-800 pb-2">
                   <p className="text-[9px] font-extrabold uppercase tracking-wide text-blue-700">PANDU TKA • Ringkasan Kompetensi Individu</p>
                   <h2 className="font-extrabold text-slate-900">{reportData.student.nama_siswa}</h2>
