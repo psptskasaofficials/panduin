@@ -744,6 +744,9 @@ export function createAssessmentHandler(deps: {
     if (!Array.isArray(answers) || answers.length > 60) {
       return json({ success: false, message: "Format jawaban tidak valid." }, 400);
     }
+    if (answers.some((answer: any) => answer && answer.isFlagged === true)) {
+      return json({ success: false, code: "UNRESOLVED_DOUBT_FLAGS", message: "Masih ada jawaban yang ragu, periksa kembali." }, 409);
+    }
     const { data: submitted, error: submitError } = await db.rpc("tka_v1_1_submit_student_assessment", {
       p_session_id: assessmentId,
       p_student_id: studentId,
