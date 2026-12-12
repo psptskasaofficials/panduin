@@ -864,12 +864,12 @@ export function createAssessmentHandler(deps: {
     }
 
     const { data: savedRows, error: savedRowsError } = await db.from("tka_v1_1_student_responses")
-      .select("assessment_item_id,answer_payload")
+      .select("assessment_item_id,answer_payload,is_flagged")
       .eq("session_id", assessment.id);
     if (savedRowsError) return json({ success: false, message: "Jawaban tersimpan belum dapat dipulihkan." }, 503);
     const savedAnswers = (savedRows || [])
       .filter((row: any) => row.answer_payload !== null)
-      .map((row: any) => ({ itemId: row.assessment_item_id, answer: row.answer_payload }));
+      .map((row: any) => ({ itemId: row.assessment_item_id, answer: row.answer_payload, isFlagged: row.is_flagged === true }));
 
     return json({
       success: true,
