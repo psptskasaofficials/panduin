@@ -124,3 +124,28 @@ test('editing competency updates the visible competency details and returns revi
   assert.match(block, /setStatusFilter\("proposed"\)/);
   assert.match(block, /await load\(\)/);
 });
+
+test('mapping gate action opens Review Konten focused on the selected question', async () => {
+  const mapping = await read('../../src/components/V11MappingApprovalPanel.tsx');
+  const dashboard = await read('../../src/components/StaffHierarchyDashboard.tsx');
+  const review = await read('../../src/components/V11ContentReviewPanel.tsx');
+  assert.match(mapping, /onOpenContentReview\?\.\(String\(q\.id/);
+  assert.match(mapping, /Buka Review Konten untuk soal ini/);
+  assert.match(dashboard, /setContentReviewQuestionId\(questionId\)/);
+  assert.match(dashboard, /setActiveTab\('content_review_v1_1'\)/);
+  assert.match(dashboard, /initialQuestionId=\{contentReviewQuestionId\}/);
+  assert.match(review, /setSearchQuery\(initialQuestionId\)/);
+  assert.match(review, /Soal dengan ID/);
+});
+
+test('content review queue includes mapped official questions without a release-gate record', async () => {
+  const api = await read('../../supabase/functions/panduin-api/index.ts');
+  const start = api.indexOf('if (action === "admin_list_v1_1_content_reviews")');
+  const end = api.indexOf('if (action === "admin_review_v1_1_question_content")', start);
+  const block = api.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(block, /tka_question_competency_mappings/);
+  assert.match(block, /missingGateIds/);
+  assert.match(block, /review_status: "missing"/);
+  assert.match(block, /pending_review/);
+});
