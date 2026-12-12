@@ -59,6 +59,8 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
   const [showQuestionNav, setShowQuestionNav] = useState(false);
   const [showSubmitConfirm, setShowSubmitConfirm] = useState(false);
   const [sureToSubmit, setSureToSubmit] = useState(false);
+  const [flaggedItems, setFlaggedItems] = useState<Record<string, boolean>>({});
+  const [remainingSeconds, setRemainingSeconds] = useState(0);
   const autosaveQueue = useRef<Promise<void>>(Promise.resolve());
   const latestAnswers = useRef(answers);
   const dirtyAnswerIds = useRef<Set<string>>(new Set());
@@ -71,6 +73,8 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
     ? assessment.items.filter((item) => answers[item.itemId] !== undefined).length
     : 0;
   const currentItem = assessment?.items[currentIndex] || null;
+  const flaggedCount = assessment ? assessment.items.filter((item) => flaggedItems[item.itemId]).length : 0;
+  const countdownLabel = `${Math.floor(remainingSeconds / 60).toString().padStart(2, '0')}:${(remainingSeconds % 60).toString().padStart(2, '0')}`;
 
   const invoke = useCallback(async (body: Record<string, unknown>) => {
     const { data, error: invokeError } = await supabase.functions.invoke('pandu-tka-v1-1-assessment', { body });
@@ -102,8 +106,13 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
     const restoredAnswers = Array.isArray(data.savedAnswers)
       ? Object.fromEntries(data.savedAnswers.map((entry: any) => [entry.itemId, JSON.stringify(entry.answer)]))
       : {};
+    const restoredFlags = Array.isArray(data.savedAnswers)
+      ? Object.fromEntries(data.savedAnswers.map((entry: any) => [entry.itemId, entry.isFlagged === true]))
+      : {};
     dirtyAnswerIds.current.clear();
     setAnswers(restoredAnswers);
+    setFlaggedItems(restoredFlags);
+    setRemainingSeconds(Math.max(0, Math.floor((new Date(loaded.expiresAt).getTime() - Date.now()) / 1000)));
     setCurrentIndex(0);
     setShowQuestionNav(false);
     setShowSubmitConfirm(false);
@@ -147,6 +156,14 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
     }
   };
 
+  useEffect(() => {
+    if (!assessment || result) return;
+    const updateCountdown = () => setRemainingSeconds(Math.max(0, Math.ceil((new Date(assessment.expiresAt).getTime() - Date.now()) / 1000)));
+    updateCountdown();
+    const timer = window.setInterval(updateCountdown, 1000);
+    return () => window.clearInterval(timer);
+  }, [assessment, result]);
+
   // Native browser confirmation protects an active test from accidental tab close/navigation.
   useEffect(() => {
     if (!assessment || result) return;
@@ -175,6 +192,7 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
             return [{
               itemId,
               answer: serializeV11Answer(item.questionType, decodeV11Answer(encoded), Array.isArray(item.options) ? item.options.length : 0),
+              isFlagged: flaggedItems[itemId] === true,
             }];
           });
           if (snapshot.length === 0) return;
@@ -190,7 +208,7 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
         });
     }, 1200);
     return () => window.clearTimeout(timer);
-  }, [assessment, answers, assessmentToken, busy, invoke]);
+  }, [assessment, answers, flaggedItems, assessmentToken, busy, invoke]);
 
   const updateAnswer = (itemId: string, value: unknown) => {
     dirtyAnswerIds.current.add(itemId);
@@ -199,6 +217,11 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
 
   const submitAssessment = async () => {
     if (!assessment || !assessmentToken || busy || !sureToSubmit) return;
+    if (flaggedCount > 0) {
+      setError('Masih ada jawaban yang ragu, periksa kembali.');
+      setShowQuestionNav(true);
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -206,6 +229,7 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
       const answerPayload = assessment.items.map((item) => ({
         itemId: item.itemId,
         answer: serializeV11Answer(item.questionType, decodeV11Answer(latestAnswers.current[item.itemId]), Array.isArray(item.options) ? item.options.length : 0),
+        isFlagged: flaggedItems[item.itemId] === true,
       }));
       await invoke({ action: 'submit_assessment', assessmentToken, assessmentId: assessment.id, answers: answerPayload });
       const resultData = await invoke({ action: 'get_result', assessmentToken, assessmentId: assessment.id });
@@ -272,7 +296,9 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
                 <p className="text-xs text-slate-500">Batas waktu: {deadlineLabel}</p>
               </div>
               <div className="flex items-center gap-2">
+                <span className={`rounded-lg px-3 py-2 text-xs font-extrabold tabular-nums ${remainingSeconds <= 60 ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-800'}`}>Sisa waktu {countdownLabel}</span>
                 <span className="rounded-lg bg-blue-50 px-3 py-2 text-xs font-extrabold text-blue-800">Terjawab {answeredCount}/{assessment.items.length}</span>
+                <span className={`rounded-lg px-3 py-2 text-xs font-extrabold ${flaggedCount ? 'bg-amber-100 text-amber-900' : 'bg-slate-100 text-slate-600'}`}>Ragu {flaggedCount}</span>
                 <button type="button" onClick={() => setShowQuestionNav((value) => !value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700">
                   {showQuestionNav ? 'Tutup nomor soal' : 'Daftar nomor soal'}
                 </button>
@@ -285,14 +311,16 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
                   <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded bg-blue-600" />Sedang dibuka</span>
                   <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded bg-emerald-500" />Sudah dijawab</span>
                   <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded border border-slate-300 bg-white" />Belum dijawab</span>
+                  <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded bg-amber-400" />Ragu-ragu</span>
                 </div>
                 <div className="grid grid-cols-5 gap-2 sm:grid-cols-10">
                   {assessment.items.map((item, index) => {
                     const isCurrent = index === currentIndex;
                     const isAnswered = answers[item.itemId] !== undefined;
+                    const isFlagged = flaggedItems[item.itemId] === true;
                     return (
                       <button key={item.itemId} type="button" onClick={() => { setCurrentIndex(index); setShowQuestionNav(false); }}
-                        className={`h-10 rounded-lg border text-xs font-extrabold ${isCurrent ? 'border-blue-700 bg-blue-700 text-white ring-2 ring-blue-200' : isAnswered ? 'border-emerald-600 bg-emerald-500 text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'}`}>
+                        className={`h-10 rounded-lg border text-xs font-extrabold ${isCurrent ? 'border-blue-700 bg-blue-700 text-white ring-2 ring-blue-200' : isFlagged ? 'border-amber-500 bg-amber-400 text-amber-950' : isAnswered ? 'border-emerald-600 bg-emerald-500 text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'}`}>
                         {index + 1}
                       </button>
                     );
@@ -309,6 +337,11 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
                 </span>
               </div>
 
+              <button type="button" aria-pressed={flaggedItems[currentItem.itemId] === true}
+                onClick={() => setFlaggedItems((current) => ({ ...current, [currentItem.itemId]: !current[currentItem.itemId] }))}
+                className={`rounded-lg border px-3 py-2 text-xs font-bold ${flaggedItems[currentItem.itemId] ? 'border-amber-500 bg-amber-100 text-amber-900' : 'border-slate-300 bg-white text-slate-700 hover:bg-amber-50'}`}>
+                {flaggedItems[currentItem.itemId] ? '✓ Ditandai ragu-ragu' : '⚑ Tandai ragu-ragu'}
+              </button>
               {currentItem.stimulus != null && (
                 <StimulusRenderer type={(currentItem.stimulusType || 'none') as 'teks' | 'tabel_json' | 'chart_json' | 'gambar_url' | 'text' | 'table' | 'chart' | 'none'} payload={currentItem.stimulus} />
               )}
@@ -392,6 +425,7 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
 
             {showSubmitConfirm && (
               <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 space-y-3">
+                {flaggedCount > 0 && <p role="alert" className="rounded-lg bg-amber-100 p-3 text-xs font-extrabold text-amber-950">Masih ada jawaban yang ragu, periksa kembali ({flaggedCount} soal).</p>}
                 <p className="text-sm font-extrabold text-amber-950">Konfirmasi mengakhiri tes</p>
                 <p className="text-xs leading-relaxed text-amber-900">
                   Anda telah menjawab {answeredCount} dari {assessment.items.length} soal. Setelah dikirim, jawaban dikunci dan tes tidak dapat dilanjutkan.
