@@ -460,22 +460,30 @@ Deno.serve(async (req: Request) => {
       }
 
       if (action === "admin_list_v1_1_content_reviews") {
-        const { data: gates, error: gatesError } = await admin.from("tka_v1_1_question_release_gate")
+        const { data: allGates, error: gatesError } = await admin.from("tka_v1_1_question_release_gate")
           .select("question_id,jenjang,mapel,review_status,review_note,reviewed_at,reviewed_by,created_at")
-          .in("review_status", ["pending_review", "revised_pending_recheck"])
-          .order("created_at", { ascending: true }).limit(500);
+          .order("created_at", { ascending: true }).limit(2000);
         if (gatesError) return response({ success: false, message: "Antrean pemeriksaan konten belum dapat dimuat. Pastikan migrasi audit V1.1 sudah diterapkan." }, 503);
-        const ids = (gates || []).map((row: any) => row.question_id);
+        const pendingGates = (allGates || []).filter((row: any) => ["pending_review", "revised_pending_recheck"].includes(row.review_status));
+        const gatedIds = new Set((allGates || []).map((row: any) => row.question_id));
+        const { data: mappings, error: mappingsError } = await admin.from("tka_question_competency_mappings")
+          .select("question_id").eq("mapping_role", "primary").limit(1000);
+        if (mappingsError) return response({ success: false, message: "Daftar soal terpetakan gagal diverifikasi." }, 503);
+        const missingGateIds = (mappings || []).map((row: any) => row.question_id).filter((id: string) => !gatedIds.has(id));
+        const pendingIds = pendingGates.map((row: any) => row.question_id);
+        const ids = [...new Set([...pendingIds, ...missingGateIds])].slice(0, 1000);
         if (!ids.length) return response({ success: true, items: [] });
         const { data: questions, error: questionsError } = await admin.from("question_bank")
           .select("id,jenjang,mapel,elemen,sub_elemen,competency_indicator,question_text,pertanyaan,options_json,opsi_kunci_json,correct_answer,stimulus_data,stimulus_payload,stimulus_content,hint_text,explanation_text,stimulus_type,is_active,is_official_exam,school_id")
           .in("id", ids).eq("is_active", true).eq("is_official_exam", true).is("school_id", null);
         if (questionsError) return response({ success: false, message: "Isi soal gagal dimuat untuk pemeriksaan." }, 503);
         const byId = new Map((questions || []).map((q: any) => [q.id, q]));
-        return response({ success: true, items: (gates || []).flatMap((gate: any) => {
-          const question: any = byId.get(gate.question_id);
-          if (!question || question.jenjang !== gate.jenjang || question.mapel !== gate.mapel) return [];
-          return [{ ...gate, question }];
+        const gateById = new Map((allGates || []).map((gate: any) => [gate.question_id, gate]));
+        return response({ success: true, items: (questions || []).flatMap((question: any) => {
+          const gate: any = gateById.get(question.id);
+          if (gate && !["pending_review", "revised_pending_recheck"].includes(gate.review_status)) return [];
+          const metadata = gate || { question_id: question.id, jenjang: question.jenjang, mapel: question.mapel, review_status: "missing", review_note: null };
+          return [{ ...metadata, question }];
         }) });
       }
 
