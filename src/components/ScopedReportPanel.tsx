@@ -308,11 +308,6 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
         getCompetencies(session).length,
       ]),
     ];
-    const competencyHeaders: Array<string | number | null> = [
-      'Nama murid', 'Kelas', 'Sekolah', 'Mata pelajaran', 'Kompetensi', 'Benar / Total',
-      'Ketepatan (%)', 'Kecenderungan', 'Keyakinan', 'Rekomendasi belajar',
-      'Catatan interpretasi', 'Status bukti',
-    ];
     const normalizeSubject = (value: unknown): string => {
       const subject = String(value || '').trim().toLowerCase();
       if (subject.includes('indonesia') || subject === 'bindo') return 'Bahasa Indonesia';
