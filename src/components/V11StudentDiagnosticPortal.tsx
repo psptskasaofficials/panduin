@@ -104,7 +104,7 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
     }
     setAssessment(loaded);
     const restoredAnswers = Array.isArray(data.savedAnswers)
-      ? Object.fromEntries(data.savedAnswers.map((entry: any) => [entry.itemId, JSON.stringify(entry.answer)]))
+      ? Object.fromEntries(data.savedAnswers.filter((entry: any) => entry.answer !== null && entry.answer !== undefined).map((entry: any) => [entry.itemId, JSON.stringify(entry.answer)]))
       : {};
     const restoredFlags = Array.isArray(data.savedAnswers)
       ? Object.fromEntries(data.savedAnswers.map((entry: any) => [entry.itemId, entry.isFlagged === true]))
@@ -185,14 +185,15 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
           const sentValues = new Map<string, string>();
           const snapshot = pendingIds.flatMap((itemId) => {
             const encoded = latestAnswers.current[itemId];
-            if (typeof encoded !== 'string') return [];
+            const isFlagged = flaggedItems[itemId] === true;
+            if (typeof encoded !== 'string' && !isFlagged) return [];
             const item = assessment.items.find((candidate) => candidate.itemId === itemId);
             if (!item) return [];
             sentValues.set(itemId, encoded);
             return [{
               itemId,
-              answer: serializeV11Answer(item.questionType, decodeV11Answer(encoded), Array.isArray(item.options) ? item.options.length : 0),
-              isFlagged: flaggedItems[itemId] === true,
+              answer: typeof encoded === 'string' ? serializeV11Answer(item.questionType, decodeV11Answer(encoded), Array.isArray(item.options) ? item.options.length : 0) : null,
+              isFlagged,
             }];
           });
           if (snapshot.length === 0) return;
@@ -338,7 +339,7 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
               </div>
 
               <button type="button" aria-pressed={flaggedItems[currentItem.itemId] === true}
-                onClick={() => setFlaggedItems((current) => ({ ...current, [currentItem.itemId]: !current[currentItem.itemId] }))}
+                onClick={() => { dirtyAnswerIds.current.add(currentItem.itemId); setFlaggedItems((current) => ({ ...current, [currentItem.itemId]: !current[currentItem.itemId] })); }}
                 className={`rounded-lg border px-3 py-2 text-xs font-bold ${flaggedItems[currentItem.itemId] ? 'border-amber-500 bg-amber-100 text-amber-900' : 'border-slate-300 bg-white text-slate-700 hover:bg-amber-50'}`}>
                 {flaggedItems[currentItem.itemId] ? '✓ Ditandai ragu-ragu' : '⚑ Tandai ragu-ragu'}
               </button>
