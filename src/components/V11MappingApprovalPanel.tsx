@@ -325,9 +325,13 @@ export const V11MappingApprovalPanel: React.FC<Props> = ({ adminSessionToken }) 
         ? { ...row, mapping_status: decision, review_note: data.mapping.review_note, updated_at: data.mapping.updated_at }
         : row));
       setSelectedMappingIds((current) => current.filter((id) => id !== item.id));
+      // After each confirmed decision, return to the Usulan queue. The local
+      // status is updated above immediately; reload then reconciles it with the
+      // server so a decided mapping cannot remain visible as proposed.
       setCurrentPage(1);
-      setStatusFilter(decision);
+      setStatusFilter("proposed");
       await load();
+      setStatusFilter("proposed");
       setMessage(data.message || (decision === "approved"
         ? "Mapping berhasil dipindahkan dari Usulan ke Disetujui."
         : "Mapping berhasil dipindahkan dari Usulan ke Ditolak."));
