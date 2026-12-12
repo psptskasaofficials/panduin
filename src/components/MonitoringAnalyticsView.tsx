@@ -322,6 +322,30 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
     }));
   })();
 
+  const exportCompetencyExcel = () => {
+    if (!reportData?.student) return;
+    const esc = (value: unknown) => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const rows = onePageSubjectReports.map(({ mapel, session, analysis }) => {
+      const priorities = analysis.weaknesses.slice(0, 2);
+      const action = mapel === 'Matematika'
+        ? 'Tuliskan informasi diketahui dan ditanyakan, pilih strategi hitung, lalu periksa hasil.'
+        : mapel === 'Bahasa Inggris'
+          ? 'Temukan kata kunci, makna kata dari konteks, gagasan utama, dan informasi rinci.'
+          : 'Tandai informasi penting, bedakan informasi tersurat dan simpulan, lalu ceritakan kembali.';
+      return `<tr><td>${esc(mapel)}</td><td>${session.answers_detail.length}</td><td>${analysis.correctCount}</td><td>${analysis.scorePct}%</td><td>${esc(analysis.levelLabel)}</td><td>${esc(analysis.strengths.slice(0,2).join('; ') || 'Bukti belum cukup')}</td><td>${esc(priorities.join('; ') || 'Belum ada prioritas terukur')}</td><td>${esc(action)} ${esc(priorities.join('; '))}</td></tr>`;
+    }).join('');
+    const html = `<html><head><meta charset="utf-8"></head><body><h2>Ringkasan Kompetensi Individu PANDU TKA</h2><table border="1"><tr><th>Nama Murid</th><td>${esc(reportData.student.nama_siswa)}</td><th>NISN</th><td>${esc(reportData.student.nisn)}</td></tr><tr><th>Kelas</th><td>${esc(reportData.student.kelas)}</td><th>Sekolah</th><td>${esc(reportData.student.nama_sekolah || '-')}</td></tr></table><br/><table border="1"><thead><tr><th>Mata Uji</th><th>Jumlah Soal</th><th>Jawaban Tepat</th><th>Ketepatan</th><th>Level</th><th>Kekuatan Teramati</th><th>Prioritas Penguatan</th><th>Panduan Belajar Berikutnya</th></tr></thead><tbody>${rows}</tbody></table><p>Catatan: hasil menunjukkan kecenderungan berdasarkan bukti sesi yang tersedia, bukan label kemampuan permanen.</p></body></html>`;
+    const blob = new Blob(['\\ufeff', html], { type: 'application/vnd.ms-excel;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `Kompetensi-${String(reportData.student.nama_siswa || 'Murid').replace(/[^a-z0-9_-]+/gi, '-')}.xls`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
+
   const roleReportAudience = role === 'supervisor'
     ? 'Pengawas • sekolah binaan sesuai kewenangan'
     : role === 'headmaster'
@@ -334,6 +358,26 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
 
   return (
     <div className="space-y-5">
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="text-[11px] font-extrabold uppercase tracking-wide text-blue-700">PANDU TKA • Monitoring & Analisis Kompetensi</p>
+            <h2 className="mt-1 text-lg font-extrabold text-slate-900">
+              {role === 'teacher' ? 'Pemantauan Murid oleh Guru' : role === 'headmaster' ? 'Pemantauan Kompetensi Sekolah' : role === 'supervisor' ? 'Pemantauan Sekolah Binaan' : 'Pemantauan Lintas Sekolah'}
+            </h2>
+            <p className="mt-1 text-sm text-slate-600">
+              {role === 'teacher' ? 'Tinjau perkembangan murid, temukan kompetensi yang perlu diperkuat, dan buka laporan individu untuk menentukan tindak lanjut pembelajaran.' : role === 'headmaster' ? 'Pantau kebutuhan belajar seluruh kelas, identifikasi prioritas pendampingan guru, dan tinjau laporan individu murid.' : role === 'supervisor' ? 'Bandingkan kebutuhan pendampingan antar sekolah binaan dan buka laporan murid sesuai wilayah kewenangan.' : 'Pantau cakupan diagnosis dan kebutuhan penguatan kompetensi lintas sekolah sesuai kewenangan admin.'}
+            </p>
+          </div>
+          <span className="rounded-full bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-800">{totalFiltered} murid dalam filter</span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <div className="rounded-xl bg-rose-50 p-3"><p className="text-xs font-bold text-rose-800">Prioritas pendampingan</p><p className="mt-1 text-xl font-extrabold text-rose-900">{fokusCount}</p><p className="text-xs text-rose-800">Intervensi dan Level 0</p></div>
+          <div className="rounded-xl bg-amber-50 p-3"><p className="text-xs font-bold text-amber-800">Perlu penguatan bertahap</p><p className="mt-1 text-xl font-extrabold text-amber-900">{terbimbingCount}</p><p className="text-xs text-amber-800">Level 1–2</p></div>
+          <div className="rounded-xl bg-emerald-50 p-3"><p className="text-xs font-bold text-emerald-800">Capaian cakap/mahir</p><p className="mt-1 text-xl font-extrabold text-emerald-900">{mandiriCount}</p><p className="text-xs text-emerald-800">Tetap perlu dipantau</p></div>
+        </div>
+      </div>
+
       {/* BANNER CAKUPAN MONITORING AKTIF */}
       {scopeInfo && (
         <div className="rounded-2xl border border-blue-200 bg-blue-50/70 p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
@@ -595,7 +639,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
               Rincian Capaian &amp; Laporan Diagnostik Individu Murid ({filteredStudents.length})
             </h3>
             <p className="text-xs text-slate-500">
-              Klik "Laporan Detail" untuk melihat audit jawaban per butir, bukti mastery gate, dan rekomendasi
+              Pilih "Lihat detail" pada murid untuk membaca capaian per mata uji, bukti kompetensi, prioritas penguatan, dan langkah belajar berikutnya.
             </p>
           </div>
         </div>
@@ -681,7 +725,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-[#1D63DC] text-[#1D63DC] hover:text-white font-bold text-xs transition"
                         >
                           <FileText className="w-3.5 h-3.5" />
-                          <span>Laporan Detail</span>
+                          <span>Lihat detail</span>
                         </button>
                       </td>
                     </tr>
@@ -712,18 +756,28 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
               <div className="flex items-center gap-2">
                 <button
                   type="button"
+                  onClick={exportCompetencyExcel}
+                  disabled={!onePageSubjectReports.length}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-xs font-bold text-emerald-800 disabled:opacity-40"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>Excel</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => window.print()}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-xs font-bold text-slate-700"
                 >
                   <Printer className="w-3.5 h-3.5" />
-                  <span>Cetak Laporan</span>
+                  <span>PDF / Cetak</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setReportModalOpen(false)}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700"
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100"
+                  aria-label="Tutup laporan"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="w-4 h-4" /><span>Tutup</span>
                 </button>
               </div>
             </div>
