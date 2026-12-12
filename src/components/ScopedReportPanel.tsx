@@ -403,7 +403,7 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
   const competencyNeedsSupport = visibleCompetencyItems.slice(0, 6);
   const competencyStrengths = visibleCompetencyItems.slice(-3).reverse();
   const subjectMastery = LEVEL_SEGMENTS.map((level) => ({ ...level, sessions: 0, students: new Set<string>() }));
-  const subjectMasteryIndex = new Map(subjectMastery.map((level, index) => [level.key, index]));
+  const subjectMasteryIndex = new Map<string, number>(subjectMastery.map((level, index) => [String(level.key), index] as [string, number]));
   for (const student of (Array.isArray(report?.students) ? report.students : [])) {
     for (const session of (Array.isArray(student.sessions) ? student.sessions : [])) {
       const rawMapel = String(session?.mapel || '').toLowerCase();
