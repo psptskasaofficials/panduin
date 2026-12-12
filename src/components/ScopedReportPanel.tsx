@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BarChart3, RefreshCw, School, Users, Layers, PieChart, FileDown, FileSpreadsheet } from 'lucide-react';
+import { BarChart3, RefreshCw, School, Users, Layers, FileDown, FileSpreadsheet } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { toUserFacingError } from '../lib/userFacingErrors';
 import { isEnglishHiddenForJenjang } from '../lib/studentRank';
@@ -55,7 +55,7 @@ function renderLevelPills(levels?: LevelDist) {
   );
 }
 
-/** Panel ringkas agregasi laporan berjenjang + visualisasi Pie/Doughnut & Bar Chart ringan. */
+/** Panel ringkas agregasi laporan berjenjang + visualisasi mastery per mata pelajaran dan bar chart. */
 export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
   staffId,
   sessionToken,
@@ -380,24 +380,6 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
     ...seg,
     count: masteryRows.reduce((acc, row) => acc + Number(row?.levels?.[seg.key] || 0), 0),
   }));
-  const totalLevelSessions = levelTotals.reduce((acc, seg) => acc + seg.count, 0);
-  const doughnutRadius = 42;
-  const doughnutCircumference = 2 * Math.PI * doughnutRadius;
-  const doughnutArcs = levelTotals.reduce<
-    Array<(typeof levelTotals)[number] & { pct: number; dashArray: string; dashOffset: number; endOffset: number }>
-  >((acc, seg) => {
-    const ratio = totalLevelSessions > 0 ? seg.count / totalLevelSessions : 0;
-    const dashLen = ratio * doughnutCircumference;
-    const prevOffset = acc.length > 0 ? acc[acc.length - 1].endOffset : 0;
-    acc.push({
-      ...seg,
-      pct: totalLevelSessions > 0 ? Math.round(ratio * 100) : 0,
-      dashArray: `${dashLen} ${doughnutCircumference - dashLen}`,
-      dashOffset: -prevOffset,
-      endOffset: prevOffset + dashLen,
-    });
-    return acc;
-  }, []);
   const availableReportMapels = (hideEnglishForSchool ? ['Bahasa Indonesia', 'Matematika'] : ['Bahasa Indonesia', 'Matematika', 'Bahasa Inggris']) as Array<'Bahasa Indonesia' | 'Matematika' | 'Bahasa Inggris'>;
   const visibleCompetencyItems = competencyChartData.items.filter((item) => item.mapel === selectedReportMapel);
   const competencyNeedsSupport = visibleCompetencyItems.slice(0, 6);
@@ -625,48 +607,6 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
           <span className="text-lg font-extrabold text-emerald-900">{totalSessions} Sesi</span>
         </div>
       </div>
-
-      {/* DISTRIBUSI MASTERY UNTUK SELURUH ROLE STAF */}
-      <section className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
-            <PieChart className="w-4 h-4 text-[#1868DB]" />
-            <span>Distribusi Level Mastery</span>
-          </p>
-          <span className="text-xs font-bold text-slate-500">{totalLevelSessions} Sesi Tercatat</span>
-        </div>
-        <p className="text-xs text-slate-500">Menampilkan level formal PANDU TKA, bukan peringkat permainan.</p>
-        {totalLevelSessions === 0 ? (
-          <p className="py-6 text-center text-xs text-slate-500">Belum tersedia hasil diagnosis yang dapat diklasifikasikan.</p>
-        ) : (
-          <div className="flex flex-col sm:flex-row items-center gap-4">
-            <div className="relative w-32 h-32 shrink-0">
-              <svg viewBox="0 0 112 112" className="w-full h-full -rotate-90" aria-label="Distribusi level mastery">
-                <circle cx="56" cy="56" r={doughnutRadius} fill="transparent" stroke="#e2e8f0" strokeWidth="16" />
-                {doughnutArcs.map((arc) => arc.count > 0 ? (
-                  <circle key={arc.key} cx="56" cy="56" r={doughnutRadius} fill="transparent" stroke={arc.color}
-                    strokeWidth="16" strokeDasharray={arc.dashArray} strokeDashoffset={arc.dashOffset} />
-                ) : null)}
-              </svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-                <span className="text-lg font-extrabold text-slate-900 leading-none">{totalLevelSessions}</span>
-                <span className="text-[9px] font-bold uppercase text-slate-500 mt-0.5">Sesi</span>
-              </div>
-            </div>
-            <div className="flex-1 w-full space-y-1.5 text-xs">
-              {doughnutArcs.map((arc) => (
-                <div key={arc.key} className="flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200/80">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${arc.dotCls}`} />
-                    <span className="font-bold text-slate-800 truncate">{arc.label}</span>
-                  </div>
-                  <div className="font-mono text-xs font-bold text-slate-700 shrink-0">{arc.count} <span className="text-slate-400">({arc.pct}%)</span></div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-      </section>
 
       {/* PERBANDINGAN ANTAR-SEKOLAH / PENGAWAS */}
       {(role === 'super_admin' || role === 'supervisor') && (
