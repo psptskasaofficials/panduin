@@ -334,7 +334,24 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
           : 'Tandai informasi penting, bedakan informasi tersurat dan simpulan, lalu ceritakan kembali.';
       return `<tr><td>${esc(mapel)}</td><td>${session.answers_detail.length}</td><td>${analysis.correctCount}</td><td>${analysis.scorePct}%</td><td>${esc(analysis.levelLabel)}</td><td>${esc(analysis.strengths.slice(0,2).join('; ') || 'Bukti belum cukup')}</td><td>${esc(priorities.join('; ') || 'Belum ada prioritas terukur')}</td><td>${esc(action)} ${esc(priorities.join('; '))}</td></tr>`;
     }).join('');
-    const html = `<html><head><meta charset="utf-8"></head><body><h2>Ringkasan Kompetensi Individu PANDU TKA</h2><table border="1"><tr><th>Nama Murid</th><td>${esc(reportData.student.nama_siswa)}</td><th>NISN</th><td>${esc(reportData.student.nisn)}</td></tr><tr><th>Kelas</th><td>${esc(reportData.student.kelas)}</td><th>Sekolah</th><td>${esc(reportData.student.nama_sekolah || '-')}</td></tr></table><br/><table border="1"><thead><tr><th>Mata Uji</th><th>Jumlah Soal</th><th>Jawaban Tepat</th><th>Ketepatan</th><th>Level</th><th>Kekuatan Teramati</th><th>Prioritas Penguatan</th><th>Panduan Belajar Berikutnya</th></tr></thead><tbody>${rows}</tbody></table><p>Catatan: hasil menunjukkan kecenderungan berdasarkan bukti sesi yang tersedia, bukan label kemampuan permanen.</p></body></html>`;
+    const html = `<html><head><meta charset="utf-8"><style>
+      @page { size: A4 landscape; margin: 12mm; }
+      body { font-family: Arial, sans-serif; color: #172033; font-size: 10pt; }
+      h2 { font-size: 16pt; margin: 0 0 12px; }
+      table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+      th, td { border: 1px solid #94a3b8; padding: 7px; vertical-align: top; white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
+      th { background: #eaf1fb; font-weight: bold; text-align: left; }
+      .identity th { width: 13%; } .identity td { width: 37%; }
+      .competency th:nth-child(1) { width: 10%; } .competency th:nth-child(2), .competency th:nth-child(3), .competency th:nth-child(4), .competency th:nth-child(5) { width: 9%; }
+      .competency th:nth-child(6) { width: 15%; } .competency th:nth-child(7) { width: 15%; } .competency th:nth-child(8) { width: 24%; }
+      .competency tr { page-break-inside: avoid; }
+      .note { margin-top: 12px; font-size: 9pt; }
+    </style></head><body>
+      <h2>Ringkasan Kompetensi Individu PANDU TKA</h2>
+      <table class="identity"><tr><th>Nama Murid</th><td>${esc(reportData.student.nama_siswa)}</td><th>NISN</th><td>${esc(reportData.student.nisn)}</td></tr><tr><th>Kelas</th><td>${esc(reportData.student.kelas)}</td><th>Sekolah</th><td>${esc(reportData.student.nama_sekolah || '-')}</td></tr></table><br/>
+      <table class="competency"><thead><tr><th>Mata Uji</th><th>Jumlah Soal</th><th>Jawaban Tepat</th><th>Ketepatan</th><th>Level</th><th>Kekuatan Teramati</th><th>Prioritas Penguatan</th><th>Panduan Belajar Berikutnya</th></tr></thead><tbody>${rows}</tbody></table>
+      <p class="note">Catatan: hasil menunjukkan kecenderungan berdasarkan bukti sesi yang tersedia, bukan label kemampuan permanen.</p>
+    </body></html>`;
     const blob = new Blob(['\\ufeff', html], { type: 'application/vnd.ms-excel;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -343,7 +360,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
     document.body.appendChild(link);
     link.click();
     link.remove();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
   };
 
   const roleReportAudience = role === 'supervisor'
@@ -785,20 +802,23 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
             <style>{`
               .v11-one-page-summary { display: block; }
               @media print {
-                @page { size: A4 portrait; margin: 8mm; }
+                @page { size: A4 landscape; margin: 10mm; }
+                html, body { height: auto !important; overflow: visible !important; }
                 body * { visibility: hidden !important; }
                 .v11-one-page-summary, .v11-one-page-summary * { visibility: visible !important; }
                 .v11-one-page-summary {
-                  display: block !important; position: absolute !important; inset: 0 auto auto 0 !important;
-                  width: 100% !important; height: 275mm !important; overflow: hidden !important;
-                  color: #172033 !important; background: #fff !important; font-size: 9pt !important;
-                  page-break-after: avoid !important;
+                  display: block !important; position: static !important; inset: auto !important;
+                  width: 100% !important; height: auto !important; max-height: none !important;
+                  overflow: visible !important; color: #172033 !important; background: #fff !important;
+                  font-size: 9pt !important; page-break-after: auto !important;
                 }
                 .v11-one-page-summary h2 { font-size: 15pt !important; }
                 .v11-one-page-summary h3 { font-size: 10pt !important; }
-                .v11-one-page-summary p, .v11-one-page-summary li { font-size: 8pt !important; line-height: 1.25 !important; }
+                .v11-one-page-summary p, .v11-one-page-summary li { font-size: 8pt !important; line-height: 1.3 !important; }
                 .v11-one-page-summary .subject-grid { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 5mm !important; }
-                .v11-one-page-summary .subject-card { break-inside: avoid !important; padding: 3mm !important; }
+                .v11-one-page-summary .subject-card { break-inside: avoid !important; page-break-inside: avoid !important; padding: 3mm !important; }
+                .v11-one-page-summary footer, .v11-one-page-summary header { break-inside: avoid !important; }
+                .v11-one-page-summary * { print-color-adjust: exact !important; -webkit-print-color-adjust: exact !important; }
               }
             `}</style>
             <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
