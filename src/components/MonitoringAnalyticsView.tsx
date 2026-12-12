@@ -296,6 +296,39 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
     serverAnalysis: auditItems.length > 0 ? selectedSession?.cognitive_analysis : undefined,
   });
   const masteryBreakdown = cognitiveReport.levelBreakdown;
+
+  // One consolidated competency sheet per student: latest submitted session per subject.
+  const onePageSubjectReports = (() => {
+    const sessions = Array.isArray(reportData?.sessions) ? reportData.sessions : [];
+    const latestBySubject = new Map<string, any>();
+    for (const session of sessions) {
+      const subject = String(session?.mapel || '').trim();
+      if (!subject || !Array.isArray(session?.answers_detail) || session.answers_detail.length === 0) continue;
+      const previous = latestBySubject.get(subject);
+      const currentTime = new Date(session?.created_at || 0).getTime();
+      const previousTime = new Date(previous?.created_at || 0).getTime();
+      if (!previous || currentTime >= previousTime) latestBySubject.set(subject, session);
+    }
+    return Array.from(latestBySubject.entries()).map(([mapel, session]) => ({
+      mapel,
+      session,
+      analysis: buildCognitiveAnalysis({
+        mapel,
+        auditList: session.answers_detail,
+        finalLevel: session.determined_level,
+        scorePct: session.score_percentage,
+        serverAnalysis: session.cognitive_analysis,
+      }),
+    }));
+  })();
+
+  const roleReportAudience = role === 'supervisor'
+    ? 'Pengawas • sekolah binaan sesuai kewenangan'
+    : role === 'headmaster'
+      ? 'Kepala Sekolah • seluruh murid di satuan pendidikan'
+      : role === 'super_admin'
+        ? 'Admin • pemantauan lintas sekolah sesuai kewenangan'
+        : 'Guru • murid dalam kelas dan sekolah yang menjadi kewenangan';
   const activeLevelMeta =
     COGNITIVE_LEVELS.find((l) => l.key === cognitiveReport.finalLevel) || COGNITIVE_LEVELS[1];
 
@@ -665,7 +698,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
       {/* ===================================================================== */}
       {reportModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-2xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white w-full max-w-3xl rounded-2xl border border-slate-200 shadow-2xl overflow-hidden my-8">
+          <div className="bg-white w-full max-w-5xl rounded-2xl border border-slate-200 shadow-2xl overflow-hidden my-8">
             <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
               <div>
                 <span className="text-xs font-extrabold uppercase tracking-wider text-[#1D63DC]">
@@ -695,12 +728,89 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
               </div>
             </div>
 
+            <style>{`
+              .v11-one-page-print { display: none; }
+              @media print {
+                @page { size: A4 portrait; margin: 8mm; }
+                body * { visibility: hidden !important; }
+                .v11-one-page-print, .v11-one-page-print * { visibility: visible !important; }
+                .v11-one-page-print {
+                  display: block !important; position: absolute !important; inset: 0 auto auto 0 !important;
+                  width: 100% !important; height: 275mm !important; overflow: hidden !important;
+                  color: #172033 !important; background: #fff !important; font-size: 9pt !important;
+                  page-break-after: avoid !important;
+                }
+                .v11-one-page-print h2 { font-size: 15pt !important; }
+                .v11-one-page-print h3 { font-size: 10pt !important; }
+                .v11-one-page-print p, .v11-one-page-print li { font-size: 8pt !important; line-height: 1.25 !important; }
+                .v11-one-page-print .subject-grid { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 5mm !important; }
+                .v11-one-page-print .subject-card { break-inside: avoid !important; padding: 3mm !important; }
+              }
+            `}</style>
+            {reportData?.student && (
+              <section className="v11-one-page-print p-2 space-y-3">
+                <header className="border-b-2 border-slate-800 pb-2">
+                  <p className="text-[9px] font-extrabold uppercase tracking-wide text-blue-700">PANDU TKA • Ringkasan Kompetensi Individu</p>
+                  <h2 className="font-extrabold text-slate-900">{reportData.student.nama_siswa}</h2>
+                  <p className="text-xs text-slate-700">NISN {reportData.student.nisn} • Kelas {reportData.student.kelas} • {reportData.student.nama_sekolah || school?.nama_sekolah || '-'}</p>
+                  <p className="text-[9px] text-slate-500">{roleReportAudience} • Hanya memuat mata uji dengan sesi diagnosis terkirim dan bukti jawaban tersedia.</p>
+                </header>
+                {onePageSubjectReports.length === 0 ? (
+                  <p className="rounded border border-amber-300 bg-amber-50 p-3 text-amber-900">Belum ada sesi diagnosis resmi yang terkirim dan dapat diringkas.</p>
+                ) : (
+                  <div className="subject-grid">
+                    {onePageSubjectReports.map(({mapel, session, analysis}) => {
+                      const subjectAction = mapel === 'Matematika'
+                        ? 'Latih murid menuliskan informasi yang diketahui dan ditanyakan, memilih operasi atau strategi, lalu memeriksa kembali hasil hitung.'
+                        : mapel === 'Bahasa Inggris'
+                          ? 'Latih murid menemukan kata kunci, memahami makna kata dari konteks kalimat, lalu menentukan gagasan utama dan informasi rinci.'
+                          : 'Latih murid menandai informasi penting dalam teks, membedakan informasi tersurat dan simpulan, lalu menceritakan kembali dengan kalimat sendiri.';
+                      const priorities = analysis.weaknesses.slice(0, 2);
+                      return (
+                        <article key={mapel} className="subject-card rounded-lg border border-slate-300 p-3 space-y-2">
+                          <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-1">
+                            <h3 className="font-extrabold text-slate-900">{mapel}</h3>
+                            <span className="font-bold text-blue-800">{analysis.scorePct}% tepat</span>
+                          </div>
+                          <p><strong>Capaian:</strong> {analysis.correctCount}/{analysis.totalCount} butir • {analysis.levelLabel} • {analysis.learningGroup}</p>
+                          <div>
+                            <strong>Kekuatan teramati</strong>
+                            {analysis.strengths.length ? <ul className="list-disc pl-4">{analysis.strengths.slice(0,2).map((x:string,i:number)=><li key={i}>{x}</li>)}</ul> : <p>Bukti kekuatan spesifik masih terbatas; perlu latihan tambahan.</p>}
+                          </div>
+                          <div>
+                            <strong>Prioritas penguatan</strong>
+                            {priorities.length ? <ul className="list-disc pl-4">{priorities.map((x:string,i:number)=><li key={i}>{x}</li>)}</ul> : <p>Belum ada indikator yang memenuhi ambang prioritas; pertahankan latihan dan pantau bukti berikutnya.</p>}
+                          </div>
+                          <div className="rounded bg-blue-50 p-2">
+                            <strong>Langkah belajar berikutnya</strong>
+                            <p>{subjectAction}</p>
+                            {priorities.length > 0 && <p className="mt-1"><strong>Target latihan:</strong> {priorities.join('; ')}.</p>}
+                          </div>
+                          <p className="text-[8px] text-slate-500">Bukti: {session.answers_detail.length} jawaban pada sesi diagnosis resmi.</p>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+                <footer className="border-t border-slate-300 pt-2">
+                  <p className="font-bold">Arahan tindak lanjut</p>
+                  <p>{role === 'supervisor'
+                    ? 'Gunakan prioritas pada lembar ini untuk mendampingi sekolah binaan, menyepakati tindak lanjut dengan kepala sekolah, dan meninjau perkembangan pada asesmen berikutnya.'
+                    : role === 'headmaster'
+                      ? 'Atur tindak lanjut bersama guru kelas/mapel, pastikan murid mendapat latihan terarah, dan pantau perkembangan tanpa membuat peringkat antarmurid.'
+                      : role === 'super_admin'
+                        ? 'Gunakan ringkasan sesuai sekolah dan siklus yang menjadi kewenangan untuk memantau kebutuhan dukungan; tindak lanjut pembelajaran tetap dilakukan oleh sekolah.'
+                        : 'Pilih satu atau dua indikator prioritas, berikan contoh bertahap, dampingi latihan singkat, lalu catat perubahan pemahaman murid.'}</p>
+                </footer>
+                <p className="text-[7px] text-slate-500">Catatan: hasil menunjukkan kecenderungan berdasarkan bukti pada sesi yang tersedia, bukan label kemampuan permanen.</p>
+              </section>
+            )}
             {loadingReport ? (
               <div className="p-10 text-center text-xs text-slate-500">
                 Menyusun bukti capaian dan audit jawaban murid...
               </div>
             ) : reportData?.student ? (
-              <div className="p-5 space-y-5 text-xs max-h-[80vh] overflow-y-auto">
+              <div className="p-5 space-y-5 text-sm max-h-[80vh] overflow-y-auto">
                 {/* Identitas Murid & Ringkasan */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-200">
                   <div>
