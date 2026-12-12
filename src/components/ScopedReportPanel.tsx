@@ -308,10 +308,50 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
         getCompetencies(session).length,
       ]),
     ];
-    const competencySheet: Array<Array<string | number | null>> = [
-      ['Nama murid', 'Kelas', 'Sekolah', 'Mata pelajaran', 'Kompetensi', 'Benar / Total', 'Ketepatan (%)', 'Kecenderungan', 'Keyakinan', 'Rekomendasi belajar', 'Catatan interpretasi', 'Status bukti'],
-      ...competencyRows,
+    const competencyHeaders: Array<string | number | null> = [
+      'Nama murid', 'Kelas', 'Sekolah', 'Mata pelajaran', 'Kompetensi', 'Benar / Total',
+      'Ketepatan (%)', 'Kecenderungan', 'Keyakinan', 'Rekomendasi belajar',
+      'Catatan interpretasi', 'Status bukti',
     ];
+    const normalizeSubject = (value: unknown): string => {
+      const subject = String(value || '').trim().toLowerCase();
+      if (subject.includes('indonesia') || subject === 'bindo') return 'Bahasa Indonesia';
+      if (subject.includes('matematika') || subject === 'mtk') return 'Matematika';
+      if (subject.includes('inggris') || subject === 'bing') return 'Bahasa Inggris';
+      return '';
+    };
+    const subjectNames = ['Bahasa Indonesia', 'Matematika', 'Bahasa Inggris'];
+    const masteryLabels = [
+      ['intervensi', 'Intervensi'],
+      ['level_0', 'Level 0'],
+      ['level_1_2', 'Level 1–2'],
+      ['cakap', 'Cakap'],
+      ['mahir', 'Mahir'],
+    ] as const;
+    const masterySheet: Array<Array<string | number | null>> = [
+      ['Mata pelajaran', 'Tingkat mastery', 'Jumlah sesi', 'Jumlah murid unik'],
+      ...subjectNames.flatMap((subject) => masteryLabels.map(([key, label]) => {
+        const matched = sessions.filter(({ session }) =>
+          normalizeSubject(session.mapel) === subject &&
+          session.isPreliminary !== true &&
+          String(session?.result?.masteryRank || '') === key
+        );
+        const uniqueStudents = new Set(matched.map(({ student }) =>
+          String(student.id || student.student_id || student.nisn || student.nama_siswa || '')
+        ).filter(Boolean));
+        return [subject, label, matched.length, uniqueStudents.size];
+      })),
+    ];
+    const competencySheets = subjectNames
+      .filter((subject) => competencyRows.some((row) => normalizeSubject(row[3]) === subject))
+      .map((subject) => ({
+        name: subject === 'Bahasa Indonesia' ? 'Kompetensi BI'
+          : subject === 'Matematika' ? 'Kompetensi Matematika' : 'Kompetensi Inggris',
+        rows: [
+          competencyHeaders,
+          ...competencyRows.filter((row) => normalizeSubject(row[3]) === subject),
+        ],
+      }));
     return [
       { name: 'Keseluruhan', rows: summaryRows },
       ...(role === 'super_admin' || role === 'supervisor' ? [{ name: 'Per Wilayah', rows: supervisorSheet }] : []),
@@ -319,7 +359,8 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
       { name: 'Per Kelas', rows: classSheet },
       { name: 'Per Murid', rows: studentSheet },
       { name: 'Riwayat V1.1', rows: sessionSheet },
-      { name: 'Kompetensi', rows: competencySheet },
+      { name: 'Mastery per Mapel', rows: masterySheet },
+      ...competencySheets,
     ];
   };
 
@@ -373,13 +414,6 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
       ? classRows.reduce((acc, r) => acc + Number(r.sessions_count || 0), 0)
       : schoolRows.reduce((acc, r) => acc + Number(r.sessions_count || 0), 0);
 
-  // Sebaran mastery memakai data kelas untuk Guru/KS dan data sekolah untuk Pengawas/Admin.
-  const masteryRows: any[] =
-    role === 'headmaster' || role === 'teacher' ? classRows : schoolRows;
-  const levelTotals = LEVEL_SEGMENTS.map((seg) => ({
-    ...seg,
-    count: masteryRows.reduce((acc, row) => acc + Number(row?.levels?.[seg.key] || 0), 0),
-  }));
   const availableReportMapels = (hideEnglishForSchool ? ['Bahasa Indonesia', 'Matematika'] : ['Bahasa Indonesia', 'Matematika', 'Bahasa Inggris']) as Array<'Bahasa Indonesia' | 'Matematika' | 'Bahasa Inggris'>;
   const visibleCompetencyItems = competencyChartData.items.filter((item) => item.mapel === selectedReportMapel);
   const competencyNeedsSupport = visibleCompetencyItems.slice(0, 6);
