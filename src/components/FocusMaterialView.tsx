@@ -94,14 +94,14 @@ export const FocusMaterialView: React.FC<FocusMaterialViewProps> = ({
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="px-2 py-0.5 rounded-full bg-slate-900 text-white font-bold text-[10px]">
+              <span className="px-2 py-0.5 rounded-full bg-slate-900 text-white font-bold text-xs">
                 {material.mapel}
               </span>
-              <span className="px-2 py-0.5 rounded-full bg-blue-50 text-[#1868DB] border border-blue-200 font-bold text-[10px]">
+              <span className="px-2 py-0.5 rounded-full bg-blue-50 text-[#1868DB] border border-blue-200 font-bold text-xs">
                 {material.elemen}
               </span>
               <StudentRankBadge level={material.levelBand} size="xs" />
-              <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-semibold text-[10px]">
+              <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-semibold text-xs">
                 {maskLevelTermsForStudent(rec.sourceBadge)}
               </span>
             </div>
@@ -114,7 +114,7 @@ export const FocusMaterialView: React.FC<FocusMaterialViewProps> = ({
           <button
             type="button"
             onClick={() => handleToggleRead(material.id)}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold border transition shrink-0 ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition shrink-0 ${
               isRead
                 ? 'bg-emerald-600 text-white border-emerald-600'
                 : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
@@ -127,12 +127,12 @@ export const FocusMaterialView: React.FC<FocusMaterialViewProps> = ({
 
         {/* INTI KONSEP (SELALU TERLIHAT) */}
         <div className="p-3 rounded-xl bg-white border border-slate-200 text-xs space-y-1.5">
-          <p className="font-extrabold text-slate-900 flex items-center gap-1.5 text-[11px]">
+          <p className="font-extrabold text-slate-900 flex items-center gap-1.5 text-xs">
             <Lightbulb className="w-3.5 h-3.5 text-amber-500" />
             <span>Inti Konsep</span>
           </p>
           <p className="text-slate-700 leading-relaxed">{material.intiKonsep}</p>
-          <p className="text-[11px] text-slate-500 pt-0.5">
+          <p className="text-xs text-slate-500 pt-0.5">
             <strong>Prasyarat:</strong> {material.prasyarat}
           </p>
         </div>
@@ -141,7 +141,7 @@ export const FocusMaterialView: React.FC<FocusMaterialViewProps> = ({
         {isExpanded && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
             <div className="p-3 rounded-xl bg-blue-50/70 border border-blue-200 space-y-1.5">
-              <p className="font-extrabold text-[#1868DB] flex items-center gap-1.5 text-[11px]">
+              <p className="font-extrabold text-[#1868DB] flex items-center gap-1.5 text-xs">
                 <ListChecks className="w-3.5 h-3.5" />
                 <span>Contoh Langkah Penyelesaian</span>
               </p>
@@ -153,7 +153,7 @@ export const FocusMaterialView: React.FC<FocusMaterialViewProps> = ({
             </div>
 
             <div className="p-3 rounded-xl bg-rose-50/70 border border-rose-200 space-y-1.5">
-              <p className="font-extrabold text-rose-800 flex items-center gap-1.5 text-[11px]">
+              <p className="font-extrabold text-rose-800 flex items-center gap-1.5 text-xs">
                 <AlertTriangle className="w-3.5 h-3.5 text-rose-600" />
                 <span>Jebakan Umum yang Perlu Dihindari</span>
               </p>
@@ -199,7 +199,7 @@ export const FocusMaterialView: React.FC<FocusMaterialViewProps> = ({
       {/* HEADER & PROGRESS BACAAN */}
       <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-slate-100">
         <div className="space-y-1 max-w-2xl">
-          <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase bg-indigo-50 text-indigo-700 px-2.5 py-0.5 rounded-full">
+          <span className="inline-flex items-center gap-1 text-xs font-extrabold uppercase bg-indigo-50 text-indigo-700 px-2.5 py-0.5 rounded-full">
             <Compass className="w-3 h-3" /> Peta Belajar Pribadi • Client-Side Ringan
           </span>
           <h3 className="font-extrabold text-base text-slate-900">

@@ -23,13 +23,16 @@ import {
 } from '../lib/questionPackage';
 import { saveLatestDrillResult, type FocusMapel } from '../lib/focusMaterials';
 import { MathText } from './MathText';
+import { QuestionImage } from './QuestionImage';
 import { StudentRankBadge } from './StudentRankBadge';
 import { isEnglishHiddenForStudent, maskLevelTermsForStudent } from '../lib/studentRank';
 
 interface MicroDrillPortalProps {
   student: any;
+  studentSessionToken: string | null;
   schoolJenjang?: string;
   initialMapel?: FocusMapel;
+  onDrillComplete?: (summary: { total_attempts: number; correct_attempts: number; total_stars: number }) => void;
 }
 
 const DrillStimulusBox: React.FC<{ type: string; data: any }> = ({ type, data }) => {
@@ -44,11 +47,11 @@ const DrillStimulusBox: React.FC<{ type: string; data: any }> = ({ type, data })
       <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-2">
         {data.title && <p className="font-extrabold text-slate-900">{data.title}</p>}
         {allImgs.map((src, i) => (
-          <img
+          <QuestionImage
             key={i}
             src={src}
             alt={data.title ? `${data.title} (${i + 1})` : `Ilustrasi Latihan ${i + 1}`}
-            className="max-h-60 rounded-xl mx-auto border border-slate-200 bg-white p-1 object-contain"
+            className="max-h-60 max-w-full rounded-xl mx-auto border border-slate-200 bg-white p-1 object-contain"
           />
         ))}
         {body && <p className="text-slate-700 leading-relaxed whitespace-pre-line">{body}</p>}
@@ -64,14 +67,14 @@ const DrillStimulusBox: React.FC<{ type: string; data: any }> = ({ type, data })
       <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-2 text-center">
         {data.title && <p className="font-extrabold text-slate-900">{data.title}</p>}
         {allImgs.map((u, i) => (
-          <img
+          <QuestionImage
             key={i}
             src={u}
             alt={data.title ? `${data.title} (${i + 1})` : `Ilustrasi Latihan ${i + 1}`}
-            className="max-h-64 rounded-xl mx-auto border border-slate-200 bg-white p-1 object-contain"
+            className="max-h-64 max-w-full rounded-xl mx-auto border border-slate-200 bg-white p-1 object-contain"
           />
         ))}
-        {data.caption && <p className="text-[11px] text-slate-500">{data.caption}</p>}
+        {data.caption && <p className="text-xs text-slate-500">{data.caption}</p>}
       </div>
     );
   }
@@ -119,7 +122,7 @@ const DrillStimulusBox: React.FC<{ type: string; data: any }> = ({ type, data })
             const pct = Math.round(((Number(b.value) || 0) / maxVal) * 100);
             return (
               <div key={i} className="space-y-0.5">
-                <div className="flex justify-between text-[11px] font-semibold text-slate-700">
+                <div className="flex justify-between text-xs font-semibold text-slate-700">
                   <span>{b.label}</span>
                   <span>
                     {b.value} {data.unit || ''}
@@ -141,8 +144,10 @@ const DrillStimulusBox: React.FC<{ type: string; data: any }> = ({ type, data })
 
 export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
   student,
+  studentSessionToken,
   schoolJenjang,
   initialMapel,
+  onDrillComplete,
 }) => {
   const hideEnglish = isEnglishHiddenForStudent(schoolJenjang, student?.jenjang);
   const safeInitialMapel: 'Bahasa Indonesia' | 'Matematika' | 'Bahasa Inggris' =
@@ -180,6 +185,9 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
   const [drillAudit, setDrillAudit] = useState<AuditAnswerItem[]>([]);
   const [drillCompleted, setDrillCompleted] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [checkingAnswer, setCheckingAnswer] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [answerError, setAnswerError] = useState<string | null>(null);
 
   const resetQuestionState = () => {
     setSelectedSingle(null);
@@ -188,12 +196,14 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
     setShowHint(false);
     setChecked(false);
     setIsCorrect(false);
+    setAnswerError(null);
   };
 
   const loadDrill = async (nonceOverride?: number) => {
     if (!student?.nisn) return;
     const activeNonce = nonceOverride ?? sessionNonce;
     setLoading(true);
+    setLoadError(null);
     setCurrentIndex(0);
     setTotalStars(0);
     setDrillAudit([]);
@@ -208,11 +218,15 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
         : student.active_level_mtk || 'level_0';
 
     try {
-      const { data, error } = await supabase.rpc('student_get_drill_questions', {
-        p_nisn: student.nisn,
+      if (!studentSessionToken) {
+        throw new Error('Sesi aman murid tidak tersedia. Silakan keluar lalu masuk kembali untuk melanjutkan Drill.');
+      }
+      const { data, error } = await supabase.rpc('student_get_drill_questions_secure', {
+        p_student_session_token: studentSessionToken,
         p_mapel: effectiveMapel,
       });
       if (error) throw error;
+      if (!data?.success) throw new Error(data?.message || 'Paket Drill belum dapat dimuat.');
       const resolvedLevel = data?.target_level || studentDefaultLevel;
       const rawList = data?.success && Array.isArray(data.questions) ? data.questions : [];
       const packaged = buildDrillPackage(rawList, {
@@ -227,15 +241,10 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
       setQuestions(packaged);
     } catch (err) {
       console.error(err);
-      const packaged = buildDrillPackage([], {
-        nisn: student.nisn,
-        mapel: effectiveMapel,
-        targetLevel: studentDefaultLevel,
-        sessionNonce: activeNonce,
-        targetCount: 10,
-      });
+      // A network/RPC failure is not permission to substitute grade-agnostic local questions.
+      setLoadError(err instanceof Error ? err.message : 'Tidak dapat memuat paket latihan dari server. Periksa koneksi lalu coba lagi.');
       setTargetLevel(studentDefaultLevel);
-      setQuestions(packaged);
+      setQuestions([]);
     } finally {
       setLoading(false);
     }
@@ -243,12 +252,12 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
 
   useEffect(() => {
     loadDrill();
-  }, [student?.nisn, effectiveMapel]);
+  }, [student?.nisn, studentSessionToken, effectiveMapel]);
 
   const currentQ = questions[currentIndex];
 
   const handleCheckAnswer = async () => {
-    if (!currentQ || checked) return;
+    if (!currentQ || checked || checkingAnswer) return;
 
     const userAns =
       currentQ.question_type === 'pg_tunggal'
@@ -257,35 +266,54 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
         ? selectedMcma
         : selectedCat;
 
-    const correct = evaluateQuestionAnswer(currentQ, userAns);
+    setCheckingAnswer(true);
+    setAnswerError(null);
+    try {
+      let correct: boolean;
+      let earnedStars = 0;
 
-    setIsCorrect(correct);
-    setChecked(true);
-    if (correct) setTotalStars((s) => s + 2);
+      if (currentQ.db_question_id) {
+        if (!studentSessionToken) {
+          throw new Error('Sesi aman murid telah berakhir. Silakan masuk kembali sebelum mengirim jawaban.');
+        }
+        const { data, error } = await supabase.rpc('student_submit_drill_attempt_secure', {
+          p_student_session_token: studentSessionToken,
+          p_question_id: currentQ.db_question_id,
+          p_mapel: effectiveMapel,
+          p_level_code: currentQ.level_code,
+          p_user_answer: userAns,
+        });
+        if (error) throw error;
+        if (!data?.success) throw new Error(data?.message || 'Jawaban belum dapat diperiksa.');
+        correct = Boolean(data.is_correct);
+        earnedStars = Number(data.stars_earned) || 0;
+      } else {
+        // Starter questions are bundled with the app; their answer keys are not database records.
+        correct = evaluateQuestionAnswer(currentQ, userAns);
+        earnedStars = correct ? 2 : 0;
+      }
 
-    setDrillAudit((prev) => [
-      ...prev,
-      {
-        no: currentIndex + 1,
-        question_id: currentQ.db_question_id || currentQ.id,
-        elemen: currentQ.elemen,
-        sub_elemen: currentQ.sub_elemen,
-        level_code: currentQ.level_code,
-        question_type: currentQ.question_type,
-        competency: currentQ.competency_indicator,
-        user_answer: userAns,
-        is_correct: correct,
-      },
-    ]);
-
-    if (currentQ.db_question_id) {
-      await supabase.rpc('student_submit_drill_attempt', {
-        p_nisn: student.nisn,
-        p_question_id: currentQ.db_question_id,
-        p_mapel: effectiveMapel,
-        p_level_code: currentQ.level_code,
-        p_is_correct: correct,
-      });
+      setIsCorrect(correct);
+      setChecked(true);
+      if (earnedStars > 0) setTotalStars((s) => s + earnedStars);
+      setDrillAudit((prev) => [
+        ...prev,
+        {
+          no: currentIndex + 1,
+          question_id: currentQ.db_question_id || currentQ.id,
+          elemen: currentQ.elemen,
+          sub_elemen: currentQ.sub_elemen,
+          level_code: currentQ.level_code,
+          question_type: currentQ.question_type,
+          competency: currentQ.competency_indicator,
+          user_answer: userAns,
+          is_correct: correct,
+        },
+      ]);
+    } catch (err: any) {
+      setAnswerError(err?.message || 'Jawaban belum dapat diperiksa. Periksa koneksi lalu coba kembali.');
+    } finally {
+      setCheckingAnswer(false);
     }
   };
 
@@ -293,8 +321,8 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
     <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
         <div>
-          <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase bg-cyan-50 text-cyan-800 px-2.5 py-0.5 rounded-full">
-            <Sparkles className="w-3 h-3" /> Menu Drill Adaptif • 10 Soal Bertahap
+          <span className="inline-flex items-center gap-1 text-xs font-extrabold uppercase bg-cyan-50 text-cyan-800 px-2.5 py-0.5 rounded-full">
+            <Sparkles className="w-3 h-3" /> Menu Drill Adaptif • {questions.length} Soal Tersedia
           </span>
           <h3 className="font-extrabold text-sm text-slate-900 mt-1 flex flex-wrap items-center gap-2">
             <span>Penguatan Kompetensi • Target Rank:</span>
@@ -342,13 +370,18 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
         </div>
       </div>
 
+      {answerError && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">{answerError}</div>}
+
       {loading ? (
-        <p className="text-xs text-slate-400 py-8 text-center">Menyiapkan 10 soal latihan adaptif setara...</p>
+        <p className="text-xs text-slate-400 py-8 text-center">Menyiapkan soal latihan adaptif sesuai jenjang dan level...</p>
       ) : drillCompleted ? (
         (() => {
           const drillAnalysis = buildCognitiveAnalysis({
             mapel: effectiveMapel,
             auditList: drillAudit,
+            // A micro-drill is targeted at one selected mastery level, not a full sequential diagnostic.
+            // Keep its displayed level anchored to that target instead of inferring lower untested levels.
+            finalLevel: targetLevel,
           });
           return (
             <div className="p-5 rounded-2xl bg-slate-50 border border-emerald-200 space-y-4">
@@ -359,9 +392,9 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
                   </div>
                   <div>
                     <h4 className="font-extrabold text-sm text-slate-900">
-                      Sesi Drill 10 Soal Selesai!
+                      Sesi Drill {drillAudit.length} Soal Selesai!
                     </h4>
-                    <p className="text-[11px] text-slate-600">
+                    <p className="text-xs text-slate-600">
                       Ketepatan: <strong>{drillAnalysis.correctCount} / {drillAnalysis.totalCount}</strong> ({drillAnalysis.scorePct}%) • +{totalStars} Bintang
                     </p>
                   </div>
@@ -370,14 +403,14 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
               </div>
 
               <div className="p-3.5 rounded-xl bg-white border border-blue-200 space-y-2 text-xs">
-                <p className="font-extrabold text-[#1D63DC] flex items-center gap-1.5 text-[11px]">
+                <p className="font-extrabold text-[#1D63DC] flex items-center gap-1.5 text-xs">
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>Analisis Belajar Sederhana:</span>
                 </p>
                 <p className="text-slate-800 leading-relaxed">
                   {maskLevelTermsForStudent(drillAnalysis.studentSimple.message)}
                 </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                   <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-950">
                     <span className="font-extrabold block mb-0.5">Yang Sudah Bagus:</span>
                     <span>{maskLevelTermsForStudent(drillAnalysis.studentSimple.strengthText)}</span>
@@ -399,7 +432,7 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
                   }}
                   className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#1D63DC] hover:bg-blue-700 text-white font-bold text-xs"
                 >
-                  <RotateCcw className="w-3.5 h-3.5" /> Latihan Paket Baru (10 Soal)
+                  <RotateCcw className="w-3.5 h-3.5" /> Latihan Paket Baru ({questions.length} Soal)
                 </button>
               </div>
             </div>
@@ -407,13 +440,13 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
         })()
       ) : questions.length === 0 ? (
         <div className="p-6 text-center text-xs text-slate-500 space-y-2">
-          <p>Belum ada soal latihan drill yang tersedia untuk mata uji ini.</p>
+          <p>{loadError || 'Belum ada soal latihan drill yang tersedia untuk mata uji ini.'}</p>
           <button
             type="button"
             onClick={() => loadDrill()}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 font-bold text-slate-700"
           >
-            <RotateCcw className="w-3.5 h-3.5" /> Muat Ulang
+            <RotateCcw className="w-3.5 h-3.5" /> {loadError ? 'Coba Lagi' : 'Muat Ulang'}
           </button>
         </div>
       ) : currentQ ? (
@@ -479,11 +512,11 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
                       </span>
                     )}
                     {parsedOpt.images.map((imgSrc, imgIdx) => (
-                      <img
+                      <QuestionImage
                         key={imgIdx}
                         src={imgSrc}
-                        alt={`Opsi ${idx + 1}`}
-                        className="max-h-36 rounded-lg border border-slate-200 bg-white p-1 object-contain"
+                        alt={`Gambar opsi ${idx + 1}`}
+                        className="max-h-36 max-w-full rounded-lg border border-slate-200 bg-white p-1 object-contain"
                       />
                     ))}
                   </div>
@@ -498,7 +531,7 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
                             e.stopPropagation();
                             setSelectedCat((prev) => ({ ...prev, [idx]: val }));
                           }}
-                          className={`px-2.5 py-1 rounded-lg font-bold text-[11px] border ${
+                          className={`px-2.5 py-1 rounded-lg font-bold text-xs border ${
                             selectedCat[idx] === val
                               ? 'bg-[#1D63DC] text-white border-[#1D63DC]'
                               : 'bg-white text-slate-600 border-slate-300'
@@ -542,9 +575,10 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
               <button
                 type="button"
                 onClick={handleCheckAnswer}
-                className="px-5 py-2.5 rounded-xl bg-[#1D63DC] text-white font-bold text-xs"
+                disabled={checkingAnswer}
+                className="px-5 py-2.5 rounded-xl bg-[#1D63DC] text-white font-bold text-xs disabled:opacity-60"
               >
-                Periksa Jawaban
+                {checkingAnswer ? 'Memeriksa...' : 'Periksa Jawaban'}
               </button>
             ) : currentIndex + 1 < questions.length ? (
               <button
@@ -567,6 +601,7 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
                     auditList: drillAudit,
                   });
                   setDrillCompleted(true);
+                  onDrillComplete?.({ total_attempts: drillAudit.length, correct_attempts: drillAudit.filter((item) => item.is_correct).length, total_stars: totalStars });
                 }}
                 className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs"
               >

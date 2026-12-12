@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { BarChart3, RefreshCw, School, Users, Layers, PieChart } from 'lucide-react';
+import { BarChart3, RefreshCw, School, Users, Layers, PieChart, FileDown, FileSpreadsheet } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { toUserFacingError } from '../lib/userFacingErrors';
 import { isEnglishHiddenForJenjang } from '../lib/studentRank';
+import { downloadExcelWorkbook, printReportDocument, type ReportSheet } from '../lib/reportExport';
 
 interface LevelDist {
   intervensi?: number;
@@ -13,6 +15,7 @@ interface LevelDist {
 
 interface ScopedReportPanelProps {
   staffId: string;
+  sessionToken?: string | null;
   role: 'super_admin' | 'supervisor' | 'headmaster' | 'teacher' | string;
   cycleId?: string | null;
   supervisorId?: string | null;
@@ -41,7 +44,7 @@ function renderLevelPills(levels?: LevelDist) {
         return (
           <span
             key={it.key}
-            className={`px-1.5 py-0.5 rounded border text-[10px] font-bold ${it.badgeCls}`}
+            className={`px-1.5 py-0.5 rounded border text-xs font-bold ${it.badgeCls}`}
             title={`${it.label}: ${val} sesi`}
           >
             {it.short}:{val}
@@ -55,6 +58,7 @@ function renderLevelPills(levels?: LevelDist) {
 /** Panel ringkas agregasi laporan berjenjang + visualisasi Pie/Doughnut & Bar Chart ringan. */
 export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
   staffId,
+  sessionToken,
   role,
   cycleId = null,
   supervisorId = null,
@@ -72,14 +76,23 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [report, setReport] = useState<any | null>(null);
   const [barScope, setBarScope] = useState<'school' | 'supervisor'>('school');
+  const [exportLoading, setExportLoading] = useState(false);
+  const [exportProgress, setExportProgress] = useState('');
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [reviewChartData, setReviewChartData] = useState<{
+    releaseGate: Array<{ status: string; count: number }>;
+    competencyMapping: Array<{ status: string; count: number }>;
+    loading: boolean;
+    error: string | null;
+  }>({ releaseGate: [], competencyMapping: [], loading: true, error: null });
 
   const loadReport = async () => {
     if (!staffId) return;
     setLoading(true);
     setErrorMsg(null);
     try {
-      const { data, error } = await supabase.rpc('staff_get_scoped_report', {
-        p_staff_id: staffId,
+      const { data, error } = await supabase.rpc('staff_get_scoped_report_secure', {
+        p_session_token: sessionToken,
         p_cycle_id: cycleId || null,
         p_supervisor_id: supervisorId && supervisorId !== 'ALL' ? supervisorId : null,
         p_school_id: schoolId && schoolId !== 'ALL' ? schoolId : null,
@@ -87,12 +100,12 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
       });
       if (error) throw error;
       if (!data?.success) {
-        setErrorMsg(data?.message || 'Gagal memuat laporan teragregasi.');
+        setErrorMsg(toUserFacingError(data?.message, 'Gagal memuat laporan teragregasi.'));
       } else {
         setReport(data);
       }
     } catch (err: any) {
-      setErrorMsg(err.message || 'Gagal memuat laporan teragregasi.');
+      setErrorMsg(toUserFacingError(err, 'Gagal memuat laporan teragregasi.'));
     } finally {
       setLoading(false);
     }
@@ -101,6 +114,275 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
   useEffect(() => {
     loadReport();
   }, [staffId, role, cycleId, supervisorId, schoolId, scheduleId]);
+
+  // Muat agregat review konten dan mapping kompetensi V1.1 untuk grafik laporan.
+  useEffect(() => {
+    let cancelled = false;
+    const loadReviewChartData = async () => {
+      if (!sessionToken) {
+        setReviewChartData({ releaseGate: [], competencyMapping: [], loading: false, error: 'Sesi staf tidak tersedia.' });
+        return;
+      }
+      setReviewChartData((current) => ({ ...current, loading: true, error: null }));
+      try {
+        const { data, error } = await supabase.functions.invoke('pandu-tka-v1-1-assessment', {
+          body: {
+            action: 'get_staff_reports',
+            staffSessionToken: sessionToken,
+            cycleId: cycleId || null,
+            supervisorId: supervisorId && supervisorId !== 'ALL' ? supervisorId : null,
+            schoolId: schoolId && schoolId !== 'ALL' ? schoolId : null,
+            scheduleId: scheduleId || null,
+          },
+        });
+        if (error) throw error;
+        if (!data?.success) throw new Error(toUserFacingError(data?.message, 'Data grafik review V1.1 belum dapat dimuat.'));
+        const summary = data.reviewSummary || {};
+        const normalizeCounts = (items: any[]) => (Array.isArray(items) ? items : [])
+          .map((item: any) => ({ status: String(item.status || 'unknown'), count: Math.max(0, Number(item.count) || 0) }))
+          .filter((item: any) => item.count > 0);
+        if (!cancelled) setReviewChartData({
+          releaseGate: normalizeCounts(summary.releaseGate),
+          competencyMapping: normalizeCounts(summary.competencyMapping),
+          loading: false,
+          error: null,
+        });
+      } catch (err: any) {
+        if (!cancelled) setReviewChartData({
+          releaseGate: [], competencyMapping: [], loading: false,
+          error: toUserFacingError(err, 'Grafik review gagal dimuat.'),
+        });
+      }
+    };
+    loadReviewChartData();
+    return () => { cancelled = true; };
+  }, [sessionToken, cycleId, supervisorId, schoolId, scheduleId]);
+
+  const releaseGateTotal = reviewChartData.releaseGate.reduce((sum, item) => sum + item.count, 0);
+  const releaseGateColors = ['#f59e0b', '#10b981', '#ef4444', '#64748b', '#2563eb', '#a855f7'];
+  let releaseGateOffset = 0;
+  const releaseGateGradient = reviewChartData.releaseGate.map((item, index) => {
+    const start = releaseGateOffset;
+    releaseGateOffset += releaseGateTotal > 0 ? (item.count / releaseGateTotal) * 100 : 0;
+    return `${releaseGateColors[index % releaseGateColors.length]} ${start}% ${releaseGateOffset}%`;
+  }).join(', ');
+  const formatReviewStatus = (status: string) => status.replace(/_/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase());
+
+  const buildExportSheets = async (): Promise<ReportSheet[]> => {
+    if (!sessionToken) throw new Error('Sesi staf tidak tersedia. Silakan masuk kembali.');
+    const { data, error } = await supabase.functions.invoke('pandu-tka-v1-1-assessment', {
+      body: {
+        action: 'get_staff_reports',
+        staffSessionToken: sessionToken,
+        cycleId: cycleId || null,
+        supervisorId: supervisorId && supervisorId !== 'ALL' ? supervisorId : null,
+        schoolId: schoolId && schoolId !== 'ALL' ? schoolId : null,
+        scheduleId: scheduleId || null,
+      },
+    });
+    if (error) throw error;
+    if (!data?.success) throw new Error(toUserFacingError(data?.message, 'Laporan diagnostik V1.1 belum dapat dimuat.'));
+    const students: any[] = Array.isArray(data.students) ? data.students : [];
+    const schools: any[] = Array.isArray(data.schools) ? data.schools : [];
+    const sessions = students.flatMap((student) =>
+      (Array.isArray(student.sessions) ? student.sessions : []).map((session: any) => ({ student, session }))
+    );
+    const getCompetencies = (session: any): any[] =>
+      Array.isArray(session?.result?.competencies) ? session.result.competencies : [];
+    const competencyRows = sessions.flatMap(({ student, session }) =>
+      getCompetencies(session).map((competency) => [
+        student.nama_siswa || '', student.kelas || '', student.nama_sekolah || '',
+        session.mapel || '', competency.competencyLabel || '',
+        `${Number(competency.correct || 0)}/${Number(competency.total || 0)}`,
+        Number(competency.accuracyPct || 0), competency.tendencyLabel || '',
+        competency.confidenceLabel || '', competency.recommendation || '',
+        competency.interpretationNote || '', competency.isPreliminary === true ? 'Indikasi awal' : 'Bukti memadai',
+      ])
+    );
+
+    const summarizeGroup = (label: string, groupStudents: any[]) => {
+      const groupSessions = groupStudents.flatMap((student) => student.sessions || []);
+      const groupCompetencies = groupSessions.flatMap(getCompetencies);
+      const evidence = groupSessions.reduce((sum: number, session: any) => sum + Number(session.eligibleEvidence || 0), 0);
+      const preliminary = groupSessions.filter((session: any) => session.isPreliminary === true).length;
+      const accuracyValues = groupCompetencies.map((item: any) => Number(item.accuracyPct)).filter(Number.isFinite);
+      const averageAccuracy = accuracyValues.length
+        ? Math.round(accuracyValues.reduce((sum: number, value: number) => sum + value, 0) / accuracyValues.length)
+        : '';
+      return [label, groupStudents.length, groupStudents.filter((student) => (student.sessions || []).length > 0).length,
+        groupSessions.length, evidence, preliminary, groupCompetencies.length, averageAccuracy];
+    };
+    const schoolRowsForExport = schools.map((school) => summarizeGroup(
+      school.nama_sekolah || 'Sekolah tidak diketahui',
+      students.filter((student) => String(student.school_id) === String(school.id))
+    ));
+    const regionMap = new Map<string, { label: string; schools: any[] }>();
+    for (const school of schools) {
+      const key = String(school.supervisor_id || 'tanpa-pengawas');
+      const group: { label: string; schools: any[] } = regionMap.get(key) || { label: school.supervisor_nama || 'Belum ditetapkan', schools: [] };
+      group.schools.push(school);
+      regionMap.set(key, group);
+    }
+    const regionRowsForExport = [...regionMap.values()].map((group) => {
+      const schoolIds = new Set(group.schools.map((school) => String(school.id)));
+      const groupStudents = students.filter((student) => schoolIds.has(String(student.school_id)));
+      const summary = summarizeGroup(group.label, groupStudents);
+      return [summary[0], group.schools.length, ...summary.slice(1)];
+    });
+    const classMap = new Map<string, { label: string; students: any[] }>();
+    for (const student of students) {
+      const key = `${student.school_id || student.nama_sekolah || 'sekolah'}|${student.kelas || 'Tanpa Kelas'}`;
+      const group: { label: string; students: any[] } = classMap.get(key) || {
+        label: `${student.nama_sekolah || 'Sekolah'} • Kelas ${student.kelas || 'Tanpa Kelas'}`,
+        students: [],
+      };
+      group.students.push(student);
+      classMap.set(key, group);
+    }
+    const classRowsForExport = [...classMap.values()].map((group) => summarizeGroup(group.label, group.students));
+    const totalEvidence = sessions.reduce((sum, item) => sum + Number(item.session.eligibleEvidence || 0), 0);
+    const preliminarySessions = sessions.filter((item) => item.session.isPreliminary === true).length;
+    const competencyCount = sessions.reduce((sum, item) => sum + getCompetencies(item.session).length, 0);
+    const assessedStudents = students.filter((student) => (student.sessions || []).length > 0).length;
+    const accuracyValues = competencyRows.map((row) => Number(row[6])).filter(Number.isFinite);
+    const averageAccuracy = accuracyValues.length
+      ? Math.round(accuracyValues.reduce((sum, value) => sum + value, 0) / accuracyValues.length)
+      : '';
+    const summaryRows: Array<Array<string | number | null>> = [
+      ['Peran', 'Cakupan', 'Jumlah sekolah', 'Jumlah murid', 'Murid dengan hasil V1.1', 'Sesi diagnosis', 'Bukti kompetensi valid', 'Sesi indikasi awal', 'Kompetensi terpetakan', 'Rerata ketepatan kompetensi (%)'],
+      [role, role === 'super_admin' ? 'Seluruh wilayah' : role === 'supervisor' ? 'Wilayah binaan' : 'Satuan pendidikan', Number(data.meta?.schoolCount || schoolRowsForExport.length), students.length, assessedStudents, sessions.length, totalEvidence, preliminarySessions, competencyCount, averageAccuracy],
+      ['Catatan', 'Hanya hasil diagnosis V1.1 yang tersimpan; murid tanpa hasil tetap dicantumkan pada lembar Per Murid.'],
+    ];
+    const supervisorSheet: Array<Array<string | number | null>> = [
+      ['Wilayah / Pengawas', 'Jumlah sekolah', 'Jumlah murid', 'Murid dengan hasil', 'Sesi diagnosis', 'Bukti kompetensi', 'Indikasi awal', 'Kompetensi', 'Rerata ketepatan (%)'],
+      ...regionRowsForExport,
+    ];
+    const schoolSheet: Array<Array<string | number | null>> = [
+      ['Sekolah', 'Jumlah murid', 'Murid dengan hasil', 'Sesi diagnosis', 'Bukti kompetensi', 'Indikasi awal', 'Kompetensi', 'Rerata ketepatan (%)'],
+      ...schoolRowsForExport,
+    ];
+    const classSheet: Array<Array<string | number | null>> = [
+      ['Sekolah / Kelas', 'Jumlah murid', 'Murid dengan hasil', 'Sesi diagnosis', 'Bukti kompetensi', 'Indikasi awal', 'Kompetensi', 'Rerata ketepatan (%)'],
+      ...classRowsForExport,
+    ];
+    const studentSheet: Array<Array<string | number | null>> = [
+      ['Nama murid', 'Kelas', 'Sekolah', 'NPSN', 'Pengawas', 'Sesi diagnosis V1.1', 'Bukti kompetensi valid', 'Kompetensi terpetakan', 'Indikasi awal', 'Rerata ketepatan kompetensi (%)'],
+      ...students.map((student) => {
+        const studentSessions = Array.isArray(student.sessions) ? student.sessions : [];
+        const studentCompetencies = studentSessions.flatMap(getCompetencies);
+        const studentAccuracy = studentCompetencies.map((item: any) => Number(item.accuracyPct)).filter(Number.isFinite);
+        return [
+          student.nama_siswa || '', student.kelas || '', student.nama_sekolah || '', student.npsn || '',
+          student.supervisor_nama || '', studentSessions.length,
+          studentSessions.reduce((sum: number, session: any) => sum + Number(session.eligibleEvidence || 0), 0),
+          studentCompetencies.length,
+          studentSessions.filter((session: any) => session.isPreliminary === true).length,
+          studentAccuracy.length ? Math.round(studentAccuracy.reduce((sum: number, value: number) => sum + value, 0) / studentAccuracy.length) : '',
+        ];
+      }),
+    ];
+    const sessionSheet: Array<Array<string | number | null>> = [
+      ['Nama murid', 'Kelas', 'Sekolah', 'Jenjang', 'Mata pelajaran', 'Tanggal hasil', 'Bukti kompetensi valid', 'Status bukti', 'Jumlah kompetensi'],
+      ...sessions.map(({ student, session }) => [
+        student.nama_siswa || '', student.kelas || '', student.nama_sekolah || '', session.jenjang || '',
+        session.mapel || '', session.submittedAt ? new Date(session.submittedAt).toLocaleDateString('id-ID') : '',
+        Number(session.eligibleEvidence || 0), session.isPreliminary === true ? 'Indikasi awal' : 'Bukti memadai',
+        getCompetencies(session).length,
+      ]),
+    ];
+    const reviewSummary = data.reviewSummary || {};
+    const normalizeReviewCounts = (items: any[]) => (Array.isArray(items) ? items : [])
+      .map((item: any) => ({
+        label: String(item.status || 'unknown').replace(/_/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase()),
+        value: Math.max(0, Number(item.count) || 0),
+      }))
+      .filter((item: any) => item.value > 0);
+    const mappingStatusRows = normalizeReviewCounts(reviewSummary.competencyMapping);
+    const contentReviewRows = normalizeReviewCounts(reviewSummary.releaseGate);
+    const mappingTotal = mappingStatusRows.reduce((sum: number, item: any) => sum + item.value, 0);
+    const contentReviewTotal = contentReviewRows.reduce((sum: number, item: any) => sum + item.value, 0);
+    const chartRowCount = Math.max(mappingStatusRows.length, contentReviewRows.length);
+    const chartRows: Array<Array<string | number | null>> = [
+      ['Mapping Kompetensi - Status', 'Jumlah Mapping', 'Persentase (%)', null, 'Review Konten - Status', 'Jumlah Review', 'Persentase (%)'],
+      ...Array.from({ length: chartRowCount }, (_, index) => {
+        const mapping = mappingStatusRows[index];
+        const content = contentReviewRows[index];
+        return [
+          mapping?.label ?? null,
+          mapping?.value ?? null,
+          mapping && mappingTotal ? Math.round(mapping.value / mappingTotal * 1000) / 10 : null,
+          null,
+          content?.label ?? null,
+          content?.value ?? null,
+          content && contentReviewTotal ? Math.round(content.value / contentReviewTotal * 1000) / 10 : null,
+        ];
+      }),
+      ['Catatan', 'Jumlah adalah jumlah baris status mapping/review, bukan jumlah soal unik.'],
+    ];
+    const chartSheet: ReportSheet = {
+      name: 'Grafik Review',
+      rows: chartRows,
+      charts: [
+        {
+          type: 'bar',
+          title: 'Progres Mapping Kompetensi berdasarkan Status',
+          valueSuffix: ' mapping',
+          data: mappingStatusRows,
+          excelRange: mappingStatusRows.length ? { categoryColumn: 0, valueColumn: 1, startRow: 2, endRow: mappingStatusRows.length + 1 } : undefined,
+        },
+        {
+          type: 'pie',
+          title: 'Komposisi Status Review Konten Soal',
+          data: contentReviewRows,
+          excelRange: contentReviewRows.length ? { categoryColumn: 4, valueColumn: 5, startRow: 2, endRow: contentReviewRows.length + 1 } : undefined,
+        },
+      ],
+    };
+    const competencySheet: Array<Array<string | number | null>> = [
+      ['Nama murid', 'Kelas', 'Sekolah', 'Mata pelajaran', 'Kompetensi', 'Benar / Total', 'Ketepatan (%)', 'Kecenderungan', 'Keyakinan', 'Rekomendasi belajar', 'Catatan interpretasi', 'Status bukti'],
+      ...competencyRows,
+    ];
+    return [
+      chartSheet,
+      { name: 'Keseluruhan', rows: summaryRows },
+      ...(role === 'super_admin' || role === 'supervisor' ? [{ name: 'Per Wilayah', rows: supervisorSheet }] : []),
+      { name: 'Per Sekolah', rows: schoolSheet },
+      { name: 'Per Kelas', rows: classSheet },
+      { name: 'Per Murid', rows: studentSheet },
+      { name: 'Riwayat V1.1', rows: sessionSheet },
+      { name: 'Kompetensi', rows: competencySheet },
+    ];
+  };
+
+  const handleExport = async (format: 'pdf' | 'excel') => {
+    if (exportLoading) return;
+    let printWindow: Window | null = null;
+    if (format === 'pdf') {
+      printWindow = window.open('', '_blank');
+      if (!printWindow) {
+        setExportError('Jendela cetak diblokir browser. Izinkan pop-up untuk mengunduh PDF.');
+        return;
+      }
+    }
+    setExportLoading(true);
+    setExportError(null);
+    setExportProgress('Menyiapkan data laporan...');
+    try {
+      const sheets = await buildExportSheets();
+      const filename = `PANDU-TKA-Laporan-${new Date().toISOString().slice(0, 10)}`;
+      const caption = subtitle || meta.cycle_name || meta.session_label || 'Laporan sesuai cakupan akun dan filter yang dipilih';
+      if (format === 'excel') downloadExcelWorkbook(filename, sheets);
+      else printReportDocument('Laporan PANDU TKA', caption, sheets, printWindow);
+      setExportProgress('');
+    } catch (err: any) {
+      printWindow?.close();
+      setExportError(toUserFacingError(err, 'Laporan gagal diekspor. Silakan coba kembali.'));
+      setExportProgress('');
+    } finally {
+      setExportLoading(false);
+    }
+  };
+
 
   const meta = report?.meta || {};
   const supervisorRows: any[] = report?.supervisor_summaries || [];
@@ -202,7 +484,7 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
                   : 'Rekap Per Kelas dalam Jadwal Ujian')}
             </span>
           </h4>
-          <p className="text-[11px] text-slate-500 mt-0.5">
+          <p className="text-xs text-slate-500 mt-0.5">
             {subtitle ||
               (role === 'headmaster' || role === 'teacher'
                 ? `${cleanSessionLabel}${meta.exam_date ? ` • ${meta.exam_date}` : ''}`
@@ -214,15 +496,17 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={loadReport}
-          disabled={loading}
-          className="inline-flex items-center gap-1.5 text-[11px] font-bold px-3 py-1.5 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-          <span>Muat Ulang</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={() => handleExport('pdf')} disabled={exportLoading || !report} className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-xl border border-rose-200 text-rose-700 hover:bg-rose-50 disabled:opacity-50">
+            <FileDown className="w-3.5 h-3.5" /><span>PDF</span>
+          </button>
+          <button type="button" onClick={() => handleExport('excel')} disabled={exportLoading || !report} className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-xl border border-emerald-200 text-emerald-700 hover:bg-emerald-50 disabled:opacity-50">
+            <FileSpreadsheet className="w-3.5 h-3.5" /><span>Excel</span>
+          </button>
+          <button type="button" onClick={loadReport} disabled={loading || exportLoading} className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50">
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /><span>Muat Ulang</span>
+          </button>
+        </div>
       </div>
 
       {errorMsg && (
@@ -230,11 +514,76 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
           {errorMsg}
         </div>
       )}
+      {exportProgress && <p className="text-xs text-slate-500" role="status">{exportProgress}</p>}
+      {exportError && <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">{exportError}</div>}
+
+      {/* GRAFIK REVIEW KONTEN DAN MAPPING V1.1 */}
+      <section className="space-y-3">
+        <div>
+          <h5 className="text-sm font-extrabold text-slate-900">Grafik Review V1.1</h5>
+          <p className="text-xs text-slate-500">Status kurasi soal dan pemetaan kompetensi V1.1 pada basis data bersama.</p>
+        </div>
+        {reviewChartData.loading ? (
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-500">Memuat grafik review V1.1...</div>
+        ) : reviewChartData.error ? (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800">{reviewChartData.error}</div>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+              <p className="text-xs font-extrabold text-slate-800">Batang — Status Pemetaan Kompetensi</p>
+              {reviewChartData.competencyMapping.length === 0 ? (
+                <p className="text-xs text-slate-500">Belum ada data pemetaan kompetensi.</p>
+              ) : (
+                <div className="space-y-3">
+                  {reviewChartData.competencyMapping.map((item) => {
+                    const maxCount = Math.max(...reviewChartData.competencyMapping.map((entry) => entry.count), 1);
+                    return (
+                      <div key={item.status} className="space-y-1">
+                        <div className="flex justify-between gap-3 text-xs">
+                          <span className="font-semibold text-slate-700">{formatReviewStatus(item.status)}</span>
+                          <span className="font-bold tabular-nums text-slate-900">{item.count}</span>
+                        </div>
+                        <div className="h-3 rounded-full bg-slate-100 overflow-hidden">
+                          <div className="h-full rounded-full bg-[#2563eb]" style={{ width: `${Math.max(0, Math.min(100, (item.count / maxCount) * 100))}%` }} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+              <p className="text-xs font-extrabold text-slate-800">Pie — Status Review Konten Soal</p>
+              {releaseGateTotal === 0 ? (
+                <p className="text-xs text-slate-500">Belum ada data review konten soal.</p>
+              ) : (
+                <div className="flex flex-col sm:flex-row items-center gap-4">
+                  <div
+                    className="w-32 h-32 rounded-full shrink-0 border border-slate-200"
+                    role="img"
+                    aria-label={reviewChartData.releaseGate.map((item) => `${formatReviewStatus(item.status)}: ${item.count}`).join('; ')}
+                    style={{ background: `conic-gradient(${releaseGateGradient})` }}
+                  />
+                  <div className="space-y-2 text-xs">
+                    {reviewChartData.releaseGate.map((item, index) => (
+                      <div key={item.status} className="flex items-center gap-2">
+                        <span className="w-3 h-3 rounded-full" style={{ backgroundColor: releaseGateColors[index % releaseGateColors.length] }} />
+                        <span className="text-slate-700">{formatReviewStatus(item.status)}: <strong>{item.count}</strong></span>
+                      </div>
+                    ))}
+                    <p className="text-slate-500">Total soal direview: {releaseGateTotal}</p>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </section>
 
       {/* KARTU METRIK RINGKAS */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
         <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-          <span className="text-[10px] font-bold uppercase text-slate-500 block">
+          <span className="text-xs font-bold uppercase text-slate-500 block">
             {role === 'headmaster' || role === 'teacher' ? 'Jumlah Kelas' : 'Sekolah Binaan'}
           </span>
           <span className="text-lg font-extrabold text-slate-900">
@@ -242,15 +591,15 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
           </span>
         </div>
         <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-          <span className="text-[10px] font-bold uppercase text-slate-500 block">Total Murid</span>
+          <span className="text-xs font-bold uppercase text-slate-500 block">Total Murid</span>
           <span className="text-lg font-extrabold text-slate-900">{totalStudents}</span>
         </div>
         <div className="p-3 rounded-xl bg-blue-50/70 border border-blue-200">
-          <span className="text-[10px] font-bold uppercase text-blue-700 block">Sudah Tes TKA</span>
+          <span className="text-xs font-bold uppercase text-blue-700 block">Sudah Tes TKA</span>
           <span className="text-lg font-extrabold text-blue-900">{totalAssessed} Murid</span>
         </div>
         <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200">
-          <span className="text-[10px] font-bold uppercase text-emerald-700 block">Total Sesi Tes</span>
+          <span className="text-xs font-bold uppercase text-emerald-700 block">Total Sesi Tes</span>
           <span className="text-lg font-extrabold text-emerald-900">{totalSessions} Sesi</span>
         </div>
       </div>
@@ -265,7 +614,7 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
                 <PieChart className="w-4 h-4 text-[#1868DB]" />
                 <span>Sebaran 5 Level Kesiapan (Doughnut Chart)</span>
               </p>
-              <span className="text-[10px] font-bold text-slate-500">
+              <span className="text-xs font-bold text-slate-500">
                 {totalLevelSessions} Sesi Tercatat
               </span>
             </div>
@@ -318,7 +667,7 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
                       <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${arc.dotCls}`} />
                       <span className="font-bold text-slate-800 truncate">{arc.label}</span>
                     </div>
-                    <div className="font-mono text-[11px] font-bold text-slate-700 shrink-0">
+                    <div className="font-mono text-xs font-bold text-slate-700 shrink-0">
                       {arc.count} <span className="text-slate-400">({arc.pct}%)</span>
                     </div>
                   </div>
@@ -340,7 +689,7 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
               </p>
 
               {role === 'super_admin' && supervisorRows.length > 0 && (
-                <div className="inline-flex bg-slate-200/80 p-0.5 rounded-lg text-[10px] font-bold">
+                <div className="inline-flex bg-slate-200/80 p-0.5 rounded-lg text-xs font-bold">
                   <button
                     type="button"
                     onClick={() => setBarScope('school')}
@@ -377,13 +726,13 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
                     <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0">
                         <p className="font-bold text-slate-900 truncate">{item.label}</p>
-                        <p className="text-[10px] text-slate-500 truncate">{item.sublabel}</p>
+                        <p className="text-xs text-slate-500 truncate">{item.sublabel}</p>
                       </div>
                       <div className="text-right shrink-0">
-                        <span className="inline-block px-2 py-0.5 rounded-full bg-blue-50 text-[#1868DB] font-bold text-[10px]">
+                        <span className="inline-block px-2 py-0.5 rounded-full bg-blue-50 text-[#1868DB] font-bold text-xs">
                           {item.assessed}/{item.total} ({item.participationPct}%)
                         </span>
-                        <span className="block text-[10px] font-bold text-slate-600 mt-0.5">
+                        <span className="block text-xs font-bold text-slate-600 mt-0.5">
                           Skor: {item.avgScore !== null ? `${item.avgScore}%` : '-'}
                         </span>
                       </div>
@@ -426,7 +775,7 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
                   <tr key={sp.supervisor_id} className="hover:bg-slate-50">
                     <td className="p-2.5">
                       <p className="font-bold text-slate-900">{sp.supervisor_nama}</p>
-                      <p className="text-[10px] text-slate-500">{sp.active_cycle_name}</p>
+                      <p className="text-xs text-slate-500">{sp.active_cycle_name}</p>
                     </td>
                     <td className="p-2.5 text-center font-bold text-slate-700">{sp.school_count}</td>
                     <td className="p-2.5 text-center">
@@ -476,7 +825,7 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
                     <tr key={sc.school_id} className="hover:bg-slate-50">
                       <td className="p-2.5">
                         <p className="font-bold text-slate-900">{sc.nama_sekolah}</p>
-                        <p className="text-[10px] text-slate-500">
+                        <p className="text-xs text-slate-500">
                           NPSN {sc.npsn} • {sc.jenjang || 'SD'} {sc.kecamatan ? `• ${sc.kecamatan}` : ''}
                         </p>
                       </td>
@@ -487,7 +836,7 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
                         <span className="font-bold text-blue-700">{sc.assessed_students}</span>
                         <span className="text-slate-400"> / {sc.student_count}</span>
                       </td>
-                      <td className="p-2.5 text-center font-mono text-[11px] text-slate-700">
+                      <td className="p-2.5 text-center font-mono text-xs text-slate-700">
                         {sc.sessions_count} ({sc.bindo_count}/{sc.mtk_count}/{sc.bing_count})
                       </td>
                       <td className="p-2.5 text-center font-extrabold text-slate-900">
@@ -538,7 +887,7 @@ export const ScopedReportPanel: React.FC<ScopedReportPanelProps> = ({
                         <span className="font-bold text-blue-700">{cl.assessed_students}</span>
                         <span className="text-slate-400"> / {cl.student_count}</span>
                       </td>
-                      <td className="p-2.5 text-center font-mono text-[11px] text-slate-700">
+                      <td className="p-2.5 text-center font-mono text-xs text-slate-700">
                         {hideEnglishForSchool
                           ? `${cl.sessions_count} (${cl.bindo_count}/${cl.mtk_count})`
                           : `${cl.sessions_count} (${cl.bindo_count}/${cl.mtk_count}/${cl.bing_count})`}

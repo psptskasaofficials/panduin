@@ -20,11 +20,13 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { toUserFacingError } from '../lib/userFacingErrors';
 import { compressImageFileToDataUrl, estimateDataUrlKb, isValidImageSrc } from '../lib/imageUpload';
 import type { TkaRubricEvaluation } from '../lib/tkaRubricCurator';
 import { StudentQuestionPreview } from './StudentQuestionPreview';
 import { MathNotationToolbar } from './MathNotationToolbar';
 import { MathText } from './MathText';
+import { PremiumSchoolQuestionsPanel } from './PremiumSchoolQuestionsPanel';
 
 interface CuratorPortalProps {
   initialNpsn?: string;
@@ -32,7 +34,7 @@ interface CuratorPortalProps {
   onBackToMain: () => void;
 }
 
-type CuratorTab = 'compose' | 'drafts' | 'schedules';
+type CuratorTab = 'compose' | 'drafts' | 'ai_drafts' | 'premium_questions' | 'schedules';
 
 const ELEMEN_MAP: Record<string, string[]> = {
   'Bahasa Indonesia': ['Teks Informasi', 'Teks Fiksi', 'Teks Sastra'],
@@ -64,9 +66,8 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
   const [credentialInput, setCredentialInput] = useState('');
   const [loginMethod, setLoginMethod] = useState<'nip' | 'pin'>('nip');
   const [authorNameInput, setAuthorNameInput] = useState(initialAuthorName);
-  const [sessionToken, setSessionToken] = useState<string>(() => {
-    try { return sessionStorage.getItem(CURATOR_SESSION_KEY) || ''; } catch { return ''; }
-  });
+  // Curator bearer token is memory-only; re-authentication is required after reload.
+  const [sessionToken, setSessionToken] = useState<string>('');
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
@@ -76,6 +77,11 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
   const [drafts, setDrafts] = useState<any[]>([]);
   const [practiceSchedules, setPracticeSchedules] = useState<any[]>([]);
   const [practiceAttempts, setPracticeAttempts] = useState<any[]>([]);
+  const [aiDrafts, setAiDrafts] = useState<any[]>([]);
+  const [aiDraftEvents, setAiDraftEvents] = useState<any[]>([]);
+  const [aiDraftLoading, setAiDraftLoading] = useState(false);
+  const [aiReviewNotes, setAiReviewNotes] = useState<Record<string, string>>({});
+  const [aiReviewingId, setAiReviewingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   // Composer state + AI Rubric
@@ -165,10 +171,9 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
       });
       if (error) throw error;
       if (!data?.success) {
-        setAuthError(data?.message || 'Sesi kurator tidak valid. Silakan masuk kembali menggunakan NPSN dan NIP.');
+        setAuthError(toUserFacingError(data?.message, 'Sesi kurator tidak valid. Silakan masuk kembali menggunakan NPSN dan NIP.'));
         setSchoolInfo(null);
         setSessionToken('');
-        try { sessionStorage.removeItem(CURATOR_SESSION_KEY); } catch { /* ignore unavailable storage */ }
         return;
       }
       setSchoolInfo(data.school);
@@ -177,11 +182,56 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
       setPracticeSchedules(data.schedules || []);
       setPracticeAttempts(data.attempts || []);
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message || 'Gagal memuat workspace kurator.' });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Gagal memuat workspace kurator.') });
     } finally {
       setWorkspaceLoading(false);
     }
   };
+
+  const loadAiDrafts = async (token: string) => {
+    if (!token) return;
+    setAiDraftLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('panduin-api', {
+        body: { action: 'list_drafts_v1_1', sessionToken: token },
+      });
+      if (error) throw error;
+      if (!data?.success) throw new Error(toUserFacingError(data?.message, 'Gagal memuat draf AI V1.1.'));
+      setAiDrafts(data.drafts || []);
+      setAiDraftEvents(data.events || []);
+    } catch (err: any) {
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Gagal memuat ruang kurasi AI V1.1.') });
+    } finally {
+      setAiDraftLoading(false);
+    }
+  };
+
+  const handleReviewAiDraft = async (draftId: string, status: string) => {
+    const reviewNote = (aiReviewNotes[draftId] || '').trim();
+    if (reviewNote.length < 8) {
+      setFeedback({ type: 'err', text: 'Catatan review minimal 8 karakter sebelum status dapat diubah.' });
+      return;
+    }
+    setAiReviewingId(draftId);
+    setFeedback(null);
+    try {
+      const { data, error } = await supabase.functions.invoke('panduin-api', {
+        body: { action: 'review_draft_v1_1', sessionToken, draftId, status, reviewNote },
+      });
+      if (error) throw error;
+      if (!data?.success) throw new Error(toUserFacingError(data?.message, 'Review draf AI gagal disimpan.'));
+      setFeedback({ type: 'ok', text: data.message || 'Status review draf AI diperbarui.' });
+      await loadAiDrafts(sessionToken);
+    } catch (err: any) {
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Review draf AI gagal disimpan.') });
+    } finally {
+      setAiReviewingId(null);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'ai_drafts' && sessionToken) loadAiDrafts(sessionToken);
+  }, [activeTab, sessionToken]);
 
   const handleCuratorNpsnLogin = async (e?: React.FormEvent, overrideNpsn?: string) => {
     if (e) e.preventDefault();
@@ -204,28 +254,36 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
       if (error) throw error;
       if (!data?.success) {
         setAuthError(
-          data?.message || 'Akses Di Tolak : Silahkan hubungi Admin untuk membuka akses'
+          toUserFacingError(data?.message, 'Akses Di Tolak : Silahkan hubungi Admin untuk membuka akses')
         );
         setSchoolInfo(null);
       } else if (!data.session_token) {
         throw new Error('Server tidak mengembalikan token sesi kurator. Silakan coba kembali.');
       } else {
         setSessionToken(data.session_token);
-        try { sessionStorage.setItem(CURATOR_SESSION_KEY, data.session_token); } catch { /* session remains in memory */ }
         setSchoolInfo(data.school);
         await loadWorkspace(data.session_token);
       }
     } catch (err: any) {
-      setAuthError(err.message?.includes('permission denied')
-        ? 'Izin login kurator belum sinkron. Muat ulang halaman setelah pembaruan sistem.'
-        : err.message || (loginMethod === 'nip' ? 'Gagal memverifikasi NPSN dan NIP.' : 'Gagal memverifikasi NPSN dan PIN.'));
+      setAuthError(toUserFacingError(err, loginMethod === 'nip' ? 'Gagal memverifikasi NPSN dan NIP.' : 'Gagal memverifikasi NPSN dan PIN.'));
     } finally {
       setAuthLoading(false);
     }
   };
 
   useEffect(() => {
-    if (sessionToken) loadWorkspace(sessionToken);
+    const previous = document.title;
+    document.title = 'Studio Kurator & Bank Soal TKA \u2022 PANDU TKA Pacitan';
+
+    try {
+      sessionStorage.removeItem(CURATOR_SESSION_KEY);
+    } catch {
+      // Ignore unavailable storage.
+    }
+
+    return () => {
+      document.title = previous;
+    };
   }, []);
 
   const buildStimPayload = () => {
@@ -374,7 +432,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
         text: `Gambar berhasil dikompres otomatis (${estimateDataUrlKb(dataUrl)} KB • hemat penyimpanan).`,
       });
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message || 'Gagal memproses gambar.' });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Gagal memproses gambar.') });
     } finally {
       e.target.value = '';
     }
@@ -412,7 +470,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
       });
       if (error) throw error;
       if (!data?.success) {
-        setFeedback({ type: 'err', text: data?.message || 'Gagal menyimpan draf kurasi.' });
+        setFeedback({ type: 'err', text: toUserFacingError(data?.message, 'Gagal menyimpan draf kurasi.') });
       } else {
         const rubricEval = data.evaluation as TkaRubricEvaluation;
         setEditingDraftId(data.saved?.draft_id || editingDraftId);
@@ -424,7 +482,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
         await loadWorkspace(sessionToken);
       }
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message || 'Terjadi kesalahan saat analisis kurasi.' });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Terjadi kesalahan saat analisis kurasi.') });
     } finally {
       setSubmittingDraft(false);
     }
@@ -450,10 +508,10 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
         p_question_source: schedSource,
       });
       if (error) throw error;
-      setFeedback({ type: data?.success ? 'ok' : 'err', text: data?.message || 'Status jadwal.' });
+      setFeedback({ type: data?.success ? 'ok' : 'err', text: toUserFacingError(data?.message, 'Status jadwal.') });
       if (data?.success) await loadWorkspace(sessionToken);
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Gagal menyimpan status jadwal.') });
     } finally {
       setSavingSched(false);
     }
@@ -497,7 +555,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
               <FileCheck2 className="w-5 h-5 text-white" />
             </div>
             <div>
-              <span className="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-indigo-500/30 text-indigo-200 border border-indigo-400/30">
+              <span className="inline-block text-xs font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-indigo-500/30 text-indigo-200 border border-indigo-400/30">
                 Studio Kurator &amp; Bank Soal TKA
               </span>
               <h1 className="font-extrabold text-sm sm:text-base text-white">
@@ -513,7 +571,6 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                 onClick={async () => {
                   if (sessionToken) await supabase.rpc('curator_logout', { p_session_token: sessionToken });
                   setSessionToken('');
-                  try { sessionStorage.removeItem(CURATOR_SESSION_KEY); } catch { /* ignore unavailable storage */ }
                   setSchoolInfo(null);
                   setDrafts([]);
                   setPracticeSchedules([]);
@@ -549,7 +606,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
             </span>
           </div>
           {schoolInfo && (
-            <span className="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 font-mono font-bold text-[11px] border border-emerald-400/30">
+            <span className="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 font-mono font-bold text-xs border border-emerald-400/30">
               NPSN AKTIF: {schoolInfo.npsn} • {schoolInfo.nama_sekolah} ({schoolInfo.jenjang})
             </span>
           )}
@@ -559,7 +616,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
         {!schoolInfo ? (
           <div className="max-w-lg mx-auto bg-white rounded-3xl border border-slate-200 shadow-lg overflow-hidden">
             <div className="bg-slate-900 px-6 py-5 text-white space-y-1.5">
-              <span className="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-indigo-500/30 text-indigo-200">
+              <span className="inline-block text-xs font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-indigo-500/30 text-indigo-200">
                 Login Penyusun Soal
               </span>
               <h2 className="font-extrabold text-base pt-1">
@@ -569,17 +626,26 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
 
             <form onSubmit={(e) => handleCuratorNpsnLogin(e)} className="p-6 space-y-4 text-xs">
               {authError && (
-                <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 flex items-start gap-2 font-medium">
-                  <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                <div
+                  role="alert"
+                  className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 flex items-start gap-2 font-medium"
+                >
+                  <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" aria-hidden="true" />
                   <span>{authError}</span>
                 </div>
               )}
 
               <div>
-                <label className="block font-bold text-slate-700 mb-1">NPSN Sekolah *</label>
+                <label htmlFor="curator-npsn" className="block font-bold text-slate-700 mb-1">
+                  NPSN Sekolah *
+                </label>
                 <input
+                  id="curator-npsn"
+                  name="npsn"
                   type="text"
                   required
+                  inputMode="numeric"
+                  autoComplete="username"
                   value={npsnInput}
                   onChange={(e) => setNpsnInput(e.target.value)}
                   placeholder="Contoh: 20511257"
@@ -588,10 +654,15 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 mb-2">Metode Login *</label>
-                <div className="grid grid-cols-2 gap-2">
+                <span id="curator-method-label" className="block font-bold text-slate-700 mb-2">Metode Login *</span>
+                <div
+                  role="group"
+                  aria-labelledby="curator-method-label"
+                  className="grid grid-cols-2 gap-2"
+                >
                   <button
                     type="button"
+                    aria-pressed={loginMethod === 'nip'}
                     onClick={() => { setLoginMethod('nip'); setCredentialInput(''); setAuthError(null); }}
                     className={`rounded-xl border px-3 py-2.5 text-xs font-extrabold transition ${loginMethod === 'nip' ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}
                   >
@@ -599,14 +670,19 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                   </button>
                   <button
                     type="button"
+                    aria-pressed={loginMethod === 'pin'}
                     onClick={() => { setLoginMethod('pin'); setCredentialInput(''); setAuthError(null); }}
                     className={`rounded-xl border px-3 py-2.5 text-xs font-extrabold transition ${loginMethod === 'pin' ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}
                   >
                     PIN Akses (6 digit)
                   </button>
                 </div>
-                <label className="block font-bold text-slate-700 mt-3 mb-1">{loginMethod === 'nip' ? 'NIP Kepala Sekolah *' : 'PIN Akses Kurator *'}</label>
+                <label htmlFor="curator-credential" className="block font-bold text-slate-700 mt-3 mb-1">
+                  {loginMethod === 'nip' ? 'NIP Kepala Sekolah *' : 'PIN Akses Kurator *'}
+                </label>
                 <input
+                  id="curator-credential"
+                  name="credential"
                   type="password"
                   required
                   inputMode="numeric"
@@ -617,13 +693,13 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                   placeholder={loginMethod === 'nip' ? 'Masukkan NIP Kepala Sekolah' : 'Masukkan PIN 6 digit dari Admin'}
                   className="w-full border border-slate-300 rounded-xl px-4 py-2.5 font-mono text-sm focus:outline-none focus:border-indigo-600"
                 />
-                {loginMethod === 'pin' && <p className="mt-1 text-[10px] text-slate-500">Gunakan PIN yang diberikan Admin Panduin untuk sekolah ini.</p>}
+                <p className="mt-1 text-[11px] text-slate-500">{loginMethod === 'pin' ? 'Gunakan PIN 6 digit yang diberikan Admin Panduin untuk sekolah ini.' : 'NIP Kepala Sekolah yang terdaftar pada data sekolah.'}</p>
               </div>
 
               <button
                 type="submit"
                 disabled={authLoading}
-                className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm transition"
+                className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm transition disabled:opacity-60"
               >
                 {authLoading ? 'Memverifikasi akses...' : 'Masuk'}
               </button>
@@ -632,7 +708,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
         ) : (
           <div className="space-y-5">
             {/* NAVIGASI TAB SUB-SISTEM KURATOR */}
-            <div className="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs grid grid-cols-1 sm:grid-cols-3 gap-1.5 text-xs font-bold">
+            <div className="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs grid grid-cols-1 sm:grid-cols-5 gap-1.5 text-xs font-bold">
               <button
                 type="button"
                 onClick={() => setActiveTab('compose')}
@@ -656,6 +732,30 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
               >
                 <Layers className="w-4 h-4" />
                 <span>Bank Terkurasi ({drafts.length})</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('ai_drafts')}
+                className={`py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition ${
+                  activeTab === 'ai_drafts'
+                    ? 'bg-indigo-600 text-white shadow-2xs'
+                    : 'text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                <ShieldAlert className="w-4 h-4" />
+                <span>Draf AI V1.1 ({aiDrafts.length})</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('premium_questions')}
+                className={`py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition ${
+                  activeTab === 'premium_questions'
+                    ? 'bg-indigo-600 text-white shadow-2xs'
+                    : 'text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                <ShieldAlert className="w-4 h-4" />
+                <span>Premium Privat</span>
               </button>
               <button
                 type="button"
@@ -705,7 +805,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                       <h2 className="font-extrabold text-sm text-slate-900">
                         {editingDraftId ? 'Revisi Draf Soal Kurasi' : 'Susun Butir Soal Baru (Dinilai AI Rubrik TKA)'}
                       </h2>
-                      <p className="text-[11px] text-slate-500">
+                      <p className="text-xs text-slate-500">
                         Ambang otomatis sistem: total ≥ 16/20 dan tiap dimensi ≥ 3 poin → status <strong>LAYAK</strong>.
                       </p>
                     </div>
@@ -764,7 +864,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                               setLinkedGroupId(null);
                               setLinkedOrder(1);
                             }}
-                            className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-700 hover:underline"
+                            className="inline-flex items-center gap-1 text-xs font-bold text-rose-700 hover:underline"
                           >
                             <Unlink className="w-3 h-3" /> Lepas Kaitan
                           </button>
@@ -783,7 +883,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                           </button>
                           {existingLinkGroups.length > 0 && (
                             <div className="space-y-1 max-h-36 overflow-y-auto">
-                              <span className="text-[10px] font-bold text-slate-600 block">
+                              <span className="text-xs font-bold text-slate-600 block">
                                 Atau lanjutkan rantai stimulus yang sudah ada:
                               </span>
                               {existingLinkGroups.map((g) => (
@@ -796,7 +896,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                                   <span className="truncate font-semibold text-slate-800">
                                     [{g.mapel}] {(g.stimulus_data?.title || g.question_text || '').slice(0, 60)}
                                   </span>
-                                  <span className="text-[10px] font-bold text-indigo-700 shrink-0">
+                                  <span className="text-xs font-bold text-indigo-700 shrink-0">
                                     + Kaitkan Berikutnya
                                   </span>
                                 </button>
@@ -983,7 +1083,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                                 value={stimImageUrl}
                                 onChange={(e) => setStimImageUrl(e.target.value)}
                                 placeholder="URL gambar https://... atau upload file"
-                                className="flex-1 min-w-[180px] border border-slate-300 rounded-lg px-3 py-1.5 bg-white text-[11px]"
+                                className="flex-1 min-w-[180px] border border-slate-300 rounded-lg px-3 py-1.5 bg-white text-xs"
                               />
                               <label className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white border border-slate-300 font-bold cursor-pointer hover:bg-slate-100">
                                 <Upload className="w-3.5 h-3.5 text-indigo-600" />
@@ -991,7 +1091,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                                 <input type="file" accept="image/*" onChange={handleUploadStimImage} className="hidden" />
                               </label>
                             </div>
-                            <p className="text-[10px] text-slate-500">
+                            <p className="text-xs text-slate-500">
                               File maks. 3 MB • otomatis dikompres ≤ 65 KB (maks. 640×480 px) agar tidak memenuhi penyimpanan.
                               {stimImageUrl.startsWith('data:image/') && (
                                 <span className="ml-1.5 font-bold text-emerald-700">
@@ -1047,7 +1147,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                             setOptions((p) => [...p, '']);
                             setCatCorrect((p) => [...p, true]);
                           }}
-                          className="text-[11px] font-bold text-indigo-600 hover:underline"
+                          className="text-xs font-bold text-indigo-600 hover:underline"
                         >
                           + Tambah Opsi
                         </button>
@@ -1170,7 +1270,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                       <Award className="w-4 h-4 text-indigo-600" />
                       <span>Hasil Kurasi AI • Rubrik TKA (20 Poin)</span>
                     </h3>
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-xs text-slate-500">
                       5 dimensi penilaian × skor 1–4. Status LAYAK membuka akses masuk Bank Soal Latihan Sekolah.
                     </p>
                   </div>
@@ -1179,7 +1279,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                     <div className="p-6 rounded-2xl bg-slate-50 border border-dashed border-slate-300 text-center space-y-2">
                       <Sparkles className="w-7 h-7 text-indigo-500 mx-auto" />
                       <p className="font-bold text-slate-800">Belum Ada Draf Dianalisis</p>
-                      <p className="text-[11px] text-slate-500">
+                      <p className="text-xs text-slate-500">
                         Lengkapi formulir soal di sebelah kiri lalu klik <strong>Simpan dan Kurasi Soal</strong> untuk melihat skor rubrik 20 poin dan umpan balik perbaikan.
                       </p>
                     </div>
@@ -1200,7 +1300,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                             {lastEvaluation.totalScore} / 20 Poin
                           </span>
                         </div>
-                        <p className="text-[11px]">
+                        <p className="text-xs">
                           <strong>Saran Level AI:</strong>{' '}
                           <span className="uppercase font-bold">{lastEvaluation.suggestedLevel}</span> —{' '}
                           {lastEvaluation.levelReason}
@@ -1213,7 +1313,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                             <div className="flex items-center justify-between font-bold text-slate-800">
                               <span>{dim.label}</span>
                               <span
-                                className={`px-2 py-0.5 rounded-md font-mono text-[11px] ${
+                                className={`px-2 py-0.5 rounded-md font-mono text-xs ${
                                   dim.score >= 3
                                     ? 'bg-emerald-100 text-emerald-800'
                                     : dim.score === 2
@@ -1224,7 +1324,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                                 {dim.score}/4
                               </span>
                             </div>
-                            <p className="text-[11px] text-slate-600">{dim.feedback}</p>
+                            <p className="text-xs text-slate-600">{dim.feedback}</p>
                           </div>
                         ))}
                       </div>
@@ -1232,7 +1332,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                       {lastEvaluation.revisionSuggestions.length > 0 && (
                         <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200 space-y-1">
                           <span className="font-extrabold text-amber-900 block">Rekomendasi Revisi Spesifik:</span>
-                          <ul className="list-disc list-inside space-y-1 text-[11px] text-amber-950">
+                          <ul className="list-disc list-inside space-y-1 text-xs text-amber-950">
                             {lastEvaluation.revisionSuggestions.map((s, i) => (
                               <li key={i}>{s}</li>
                             ))}
@@ -1313,7 +1413,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span
-                              className={`px-2 py-0.5 rounded-full font-extrabold text-[10px] ${
+                              className={`px-2 py-0.5 rounded-full font-extrabold text-xs ${
                                 d.curation_status === 'LAYAK'
                                   ? 'bg-emerald-100 text-emerald-800'
                                   : d.curation_status === 'PERLU REVISI'
@@ -1323,14 +1423,14 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                             >
                               {d.curation_status} ({d.rubric_total_score}/20)
                             </span>
-                            <span className="px-2 py-0.5 rounded-md bg-blue-100 text-blue-800 font-bold text-[10px]">
+                            <span className="px-2 py-0.5 rounded-md bg-blue-100 text-blue-800 font-bold text-xs">
                               {d.mapel} • {d.jenjang}
                             </span>
-                            <span className="px-2 py-0.5 rounded-md bg-slate-200 text-slate-700 font-bold text-[10px] uppercase">
+                            <span className="px-2 py-0.5 rounded-md bg-slate-200 text-slate-700 font-bold text-xs uppercase">
                               Saran: {d.suggested_level || d.target_level}
                             </span>
                             {d.linked_group_id && (
-                              <span className="px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-800 font-bold text-[10px] inline-flex items-center gap-1">
+                              <span className="px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-800 font-bold text-xs inline-flex items-center gap-1">
                                 <Link2 className="w-3 h-3" /> Rantai #{d.linked_order}
                               </span>
                             )}
@@ -1369,7 +1469,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                         <p className="font-bold text-slate-900">
                           <MathText text={d.question_text} />
                         </p>
-                        <p className="text-[11px] text-slate-500">
+                        <p className="text-xs text-slate-500">
                           Penyusun: {d.author_name} • Indikator: {d.competency_indicator}
                         </p>
                       </div>
@@ -1377,6 +1477,144 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                   </div>
                 )}
               </div>
+            )}
+
+            {/* RUANG REVIEW AI V1.1 — TERPISAH DARI BANK LATIHAN V1 */}
+            {activeTab === 'premium_questions' && (
+              <PremiumSchoolQuestionsPanel sessionToken={sessionToken} authorName={authorNameInput} />
+            )}
+
+            {activeTab === 'ai_drafts' && (
+              <section className="bg-white rounded-2xl border border-indigo-200 p-5 space-y-4 shadow-2xs">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                  <div>
+                    <h3 className="font-extrabold text-sm text-slate-900">Ruang Review Draf AI V1.1 ({aiDrafts.length})</h3>
+                    <p className="text-xs text-slate-600 mt-1">
+                      Ruang terpisah dari bank latihan V1. Setiap soal wajib diperiksa manusia. Persetujuan tidak memindahkan soal ke bank latihan atau bank ujian.
+                    </p>
+                  </div>
+                  <button type="button" onClick={() => loadAiDrafts(sessionToken)} disabled={aiDraftLoading}
+                    className="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold hover:bg-slate-50 disabled:opacity-50">
+                    {aiDraftLoading ? 'Memuat...' : 'Muat ulang'}
+                  </button>
+                </div>
+                {aiDraftLoading ? (
+                  <p className="text-xs text-slate-500 py-8 text-center">Memuat draf AI V1.1...</p>
+                ) : aiDrafts.length === 0 ? (
+                  <div className="rounded-xl bg-slate-50 p-5 text-center">
+                    <p className="text-sm font-bold text-slate-700">Belum ada draf AI V1.1</p>
+                    <p className="text-xs text-slate-500 mt-1">Draf yang dihasilkan melalui alur V1.1 akan muncul di sini setelah tersimpan.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {aiDrafts.map((draft) => {
+                      const payload = draft.question_payload || {};
+                      const events = aiDraftEvents.filter((event) => event.draft_id === draft.id);
+                      const answerLabel = payload.questionType === 'pg_tunggal'
+                        ? `${String.fromCharCode(65 + Number(payload.correctAnswer || 0))}. ${payload.options?.[Number(payload.correctAnswer || 0)] || ''}`
+                        : payload.questionType === 'pgk_mcma'
+                        ? (Array.isArray(payload.correctAnswer) ? payload.correctAnswer : []).map((index: number) => `${String.fromCharCode(65 + index)}. ${payload.options?.[index] || ''}`).join('; ')
+                        : (Array.isArray(payload.correctAnswer) ? payload.correctAnswer : []).map((isCorrect: boolean, index: number) => `${String.fromCharCode(65 + index)}: ${isCorrect ? 'Benar' : 'Salah'}`).join('; ');
+                      const statusLabels: Record<string, string> = {
+                        generated_unreviewed: 'Belum ditinjau',
+                        in_review: 'Sedang ditinjau',
+                        revision_requested: 'Perlu revisi',
+                        approved: 'Disetujui kurator',
+                        rejected: 'Ditolak',
+                      };
+                      const terminal = ['approved', 'rejected'].includes(draft.status);
+                      return (
+                        <article key={draft.id} className="rounded-2xl border border-slate-200 p-4 space-y-3">
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <div>
+                              <p className="text-xs uppercase tracking-wide font-bold text-slate-500">{draft.jenjang} • {draft.mapel} • {draft.target_mastery_level}</p>
+                              <p className="text-sm font-extrabold text-slate-900 mt-1">{payload.questionText || 'Pertanyaan belum tersedia'}</p>
+                            </div>
+                            <span className="rounded-full px-2.5 py-1 text-xs font-extrabold bg-indigo-50 text-indigo-800">{statusLabels[draft.status] || draft.status}</span>
+                          </div>
+                          {payload.stimulusData && (
+                            <div className="rounded-xl bg-slate-50 p-3 text-xs text-slate-700">
+                              {payload.stimulusData.title && <p className="font-bold mb-1">{payload.stimulusData.title}</p>}
+                              <p>{payload.stimulusData.body || payload.stimulusData.text || payload.stimulusData.url || ''}</p>
+                            </div>
+                          )}
+                          {payload.stimulusData?.headers && payload.stimulusData?.rows && (
+                            <div className="overflow-x-auto rounded-xl border border-slate-200">
+                              <table className="w-full text-xs">
+                                <thead><tr>{payload.stimulusData.headers.map((header: string, index: number) => <th key={index} className="p-2 bg-slate-50 text-left">{header}</th>)}</tr></thead>
+                                <tbody>{payload.stimulusData.rows.map((row: string[], rowIndex: number) => <tr key={rowIndex}>{row.map((cell: string, cellIndex: number) => <td key={cellIndex} className="p-2 border-t border-slate-100">{cell}</td>)}</tr>)}</tbody>
+                              </table>
+                            </div>
+                          )}
+                          {Array.isArray(payload.stimulusData?.bars) && (
+                            <ul className="text-xs text-slate-700 list-disc pl-5">{payload.stimulusData.bars.map((bar: any, index: number) => <li key={index}>{bar.label}: {bar.value} {payload.stimulusData.unit || ''}</li>)}</ul>
+                          )}
+                          {Array.isArray(payload.options) && payload.options.length > 0 && (
+                            <ol className="list-[upper-alpha] pl-5 space-y-1 text-xs text-slate-700">
+                              {payload.options.map((option: string, index: number) => <li key={index}>{option}</li>)}
+                            </ol>
+                          )}
+                          <div className="rounded-xl bg-emerald-50 border border-emerald-100 p-3 text-xs text-emerald-900 space-y-1">
+                            <p><strong>Kunci jawaban:</strong> {answerLabel || 'Belum terdefinisi'}</p>
+                            {payload.hintText && <p><strong>Petunjuk:</strong> {payload.hintText}</p>}
+                            {payload.explanationText && <p><strong>Pembahasan:</strong> {payload.explanationText}</p>}
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-500">
+                            <p>ID: <span className="font-mono">{draft.id}</span></p>
+                            <p>Dibuat: {new Date(draft.created_at).toLocaleString('id-ID')}</p>
+                            <p>Framework: <span className="font-mono">{draft.framework_version_id}</span></p>
+                            <p>Kompetensi: <span className="font-mono">{draft.competency_node_id}</span></p>
+                          </div>
+                          {events.length > 0 && (
+                            <details className="text-xs">
+                              <summary className="cursor-pointer font-bold text-slate-700">Riwayat audit ({events.length})</summary>
+                              <ol className="mt-2 space-y-1 border-l-2 border-slate-200 pl-3">
+                                {events.map((event) => (
+                                  <li key={event.id}>
+                                    <span className="font-semibold">{event.event_type === 'generated' ? 'Draf dibuat' : `${event.previous_status || '—'} → ${event.new_status}`}</span>
+                                    <span className="text-slate-500"> · {new Date(event.created_at).toLocaleString('id-ID')}</span>
+                                    {event.note && <p className="text-slate-600">{event.note}</p>}
+                                  </li>
+                                ))}
+                              </ol>
+                            </details>
+                          )}
+                          {draft.review_note && <p className="text-xs text-slate-600"><strong>Catatan review terakhir:</strong> {draft.review_note}</p>}
+                          {!terminal && (
+                            <div className="border-t border-slate-100 pt-3 space-y-2">
+                              <label className="block text-xs font-bold text-slate-700">Catatan kurator (minimal 8 karakter)</label>
+                              <textarea value={aiReviewNotes[draft.id] || ''} onChange={(e) => setAiReviewNotes((prev) => ({ ...prev, [draft.id]: e.target.value }))}
+                                rows={2} maxLength={2000} placeholder="Tuliskan alasan penilaian, koreksi, atau dasar persetujuan..."
+                                className="w-full border border-slate-300 rounded-xl p-3 text-xs" />
+                              <div className="flex flex-wrap gap-2">
+                                {draft.status === 'generated_unreviewed' && (
+                                  <button type="button" disabled={aiReviewingId === draft.id} onClick={() => handleReviewAiDraft(draft.id, 'in_review')}
+                                    className="px-3 py-2 rounded-lg bg-indigo-600 text-white text-xs font-bold disabled:opacity-50">Mulai review</button>
+                                )}
+                                {(draft.status === 'generated_unreviewed' || draft.status === 'in_review') && (
+                                  <button type="button" disabled={aiReviewingId === draft.id} onClick={() => handleReviewAiDraft(draft.id, 'revision_requested')}
+                                    className="px-3 py-2 rounded-lg bg-amber-100 text-amber-900 text-xs font-bold disabled:opacity-50">Minta revisi</button>
+                                )}
+                                {(draft.status === 'in_review' || draft.status === 'revision_requested') && (
+                                  <button type="button" disabled={aiReviewingId === draft.id} onClick={() => handleReviewAiDraft(draft.id, draft.status === 'revision_requested' ? 'in_review' : 'approved')}
+                                    className="px-3 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold disabled:opacity-50">
+                                    {draft.status === 'revision_requested' ? 'Lanjutkan review' : 'Setujui draf'}
+                                  </button>
+                                )}
+                                {draft.status !== 'rejected' && (
+                                  <button type="button" disabled={aiReviewingId === draft.id} onClick={() => handleReviewAiDraft(draft.id, 'rejected')}
+                                    className="px-3 py-2 rounded-lg border border-rose-300 text-rose-700 text-xs font-bold disabled:opacity-50">Tolak draf</button>
+                                )}
+                              </div>
+                            </div>
+                          )}
+                          {terminal && <p className="text-xs text-slate-500 border-t border-slate-100 pt-2">Status akhir. Draf tetap tersimpan sebagai arsip review dan tidak dipromosikan otomatis ke bank soal.</p>}
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
             )}
 
             {/* TAB 3: PENGATURAN JADWAL LATIHAN SEKOLAH (MUNCUL DI PORTAL MURID PANDU TKA) */}
@@ -1390,7 +1628,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                     <h3 className="font-extrabold text-sm text-slate-900">
                       Buat Jadwal Latihan Sekolah untuk Halaman Murid PANDU TKA (10–30 Soal)
                     </h3>
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-xs text-slate-500">
                       Jadwal aktif otomatis tampil pada menu <strong>Latihan Mandiri</strong> murid di PANDU TKA NPSN {schoolInfo.npsn} tanpa token, tanpa mengisi ulang data murid, dan tidak mengubah siklus atau level resmi siswa.
                     </p>
                   </div>
@@ -1499,17 +1737,17 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                           <div className="flex items-start justify-between gap-2">
                             <div>
                               <p className="font-extrabold text-slate-900">{sch.title}</p>
-                              <p className="text-[11px] text-slate-600">
+                              <p className="text-xs text-slate-600">
                                 {sch.mapel} ({sch.jenjang}) • <strong>{sch.question_count} Soal</strong> • Tanpa Token
                               </p>
-                              <p className="text-[10px] text-slate-500">
+                              <p className="text-xs text-slate-500">
                                 Periode {sch.start_date} s.d. {sch.end_date} • {sch.attempt_count || 0} Pengerjaan
                               </p>
                             </div>
                             <button
                               type="button"
                               onClick={() => handleTogglePracticeSchedule(sch)}
-                              className={`px-2.5 py-1 rounded-full font-bold text-[10px] ${
+                              className={`px-2.5 py-1 rounded-full font-bold text-xs ${
                                 sch.is_active
                                   ? 'bg-emerald-100 text-emerald-800'
                                   : 'bg-slate-200 text-slate-600'
@@ -1544,7 +1782,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                           <div key={at.id} className="p-3 rounded-xl border border-slate-200 flex items-center justify-between">
                             <div>
                               <p className="font-bold text-slate-900">{at.student_name}</p>
-                              <p className="text-[10px] text-slate-500">
+                              <p className="text-xs text-slate-500">
                                 NISN {at.student_nisn} • {at.mapel} • {at.correct_count}/{at.total_questions} Benar
                               </p>
                             </div>

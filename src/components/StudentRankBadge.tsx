@@ -244,16 +244,16 @@ export const StudentRankBadge: React.FC<StudentRankBadgeProps> = ({
   const sizeStyles =
     size === 'xs'
       ? {
-          wrap: 'gap-1 pl-1 pr-2 py-0.5 text-[10px]',
+          wrap: 'gap-1 pl-1 pr-2 py-0.5 text-xs',
           icon: 'w-4 h-4 shrink-0',
         }
       : size === 'sm'
       ? {
-          wrap: 'gap-1.5 pl-1.5 pr-2.5 py-0.5 text-[10px]',
+          wrap: 'gap-1.5 pl-1.5 pr-2.5 py-0.5 text-xs',
           icon: 'w-4 h-4 sm:w-[18px] sm:h-[18px] shrink-0',
         }
       : {
-          wrap: 'gap-1.5 pl-1.5 pr-2.5 py-1 text-[11px]',
+          wrap: 'gap-1.5 pl-1.5 pr-2.5 py-1 text-xs',
           icon: 'w-5 h-5 shrink-0',
         };
 

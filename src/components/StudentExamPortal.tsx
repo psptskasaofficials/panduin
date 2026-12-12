@@ -12,6 +12,8 @@ import {
   X,
   Sparkles
 } from 'lucide-react';
+import { friendlyError } from '../lib/errors';
+import { useConfirm } from './ConfirmDialog';
 import { supabase } from '../lib/supabase';
 import {
   buildCognitiveAnalysis,
@@ -26,6 +28,8 @@ import {
   type NormalizedQuestion,
 } from '../lib/questionPackage';
 import { MathText } from './MathText';
+import { MarkdownTextWithTables } from './MarkdownTextWithTables';
+import { QuestionImage } from './QuestionImage';
 import { StudentRankBadge } from './StudentRankBadge';
 import { maskLevelTermsForStudent } from '../lib/studentRank';
 
@@ -55,7 +59,7 @@ const FONT_CONFIG: Record<
     stimulusTitle: 'text-sm font-extrabold',
     questionText: 'text-xs sm:text-sm font-bold leading-relaxed',
     optionText: 'text-xs leading-normal',
-    tableText: 'text-[11px]',
+    tableText: 'text-xs',
   },
   md: {
     stimulusBody: 'text-sm sm:text-[15px] leading-relaxed',
@@ -93,7 +97,7 @@ const ExamStimulusViewer: React.FC<{
       <div className="space-y-2.5 text-slate-800">
         {title && <h4 className={`${f.stimulusTitle} text-slate-900`}>{title}</h4>}
         {allImgs.map((src, i) => (
-          <img
+          <QuestionImage
             key={i}
             src={src}
             alt={title ? `${title} (${i + 1})` : `Ilustrasi Bacaan ${i + 1}`}
@@ -102,7 +106,7 @@ const ExamStimulusViewer: React.FC<{
         ))}
         {body && (
           <p className={`${f.stimulusBody} whitespace-pre-line text-slate-800`}>
-            <MathText text={body} />
+            <MarkdownTextWithTables text={body} className={f.stimulusBody} />
           </p>
         )}
       </div>
@@ -179,7 +183,7 @@ const ExamStimulusViewer: React.FC<{
       <div className="space-y-2.5">
         {content.title && <p className={`${f.stimulusTitle} text-slate-800`}>{content.title}</p>}
         {allImgs.map((u, i) => (
-          <img
+          <QuestionImage
             key={i}
             src={u}
             alt={content.title ? `${content.title} (${i + 1})` : `Ilustrasi Soal ${i + 1}`}
@@ -244,10 +248,17 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
           targetCount: 30,
           jenjang: schoolJenjang || student?.jenjang,
         });
+        if (packaged.length !== 30) {
+          setQuestions([]);
+          setErrorMsg(
+            `Paket ujian belum memenuhi 30 soal yang sesuai jenjang dan level kompetensi. Saat ini tersedia ${packaged.length} soal. Ujian belum dimulai agar hasil diagnosis tidak bias. Bank soal perlu dilengkapi terlebih dahulu.`
+          );
+          return;
+        }
         setQuestions(packaged);
         setCurrentIndex(0);
       } catch (err: any) {
-        setErrorMsg(err.message || 'Terjadi kesalahan saat mengambil soal.');
+        setErrorMsg(friendlyError(err, 'Terjadi kesalahan saat mengambil soal.'));
       } finally {
         setLoading(false);
       }
@@ -270,25 +281,30 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
     return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   };
 
+  const { confirm, node: confirmNode } = useConfirm();
+
   const handleSubmitExam = async () => {
     if (questions.length === 0 || submitting || resultSummary) return;
 
     const raguCount = questions.filter((q) => raguMap[q.id]).length;
     if (raguCount > 0) {
-      const proceedRagu = window.confirm(
-        `Masih ada ${raguCount} soal yang ditandai RAGU-RAGU (berwarna kuning). Tetap kumpulkan dan kunci hasil tes?`
-      );
+      const proceedRagu = await confirm({
+        title: 'Kumpulkan Hasil Tes?',
+        message: `Masih ada ${raguCount} soal yang ditandai RAGU-RAGU (berwarna kuning). Tetap kumpulkan dan kunci hasil tes?`,
+        confirmText: 'Ya, Kumpulkan',
+      });
       if (!proceedRagu) return;
     }
 
     const unanswered = questions.filter((q) => answersMap[q.id] === undefined).length;
-    if (
-      unanswered > 0 &&
-      !window.confirm(
-        `Masih ada ${unanswered} soal yang belum dijawab. Tetap kumpulkan dan kunci hasil ujian resmi?`
-      )
-    ) {
-      return;
+    if (unanswered > 0) {
+      const proceedSubmit = await confirm({
+        title: 'Kunci Hasil Tes?',
+        message: `Masih ada ${unanswered} soal yang belum dijawab. Tetap kumpulkan dan kunci hasil ujian resmi?`,
+        confirmText: 'Ya, Kunci',
+        danger: true,
+      });
+      if (!proceedSubmit) return;
     }
 
     setSubmitting(true);
@@ -339,7 +355,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
 
       setResultSummary({ analysis });
     } catch (err: any) {
-      setErrorMsg(err.message || 'Gagal menyelesaikan ujian resmi.');
+      setErrorMsg(friendlyError(err, 'Gagal menyelesaikan ujian resmi.'));
     } finally {
       setSubmitting(false);
     }
@@ -396,7 +412,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
           <Award className="w-6 h-6" />
         </div>
         <div className="space-y-1">
-          <span className="inline-block px-3 py-0.5 rounded-full bg-emerald-50 text-emerald-800 font-extrabold text-[11px]">
+          <span className="inline-block px-3 py-0.5 rounded-full bg-emerald-50 text-emerald-800 font-extrabold text-xs">
             Tes Resmi Selesai • Token Terkunci (1x Pakai Periode Ini)
           </span>
           <h3 className="font-extrabold text-lg text-slate-900">
@@ -419,14 +435,14 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
 
         {/* Analisis Kognitif Sederhana untuk Murid */}
         <div className="p-4 rounded-2xl bg-blue-50/70 border border-blue-200 text-left space-y-2.5">
-          <p className="text-[11px] font-extrabold text-[#1868DB] flex items-center gap-1.5">
+          <p className="text-xs font-extrabold text-[#1868DB] flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5" />
             <span>Analisis Belajar Sederhana Untukmu:</span>
           </p>
           <p className="text-xs text-slate-800 leading-relaxed font-medium">
             {maskLevelTermsForStudent(analysis.studentSimple.message)}
           </p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
             <div className="p-2.5 rounded-xl bg-emerald-50/90 border border-emerald-200 text-emerald-950">
               <span className="font-extrabold block mb-0.5">Yang Sudah Bagus:</span>
               <span>{maskLevelTermsForStudent(analysis.studentSimple.strengthText)}</span>
@@ -436,7 +452,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
               <span>{maskLevelTermsForStudent(analysis.studentSimple.nextFocusText)}</span>
             </div>
           </div>
-          <p className="text-[11px] text-slate-500 pt-0.5">
+          <p className="text-xs text-slate-500 pt-0.5">
             Analisis kognitif lengkap telah dikirimkan kepada Guru kelas dan Orang Tua / Walimu.
           </p>
         </div>
@@ -469,6 +485,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden flex flex-col">
+      {confirmNode}
       <div className="bg-slate-50 border-b border-slate-200 px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#1868DB] text-white font-extrabold text-xs">
@@ -479,7 +496,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
             <span className="text-blue-100 font-normal">/ {questions.length}</span>
           </span>
 
-          <span className="hidden sm:inline-block px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-bold text-slate-600">
+          <span className="hidden sm:inline-block px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-600">
             {currentQ.question_type === 'pg_tunggal'
               ? 'Pilihan Ganda'
               : currentQ.question_type === 'pgk_mcma'
@@ -534,7 +551,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
           >
             <LayoutGrid className="w-3.5 h-3.5 text-[#1868DB]" />
             <span className="hidden sm:inline">Daftar Soal</span>
-            <span className="px-1.5 py-0.5 rounded bg-slate-100 text-[10px]">
+            <span className="px-1.5 py-0.5 rounded bg-slate-100 text-xs">
               {answeredCount}/{questions.length}
             </span>
           </button>
@@ -544,7 +561,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
       {showNavDrawer && (
         <div className="bg-slate-100/90 border-b border-slate-200 px-4 sm:px-5 py-3.5 space-y-2.5">
           <div className="flex items-center justify-between text-xs">
-            <div className="flex flex-wrap items-center gap-3 text-[11px] font-bold text-slate-600">
+            <div className="flex flex-wrap items-center gap-3 text-xs font-bold text-slate-600">
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-3 h-3 rounded bg-[#1868DB] inline-block" /> Aktif
               </span>
@@ -603,7 +620,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-200">
         {hasStimulus && (
           <div className="lg:col-span-6 p-5 sm:p-6 bg-slate-50/70 lg:max-h-[68vh] lg:overflow-y-auto space-y-3">
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#1868DB] bg-blue-50 border border-blue-100 px-2.5 py-1 rounded-lg">
+            <div className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#1868DB] bg-blue-50 border border-blue-100 px-2.5 py-1 rounded-lg">
               <BookOpen className="w-3.5 h-3.5" />
               <span>Konteks / Bacaan Stimulus</span>
             </div>
@@ -623,12 +640,12 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
         >
           <div className="space-y-2">
             {currentQ.question_type === 'pgk_mcma' && (
-              <span className="inline-block text-[11px] font-bold text-indigo-700 bg-indigo-50 px-2.5 py-0.5 rounded-md">
+              <span className="inline-block text-xs font-bold text-indigo-700 bg-indigo-50 px-2.5 py-0.5 rounded-md">
                 Pilih lebih dari satu jawaban yang benar
               </span>
             )}
             {currentQ.question_type === 'pgk_kategori' && (
-              <span className="inline-block text-[11px] font-bold text-indigo-700 bg-indigo-50 px-2.5 py-0.5 rounded-md">
+              <span className="inline-block text-xs font-bold text-indigo-700 bg-indigo-50 px-2.5 py-0.5 rounded-md">
                 {(() => {
                   const [tLbl, fLbl] = extractKategoriLabels(currentQ);
                   return `Tentukan ${tLbl} atau ${fLbl} untuk setiap pernyataan`;
@@ -669,13 +686,37 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
                     f.optionText
                   } ${
                     isSingleSelected || isMcmaSelected
-                      ? 'border-[#1868DB] bg-blue-50/80 font-bold text-slate-900 ring-1 ring-blue-200'
+                      ? 'border-blue-500 bg-blue-50 font-bold text-slate-900 ring-2 ring-blue-200 shadow-sm'
                       : 'border-slate-200 hover:bg-slate-50 text-slate-700'
                   }`}
                 >
-                  <div className="flex items-start gap-3">
+                  <div className="flex items-start gap-3 min-w-0">
                     {currentQ.question_type !== 'pgk_kategori' && (
-                      <span
+                      <>
+                        <input
+                          type={currentQ.question_type === 'pgk_mcma' ? 'checkbox' : 'radio'}
+                          name={currentQ.question_type === 'pg_tunggal' ? `answer-${currentQ.id}` : undefined}
+                          checked={currentQ.question_type === 'pg_tunggal' ? isSingleSelected : isMcmaSelected}
+                          onClick={(event) => event.stopPropagation()}
+                          onChange={() => {
+                            if (currentQ.question_type === 'pg_tunggal') {
+                              setAnswersMap((prev) => ({ ...prev, [currentQ.id]: idx }));
+                            } else if (currentQ.question_type === 'pgk_mcma') {
+                              setAnswersMap((prev) => {
+                                const selected: number[] = Array.isArray(prev[currentQ.id])
+                                  ? prev[currentQ.id]
+                                  : [];
+                                const next = selected.includes(idx)
+                                  ? selected.filter((item) => item !== idx)
+                                  : [...selected, idx];
+                                return { ...prev, [currentQ.id]: next };
+                              });
+                            }
+                          }}
+                          aria-label={`Pilih jawaban ${String.fromCharCode(65 + idx)}`}
+                          className="mt-1 h-4 w-4 shrink-0 cursor-pointer accent-[#1868DB] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1868DB]"
+                        />
+                        <span
                         className={`w-6 h-6 rounded-lg flex items-center justify-center text-xs font-extrabold shrink-0 mt-0.5 ${
                           isSingleSelected || isMcmaSelected
                             ? 'bg-[#1868DB] text-white'
@@ -684,15 +725,16 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
                       >
                         {String.fromCharCode(65 + idx)}
                       </span>
+                      </>
                     )}
-                    <div className="space-y-2">
+                    <div className="space-y-2 min-w-0">
                       {parsedOpt.text && (
                         <span>
                           <MathText text={parsedOpt.text} />
                         </span>
                       )}
                       {parsedOpt.images.map((imgSrc, imgIdx) => (
-                        <img
+                        <QuestionImage
                           key={imgIdx}
                           src={imgSrc}
                           alt={`Opsi ${String.fromCharCode(65 + idx)}`}

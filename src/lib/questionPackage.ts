@@ -145,7 +145,11 @@ export function permuteQuestionOptions(
 
 /** Normalize raw DB or template questions so both Exam and Drill portals share one schema. */
 export function normalizeQuestion(raw: any, fallbackIndex: number): NormalizedQuestion {
-  const stimPayload = raw.stimulus_content ?? raw.stimulus_data ?? null;
+  const stimulusSources = [raw.stimulus_payload, raw.stimulus_data, raw.stimulus_content]
+    .filter((value: any) => value && typeof value === 'object' && !Array.isArray(value));
+  const stimPayload = stimulusSources.length
+    ? Object.assign({}, ...stimulusSources)
+    : raw.stimulus_content ?? raw.stimulus_data ?? raw.stimulus_payload ?? null;
   const rawId = raw.id ? String(raw.id) : `q-${fallbackIndex}`;
   const dbUuid = isUuid(raw.db_question_id)
     ? raw.db_question_id
@@ -164,7 +168,7 @@ export function normalizeQuestion(raw: any, fallbackIndex: number): NormalizedQu
     id: rawId,
     db_question_id: dbUuid,
     mapel: raw.mapel || 'Bahasa Indonesia',
-    jenjang: raw.jenjang || 'SEMUA',
+    jenjang: raw.jenjang ? String(raw.jenjang) : undefined,
     elemen: raw.elemen || fallbackElemen,
     sub_elemen: raw.sub_elemen || '',
     level_code: normalizeLevelCode(raw.level_code),
@@ -1461,12 +1465,15 @@ function makeVariantQuestion(
  * - Equivalent difficulty across all 5 cognitive levels (target 6 items per level = 30 items).
  */
 function filterQuestionsByJenjang(questions: NormalizedQuestion[], jenjang?: string): NormalizedQuestion[] {
-  if (!jenjang || jenjang === 'SEMUA' || jenjang === 'ALL') return questions;
-  const matching = questions.filter((q) => {
-    const j = (q.jenjang || 'SEMUA').toUpperCase();
-    return j === 'SEMUA' || j === jenjang.toUpperCase();
+  if (!jenjang) return [];
+  if (jenjang.toUpperCase() === 'SEMUA' || jenjang.toUpperCase() === 'ALL') {
+    return questions;
+  }
+  const requestedLevel = jenjang.trim().toUpperCase();
+  return questions.filter((q) => {
+    const questionLevel = (q.jenjang || '').trim().toUpperCase();
+    return questionLevel === 'SEMUA' || questionLevel === requestedLevel;
   });
-  return matching.length > 0 ? matching : questions;
 }
 
 export function buildOfficialExamPackage(
@@ -1481,17 +1488,25 @@ export function buildOfficialExamPackage(
     rawQuestions.map((q, idx) => normalizeQuestion(q, idx)),
     params.jenjang
   );
-  const curatedPool = CURATED_BASE_BANK.filter((q) => q.mapel === params.mapel).map((q, idx) =>
+  const curatedPool = CURATED_BASE_BANK.filter((q) => {
+    if (q.mapel !== params.mapel) return false;
+    if (!params.jenjang) return false;
+    if (['SEMUA', 'ALL'].includes(params.jenjang.trim().toUpperCase())) return true;
+    const curatedLevel = String((q as any).jenjang || '').trim().toUpperCase();
+    return curatedLevel === params.jenjang.trim().toUpperCase() || curatedLevel === 'SEMUA';
+  }).map((q, idx) =>
     normalizeQuestion({ ...q, id: `curated-${params.mapel}-${idx}` }, idx)
   );
   const dbClusterOrder = buildClusterOrderMap(normalizedDb, rng);
   const curatedClusterOrder = buildClusterOrderMap(curatedPool, rng);
 
-  // Target exact 6 items per level (5 * 6 = 30)
-  const perLevelQuota = Math.max(1, Math.floor(targetCount / COGNITIVE_LEVELS.length));
+  // Allocate the requested count across levels without borrowing items from another level.
+  const perLevelQuota = Math.floor(targetCount / COGNITIVE_LEVELS.length);
+  const remainder = targetCount % COGNITIVE_LEVELS.length;
   const selected: NormalizedQuestion[] = [];
 
   COGNITIVE_LEVELS.forEach((lv, lvIdx) => {
+    const levelQuota = perLevelQuota + (lvIdx < remainder ? 1 : 0);
     const dbForLevel = sortPoolByShuffledClusters(
       normalizedDb.filter((q) => q.level_code === lv.key),
       dbClusterOrder
@@ -1499,14 +1514,14 @@ export function buildOfficialExamPackage(
     const levelBucket: NormalizedQuestion[] = [];
 
     for (const q of dbForLevel) {
-      if (levelBucket.length >= perLevelQuota) break;
+      if (levelBucket.length >= levelQuota) break;
       levelBucket.push(permuteQuestionOptions(q, rng));
     }
 
     // Fill remaining slots in this level with equivalent parametric / curated items
-    if (levelBucket.length < perLevelQuota) {
+    if (levelBucket.length < levelQuota) {
       const mathGen =
-        params.mapel === 'Matematika'
+        params.mapel === 'Matematika' && (!!params.jenjang && ['SEMUA', 'ALL'].includes(params.jenjang.trim().toUpperCase()))
           ? createMathParametricTemplates(lv.key, rng, `${hashStringToSeed(seedKey)}-${lvIdx}`)
           : [];
       const curatedForLevel = sortPoolByShuffledClusters(
@@ -1516,7 +1531,7 @@ export function buildOfficialExamPackage(
       const supplementPool = [...mathGen, ...curatedForLevel];
 
       let supIdx = 0;
-      while (levelBucket.length < perLevelQuota && supplementPool.length > 0) {
+      while (levelBucket.length < levelQuota && supplementPool.length > 0) {
         const candidate = supplementPool[supIdx % supplementPool.length];
         if (supIdx < supplementPool.length) {
           levelBucket.push(permuteQuestionOptions(candidate, rng));
@@ -1531,26 +1546,13 @@ export function buildOfficialExamPackage(
         supIdx++;
       }
 
-      // Ultimate fallback if a custom mapel has no curated items for that level
-      let fbIdx = 0;
-      while (levelBucket.length < perLevelQuota && normalizedDb.length > 0) {
-        const base = normalizedDb[fbIdx % normalizedDb.length];
-        levelBucket.push(makeVariantQuestion(base, fbIdx + 100, rng));
-        fbIdx++;
-      }
+      // Do not fill a missing cognitive-level quota with an item from another level.
     }
 
     selected.push(...levelBucket);
   });
 
-  // Top up or trim cleanly to exact targetCount (30)
-  let guard = 0;
-  while (selected.length < targetCount && (normalizedDb.length > 0 || curatedPool.length > 0)) {
-    const pool = normalizedDb.length > 0 ? normalizedDb : curatedPool;
-    const base = pool[guard % pool.length];
-    selected.push(makeVariantQuestion(base, guard + 200, rng));
-    guard++;
-  }
+  // Return only evidence-backed level coverage. The caller decides whether a short package is usable.
 
   return orderPreservingContextGroups(selected.slice(0, targetCount), rng);
 }
@@ -1558,7 +1560,7 @@ export function buildOfficialExamPackage(
 /**
  * Build a balanced, deterministic 10-question Micro-Drill package per student session:
  * - Centered on the student's targetLevel (6 items at targetLevel, 2 foundation, 2 challenge)
- * - Always returns 10 items when any DB or curated items exist for the mapel.
+ * - Returns only items that match the requested jenjang and mastery-level evidence; the package may be shorter than targetCount.
  */
 export function buildDrillPackage(
   rawQuestions: any[],
@@ -1580,7 +1582,13 @@ export function buildDrillPackage(
     rawQuestions.map((q, idx) => normalizeQuestion(q, idx)),
     params.jenjang
   );
-  const curatedPool = CURATED_BASE_BANK.filter((q) => q.mapel === params.mapel).map((q, idx) =>
+  const curatedPool = CURATED_BASE_BANK.filter((q) => {
+    if (q.mapel !== params.mapel) return false;
+    if (!params.jenjang) return false;
+    if (['SEMUA', 'ALL'].includes(params.jenjang.trim().toUpperCase())) return true;
+    const curatedLevel = String((q as any).jenjang || '').trim().toUpperCase();
+    return curatedLevel === params.jenjang.trim().toUpperCase() || curatedLevel === 'SEMUA';
+  }).map((q, idx) =>
     normalizeQuestion({ ...q, id: `curated-drill-${params.mapel}-${idx}` }, idx)
   );
   const dbClusterOrder = buildClusterOrderMap(normalizedDb, rng);
@@ -1616,13 +1624,15 @@ export function buildDrillPackage(
     for (const q of dbCandidates) {
       if (added >= slot.count) break;
       usedIds.add(q.id);
-      selected.push(permuteQuestionOptions(q, rng));
+      // Database-backed answers are checked by the server using the original option indexes.
+      // Only bundled starter questions may be permuted and checked locally.
+      selected.push(q.db_question_id ? q : permuteQuestionOptions(q, rng));
       added++;
     }
 
     if (added < slot.count) {
       const mathGen =
-        params.mapel === 'Matematika'
+        params.mapel === 'Matematika' && (!!params.jenjang && ['SEMUA', 'ALL'].includes(params.jenjang.trim().toUpperCase()))
           ? createMathParametricTemplates(
               slot.level,
               rng,
@@ -1650,14 +1660,7 @@ export function buildDrillPackage(
     }
   });
 
-  // Fallback top-up to exact 10
-  const fallbackPool = normalizedDb.length > 0 ? normalizedDb : curatedPool;
-  let guard = 0;
-  while (selected.length < targetCount && fallbackPool.length > 0) {
-    const base = fallbackPool[guard % fallbackPool.length];
-    selected.push(makeVariantQuestion(base, guard + 300, rng));
-    guard++;
-  }
+  // Never pad a drill with questions from unrelated mastery levels.
 
   return orderPreservingContextGroups(selected.slice(0, targetCount), rng);
 }

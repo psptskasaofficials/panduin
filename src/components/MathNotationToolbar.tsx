@@ -44,7 +44,7 @@ export const MathNotationToolbar: React.FC<MathNotationToolbarProps> = ({
   return (
     <div className="space-y-1.5">
       <div className="flex flex-wrap items-center gap-1 p-1.5 rounded-lg bg-slate-100/90 border border-slate-200">
-        <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-indigo-800 px-1.5">
+        <span className="inline-flex items-center gap-1 text-xs font-extrabold text-indigo-800 px-1.5">
           <Calculator className="w-3 h-3" />
           <span>{label}:</span>
         </span>
@@ -55,7 +55,7 @@ export const MathNotationToolbar: React.FC<MathNotationToolbarProps> = ({
             title={item.title}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => onInsert(item.value)}
-            className="px-1.5 py-0.5 rounded bg-white hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 text-[11px] font-bold text-slate-700 hover:text-indigo-700 transition"
+            className="px-1.5 py-0.5 rounded bg-white hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 text-xs font-bold text-slate-700 hover:text-indigo-700 transition"
           >
             {item.label}
           </button>
@@ -63,7 +63,7 @@ export const MathNotationToolbar: React.FC<MathNotationToolbarProps> = ({
       </div>
 
       {showPreview && (
-        <div className="px-2.5 py-1.5 rounded-lg bg-indigo-50/70 border border-indigo-200 text-[11px] text-slate-800">
+        <div className="px-2.5 py-1.5 rounded-lg bg-indigo-50/70 border border-indigo-200 text-xs text-slate-800">
           <span className="font-bold text-indigo-800 mr-1.5">Pratinjau Notasi:</span>
           <MathText text={previewText} />
         </div>
