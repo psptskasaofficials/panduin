@@ -80,3 +80,39 @@ test('confirmed Admin mapping decision moves the item out of Usulan and returns 
   assert.match(block, /setStatusFilter\("proposed"\);[\s\S]*?await load\(\);[\s\S]*?setStatusFilter\("proposed"\);/);
   assert.doesNotMatch(block, /setStatusFilter\(decision\)/);
 });
+
+
+test('bulk mapping approval sends every selected proposed mapping and preserves per-item partial success', async () => {
+  const ui = await read('../../src/components/V11MappingApprovalPanel.tsx');
+  const api = await read('../../supabase/functions/panduin-api/index.ts');
+  const start = ui.indexOf('const approveSelected = async');
+  const end = ui.indexOf('const questionText', start);
+  const block = ui.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(block, /item\.mapping_status === "proposed"/);
+  assert.doesNotMatch(block, /item\.contentGateStatus === "content_pass"/);
+  assert.match(block, /mappingIds: selected\.map\(\(item\) => item\.id\)/);
+  assert.match(block, /failed\.length/);
+  assert.match(block, /await load\(\)/);
+  const apiStart = api.indexOf('if (action === "admin_bulk_review_v1_1_mapping")');
+  const apiEnd = api.indexOf('if (action === "admin_review_v1_1_mapping")', apiStart);
+  const apiBlock = api.slice(apiStart, apiEnd);
+  assert.ok(apiStart >= 0 && apiEnd > apiStart);
+  assert.match(apiBlock, /Promise\.all\(chunk\.map/);
+  assert.match(apiBlock, /return \{ mappingId, success: false/);
+  assert.match(apiBlock, /mapping_status: "approved"/);
+  assert.match(apiBlock, /results\.push\(\.\.\.chunkResults\)/);
+});
+
+test('editing competency updates the visible competency details and returns revised mapping to Usulan', async () => {
+  const ui = await read('../../src/components/V11MappingApprovalPanel.tsx');
+  const start = ui.indexOf('const saveEdit = async');
+  const end = ui.indexOf('const withdrawMapping', start);
+  const block = ui.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(block, /const savedNode = editOptions\.find/);
+  assert.match(block, /competency: savedNode/);
+  assert.match(block, /mapping_status: "proposed"/);
+  assert.match(block, /setStatusFilter\("proposed"\)/);
+  assert.match(block, /await load\(\)/);
+});
