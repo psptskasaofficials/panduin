@@ -384,10 +384,13 @@ Deno.serve(async (req: Request) => {
       if (action === "admin_set_school_premium_subscription") {
         const npsn = str(body?.npsn, 30);
         const status = str(body?.status, 20);
+        const startsAt = str(body?.startsAt, 60);
         const endsAt = str(body?.endsAt, 60);
         const internalNote = str(body?.internalNote, 1000);
+        const startsAtMs = Date.parse(startsAt);
+        const endsAtMs = Date.parse(endsAt);
         if (!npsn || !["active", "cancelled"].includes(status) ||
-            (status === "active" && (!endsAt || !Number.isFinite(Date.parse(endsAt)) || Date.parse(endsAt) <= Date.now()))) {
+            (status === "active" && (!startsAt || !endsAt || !Number.isFinite(startsAtMs) || !Number.isFinite(endsAtMs) || startsAtMs > endsAtMs || endsAtMs <= Date.now()))) {
           return response({ success: false, message: "NPSN, status, atau tanggal akhir Premium tidak valid." }, 400);
         }
         const { data: targetSchool, error: schoolError } = await admin.from("schools")
@@ -401,11 +404,11 @@ Deno.serve(async (req: Request) => {
         if (status === "active") {
           const { data: created, error: createError } = await admin.from("school_premium_subscriptions").insert({
             school_id: targetSchool.id, plan_code: "premium", status: "active",
-            starts_at: now, ends_at: endsAt, granted_by_staff_id: adminStaffId,
+            starts_at: new Date(startsAt).toISOString(), ends_at: new Date(endsAt).toISOString(), granted_by_staff_id: adminStaffId,
             activation_source: "admin_manual", internal_note: internalNote || "Aktivasi manual oleh Admin setelah verifikasi pembayaran.",
           }).select("id,school_id,status,starts_at,ends_at").single();
           if (createError || !created) return response({ success: false, message: "Aktivasi Premium gagal disimpan." }, 500);
-          return response({ success: true, subscription: created, message: "Premium diaktifkan untuk " + targetSchool.nama_sekolah + " sampai " + endsAt + "." });
+          return response({ success: true, subscription: created, message: "Paket Premium untuk " + targetSchool.nama_sekolah + " tercatat pada periode " + startsAt + " sampai " + endsAt + "." });
         }
         return response({ success: true, message: "Premium dinonaktifkan untuk " + targetSchool.nama_sekolah + "." });
       }
