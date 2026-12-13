@@ -196,7 +196,7 @@ export const AdminPremiumPackageManager: React.FC<Props> = ({ adminSessionToken 
         <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5">
           <div><h4 className="font-bold text-sm text-slate-900">Daftarkan / Perbarui Paket</h4><p className="mt-1 text-xs text-slate-500">NPSN harus sudah terdaftar di menu Data Sekolah NPSN dan sekolah berstatus aktif.</p></div>
           <label className="block space-y-1"><span className="text-xs font-semibold text-slate-700">Sekolah (NPSN)</span>
-            <select value={selectedNpsn} onChange={(e) => chooseSchool(schools.find((school) => school.npsn === e.target.value) || schools[0])} className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm" disabled={!schools.length}>
+            <select value={selectedNpsn} onChange={(e) => { const found = schools.find((school) => school.npsn === e.target.value); if (found) chooseSchool(found); }} className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm" disabled={!schools.length}>
               {schools.map((school) => <option key={school.id} value={school.npsn}>{school.nama_sekolah} • {school.npsn}</option>)}
             </select>
           </label>
