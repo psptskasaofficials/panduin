@@ -402,6 +402,9 @@ Deno.serve(async (req: Request) => {
           .eq("school_id", targetSchool.id).in("status", ["active", "pending"]);
         if (closeError) return response({ success: false, message: "Status Premium sebelumnya gagal diperbarui." }, 500);
         if (status === "active") {
+          const { error: accessFlagError } = await admin.from("schools")
+            .update({ curator_access_active: true }).eq("id", targetSchool.id);
+          if (accessFlagError) return response({ success: false, message: "Akses Studio sekolah gagal disiapkan." }, 500);
           const { data: created, error: createError } = await admin.from("school_premium_subscriptions").insert({
             school_id: targetSchool.id, plan_code: "premium", status: "active",
             starts_at: new Date(startsAt).toISOString(), ends_at: new Date(endsAt).toISOString(), granted_by_staff_id: adminStaffId,
@@ -409,6 +412,10 @@ Deno.serve(async (req: Request) => {
           }).select("id,school_id,status,starts_at,ends_at").single();
           if (createError || !created) return response({ success: false, message: "Aktivasi Premium gagal disimpan." }, 500);
           return response({ success: true, subscription: created, message: "Paket Premium untuk " + targetSchool.nama_sekolah + " tercatat pada periode " + startsAt + " sampai " + endsAt + "." });
+        } else {
+          const { error: accessFlagError } = await admin.from("schools")
+            .update({ curator_access_active: false }).eq("id", targetSchool.id);
+          if (accessFlagError) return response({ success: false, message: "Premium dinonaktifkan, tetapi penutupan akses Studio gagal. Hubungi Admin teknis." }, 500);
         }
         return response({ success: true, message: "Premium dinonaktifkan untuk " + targetSchool.nama_sekolah + "." });
       }
