@@ -68,7 +68,8 @@ test("Manage can approve or reject pending KS applications through the atomic tr
   assert.match(premium, /admin_list_school_premium_applications/);
   assert.match(manageApp, /Pengajuan dari Kepala Sekolah/);
   assert.match(manageApp, /action: "applications"/);
-  assert.match(premium, /body\?\.action !== "list" && body\?\.action !== "applications"/);
+  assert.match(premium, /\["list", "applications", "mutate", "audit"\]/);
+  assert.match(premium, /admin_manage_school_premium_subscription/);
   assert.doesNotMatch(premium, /admin_set_school_premium_subscription/);
 });
 
