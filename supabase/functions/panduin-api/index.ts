@@ -191,6 +191,10 @@ Deno.serve(async (req: Request) => {
     const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
     if (action === "admin_generate_curator_pin") {
+      // PIN reset is server-to-server through KITAPANDU Manage; reject browser-origin calls.
+      if (req.headers.get("Origin")) {
+        return response({ success: false, message: "Reset PIN hanya dapat dilakukan melalui KITAPANDU Manage." }, 403);
+      }
       const adminSessionToken = str(body?.adminSessionToken, 256);
       const schoolId = str(body?.schoolId, 64);
       if (!adminSessionToken || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(schoolId)) {
@@ -199,7 +203,7 @@ Deno.serve(async (req: Request) => {
       const { data: staffSession, error: staffSessionError } = await admin.rpc("staff_validate_monitoring_session", {
         p_session_token: adminSessionToken,
       });
-      if (staffSessionError || !staffSession?.success || staffSession?.staff?.role !== "super_admin") {
+      if (staffSessionError || !staffSession?.success || staffSession?.staff?.is_active !== true || staffSession?.staff?.role !== "super_admin") {
         return response({ success: false, message: "Hanya Admin PANDU TKA dengan sesi aktif yang dapat membuat PIN kurator." }, 403);
       }
       const { data: pinResult, error: pinError } = await admin.rpc("admin_generate_curator_pin", {
