@@ -557,7 +557,7 @@ Deno.serve(async (req: Request) => {
         const [questionsResult, mappingsResult, gatesResult] = await Promise.all([
           admin.from("question_bank")
             .select("id,jenjang,mapel,elemen,sub_elemen,competency_indicator,question_text,pertanyaan,question_type,options_json,opsi_kunci_json,correct_answer,explanation_text,stimulus_type,stimulus_data,stimulus_payload,stimulus_content,is_active,is_official_exam,origin_school_id")
-            .or("is_active.eq.true,origin_school_id.not.is.null").is("school_id", null).or("is_official_exam.eq.true,origin_school_id.not.is.null")
+            .or("and(is_active.eq.true,is_official_exam.eq.true),origin_school_id.not.is.null").is("school_id", null)
             .in("jenjang", ["SD", "SMP"]).in("mapel", ["Bahasa Indonesia", "Matematika"])
             .order("jenjang", { ascending: true }).order("mapel", { ascending: true }).limit(500),
           admin.from("tka_question_competency_mappings")
