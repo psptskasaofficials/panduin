@@ -26,6 +26,8 @@ export default function ManageApp() {
   const [schools, setSchools] = useState<SchoolRow[]>([]);
   const [applications, setApplications] = useState<ApplicationRow[]>([]);
   const [applicationQueueError, setApplicationQueueError] = useState("");
+  const [generatedPin, setGeneratedPin] = useState("");
+  const [generatedPinSchool, setGeneratedPinSchool] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -61,10 +63,22 @@ export default function ManageApp() {
     } catch (e) { setError(e instanceof Error ? e.message : "Login gagal."); }
     finally { setBusy(false); }
   }
+  async function resetCuratorPin(school: SchoolRow) {
+    const active = school.premium_subscription?.status === "active" && !!school.premium_subscription.starts_at && !!school.premium_subscription.ends_at && Date.parse(school.premium_subscription.starts_at) <= Date.now() && Date.parse(school.premium_subscription.ends_at) > Date.now();
+    if (!school.is_active || !active) return;
+    if (!window.confirm(`Buat PIN kurator baru untuk ${school.nama_sekolah}? PIN lama akan diganti dan sesi kurator sebelumnya dicabut.`)) return;
+    setBusy(true); setError(""); setGeneratedPin(""); setGeneratedPinSchool("");
+    try {
+      const result = await requestJson("/api/manage-curator-pin", { method: "POST", body: JSON.stringify({ schoolId: school.id }) });
+      setGeneratedPin(result.pin || ""); setGeneratedPinSchool(result.school_name || school.nama_sekolah);
+    } catch (e) { setError(e instanceof Error ? e.message : "Reset PIN gagal."); }
+    finally { setBusy(false); }
+  }
+
   async function signOut() {
     setBusy(true);
     try { await requestJson("/api/manage-session", { method: "DELETE" }); } catch { /* local view still clears */ }
-    setStaff(null); setSchools([]); setPin(""); setBusy(false);
+    setStaff(null); setSchools([]); setPin(""); setGeneratedPin(""); setGeneratedPinSchool(""); setBusy(false);
   }
 
   if (!staff) return (
@@ -89,8 +103,9 @@ export default function ManageApp() {
       <section className="manage-heading"><div><span className="manage-eyebrow">SUPER ADMIN</span><h1>Pengelolaan Premium</h1><p>Kelola permohonan dan masa aktif Premium sekolah dari satu tempat.</p></div><button className="manage-refresh" onClick={() => void loadSchools()} disabled={loading}><RefreshCw size={16} /> {loading ? "Memuat..." : "Muat ulang"}</button></section>
       <div className="manage-stats"><article><School size={20} /><span>Sekolah aktif</span><strong>{schools.length}</strong></article><article><ShieldCheck size={20} /><span>Premium aktif</span><strong>{schools.filter(s => s.premium_subscription?.status === "active" && !!s.premium_subscription.ends_at && Date.parse(s.premium_subscription.ends_at) > Date.now() && !!s.premium_subscription.starts_at && Date.parse(s.premium_subscription.starts_at) <= Date.now()).length}</strong></article></div>
       {error && <p className="manage-error manage-banner" role="alert">{error}</p>}
+      {generatedPin && <section className="manage-pin-result" aria-live="polite"><div><strong>PIN baru untuk {generatedPinSchool}</strong><p>PIN ini hanya ditampilkan sekarang. Catat dan sampaikan melalui jalur aman. PIN lama dan sesi kurator sebelumnya sudah dicabut.</p></div><code>{generatedPin}</code><button type="button" onClick={() => { void navigator.clipboard?.writeText(generatedPin); }}>Salin PIN</button><button type="button" className="manage-pin-close" onClick={() => { setGeneratedPin(""); setGeneratedPinSchool(""); }}>Tutup</button></section>}
       <section className="manage-panel"><div className="manage-panel-head"><div><h2>Status sekolah</h2><p>Daftar sekolah aktif dan status langganan terakhir yang tercatat.</p></div><span className="manage-readonly">Pratinjau baca saja</span></div>
-        {loading ? <div className="manage-empty">Memuat daftar sekolah...</div> : schools.length === 0 ? <div className="manage-empty">Belum ada data sekolah untuk ditampilkan.</div> : <div className="manage-table-wrap"><table className="manage-table"><thead><tr><th>Sekolah</th><th>NPSN</th><th>Status Premium</th><th>Mulai</th><th>Berakhir</th></tr></thead><tbody>{schools.map(s => { const sub = s.premium_subscription; const valid = sub?.status === "active" && !!sub.starts_at && !!sub.ends_at && Date.parse(sub.starts_at) <= Date.now() && Date.parse(sub.ends_at) > Date.now(); return <tr key={s.id}><td><strong>{s.nama_sekolah}</strong><small>{s.jenjang || "Jenjang belum diisi"}</small></td><td>{s.npsn}</td><td><span className={valid ? "manage-status active" : "manage-status"}>{valid ? "Aktif" : sub?.status === "pending" ? "Menunggu" : sub?.status === "cancelled" ? "Dibatalkan" : "Nonaktif"}</span></td><td>{dateLabel(sub?.starts_at)}</td><td>{dateLabel(sub?.ends_at)}</td></tr>; })}</tbody></table></div>}
+        {loading ? <div className="manage-empty">Memuat daftar sekolah...</div> : schools.length === 0 ? <div className="manage-empty">Belum ada data sekolah untuk ditampilkan.</div> : <div className="manage-table-wrap"><table className="manage-table"><thead><tr><th>Sekolah</th><th>NPSN</th><th>Status Premium</th><th>Mulai</th><th>Berakhir</th><th>Aksi</th></tr></thead><tbody>{schools.map(s => { const sub = s.premium_subscription; const valid = s.is_active && sub?.status === "active" && !!sub.starts_at && !!sub.ends_at && Date.parse(sub.starts_at) <= Date.now() && Date.parse(sub.ends_at) > Date.now(); return <tr key={s.id}><td><strong>{s.nama_sekolah}</strong><small>{s.jenjang || "Jenjang belum diisi"}</small></td><td>{s.npsn}</td><td><span className={valid ? "manage-status active" : "manage-status"}>{valid ? "Aktif" : sub?.status === "pending" ? "Menunggu" : sub?.status === "cancelled" ? "Dibatalkan" : "Nonaktif"}</span></td><td>{dateLabel(sub?.starts_at)}</td><td>{dateLabel(sub?.ends_at)}</td><td><button type="button" className="manage-pin-button" disabled={!valid || busy} onClick={() => void resetCuratorPin(s)}>Reset PIN</button></td></tr>; })}</tbody></table></div>}
       </section>
       <section className="manage-panel"><div className="manage-panel-head"><div><h2>Pengajuan dari Kepala Sekolah</h2><p>Permohonan yang dikirim dari akun KS PANDU TKA V1.1.</p></div><span className="manage-readonly">{applications.length} menunggu</span></div>
         {applicationQueueError ? <p className="manage-error manage-banner">{applicationQueueError}</p> : loading ? <div className="manage-empty">Memuat pengajuan...</div> : applications.length === 0 ? <div className="manage-empty">Belum ada pengajuan Premium dari sekolah.</div> : <div className="manage-application-list">{applications.map(app => <article className="manage-application" key={app.id}><div><strong>{app.school.nama_sekolah}</strong><small>NPSN {app.school.npsn} · {app.school.jenjang || "Jenjang belum diisi"}</small><small>Pengaju: {app.application_details?.applicant_name || "—"} · WA: {app.application_details?.applicant_whatsapp || "—"}</small><p>{app.application_details?.reason || "Tidak ada uraian kebutuhan."}</p>{app.application_details?.notes && <p>Catatan: {app.application_details.notes}</p>}</div><span className="manage-status">Menunggu verifikasi</span></article>)}</div>}
