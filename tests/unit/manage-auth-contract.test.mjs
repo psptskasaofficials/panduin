@@ -99,3 +99,27 @@ test("Independent-practice student and public endpoints enforce Premium server-s
 test("The Premium gate migration leaves regular TKA authentication functions untouched", () => {
   assert.doesNotMatch(strictPremiumMigration, /CREATE OR REPLACE FUNCTION public\.(student_login|staff_login|student_login_and_profile)/);
 });
+
+const curatorPremiumMigration = read("../../supabase/migrations/20261214153000_strict_premium_gate_curator_studio.sql");
+
+test("Every audited curator Studio RPC switches from the legacy checkbox to strict Premium entitlement", () => {
+  for (const signature of [
+    "curator_login_with_access",
+    "curator_login_by_npsn",
+    "curator_get_workspace",
+    "curator_manage_practice_schedule",
+    "curator_submit_draft",
+    "curator_change_password",
+    "admin_generate_curator_pin",
+  ]) {
+    assert.match(curatorPremiumMigration, new RegExp("public\\\\." + signature));
+  }
+  assert.match(curatorPremiumMigration, /school_has_active_premium\\(v_school\\.id\\)/);
+  assert.match(curatorPremiumMigration, /school_has_active_premium\\(s\\.id\\)/);
+  assert.match(curatorPremiumMigration, /Expected authorization predicate not found/);
+  assert.match(curatorPremiumMigration, /aborting without partial migration/);
+});
+
+test("Studio entitlement migration does not redefine regular TKA login or exam functions", () => {
+  assert.doesNotMatch(curatorPremiumMigration, /CREATE OR REPLACE FUNCTION public\\.(student_login|staff_login|student_login_and_profile|student_start_exam|student_submit_answer)/);
+});
