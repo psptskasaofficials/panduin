@@ -15,7 +15,7 @@ test("Manage uses a host-only HttpOnly session cookie", () => {
 });
 
 test("Manage login accepts active Super Admin and Admin Manager accounts", () => {
-  assert.match(session, /staff_login_with_pin/);
+  assert.match(session, /manage_login_with_pin/);\n  assert.match(session, /manage_validate_session/);\n  assert.match(session, /manage_revoke_session/);
   assert.match(session, /!\["super_admin", "admin_manager"\]\.includes\(result\.staff\.role\)/);
   assert.match(session, /result\.staff\.is_active !== true/);
   assert.match(session, /staff_revoke_monitoring_session/);
@@ -28,7 +28,7 @@ test("Manage session token is not returned to browser JavaScript", () => {
 });
 
 test("Manage Premium proxy validates the session before read, mutation, and audit actions", () => {
-  assert.match(premium, /staff_validate_monitoring_session/);
+  assert.match(premium, /manage_validate_session/);
   assert.match(premium, /!\["super_admin", "admin_manager"\]\.includes\(session\?\.staff\?\.role\)/);
   assert.match(premium, /session\.staff\.role !== "super_admin"/);
   assert.match(premium, /Hanya super_admin yang dapat mengubah status Premium/);
@@ -187,7 +187,7 @@ test("Studio entitlement migration does not redefine regular TKA login or exam f
 test("Manage-only curator PIN reset requires the HttpOnly super_admin session and same-origin request", () => {
   assert.match(curatorPin, /__Host-kitapandu_manage_session/);
   assert.match(curatorPin, /sameOrigin\(request\)/);
-  assert.match(curatorPin, /staff_validate_monitoring_session/);
+  assert.match(curatorPin, /manage_validate_session/);
   assert.match(curatorPin, /session\?\.staff\?\.is_active !== true/);
   assert.match(curatorPin, /session\?\.staff\?\.role !== "super_admin"/);
   assert.match(curatorPin, /admin_generate_curator_pin/);
@@ -234,6 +234,8 @@ test("Curator PIN reset is removed from the PANDU dashboard and rejects browser-
 const manageAdmins = read("../../functions/api/manage-admins.ts");
 const staffSession = read("../../functions/api/staff-session.ts");
 const adminMigration = read("../../supabase/migrations/20261214113000_manage_admin_manager_accounts.sql");
+const isolatedSessionsMigration = read("../../supabase/migrations/20261214120500_manage_isolated_admin_sessions.sql");
+const readonlyOverviewMigration = read("../../supabase/migrations/20261214122500_manage_readonly_premium_overview.sql");
 
 test("Admin Manager may sign in to Manage but cannot use PANDU TKA staff session", () => {
   assert.match(session, /admin_manager/);
@@ -243,7 +245,7 @@ test("Admin Manager may sign in to Manage but cannot use PANDU TKA staff session
 
 test("Admin Manager management endpoint is Super Admin-only and uses server-side cookie validation", () => {
   assert.match(manageAdmins, /__Host-kitapandu_manage_session/);
-  assert.match(manageAdmins, /staff_validate_monitoring_session/);
+  assert.match(manageAdmins, /manage_validate_session/);
   assert.match(manageAdmins, /session\?\.staff\?\.role !== "super_admin"/);
   assert.match(manageAdmins, /manage_create_staff_account/);
   assert.match(manageAdmins, /manage_update_admin_manager/);
@@ -272,4 +274,23 @@ test("Admin Manager UI is read-only for Premium and account administration is Su
   assert.match(manageApp, /staff\.role === "super_admin" \?/);
   assert.match(manageApp, /activeTab === "admins" && staff\.role === "super_admin"/);
   assert.match(manageApp, /PIN ditampilkan satu kali/);
+});
+
+
+test("Admin Manager receives a separate Manage session and cannot obtain a PANDU TKA staff session", () => {
+  assert.match(isolatedSessionsMigration, /CREATE TABLE IF NOT EXISTS public\.manage_admin_sessions/);
+  assert.match(isolatedSessionsMigration, /staff_login_with_pin_legacy/);
+  assert.match(isolatedSessionsMigration, /role\}' = 'admin_manager'/);
+  assert.match(isolatedSessionsMigration, /manage_login_with_pin/);
+  assert.match(isolatedSessionsMigration, /manage_validate_session/);
+  assert.match(isolatedSessionsMigration, /manage_revoke_session/);
+  assert.match(isolatedSessionsMigration, /sa\.role = 'admin_manager'/);
+});
+
+test("Admin Manager Premium overview is read-only and validated through Manage sessions", () => {
+  assert.match(readonlyOverviewMigration, /manage_validate_session/);
+  assert.match(readonlyOverviewMigration, /'admin_manager'/);
+  assert.match(readonlyOverviewMigration, /manage_list_school_premium_subscriptions/);
+  assert.match(premium, /body\?\.action === "list" && session\.staff\.role === "admin_manager"/);
+  assert.match(manageApp, /staff\.role === "super_admin" && <section/);
 });
