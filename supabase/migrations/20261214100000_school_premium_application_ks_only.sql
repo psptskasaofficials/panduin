@@ -7,7 +7,7 @@ ALTER TABLE public.school_premium_subscriptions
 -- Enforce one open application per school even if two KS requests race.
 CREATE UNIQUE INDEX IF NOT EXISTS school_premium_one_pending_per_school_idx
   ON public.school_premium_subscriptions (school_id)
-  WHERE status = 'pending';
+  WHERE status = 'pending' AND activation_source = 'school_application';
 
 CREATE OR REPLACE FUNCTION public.school_submit_premium_application(
   p_session_token text,
@@ -57,6 +57,7 @@ BEGIN
     SELECT * INTO v_application
     FROM public.school_premium_subscriptions
     WHERE school_id = v_school_id
+      AND (activation_source = 'school_application' OR status = 'active')
     ORDER BY CASE WHEN status = 'pending' THEN 0 ELSE 1 END, created_at DESC
     LIMIT 1;
     RETURN jsonb_build_object(
@@ -104,6 +105,7 @@ BEGIN
   SELECT * INTO v_application
   FROM public.school_premium_subscriptions
   WHERE school_id = v_school_id AND status = 'pending'
+    AND activation_source = 'school_application'
   ORDER BY created_at DESC
   LIMIT 1;
   IF FOUND THEN
