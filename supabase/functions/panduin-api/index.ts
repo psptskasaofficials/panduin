@@ -248,6 +248,31 @@ Deno.serve(async (req: Request) => {
 
     // Admin-only V1.1 mapping approval. This path is intentionally independent
     // from curator sessions and validates the authenticated staff session server-side.
+    if (["school_list_curator_drafts", "school_review_curator_draft"].includes(String(action))) {
+      const schoolSessionToken = str(body?.staffSessionToken, 256);
+      if (!schoolSessionToken) return response({ success: false, message: "Sesi Kepala Sekolah wajib ada." }, 401);
+      const { data: schoolStaffSession, error: schoolStaffError } = await admin.rpc("staff_validate_monitoring_session", { p_session_token: schoolSessionToken });
+      if (schoolStaffError || !schoolStaffSession?.success || schoolStaffSession?.staff?.role !== "headmaster" || !schoolStaffSession?.staff?.school_id) {
+        return response({ success: false, message: "Akses hanya untuk Kepala Sekolah dengan sesi aktif." }, 403);
+      }
+      if (action === "school_list_curator_drafts") {
+        const { data: result, error: listError } = await admin.rpc("headmaster_list_curator_drafts", { p_session_token: schoolSessionToken });
+        if (listError || !result?.success) return response({ success: false, message: result?.message || "Draf soal sekolah gagal dimuat." }, 503);
+        return response(result);
+      }
+      const draftId = str(body?.draftId, 64);
+      const decision = str(body?.decision, 30);
+      const reviewNote = str(body?.reviewNote, 2000);
+      if (!uuidPattern.test(draftId) || !["approved", "revision", "rejected"].includes(decision)) {
+        return response({ success: false, message: "Identitas soal atau keputusan KS tidak valid." }, 400);
+      }
+      const { data: result, error: reviewError } = await admin.rpc("headmaster_review_curator_draft", {
+        p_session_token: schoolSessionToken, p_draft_id: draftId, p_decision: decision, p_review_note: reviewNote,
+      });
+      if (reviewError || !result?.success) return response({ success: false, message: result?.message || "Keputusan KS gagal disimpan." }, 409);
+      return response(result);
+    }
+
     if (adminMappingActions.includes(String(action))) {
       const adminSessionToken = str(body?.adminSessionToken, 256);
       if (!adminSessionToken) return response({ success: false, message: "Sesi Admin wajib ada." }, 401);
@@ -486,8 +511,8 @@ Deno.serve(async (req: Request) => {
         const ids = [...new Set([...actionableIds, ...missingGateIds])].slice(0, 1000);
         if (!ids.length) return response({ success: true, items: [] });
         const { data: questions, error: questionsError } = await admin.from("question_bank")
-          .select("id,jenjang,mapel,elemen,sub_elemen,competency_indicator,question_text,pertanyaan,options_json,opsi_kunci_json,correct_answer,stimulus_data,stimulus_payload,stimulus_content,hint_text,explanation_text,stimulus_type,is_active,is_official_exam,school_id")
-          .in("id", ids).eq("is_active", true).eq("is_official_exam", true).is("school_id", null);
+          .select("id,jenjang,mapel,elemen,sub_elemen,competency_indicator,question_text,pertanyaan,options_json,opsi_kunci_json,correct_answer,stimulus_data,stimulus_payload,stimulus_content,hint_text,explanation_text,stimulus_type,is_active,is_official_exam,school_id,origin_school_id")
+          .in("id", ids).eq("is_active", true).is("school_id", null).or("is_official_exam.eq.true,origin_school_id.not.is.null");
         if (questionsError) return response({ success: false, message: "Isi soal gagal dimuat untuk pemeriksaan." }, 503);
         const gateById = new Map((allGates || []).map((gate: any) => [gate.question_id, gate]));
         return response({ success: true, items: (questions || []).flatMap((question: any) => {
@@ -526,8 +551,8 @@ Deno.serve(async (req: Request) => {
       if (action === "admin_list_v1_1_unmapped_questions") {
         const [questionsResult, mappingsResult, gatesResult] = await Promise.all([
           admin.from("question_bank")
-            .select("id,jenjang,mapel,elemen,sub_elemen,competency_indicator,question_text,pertanyaan,question_type,options_json,opsi_kunci_json,correct_answer,explanation_text,stimulus_type,stimulus_data,stimulus_payload,stimulus_content,is_active,is_official_exam")
-            .eq("is_active", true).eq("is_official_exam", true).is("school_id", null)
+            .select("id,jenjang,mapel,elemen,sub_elemen,competency_indicator,question_text,pertanyaan,question_type,options_json,opsi_kunci_json,correct_answer,explanation_text,stimulus_type,stimulus_data,stimulus_payload,stimulus_content,is_active,is_official_exam,origin_school_id")
+            .eq("is_active", true).is("school_id", null).or("is_official_exam.eq.true,origin_school_id.not.is.null")
             .in("jenjang", ["SD", "SMP"]).in("mapel", ["Bahasa Indonesia", "Matematika"])
             .order("jenjang", { ascending: true }).order("mapel", { ascending: true }).limit(500),
           admin.from("tka_question_competency_mappings")
@@ -583,9 +608,10 @@ Deno.serve(async (req: Request) => {
           return response({ success: false, message: "Soal, kompetensi, alasan, bukti, dan catatan audit wajib diisi." }, 400);
         }
         const { data: question, error: questionError } = await admin.from("question_bank")
-          .select("id,jenjang,mapel,is_active,is_official_exam,school_id")
+          .select("id,jenjang,mapel,is_active,is_official_exam,school_id,origin_school_id")
           .eq("id", questionId).maybeSingle();
-        if (questionError || !question || question.is_active !== true || question.is_official_exam !== true ||
+        if (questionError || !question || question.is_active !== true ||
+            (question.is_official_exam !== true && !question.origin_school_id) ||
             question.school_id !== null || !["SD", "SMP"].includes(String(question.jenjang).toUpperCase()) ||
             !["Bahasa Indonesia", "Matematika"].includes(question.mapel)) {
           return response({ success: false, message: "Soal tidak termasuk cakupan resmi aktif V1.1 SD/SMP." }, 409);
@@ -635,8 +661,8 @@ Deno.serve(async (req: Request) => {
 
         const [questionsResult, nodesResult, gatesResult] = await Promise.all([
           admin.from("question_bank")
-            .select("id,jenjang,mapel,elemen,sub_elemen,competency_indicator,question_text,pertanyaan,question_type,options_json,opsi_kunci_json,correct_answer,explanation_text,stimulus_type,stimulus_data,stimulus_payload,stimulus_content,is_active,is_official_exam")
-            .in("id", questionIds).eq("is_active", true).eq("is_official_exam", true).in("jenjang", ["SD", "SMP"])
+            .select("id,jenjang,mapel,elemen,sub_elemen,competency_indicator,question_text,pertanyaan,question_type,options_json,opsi_kunci_json,correct_answer,explanation_text,stimulus_type,stimulus_data,stimulus_payload,stimulus_content,is_active,is_official_exam,origin_school_id")
+            .in("id", questionIds).eq("is_active", true).or("is_official_exam.eq.true,origin_school_id.not.is.null").in("jenjang", ["SD", "SMP"])
             .in("mapel", ["Bahasa Indonesia", "Matematika"]),
           admin.from("tka_competency_nodes")
             .select("id,code,label,node_type,framework_version_id")
@@ -689,8 +715,8 @@ Deno.serve(async (req: Request) => {
           return response({ success: false, message: "Mapping tidak lagi tersedia untuk diedit." }, 409);
         }
         const { data: question, error: questionError } = await admin.from("question_bank")
-          .select("id,jenjang,mapel,is_active,is_official_exam").eq("id", mapping.question_id).maybeSingle();
-        if (questionError || !question || question.is_active !== true || question.is_official_exam !== true ||
+          .select("id,jenjang,mapel,is_active,is_official_exam,origin_school_id").eq("id", mapping.question_id).maybeSingle();
+        if (questionError || !question || question.is_active !== true || (question.is_official_exam !== true && !question.origin_school_id) ||
             !["SD", "SMP"].includes(String(question.jenjang).toUpperCase()) ||
             !["Bahasa Indonesia", "Matematika"].includes(question.mapel)) {
           return response({ success: false, message: "Soal tidak termasuk cakupan aktif V1.1 SD/SMP." }, 409);
@@ -739,8 +765,8 @@ Deno.serve(async (req: Request) => {
           return response({ success: false, message: "Tidak ada perubahan pada kompetensi, alasan, atau bukti mapping." }, 400);
         }
         const { data: question, error: questionError } = await admin.from("question_bank")
-          .select("id,jenjang,mapel,is_active,is_official_exam").eq("id", mapping.question_id).maybeSingle();
-        if (questionError || !question || question.is_active !== true || question.is_official_exam !== true ||
+          .select("id,jenjang,mapel,is_active,is_official_exam,origin_school_id").eq("id", mapping.question_id).maybeSingle();
+        if (questionError || !question || question.is_active !== true || (question.is_official_exam !== true && !question.origin_school_id) ||
             !["SD", "SMP"].includes(String(question.jenjang).toUpperCase()) ||
             !["Bahasa Indonesia", "Matematika"].includes(question.mapel)) {
           return response({ success: false, message: "Soal tidak termasuk cakupan aktif V1.1 SD/SMP." }, 409);
