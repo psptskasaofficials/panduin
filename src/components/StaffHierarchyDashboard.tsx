@@ -526,7 +526,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       if (error) throw error;
       if (!data?.success) throw new Error(data?.message || 'Reset PIN gagal.');
       window.alert(`PIN baru untuk ${school.nama_sekolah} (NPSN ${school.npsn}): ${newPin}\n\nPIN hanya ditampilkan sekali. Simpan dan sampaikan melalui jalur aman.`);
-      setGeneratedSchoolPin(null);
       setFeedback({ type: 'ok', text: `PIN login sekolah ${school.nama_sekolah} berhasil direset. PIN baru sudah ditampilkan satu kali.` });
     } catch (err: any) {
       setFeedback({ type: 'err', text: toUserFacingError(err, 'Reset PIN sekolah gagal.') });
