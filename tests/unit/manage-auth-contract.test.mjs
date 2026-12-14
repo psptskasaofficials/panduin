@@ -186,6 +186,15 @@ test("Manage displays a one-time PIN only for active Premium schools and warns b
   assert.ok(manageApp.includes('setGeneratedPin("");'));
 });
 
+test("Old PANDU Premium package manager and curator application path are removed", () => {
+  assert.doesNotMatch(hierarchy, /AdminPremiumPackageManager|premium_packages/);
+  assert.match(panduinApi, /action === "school_request_premium"/);
+  assert.match(panduinApi, /USE_KS_APPLICATION/);
+  assert.doesNotMatch(panduinApi, /activation_source: "admin_manual", internal_note: "Pengajuan Premium sekolah melalui portal kurator/);
+  assert.match(panduinApi, /\.not\("ends_at", "is", null\)\.gt\("ends_at", nowIso\)/);
+  assert.match(panduinApi, /\.eq\("is_active", true\)/);
+});
+
 test("Legacy non-atomic Premium mutation path is absent and explicitly blocked", () => {
   assert.match(panduinApi, /action === "admin_set_school_premium_subscription"/);
   assert.match(panduinApi, /hanya dapat dilakukan melalui KITAPANDU Manage/);
