@@ -18,7 +18,8 @@ test("Manage login accepts only an active super_admin and revokes rejected sessi
   assert.match(session, /staff_login_with_pin/);
   assert.match(session, /!\["super_admin", "admin_manager"\]\.includes\(result\.staff\.role\)/);
   assert.match(session, /result\.staff\.is_active !== true/);
-  assert.match(session, /staff_revoke_monitoring_session/);\n  assert.match(session, /admin_manager/);
+  assert.match(session, /staff_revoke_monitoring_session/);
+  assert.match(session, /admin_manager/);
 });
 
 test("Manage session token is not returned to browser JavaScript", () => {
@@ -28,7 +29,9 @@ test("Manage session token is not returned to browser JavaScript", () => {
 
 test("Manage Premium proxy validates the session before read, mutation, and audit actions", () => {
   assert.match(premium, /staff_validate_monitoring_session/);
-  assert.match(premium, /!\["super_admin", "admin_manager"\]\.includes\(session\?\.staff\?\.role\)/);\n  assert.match(premium, /session\.staff\.role !== "super_admin"/);\n  assert.match(premium, /Hanya super_admin yang dapat mengubah status Premium/);
+  assert.match(premium, /!\["super_admin", "admin_manager"\]\.includes\(session\?\.staff\?\.role\)/);
+  assert.match(premium, /session\.staff\.role !== "super_admin"/);
+  assert.match(premium, /Hanya super_admin yang dapat mengubah status Premium/);
   assert.match(premium, /\["list", "applications", "mutate", "audit"\]/);
   assert.match(premium, /admin_manage_school_premium_subscription/);
   assert.match(premium, /admin_list_school_premium_subscription_events/);
