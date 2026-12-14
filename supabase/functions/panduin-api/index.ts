@@ -512,7 +512,7 @@ Deno.serve(async (req: Request) => {
         if (!ids.length) return response({ success: true, items: [] });
         const { data: questions, error: questionsError } = await admin.from("question_bank")
           .select("id,jenjang,mapel,elemen,sub_elemen,competency_indicator,question_text,pertanyaan,options_json,opsi_kunci_json,correct_answer,stimulus_data,stimulus_payload,stimulus_content,hint_text,explanation_text,stimulus_type,is_active,is_official_exam,school_id,origin_school_id")
-          .in("id", ids).eq("is_active", true).is("school_id", null).or("is_official_exam.eq.true,origin_school_id.not.is.null");
+          .in("id", ids).or("is_active.eq.true,origin_school_id.not.is.null").is("school_id", null).or("is_official_exam.eq.true,origin_school_id.not.is.null");
         if (questionsError) return response({ success: false, message: "Isi soal gagal dimuat untuk pemeriksaan." }, 503);
         const originSchoolIds = [...new Set((questions || []).map((q: any) => q.origin_school_id).filter(Boolean))];
         const { data: originSchools } = originSchoolIds.length
@@ -557,7 +557,7 @@ Deno.serve(async (req: Request) => {
         const [questionsResult, mappingsResult, gatesResult] = await Promise.all([
           admin.from("question_bank")
             .select("id,jenjang,mapel,elemen,sub_elemen,competency_indicator,question_text,pertanyaan,question_type,options_json,opsi_kunci_json,correct_answer,explanation_text,stimulus_type,stimulus_data,stimulus_payload,stimulus_content,is_active,is_official_exam,origin_school_id")
-            .eq("is_active", true).is("school_id", null).or("is_official_exam.eq.true,origin_school_id.not.is.null")
+            .or("is_active.eq.true,origin_school_id.not.is.null").is("school_id", null).or("is_official_exam.eq.true,origin_school_id.not.is.null")
             .in("jenjang", ["SD", "SMP"]).in("mapel", ["Bahasa Indonesia", "Matematika"])
             .order("jenjang", { ascending: true }).order("mapel", { ascending: true }).limit(500),
           admin.from("tka_question_competency_mappings")
@@ -615,7 +615,7 @@ Deno.serve(async (req: Request) => {
         const { data: question, error: questionError } = await admin.from("question_bank")
           .select("id,jenjang,mapel,is_active,is_official_exam,school_id,origin_school_id")
           .eq("id", questionId).maybeSingle();
-        if (questionError || !question || question.is_active !== true ||
+        if (questionError || !question || (!question.is_active && !question.origin_school_id) ||
             (question.is_official_exam !== true && !question.origin_school_id) ||
             question.school_id !== null || !["SD", "SMP"].includes(String(question.jenjang).toUpperCase()) ||
             !["Bahasa Indonesia", "Matematika"].includes(question.mapel)) {
@@ -667,7 +667,7 @@ Deno.serve(async (req: Request) => {
         const [questionsResult, nodesResult, gatesResult] = await Promise.all([
           admin.from("question_bank")
             .select("id,jenjang,mapel,elemen,sub_elemen,competency_indicator,question_text,pertanyaan,question_type,options_json,opsi_kunci_json,correct_answer,explanation_text,stimulus_type,stimulus_data,stimulus_payload,stimulus_content,is_active,is_official_exam,origin_school_id")
-            .in("id", questionIds).eq("is_active", true).or("is_official_exam.eq.true,origin_school_id.not.is.null").in("jenjang", ["SD", "SMP"])
+            .in("id", questionIds).or("is_active.eq.true,origin_school_id.not.is.null").or("is_official_exam.eq.true,origin_school_id.not.is.null").in("jenjang", ["SD", "SMP"])
             .in("mapel", ["Bahasa Indonesia", "Matematika"]),
           admin.from("tka_competency_nodes")
             .select("id,code,label,node_type,framework_version_id")
@@ -721,7 +721,7 @@ Deno.serve(async (req: Request) => {
         }
         const { data: question, error: questionError } = await admin.from("question_bank")
           .select("id,jenjang,mapel,is_active,is_official_exam,origin_school_id").eq("id", mapping.question_id).maybeSingle();
-        if (questionError || !question || question.is_active !== true || (question.is_official_exam !== true && !question.origin_school_id) ||
+        if (questionError || !question || (!question.is_active && !question.origin_school_id) || (question.is_official_exam !== true && !question.origin_school_id) ||
             !["SD", "SMP"].includes(String(question.jenjang).toUpperCase()) ||
             !["Bahasa Indonesia", "Matematika"].includes(question.mapel)) {
           return response({ success: false, message: "Soal tidak termasuk cakupan aktif V1.1 SD/SMP." }, 409);
