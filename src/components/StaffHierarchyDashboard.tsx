@@ -1,3 +1,4 @@
+import { SchoolQuestionWorkspace } from './SchoolQuestionWorkspace';
 import React, { useState, useEffect } from 'react';
 import {
   Users,
@@ -4606,6 +4607,12 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
               );
             })()}
           </div>
+        </div>
+      )}
+
+      {(role === 'teacher' || role === 'headmaster') && staffSession?.session_token && (
+        <div className="mt-6">
+          <SchoolQuestionWorkspace staffSessionToken={staffSession.session_token} role={role as 'teacher' | 'headmaster'} schoolJenjang={school?.jenjang || 'SD'} />
         </div>
       )}
     </div>
