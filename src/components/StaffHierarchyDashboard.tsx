@@ -2599,7 +2599,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                   <th className="p-3 font-bold text-center">Jenjang</th>
                   <th className="p-3 font-bold">Korwil &amp; Kepsek</th>
                   <th className="p-3 font-bold text-center">Status Sekolah</th>
-                  <th className="p-3 font-bold text-center">Checkbox Aktif Kurator &amp; Latihan Mandiri</th>
+                  <th className="p-3 font-bold text-center">Status Premium (readonly)</th>
                   <th className="p-3 font-bold text-right">Aksi</th>
                 </tr>
               </thead>
