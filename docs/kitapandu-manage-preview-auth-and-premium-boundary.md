@@ -66,3 +66,8 @@ Current Preview scope is read-only Premium visibility. It is not yet connected t
 
 
 Security follow-up: Manage session lookup revokes a stale or role-ineligible session, and the Premium read proxy rejects cross-origin POST requests. These changes remain server-side and preserve the host-only cookie boundary.
+
+
+## Premium application data finding
+
+The live V1.1 target currently has no separate Premium application table. Its Premium-related tables are the subscription table and the separate school-question workflow tables. To preserve the agreed single source of truth, a school application should be represented as a pending row in school_premium_subscriptions (with school_id and application context in the appropriate fields), rather than introducing a second subscription/application ledger. The current Manage Preview lists the latest subscription state only; the school-side application submission workflow and the Manage decision workflow are not yet implemented.
