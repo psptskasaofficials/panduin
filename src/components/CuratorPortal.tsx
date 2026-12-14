@@ -1754,7 +1754,6 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                         ) : <p className="text-xs text-slate-500">Subelemen belum tersedia untuk elemen terpilih.</p>}
                       </div>
                     </div>
-                    </div>
                     <div>
                       <label className="block font-bold text-slate-700 mb-1">Tanggal Mulai</label>
                       <input
