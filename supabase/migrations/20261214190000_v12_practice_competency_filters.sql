@@ -91,11 +91,11 @@ $$;
 REVOKE ALL ON FUNCTION public.curator_manage_practice_schedule_v2(
   text,character varying,uuid,character varying,character varying,character varying,
   integer,integer,date,date,character varying,boolean,text[],text[]
-) FROM PUBLIC, anon, authenticated;
+) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.curator_manage_practice_schedule_v2(
   text,character varying,uuid,character varying,character varying,character varying,
   integer,integer,date,date,character varying,boolean,text[],text[]
-) TO service_role;
+) TO anon, authenticated, service_role;
 
 -- Apply element/sub-element selections to both the school's private question pool
 -- and the shared question bank when the student package is assembled.
