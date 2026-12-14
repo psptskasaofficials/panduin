@@ -44,7 +44,7 @@ export async function onRequest({ request, env }: PagesContext): Promise<Respons
     return json({ success: false, message: "Identitas sekolah tidak valid." }, 400);
   }
   try {
-    const session = await rpc(env, "staff_validate_monitoring_session", { p_session_token: token });
+    const session = await rpc(env, "manage_validate_session", { p_session_token: token });
     if (session?.success !== true || session?.staff?.is_active !== true || session?.staff?.role !== "super_admin") {
       return json({ success: false, message: "Akses ditolak. Sesi super_admin aktif diperlukan." }, 403);
     }
