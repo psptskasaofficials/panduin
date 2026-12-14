@@ -77,13 +77,18 @@ export default function ManageApp() {
     try {
       const schoolData = await requestJson("/api/manage-premium", { method: "POST", body: JSON.stringify({ action: "list" }) });
       setSchools(Array.isArray(schoolData.schools) ? schoolData.schools : []);
-      try {
-        const applicationData = await requestJson("/api/manage-premium", { method: "POST", body: JSON.stringify({ action: "applications" }) });
-        setApplications(Array.isArray(applicationData.applications) ? applicationData.applications : []);
-        setApplicationQueueError("");
-      } catch {
+      if (staff?.role === "super_admin") {
+        try {
+          const applicationData = await requestJson("/api/manage-premium", { method: "POST", body: JSON.stringify({ action: "applications" }) });
+          setApplications(Array.isArray(applicationData.applications) ? applicationData.applications : []);
+          setApplicationQueueError("");
+        } catch {
+          setApplications([]);
+          setApplicationQueueError("Antrean pengajuan belum tersedia. Migrasi Premium Application perlu diterapkan pada database Preview terlebih dahulu.");
+        }
+      } else {
         setApplications([]);
-        setApplicationQueueError("Antrean pengajuan belum tersedia. Migrasi Premium Application perlu diterapkan pada database Preview terlebih dahulu.");
+        setApplicationQueueError("");
       }
     } catch (e) { setError(e instanceof Error ? e.message : "Data Premium gagal dimuat."); }
     finally { setLoading(false); }
@@ -244,12 +249,12 @@ export default function ManageApp() {
                       <button type="button" className="manage-history-button" disabled={busy} onClick={() => void openAudit(s)}>Riwayat</button></> : <span className="manage-status">Hanya baca</span>}
                     </div></td></tr>; })}</tbody></table></div>}
       </section>
-      <section className="manage-panel"><div className="manage-panel-head"><div><h2>Pengajuan dari Kepala Sekolah</h2><p>Permohonan yang dikirim dari akun KS PANDU TKA V1.1.</p></div><span className="manage-readonly">{applications.length} menunggu</span></div>
+      {staff.role === "super_admin" && <section className="manage-panel"><div className="manage-panel-head"><div><h2>Pengajuan dari Kepala Sekolah</h2><p>Permohonan yang dikirim dari akun KS PANDU TKA V1.1.</p></div><span className="manage-readonly">{applications.length} menunggu</span></div>
         {applicationQueueError ? <p className="manage-error manage-banner">{applicationQueueError}</p> : loading ? <div className="manage-empty">Memuat pengajuan...</div> : applications.length === 0 ? <div className="manage-empty">Belum ada pengajuan Premium dari sekolah.</div> : <div className="manage-application-list">{applications.map(app => <article className="manage-application" key={app.id}><div><strong>{app.school.nama_sekolah}</strong><small>NPSN {app.school.npsn} · {app.school.jenjang || "Jenjang belum diisi"}</small><small>Pengaju: {app.application_details?.applicant_name || "—"} · WA: {app.application_details?.applicant_whatsapp || "—"}</small><p>{app.application_details?.reason || "Tidak ada uraian kebutuhan."}</p>{app.application_details?.notes && <p>Catatan: {app.application_details.notes}</p>}</div>{staff.role === "super_admin" && <div className="manage-application-actions">
               <button type="button" className="manage-action-button" disabled={busy || !app.school.is_active} onClick={() => openMutation({ ...app.school, premium_subscription: null }, "activate")}>Setujui &amp; Aktifkan</button>
               <button type="button" className="manage-danger-button" disabled={busy} onClick={() => openMutation({ ...app.school, premium_subscription: null }, "reject_application")}>Tolak</button>
             </div>}<span className="manage-status">Menunggu verifikasi</span></article>)}</div>}
-      </section>
+      </section>}
       {mutationTarget && <div className="manage-modal-backdrop"><section className="manage-modal" role="dialog" aria-modal="true" aria-labelledby="manage-mutation-title">
         <div className="manage-modal-head"><div><span className="manage-eyebrow">PERUBAHAN PREMIUM</span><h2 id="manage-mutation-title">{mutationKind === "activate" ? "Aktifkan Premium" : mutationKind === "extend" ? "Perpanjang Premium" : mutationKind === "cancel" ? "Batalkan Premium" : "Tolak Pengajuan"}</h2><p>{mutationTarget.nama_sekolah} · NPSN {mutationTarget.npsn}</p></div><button type="button" className="manage-history-button" onClick={() => setMutationTarget(null)} disabled={busy}>Tutup</button></div>
         <form onSubmit={submitMutation} className="manage-mutation-form">
