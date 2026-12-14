@@ -59,7 +59,10 @@ export async function onRequest({ request, env }: PagesContext): Promise<Respons
     if (!token) return json({ success: false, message: "Sesi Manage belum ada." }, 401);
     try {
       const staff = await validate(env, token);
-      if (!staff) {\n        await rpc(env, "staff_revoke_monitoring_session", { p_session_token: token }).catch(() => null);\n        return json({ success: false, message: "Sesi Manage tidak valid atau bukan super_admin." }, 401, { "Set-Cookie": clearCookie() });\n      }
+      if (!staff) {
+        await rpc(env, "staff_revoke_monitoring_session", { p_session_token: token }).catch(() => null);
+        return json({ success: false, message: "Sesi Manage tidak valid atau bukan super_admin." }, 401, { "Set-Cookie": clearCookie() });
+      }
       return json({ success: true, staff });
     } catch {
       return json({ success: false, message: "Sesi belum dapat diverifikasi. Coba muat ulang." }, 503);
