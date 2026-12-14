@@ -42,6 +42,7 @@ const applicationMigration = read("../../supabase/migrations/20261214100000_scho
 const applicationPanel = read("../../src/components/PremiumApplicationPanel.tsx");
 const manageApp = read("../../src/manage/ManageApp.tsx");
 const hierarchy = read("../../src/components/StaffHierarchyDashboard.tsx");
+const panduinApi = read("../../supabase/functions/panduin-api/index.ts");
 
 test("Premium applications are submitted only by the authenticated headmaster's linked active school", () => {
   assert.match(applicationMigration, /role', ''\)\) <> 'headmaster'/);
@@ -142,4 +143,11 @@ test("Manage displays a one-time PIN only for active Premium schools and warns b
   assert.match(manageApp, /generatedPin/);
   assert.match(manageApp, /PIN lama dan sesi kurator sebelumnya sudah dicabut/);
   assert.ok(manageApp.includes('setGeneratedPin("");'));
+});
+
+test("Curator PIN reset is removed from the PANDU dashboard and rejects browser-origin Edge Function calls", () => {
+  assert.doesNotMatch(hierarchy, /handleGenerateCuratorPin|generatedCuratorPin|Buat\/Reset PIN/);
+  assert.match(panduinApi, /PIN reset is server-to-server through KITAPANDU Manage/);
+  assert.match(panduinApi, /req\.headers\.get\("Origin"\)/);
+  assert.match(panduinApi, /staffSession\?\.staff\?\.is_active !== true/);
 });
