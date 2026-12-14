@@ -38,7 +38,7 @@ import { MonitoringAnalyticsView } from './MonitoringAnalyticsView';
 import { ScopedReportPanel } from './ScopedReportPanel';
 import { V11MappingApprovalPanel } from './V11MappingApprovalPanel';
 import { V11ContentReviewPanel } from './V11ContentReviewPanel';
-import { AdminPremiumQuestionQueue } from './AdminPremiumQuestionQueue';
+import { HeadmasterCuratorDraftReviewPanel } from './HeadmasterCuratorDraftReviewPanel';
 import { AdminPremiumPackageManager } from './AdminPremiumPackageManager';
 
 interface StaffHierarchyDashboardProps {
@@ -120,7 +120,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     | 'checkin'
     | 'mapping_v1_1'
     | 'content_review_v1_1'
-    | 'premium_school_questions'
+    | 'school_question_review'
     | 'premium_packages';
   const staffTabStorageKey = `pandu_tka_staff_tab_${staff?.id || 'default'}`;
   const [contentReviewQuestionId, setContentReviewQuestionId] = useState<string | null>(null);
@@ -135,7 +135,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       const saved = window.localStorage.getItem(staffTabStorageKey);
       if (
         saved &&
-        ['master', 'sekolah_npsn', 'laporan', 'monitoring', 'jadwal_token', 'pengumuman', 'bank_soal', 'kelompok', 'checkin', 'mapping_v1_1', 'content_review_v1_1', 'premium_school_questions', 'premium_packages'].includes(saved)
+        ['master', 'sekolah_npsn', 'laporan', 'monitoring', 'jadwal_token', 'pengumuman', 'bank_soal', 'kelompok', 'checkin', 'mapping_v1_1', 'content_review_v1_1', 'school_question_review', 'premium_packages'].includes(saved)
       ) {
         return saved as StaffTab;
       }
@@ -1588,7 +1588,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             </div>
           </details>
 
-          <details open={['bank_soal', 'content_review_v1_1', 'mapping_v1_1', 'premium_school_questions', 'premium_packages'].includes(activeTab)} className="group bg-white rounded-2xl border border-slate-200 shadow-2xs">
+          <details open={['bank_soal', 'content_review_v1_1', 'mapping_v1_1', 'premium_packages'].includes(activeTab)} className="group bg-white rounded-2xl border border-slate-200 shadow-2xs">
             <summary className="min-h-[48px] cursor-pointer list-none flex items-center justify-between gap-2 px-4 py-3 text-xs font-extrabold text-slate-800">
               <span className="inline-flex items-center gap-2"><BookOpen className="w-4 h-4 text-[#1868DB]" /> Kurasi &amp; Bank Soal V1.1</span>
               <span className="text-slate-400 transition-transform group-open:rotate-180">▾</span>
@@ -1600,7 +1600,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
               <button type="button" role="tab" aria-selected={activeTab === 'content_review_v1_1'} onClick={() => setActiveTab('content_review_v1_1')} className={`w-full min-h-[42px] text-left px-3 py-2 rounded-xl text-xs font-bold transition ${activeTab === 'content_review_v1_1' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Review Konten V1.1</button>
               <button type="button" role="tab" aria-selected={activeTab === 'mapping_v1_1'} onClick={() => setActiveTab('mapping_v1_1')} className={`w-full min-h-[42px] text-left px-3 py-2 rounded-xl text-xs font-bold transition ${activeTab === 'mapping_v1_1' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Approve Mapping V1.1</button>
               <button type="button" role="tab" aria-selected={activeTab === 'premium_packages'} onClick={() => setActiveTab('premium_packages')} className={`w-full min-h-[42px] text-left px-3 py-2 rounded-xl text-xs font-bold transition ${activeTab === 'premium_packages' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Manage Paket Premium</button>
-              <button type="button" role="tab" aria-selected={activeTab === 'premium_school_questions'} onClick={() => setActiveTab('premium_school_questions')} className={`w-full min-h-[42px] text-left px-3 py-2 rounded-xl text-xs font-bold transition ${activeTab === 'premium_school_questions' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Antrean Soal Sekolah</button>
             </div>
           </details>
 
@@ -1638,6 +1637,18 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                 : `Murid (${studentsList.length})`}
             </span>
           </button>
+
+          {role === 'headmaster' && (
+            <button
+              type="button"
+              aria-pressed={activeTab === 'school_question_review'}
+              onClick={() => setActiveTab('school_question_review')}
+              className={`shrink-0 min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${activeTab === 'school_question_review' ? 'bg-[#1868DB] text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-50'}`}
+            >
+              <BookOpen className="w-4 h-4" />
+              <span>Review Soal</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -1743,6 +1754,10 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         </div>
       )}
 
+      {activeTab === 'school_question_review' && role === 'headmaster' && (
+        <HeadmasterCuratorDraftReviewPanel staffSessionToken={staffSession?.session_token || ''} />
+      )}
+
       {activeTab === 'content_review_v1_1' && role === 'super_admin' && (
         <V11ContentReviewPanel adminSessionToken={staffSession?.session_token || ''} initialQuestionId={contentReviewQuestionId} />
       )}
@@ -1759,10 +1774,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
 
       {activeTab === 'premium_packages' && role === 'super_admin' && (
         <AdminPremiumPackageManager adminSessionToken={staffSession?.session_token || ''} />
-      )}
-
-      {activeTab === 'premium_school_questions' && role === 'super_admin' && (
-        <AdminPremiumQuestionQueue adminSessionToken={staffSession?.session_token || ''} />
       )}
 
       {/* TAB 1: MASTER DATA */}
