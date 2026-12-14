@@ -45,7 +45,7 @@ async function rpc(env: Env, name: string, args: Record<string, unknown>) {
 }
 async function validate(env: Env, token: string) {
   const session = await rpc(env, "staff_validate_monitoring_session", { p_session_token: token });
-  if (session?.success !== true || session?.staff?.is_active !== true || session?.staff?.role !== "super_admin") return null;
+  if (session?.success !== true || session?.staff?.is_active !== true || !["super_admin", "admin_manager"].includes(session?.staff?.role)) return null;
   return session.staff;
 }
 
@@ -61,7 +61,7 @@ export async function onRequest({ request, env }: PagesContext): Promise<Respons
       const staff = await validate(env, token);
       if (!staff) {
         await rpc(env, "staff_revoke_monitoring_session", { p_session_token: token }).catch(() => null);
-        return json({ success: false, message: "Sesi Manage tidak valid atau bukan super_admin." }, 401, { "Set-Cookie": clearCookie() });
+        return json({ success: false, message: "Sesi Manage tidak valid atau role tidak diizinkan." }, 401, { "Set-Cookie": clearCookie() });
       }
       return json({ success: true, staff });
     } catch {
@@ -80,9 +80,9 @@ export async function onRequest({ request, env }: PagesContext): Promise<Respons
       if (result?.success !== true || !/^[a-f0-9]{64}$/i.test(token) || !result?.staff?.id) {
         return json({ success: false, message: result?.message || "ID Login atau PIN tidak sesuai." }, 401);
       }
-      if (result.staff.role !== "super_admin" || result.staff.is_active !== true) {
+      if (!["super_admin", "admin_manager"].includes(result.staff.role) || result.staff.is_active !== true) {
         await rpc(env, "staff_revoke_monitoring_session", { p_session_token: token }).catch(() => null);
-        return json({ success: false, message: "Akses Manage hanya tersedia untuk super_admin aktif." }, 403);
+        return json({ success: false, message: "Akses Manage hanya tersedia untuk super_admin atau admin_manager aktif." }, 403);
       }
       return json({ success: true, staff: result.staff }, 200, { "Set-Cookie": setCookie(token) });
     } catch {
