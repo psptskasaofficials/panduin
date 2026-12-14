@@ -182,7 +182,7 @@ Deno.serve(async (req: Request) => {
     const body = await req.json();
     const action = body?.action;
     const token = str(body?.sessionToken, 256);
-    const adminMappingActions = ["admin_list_v1_1_content_reviews", "admin_review_v1_1_question_content", "admin_list_v1_1_unmapped_questions", "admin_create_v1_1_mapping", "admin_list_v1_1_mapping_approvals", "admin_list_v1_1_mapping_competency_options", "admin_edit_v1_1_mapping", "admin_withdraw_v1_1_mapping", "admin_review_v1_1_mapping", "admin_bulk_review_v1_1_mapping", "admin_analyze_v1_1_mapping", "admin_list_school_premium_questions", "admin_review_school_premium_question", "admin_list_school_premium_subscriptions", "admin_set_school_premium_subscription"];
+    const adminMappingActions = ["school_list_curator_drafts", "school_review_curator_draft", "admin_list_v1_1_content_reviews", "admin_review_v1_1_question_content", "admin_list_v1_1_unmapped_questions", "admin_create_v1_1_mapping", "admin_list_v1_1_mapping_approvals", "admin_list_v1_1_mapping_competency_options", "admin_edit_v1_1_mapping", "admin_withdraw_v1_1_mapping", "admin_review_v1_1_mapping", "admin_bulk_review_v1_1_mapping", "admin_analyze_v1_1_mapping", "admin_list_school_premium_questions", "admin_review_school_premium_question", "admin_list_school_premium_subscriptions", "admin_set_school_premium_subscription"];
     const adminManageSchoolActions = ["admin_manage_school_npsn"];
     if (action !== "admin_generate_curator_pin" && !adminMappingActions.includes(String(action)) && !adminManageSchoolActions.includes(String(action)) && !token) return response({ success: false, message: "Sesi kurator wajib ada." }, 401);
     const url = Deno.env.get("SUPABASE_URL");
@@ -514,12 +514,17 @@ Deno.serve(async (req: Request) => {
           .select("id,jenjang,mapel,elemen,sub_elemen,competency_indicator,question_text,pertanyaan,options_json,opsi_kunci_json,correct_answer,stimulus_data,stimulus_payload,stimulus_content,hint_text,explanation_text,stimulus_type,is_active,is_official_exam,school_id,origin_school_id")
           .in("id", ids).eq("is_active", true).is("school_id", null).or("is_official_exam.eq.true,origin_school_id.not.is.null");
         if (questionsError) return response({ success: false, message: "Isi soal gagal dimuat untuk pemeriksaan." }, 503);
+        const originSchoolIds = [...new Set((questions || []).map((q: any) => q.origin_school_id).filter(Boolean))];
+        const { data: originSchools } = originSchoolIds.length
+          ? await admin.from("schools").select("id,npsn,nama_sekolah").in("id", originSchoolIds)
+          : { data: [] };
+        const originSchoolById = new Map((originSchools || []).map((school: any) => [school.id, school]));
         const gateById = new Map((allGates || []).map((gate: any) => [gate.question_id, gate]));
         return response({ success: true, items: (questions || []).flatMap((question: any) => {
           const gate: any = gateById.get(question.id);
           if (gate && gate.review_status === "content_pass") return [];
           const metadata = gate || { question_id: question.id, jenjang: question.jenjang, mapel: question.mapel, review_status: "missing", review_note: null };
-          return [{ ...metadata, question }];
+          return [{ ...metadata, question: { ...question, origin_school: question.origin_school_id ? originSchoolById.get(question.origin_school_id) || null : null } }];
         }) });
       }
 
