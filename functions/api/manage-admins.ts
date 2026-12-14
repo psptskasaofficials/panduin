@@ -38,7 +38,7 @@ export async function onRequest({ request, env }: PagesContext): Promise<Respons
   const token = cookieToken(request);
   if (!token) return json({ success: false, message: "Sesi Manage tidak ditemukan." }, 401);
   try {
-    const session = await rpc(env, "staff_validate_monitoring_session", { p_session_token: token });
+    const session = await rpc(env, "manage_validate_session", { p_session_token: token });
     if (session?.success !== true || session?.staff?.is_active !== true || session?.staff?.role !== "super_admin") {
       return json({ success: false, message: "Pengelolaan akun hanya tersedia untuk super_admin aktif." }, 403);
     }
