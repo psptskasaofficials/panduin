@@ -112,7 +112,7 @@ test("Every audited curator Studio RPC switches from the legacy checkbox to stri
     "curator_change_password",
     "admin_generate_curator_pin",
   ]) {
-    assert.match(curatorPremiumMigration, new RegExp("public\\\\." + signature));
+    assert.ok(curatorPremiumMigration.includes("public." + signature), signature + " is covered");
   }
   assert.match(curatorPremiumMigration, /school_has_active_premium\\(v_school\\.id\\)/);
   assert.match(curatorPremiumMigration, /school_has_active_premium\\(s\\.id\\)/);
