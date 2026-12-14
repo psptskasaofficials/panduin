@@ -300,7 +300,7 @@ Deno.serve(async (req: Request) => {
         const referencedImageIndexes = new Set<number>();
         for (const candidate of candidates) {
           for (const rawIndex of Array.isArray(candidate?.imageRefs) ? candidate.imageRefs : []) {
-            const match = String(rawIndex).match(/(?:PANDU_IMAGE_)?(\\d+)/);
+            const match = String(rawIndex).match(/(?:PANDU_IMAGE_)?(\d+)/);
             if (match) referencedImageIndexes.add(Number(match[1]));
           }
         }
@@ -323,11 +323,11 @@ Deno.serve(async (req: Request) => {
             const q = questionInput(candidate, schoolRow.jenjang || "SD");
             if (!["Bahasa Indonesia", "Matematika"].includes(q.mapel)) throw new Error("Mapel di luar cakupan");
             const candidateIndexes = (Array.isArray(candidate?.imageRefs) ? candidate.imageRefs : []).map((value: unknown) => {
-              const match = String(value).match(/(?:PANDU_IMAGE_)?(\\d+)/); return match ? Number(match[1]) : -1;
+              const match = String(value).match(/(?:PANDU_IMAGE_)?(\d+)/); return match ? Number(match[1]) : -1;
             }).filter((index: number) => index >= 0);
             const candidateImages = uploadedImages.filter((image) => candidateIndexes.includes(image.index));
             const imageLookup = new Map(candidateImages.map((image) => [image.index, image.url]));
-            const replaceImageRefs = (value: string) => value.replace(/PANDU_IMAGE_(\\d+)/g, (_match: string, indexText: string) => imageLookup.get(Number(indexText)) || "");
+            const replaceImageRefs = (value: string) => value.replace(/PANDU_IMAGE_(\d+)/g, (_match: string, indexText: string) => imageLookup.get(Number(indexText)) || "");
             q.questionText = replaceImageRefs(q.questionText);
             if (q.stimulusData) q.stimulusData = JSON.parse(replaceImageRefs(JSON.stringify(q.stimulusData)));
             if (candidateImages.length) {
