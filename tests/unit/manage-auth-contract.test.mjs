@@ -15,7 +15,9 @@ test("Manage uses a host-only HttpOnly session cookie", () => {
 });
 
 test("Manage login accepts active Super Admin and Admin Manager accounts", () => {
-  assert.match(session, /manage_login_with_pin/);\n  assert.match(session, /manage_validate_session/);\n  assert.match(session, /manage_revoke_session/);
+  assert.match(session, /manage_login_with_pin/);
+  assert.match(session, /manage_validate_session/);
+  assert.match(session, /manage_revoke_session/);
   assert.match(session, /!\["super_admin", "admin_manager"\]\.includes\(result\.staff\.role\)/);
   assert.match(session, /result\.staff\.is_active !== true/);
   assert.match(session, /staff_revoke_monitoring_session/);
@@ -280,7 +282,7 @@ test("Admin Manager UI is read-only for Premium and account administration is Su
 test("Admin Manager receives a separate Manage session and cannot obtain a PANDU TKA staff session", () => {
   assert.match(isolatedSessionsMigration, /CREATE TABLE IF NOT EXISTS public\.manage_admin_sessions/);
   assert.match(isolatedSessionsMigration, /staff_login_with_pin_legacy/);
-  assert.match(isolatedSessionsMigration, /role\}' = 'admin_manager'/);
+  assert.match(isolatedSessionsMigration, /role = 'admin_manager'/);
   assert.match(isolatedSessionsMigration, /manage_login_with_pin/);
   assert.match(isolatedSessionsMigration, /manage_validate_session/);
   assert.match(isolatedSessionsMigration, /manage_revoke_session/);
