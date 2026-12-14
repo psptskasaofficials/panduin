@@ -20,7 +20,8 @@ test('Admin-only question review, mapping approval and school-question queue sta
       `Admin-only surface must remain guarded: ${tab}`,
     );
   }
-  assert.match(dashboard, /activeTab === 'content_review_v1_1' && role === 'super_admin'/);\n  assert.match(dashboard, /<AdminPremiumQuestionQueue/);
+  assert.match(dashboard, /activeTab === 'content_review_v1_1' && role === 'super_admin'/);
+  assert.match(dashboard, /<AdminPremiumQuestionQueue/);
 });
 
 test('Korwil, headmaster and teacher receive only their role-specific workflow surfaces', async () => {
