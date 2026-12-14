@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const session = read("../../functions/api/manage-session.ts");
 const premium = read("../../functions/api/manage-premium.ts");
+const curatorPin = read("../../functions/api/manage-curator-pin.ts");
 const entry = read("../../src/main.tsx");
 
 test("Manage uses a host-only HttpOnly session cookie", () => {
@@ -122,4 +123,23 @@ test("Every audited curator Studio RPC switches from the legacy checkbox to stri
 
 test("Studio entitlement migration does not redefine regular TKA login or exam functions", () => {
   assert.doesNotMatch(curatorPremiumMigration, /CREATE OR REPLACE FUNCTION public\\.(student_login|staff_login|student_login_and_profile|student_start_exam|student_submit_answer)/);
+});
+
+test("Manage-only curator PIN reset requires the HttpOnly super_admin session and same-origin request", () => {
+  assert.match(curatorPin, /__Host-kitapandu_manage_session/);
+  assert.match(curatorPin, /sameOrigin\(request\)/);
+  assert.match(curatorPin, /staff_validate_monitoring_session/);
+  assert.match(curatorPin, /session\?\.staff\?\.is_active !== true/);
+  assert.match(curatorPin, /session\?\.staff\?\.role !== "super_admin"/);
+  assert.match(curatorPin, /admin_generate_curator_pin/);
+  assert.doesNotMatch(curatorPin, /return json\(\{[^}]*session_token/);
+});
+
+test("Manage displays a one-time PIN only for active Premium schools and warns before replacing it", () => {
+  assert.match(manageApp, /resetCuratorPin/);
+  assert.match(manageApp, /window\.confirm/);
+  assert.match(manageApp, /school\.premium_subscription\?\.status === "active"/);
+  assert.match(manageApp, /generatedPin/);
+  assert.match(manageApp, /PIN lama dan sesi kurator sebelumnya sudah dicabut/);
+  assert.match(manageApp, /setGeneratedPin\("\?"\)/);
 });
