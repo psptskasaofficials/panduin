@@ -252,7 +252,7 @@ test("Admin Manager role is constrained and account PINs are generated and bcryp
   assert.match(adminMigration, /'admin_manager'/);
   assert.match(adminMigration, /extensions\.gen_random_bytes\(8\)/);
   assert.match(adminMigration, /extensions\.crypt\(v_pin, extensions\.gen_salt\('bf', 12\)\)/);
-  assert.match(adminMigration, /manage_staff_audit_events_immutable_trigger/);
+  assert.match(adminMigration, /manage_staff_audit_immutable_trigger/);
   assert.match(adminMigration, /BEFORE UPDATE OR DELETE/);
   assert.match(adminMigration, /GRANT EXECUTE ON FUNCTION public\.manage_create_staff_account/);
 });
