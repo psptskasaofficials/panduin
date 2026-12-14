@@ -16,9 +16,9 @@ test("Manage uses a host-only HttpOnly session cookie", () => {
 
 test("Manage login accepts only an active super_admin and revokes rejected sessions", () => {
   assert.match(session, /staff_login_with_pin/);
-  assert.match(session, /result\.staff\.role !== "super_admin"/);
+  assert.match(session, /!\["super_admin", "admin_manager"\]\.includes\(result\.staff\.role\)/);
   assert.match(session, /result\.staff\.is_active !== true/);
-  assert.match(session, /staff_revoke_monitoring_session/);
+  assert.match(session, /staff_revoke_monitoring_session/);\n  assert.match(session, /admin_manager/);
 });
 
 test("Manage session token is not returned to browser JavaScript", () => {
@@ -28,7 +28,7 @@ test("Manage session token is not returned to browser JavaScript", () => {
 
 test("Manage Premium proxy validates the session before read, mutation, and audit actions", () => {
   assert.match(premium, /staff_validate_monitoring_session/);
-  assert.match(premium, /session\?\.staff\?\.role !== "super_admin"/);
+  assert.match(premium, /!\["super_admin", "admin_manager"\]\.includes\(session\?\.staff\?\.role\)/);\n  assert.match(premium, /session\.staff\.role !== "super_admin"/);
   assert.match(premium, /\["list", "applications", "mutate", "audit"\]/);
   assert.match(premium, /admin_manage_school_premium_subscription/);
   assert.match(premium, /admin_list_school_premium_subscription_events/);
@@ -225,4 +225,48 @@ test("Curator PIN reset is removed from the PANDU dashboard and rejects browser-
   assert.match(panduinApi, /PIN reset is server-to-server through KITAPANDU Manage/);
   assert.match(panduinApi, /req\.headers\.get\("Origin"\)/);
   assert.match(panduinApi, /staffSession\?\.staff\?\.is_active !== true/);
+});
+
+
+const manageAdmins = read("../../functions/api/manage-admins.ts");
+const staffSession = read("../../functions/api/staff-session.ts");
+const adminMigration = read("../../supabase/migrations/20261214113000_manage_admin_manager_accounts.sql");
+
+test("Admin Manager may sign in to Manage but cannot use PANDU TKA staff session", () => {
+  assert.match(session, /admin_manager/);
+  assert.match(staffSession, /Akun Admin Manager hanya dapat digunakan melalui KITAPANDU Manage/);
+  assert.match(staffSession, /staff_revoke_monitoring_session/);
+});
+
+test("Admin Manager management endpoint is Super Admin-only and uses server-side cookie validation", () => {
+  assert.match(manageAdmins, /__Host-kitapandu_manage_session/);
+  assert.match(manageAdmins, /staff_validate_monitoring_session/);
+  assert.match(manageAdmins, /session\?\.staff\?\.role !== "super_admin"/);
+  assert.match(manageAdmins, /manage_create_staff_account/);
+  assert.match(manageAdmins, /manage_update_admin_manager/);
+  assert.match(manageAdmins, /manage_reset_admin_manager_pin/);
+  assert.match(manageAdmins, /sameOrigin\(request\)/);
+});
+
+test("Admin Manager role is constrained and account PINs are generated and bcrypt-hashed server-side", () => {
+  assert.match(adminMigration, /'admin_manager'/);
+  assert.match(adminMigration, /extensions\.gen_random_bytes\(8\)/);
+  assert.match(adminMigration, /extensions\.crypt\(v_pin, extensions\.gen_salt\('bf', 12\)\)/);
+  assert.match(adminMigration, /manage_staff_audit_events_immutable_trigger/);
+  assert.match(adminMigration, /BEFORE UPDATE OR DELETE/);
+  assert.match(adminMigration, /GRANT EXECUTE ON FUNCTION public\.manage_create_staff_account/);
+});
+
+test("Only Super Admin can create or manage Admin Managers and can provision a Super Admin account", () => {
+  assert.match(manageAdmins, /role === "super_admin" \? "super_admin" :/);
+  assert.match(adminMigration, /p_role NOT IN \('admin_manager', 'super_admin'\)/);
+  assert.match(adminMigration, /sa\.role = 'super_admin'/);
+  assert.match(adminMigration, /WHERE id = p_staff_id AND role = 'admin_manager'/);
+});
+
+test("Admin Manager UI is read-only for Premium and account administration is Super Admin-only", () => {
+  assert.match(manageApp, /staff\.role === "super_admin" && <button/);
+  assert.match(manageApp, /staff\.role === "super_admin" \?/);
+  assert.match(manageApp, /activeTab === "admins" && staff\.role === "super_admin"/);
+  assert.match(manageApp, /PIN ditampilkan satu kali/);
 });
