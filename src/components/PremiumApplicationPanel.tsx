@@ -98,7 +98,7 @@ export function PremiumApplicationPanel({ staffSession }: Props) {
       {application && <div className="rounded-xl border border-slate-200 bg-white p-3 text-xs">
         <div className="flex items-center gap-2 font-bold text-slate-800">
           {isPending ? <Clock3 size={16} className="text-amber-600" /> : <CheckCircle2 size={16} className="text-emerald-600" />}
-          Status terakhir: {isPending ? 'Menunggu verifikasi' : isActive ? 'Premium aktif' : application.status === 'cancelled' ? 'Dibatalkan' : 'Belum aktif'}
+          Status terakhir: {isPending ? 'Menunggu verifikasi' : isActive ? 'Premium aktif' : application.status === 'cancelled' && application.activation_source === 'school_application' ? 'Pengajuan ditolak' : application.status === 'cancelled' ? 'Dibatalkan' : 'Belum aktif'}
         </div>
         <p className="mt-1 text-slate-500">Dikirim: {dateLabel(application.created_at)}</p>
         {application.starts_at || application.ends_at ? <p className="mt-1 text-slate-500">Periode: {dateLabel(application.starts_at)} – {dateLabel(application.ends_at)}</p> : null}
