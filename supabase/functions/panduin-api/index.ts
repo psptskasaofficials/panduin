@@ -112,6 +112,39 @@ function questionInput(raw: any, jenjang: string) {
   return q;
 }
 
+function imageExtension(contentType: string) {
+  const normalized = contentType.toLowerCase().split(";")[0];
+  const extensions: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "image/svg+xml": "svg", "image/bmp": "bmp" };
+  return extensions[normalized] || null;
+}
+
+async function uploadSchoolQuestionImage(base64: string, contentType: string, npsn: string, mapel: string, questionNumber: number) {
+  const token = Deno.env.get("GITHUB_IMAGE_UPLOAD_TOKEN");
+  if (!token) throw new Error("Penyimpanan gambar belum dikonfigurasi. Hubungi Admin.");
+  const extension = imageExtension(contentType);
+  if (!extension) throw new Error("Format gambar DOCX tidak didukung: " + contentType);
+  if (!base64 || base64.length > 5_600_000) throw new Error("Ukuran gambar melebihi batas aman.");
+  const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  const hash = Array.from(new Uint8Array(digest)).slice(0, 5).map((value) => value.toString(16).padStart(2, "0")).join("");
+  const safeMapel = mapel.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 32) || "umum";
+  const date = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+  const fileName = "soal-" + String(questionNumber).padStart(2, "0") + "-" + hash + "." + extension;
+  const path = "img/" + npsn + "/" + safeMapel + "/" + date + "/" + fileName;
+  const repository = "psptskasaofficials/panduin";
+  const encodedPath = path.split("/").map(encodeURIComponent).join("/");
+  const response = await fetch("https://api.github.com/repos/" + repository + "/contents/" + encodedPath, {
+    method: "PUT",
+    headers: { "Authorization": "Bearer " + token, "Accept": "application/vnd.github+json", "Content-Type": "application/json", "X-GitHub-Api-Version": "2022-11-28" },
+    body: JSON.stringify({ message: "Add school question image " + fileName, content: base64, branch: "feat/kitapandu-manage-preview" }),
+  });
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error("Gagal menyimpan gambar ke GitHub (" + response.status + "): " + detail.slice(0, 240));
+  }
+  return { path, url: "https://raw.githubusercontent.com/" + repository + "/feat/kitapandu-manage-preview/" + path, contentType, size: bytes.length };
+}
+
 function evaluatePrompt(q: any) {
   return "Anda asesor ahli penyusunan butir TKA Indonesia. Nilai lima dimensi, skor integer 1-4 secara konservatif. " +
     "Nilai kesesuaian kompetensi, stimulus, konstruksi opsi/kunci, penalaran, bahasa/pembahasan. " +
@@ -246,20 +279,61 @@ Deno.serve(async (req: Request) => {
         const bytes = Uint8Array.from(atob(encoded), (ch) => ch.charCodeAt(0));
         const mammothModule = await import("npm:mammoth@1.9.0");
         const mammoth: any = (mammothModule as any).default || mammothModule;
-        const converted = await mammoth.convertToHtml({ buffer: bytes });
+        const extractedImages: Array<{ base64: string; contentType: string }> = [];
+        const imageConverter = mammoth.images.imgElement(async (image: any) => {
+          const base64 = await image.read("base64");
+          const index = extractedImages.push({ base64, contentType: image.contentType }) - 1;
+          return { src: "PANDU_IMAGE_" + index, alt: "Gambar stimulus " + (index + 1) };
+        });
+        const converted = await mammoth.convertToHtml({ buffer: bytes }, { convertImage: imageConverter });
         const html = String(converted.value || "").slice(0, 90000);
         if (!html.trim()) return response({ success: false, message: "Isi DOCX tidak terbaca. Pastikan memakai template soal PANDU TKA." }, 400);
+        if (extractedImages.length > 30) return response({ success: false, message: "DOCX berisi lebih dari 30 gambar. Pisahkan dokumen menjadi beberapa unggahan." }, 413);
         const keys = geminiKeys();
         if (!keys.length) return response({ success: false, message: "Kunci Gemini belum dikonfigurasi." }, 503);
-        const prompt = "Ekstrak seluruh blok soal dari dokumen HTML. Kembalikan JSON saja {questions:[{mapel,elemen,subElemen,questionType,competencyIndicator,stimulusType,stimulusData,questionText,options,correctAnswer,hintText,explanationText}]}. Jangan mengarang soal atau kunci. Hanya sertakan soal yang memiliki pertanyaan, opsi cukup, dan kunci jawaban eksplisit. Untuk pg_tunggal correctAnswer indeks 0-based, pgk_mcma array indeks, pgk_kategori array boolean. Jenjang sekolah: " + String(schoolRow.jenjang) + ". HTML dokumen: " + html;
+        const prompt = "Ekstrak seluruh blok soal dari dokumen HTML. Kembalikan JSON saja {questions:[{mapel,elemen,subElemen,questionType,competencyIndicator,stimulusType,stimulusData,imageRefs,questionText,options,correctAnswer,hintText,explanationText}]}. imageRefs wajib berupa array indeks PANDU_IMAGE_N yang benar-benar terkait dengan soal tersebut. Jangan mengarang soal, gambar, atau kunci. Pertahankan placeholder PANDU_IMAGE_N di teks/stimulus bila gambar menyatu dengan stimulus. Hanya sertakan soal yang memiliki pertanyaan, opsi cukup, dan kunci jawaban eksplisit. Untuk pg_tunggal correctAnswer indeks 0-based, pgk_mcma array indeks, pgk_kategori array boolean. Jenjang sekolah: " + String(schoolRow.jenjang) + ". HTML dokumen: " + html;
         const extracted = await generate(prompt, keys, 7000);
         const candidates = Array.isArray(extracted?.questions) ? extracted.questions.slice(0, 30) : [];
         if (!candidates.length) return response({ success: false, message: "Tidak ditemukan blok soal lengkap dengan opsi dan kunci. Periksa format template DOCX." }, 422);
         const inserted: any[] = []; let skipped = 0;
+        const uploadedImages: Array<{ index: number; path: string; url: string; contentType: string; size: number }> = [];
+        const referencedImageIndexes = new Set<number>();
+        for (const candidate of candidates) {
+          for (const rawIndex of Array.isArray(candidate?.imageRefs) ? candidate.imageRefs : []) {
+            const match = String(rawIndex).match(/(?:PANDU_IMAGE_)?(\\d+)/);
+            if (match) referencedImageIndexes.add(Number(match[1]));
+          }
+        }
+        if (extractedImages.length && referencedImageIndexes.size === 0) {
+          if (candidates.length === 1) extractedImages.forEach((_, index) => referencedImageIndexes.add(index));
+          else return response({ success: false, message: "Gambar DOCX terdeteksi, tetapi hubungan gambar dengan nomor soal belum dapat dipastikan. Periksa penempatan gambar dan unggah kembali." }, 422);
+        }
+        try {
+          for (const index of [...referencedImageIndexes].sort((a, b) => a - b)) {
+            const sourceImage = extractedImages[index];
+            if (!sourceImage) throw new Error("Referensi gambar dari hasil ekstraksi tidak valid.");
+            const uploaded = await uploadSchoolQuestionImage(sourceImage.base64, sourceImage.contentType, String(schoolRow.npsn), String(candidates.find((candidate: any) => Array.isArray(candidate?.imageRefs) && candidate.imageRefs.some((value: unknown) => String(value).includes(String(index))))?.mapel || "umum"), index + 1);
+            uploadedImages.push({ index, ...uploaded });
+          }
+        } catch (imageError) {
+          return response({ success: false, message: "Impor dihentikan agar gambar tidak hilang: " + (imageError instanceof Error ? imageError.message : "Gagal menyimpan gambar.") }, 503);
+        }
         for (const candidate of candidates) {
           try {
             const q = questionInput(candidate, schoolRow.jenjang || "SD");
             if (!["Bahasa Indonesia", "Matematika"].includes(q.mapel)) throw new Error("Mapel di luar cakupan");
+            const candidateIndexes = (Array.isArray(candidate?.imageRefs) ? candidate.imageRefs : []).map((value: unknown) => {
+              const match = String(value).match(/(?:PANDU_IMAGE_)?(\\d+)/); return match ? Number(match[1]) : -1;
+            }).filter((index: number) => index >= 0);
+            const candidateImages = uploadedImages.filter((image) => candidateIndexes.includes(image.index));
+            const imageLookup = new Map(candidateImages.map((image) => [image.index, image.url]));
+            const replaceImageRefs = (value: string) => value.replace(/PANDU_IMAGE_(\\d+)/g, (_match: string, indexText: string) => imageLookup.get(Number(indexText)) || "");
+            q.questionText = replaceImageRefs(q.questionText);
+            if (q.stimulusData) q.stimulusData = JSON.parse(replaceImageRefs(JSON.stringify(q.stimulusData)));
+            if (candidateImages.length) {
+              q.stimulusType = "gambar_url";
+              q.stimulusData = { ...(q.stimulusData || {}), images: candidateImages.map(({ index, url, path, contentType, size }) => ({ index, url, path, contentType, size })) };
+            }
             const evaluation = normalizeEvaluation(await generate(evaluatePrompt(q), keys));
             const aiStatus = evaluation.status === "LAYAK" ? "reviewed" : evaluation.status === "TIDAK LAYAK" ? "not_eligible" : "needs_revision";
             const { data: row, error: rowError } = await admin.from("school_premium_questions").insert({ school_id: schoolId, npsn: schoolRow.npsn, created_by_session_id: null, author_name: str(staffAuth.staff.nama_lengkap, 120) || "Pendidik Sekolah", jenjang: String(schoolRow.jenjang).toUpperCase(), mapel: q.mapel, question_payload: q, ai_evaluation: evaluation, ai_status: aiStatus, school_status: "pending_school_review", central_status: "queued", updated_at: nowIso }).select("id,school_status,ai_status,central_status,created_at").single();
@@ -268,7 +342,7 @@ Deno.serve(async (req: Request) => {
             await admin.from("school_premium_question_events").insert({ question_id: row.id, school_id: schoolId, actor_type: "school", actor_session_id: null, actor_staff_id: staffAuth.staff.id, event_type: "school_submission", previous_status: null, new_status: "pending_school_review", note: "Impor DOCX oleh " + String(staffAuth.staff.nama_lengkap || role) });
           } catch { skipped++; }
         }
-        return response({ success: true, imported: inserted.length, skipped, items: inserted, message: inserted.length + " soal masuk antrean KS; " + skipped + " blok dilewati karena format belum lengkap." });
+        return response({ success: true, imported: inserted.length, skipped, imageCount: uploadedImages.length, items: inserted, message: inserted.length + " soal masuk antrean KS; " + uploadedImages.length + " gambar diekstrak dan disimpan di GitHub; " + skipped + " blok dilewati karena format belum lengkap." });
       }
     }
 
