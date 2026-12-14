@@ -41,6 +41,11 @@ interface V11StudentDiagnosticPortalProps {
   onClose: () => void;
 }
 
+/**
+ * All question eligibility, student identity, answer keys, scoring and result ownership are
+ * enforced by the V1.1 Edge Function/database path; this portal only renders safe question
+ * payloads and submits serialized responses using the authenticated assessment token.
+ */
 export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProps> = ({
   nisn,
   studentSessionToken,
