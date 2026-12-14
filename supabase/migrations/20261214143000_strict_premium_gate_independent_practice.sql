@@ -28,6 +28,11 @@ $$;
 
 REVOKE ALL ON FUNCTION public.school_has_active_premium(uuid) FROM PUBLIC, anon, authenticated, service_role;
 
+-- Record that each practice session was started under a valid Premium entitlement.
+-- A session already started may be submitted after Premium expires, so answers are not lost.
+ALTER TABLE public.independent_practice_sessions
+  ADD COLUMN IF NOT EXISTS premium_authorized_at_start timestamptz;
+
 CREATE OR REPLACE FUNCTION public.student_get_practice_schedules_secure(p_student_session_token text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -195,11 +200,11 @@ begin
   end if;
 
   insert into public.independent_practice_sessions(
-    student_id,schedule_id,token_hash,question_ids,expires_at
+    student_id,schedule_id,token_hash,question_ids,expires_at,premium_authorized_at_start
   ) values (
     v_student_id,v_sched.id,
     extensions.digest(convert_to(v_session_token,'UTF8'),'sha256'),
-    v_question_ids,now()+interval '3 hours'
+    v_question_ids,now()+interval '3 hours',now()
   );
 
   update public.student_auth_sessions
@@ -253,10 +258,6 @@ begin
   if not found then
     return jsonb_build_object('success',false,'message','Data murid atau sekolah tidak aktif.');
   end if;
-  if not public.school_has_active_premium(v_student.school_id) then
-    return jsonb_build_object('success',false,'code','PREMIUM_REQUIRED','message','Fitur Latihan Mandiri memerlukan Premium sekolah yang masih aktif.');
-  end if;
-
   select * into v_session
   from public.independent_practice_sessions s
   where s.student_id=v_student_id
@@ -265,6 +266,12 @@ begin
   for update;
   if not found then
     return jsonb_build_object('success',false,'message','Sesi latihan tidak valid, kedaluwarsa, atau sudah dikirim.');
+  end if;
+
+  -- Allow completion only for a session that was created while the school had Premium.
+  -- Current Premium is not rechecked here, preventing loss of an already-started attempt.
+  if v_session.premium_authorized_at_start is null then
+    return jsonb_build_object('success',false,'code','PREMIUM_REQUIRED','message','Sesi ini tidak dimulai saat Premium sekolah aktif. Silakan mulai latihan baru setelah Premium aktif.');
   end if;
 
   select * into v_sched
