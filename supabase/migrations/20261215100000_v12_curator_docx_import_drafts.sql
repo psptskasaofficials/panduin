@@ -62,7 +62,7 @@ begin
 
   if v_type = 'pg_tunggal' then
     if jsonb_typeof(v_correct) <> 'number'
-       or (v_correct #>> '{}') !~ '^[0-9]+
+       or (v_correct #>> '{}') !~ '^[0-9]+$'
        or (v_correct #>> '{}')::int >= jsonb_array_length(v_options) then
       return jsonb_build_object('success', false, 'message', 'Kunci pilihan ganda tidak valid.');
     end if;
