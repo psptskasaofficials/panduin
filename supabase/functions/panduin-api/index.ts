@@ -512,7 +512,7 @@ Deno.serve(async (req: Request) => {
         if (!ids.length) return response({ success: true, items: [] });
         const { data: questions, error: questionsError } = await admin.from("question_bank")
           .select("id,jenjang,mapel,elemen,sub_elemen,competency_indicator,question_text,pertanyaan,options_json,opsi_kunci_json,correct_answer,stimulus_data,stimulus_payload,stimulus_content,hint_text,explanation_text,stimulus_type,is_active,is_official_exam,school_id,origin_school_id")
-          .in("id", ids).or("is_active.eq.true,origin_school_id.not.is.null").is("school_id", null).or("is_official_exam.eq.true,origin_school_id.not.is.null");
+          .in("id", ids).or("and(is_active.eq.true,is_official_exam.eq.true),origin_school_id.not.is.null").is("school_id", null);
         if (questionsError) return response({ success: false, message: "Isi soal gagal dimuat untuk pemeriksaan." }, 503);
         const originSchoolIds = [...new Set((questions || []).map((q: any) => q.origin_school_id).filter(Boolean))];
         const { data: originSchools } = originSchoolIds.length
@@ -667,7 +667,7 @@ Deno.serve(async (req: Request) => {
         const [questionsResult, nodesResult, gatesResult] = await Promise.all([
           admin.from("question_bank")
             .select("id,jenjang,mapel,elemen,sub_elemen,competency_indicator,question_text,pertanyaan,question_type,options_json,opsi_kunci_json,correct_answer,explanation_text,stimulus_type,stimulus_data,stimulus_payload,stimulus_content,is_active,is_official_exam,origin_school_id")
-            .in("id", questionIds).or("is_active.eq.true,origin_school_id.not.is.null").or("is_official_exam.eq.true,origin_school_id.not.is.null").in("jenjang", ["SD", "SMP"])
+            .in("id", questionIds).or("and(is_active.eq.true,is_official_exam.eq.true),origin_school_id.not.is.null").is("school_id", null).in("jenjang", ["SD", "SMP"])
             .in("mapel", ["Bahasa Indonesia", "Matematika"]),
           admin.from("tka_competency_nodes")
             .select("id,code,label,node_type,framework_version_id")
