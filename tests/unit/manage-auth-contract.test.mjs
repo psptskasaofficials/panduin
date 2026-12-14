@@ -47,6 +47,8 @@ test("Premium applications are submitted only by the authenticated headmaster's 
   assert.match(applicationMigration, /FROM public\.staff_accounts sa/);
   assert.match(applicationMigration, /v_school\.is_active/);
   assert.match(applicationMigration, /school_application/);
+  assert.match(applicationMigration, /ADD CONSTRAINT school_premium_subscriptions_activation_source_check/);
+  assert.match(applicationMigration, /school_premium_one_pending_per_school_idx/);
   assert.match(applicationMigration, /PENDING_EXISTS/);
   assert.match(applicationMigration, /application_details jsonb/);
 });
