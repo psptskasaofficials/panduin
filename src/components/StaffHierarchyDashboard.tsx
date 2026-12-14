@@ -2544,7 +2544,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             <div>
               <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
                 <School className="w-4 h-4 text-[#1868DB]" />
-                <span>Manajemen Data Sekolah (NPSN) &amp; Izin Akses Latihan Mandiri</span>
+                <span>Manajemen Data Sekolah (NPSN)</span>
               </h3>
               <p className="text-xs text-slate-500">
                 Checkbox <strong>Aktif NPSN</strong> berlaku ganda: mengatur izin login sekolah ke Sub-sistem Bank Soal Latihan TKA sekaligus izin membuat jadwal latihan mandiri (10–30 soal tanpa token).
