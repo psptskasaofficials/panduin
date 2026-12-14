@@ -37,11 +37,16 @@ export async function onRequest({ request, env }: PagesContext): Promise<Respons
   let body: any;
   try { body = await request.json(); } catch { return json({ success: false, message: "Permintaan tidak valid." }, 400); }
   // Mutations stay disabled until the atomic Premium transaction and audit migration are reviewed.
-  if (body?.action !== "list") return json({ success: false, message: "Perubahan status Premium belum dibuka pada Preview ini." }, 409);
+  if (body?.action !== "list" && body?.action !== "applications") return json({ success: false, message: "Perubahan status Premium belum dibuka pada Preview ini." }, 409);
   try {
     const session = await rpc(env, "staff_validate_monitoring_session", { p_session_token: token });
     if (session?.success !== true || session?.staff?.is_active !== true || session?.staff?.role !== "super_admin") {
       return json({ success: false, message: "Akses ditolak. Sesi super_admin aktif diperlukan." }, 403);
+    }
+    if (body?.action === "applications") {
+      const applications = await rpc(env, "admin_list_school_premium_applications", { p_session_token: token });
+      if (applications?.success !== true) return json({ success: false, message: "Daftar pengajuan Premium gagal dimuat." }, 503);
+      return json(applications, 200);
     }
     const base = env.VITE_SUPABASE_URL?.replace(/\/$/, "");
     const key = env.VITE_SUPABASE_ANON_KEY;
