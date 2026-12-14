@@ -4,6 +4,11 @@
 ALTER TABLE public.school_premium_subscriptions
   ADD COLUMN IF NOT EXISTS application_details jsonb NOT NULL DEFAULT '{}'::jsonb;
 
+-- Enforce one open application per school even if two KS requests race.
+CREATE UNIQUE INDEX IF NOT EXISTS school_premium_one_pending_per_school_idx
+  ON public.school_premium_subscriptions (school_id)
+  WHERE status = 'pending';
+
 CREATE OR REPLACE FUNCTION public.school_submit_premium_application(
   p_session_token text,
   p_action text DEFAULT 'status',
