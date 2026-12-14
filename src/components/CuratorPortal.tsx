@@ -470,19 +470,15 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
       });
       if (error) throw error;
       if (!data?.success) {
-        setFeedback({ type: 'err', text: toUserFacingError(data?.message, 'Gagal menyimpan draf kurasi.') });
+        setFeedback({ type: 'err', text: toUserFacingError(data?.message, 'Gagal menyimpan draf.') });
       } else {
-        const rubricEval = data.evaluation as TkaRubricEvaluation;
         setEditingDraftId(data.saved?.draft_id || editingDraftId);
-        setLastEvaluation(rubricEval);
-        setFeedback({
-          type: rubricEval?.isEligibleForBank ? 'ok' : 'err',
-          text: data.saved?.message || 'Analisis kurasi selesai.',
-        });
+        setLastEvaluation(null);
+        setFeedback({ type: 'ok', text: data.saved?.message || 'Draf berhasil disimpan tanpa penilaian AI.' });
         await loadWorkspace(sessionToken);
       }
     } catch (err: any) {
-      setFeedback({ type: 'err', text: toUserFacingError(err, 'Terjadi kesalahan saat analisis kurasi.') });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Terjadi kesalahan saat menyimpan draf.') });
     } finally {
       setSubmittingDraft(false);
     }
@@ -719,7 +715,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                 }`}
               >
                 <Sparkles className="w-4 h-4" />
-                <span>Susun &amp; Kurasi AI</span>
+                <span>Susun Draf</span>
               </button>
               <button
                 type="button"
@@ -803,10 +799,10 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                   <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
                     <div>
                       <h2 className="font-extrabold text-sm text-slate-900">
-                        {editingDraftId ? 'Revisi Draf Soal Kurasi' : 'Susun Butir Soal Baru (Dinilai AI Rubrik TKA)'}
+                        {editingDraftId ? 'Revisi Draf Soal Kurasi' : 'Susun Butir Soal Baru (Simpan sebagai Draf)'}
                       </h2>
                       <p className="text-xs text-slate-500">
-                        Ambang otomatis sistem: total ≥ 16/20 dan tiap dimensi ≥ 3 poin → status <strong>LAYAK</strong>.
+                        Simpan draf terlebih dahulu. Penilaian AI belum diaktifkan dan tidak memengaruhi proses penyimpanan.
                       </p>
                     </div>
                     <div className="flex items-center gap-1.5">
@@ -1257,7 +1253,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                     >
                       <Sparkles className="w-4 h-4" />
                       <span>
-                        {submittingDraft ? 'Menyimpan & Mengkurasi Soal...' : 'Simpan dan Kurasi Soal'}
+                        {submittingDraft ? 'Menyimpan Draf...' : 'Simpan Draf'}
                       </span>
                     </button>
                   </div>
@@ -1268,19 +1264,19 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                   <div className="border-b border-slate-100 pb-3">
                     <h3 className="font-extrabold text-sm text-slate-900 flex items-center gap-2">
                       <Award className="w-4 h-4 text-indigo-600" />
-                      <span>Hasil Kurasi AI • Rubrik TKA (20 Poin)</span>
+                      <span>Kurasi AI • Belum Diaktifkan</span>
                     </h3>
                     <p className="text-xs text-slate-500">
-                      5 dimensi penilaian × skor 1–4. Status LAYAK membuka akses masuk Bank Soal Latihan Sekolah.
+                      Penilaian AI dipisahkan dari penyimpanan. Draf manual tidak mendapat skor dan belum masuk Bank Soal Latihan.
                     </p>
                   </div>
 
                   {!lastEvaluation ? (
                     <div className="p-6 rounded-2xl bg-slate-50 border border-dashed border-slate-300 text-center space-y-2">
                       <Sparkles className="w-7 h-7 text-indigo-500 mx-auto" />
-                      <p className="font-bold text-slate-800">Belum Ada Draf Dianalisis</p>
+                      <p className="font-bold text-slate-800">Draf dapat disimpan tanpa AI</p>
                       <p className="text-xs text-slate-500">
-                        Lengkapi formulir soal di sebelah kiri lalu klik <strong>Simpan dan Kurasi Soal</strong> untuk melihat skor rubrik 20 poin dan umpan balik perbaikan.
+                        Lengkapi formulir lalu klik <strong>Simpan Draf</strong>. Statusnya akan menjadi DRAF sampai ada proses kurasi terpisah.
                       </p>
                     </div>
                   ) : (
