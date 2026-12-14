@@ -103,6 +103,10 @@ test("PANDU school Premium controls are read-only and the old checkbox mutation 
   assert.doesNotMatch(hierarchy, /handleToggleSchoolCuratorAccess|toggle_curator_access/);
   assert.match(panduinApi, /const allowedSchoolActions = \["upsert", "toggle_active"\]/);
   assert.match(panduinApi, /p_curator_access_active: currentCuratorAccess/);
+  assert.match(atomicPremiumMigration, /p_action = 'toggle_curator_access'/);
+  assert.match(atomicPremiumMigration, /MANAGE_ONLY/);
+  assert.match(atomicPremiumMigration, /REVOKE ALL ON FUNCTION public\.admin_manage_school_npsn_secure/);
+  assert.match(atomicPremiumMigration, /public\.school_has_active_premium\(sc\.id\)/);
 });
 
 const strictPremiumMigration = read("../../supabase/migrations/20261214143000_strict_premium_gate_independent_practice.sql");
