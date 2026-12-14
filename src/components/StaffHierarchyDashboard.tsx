@@ -487,30 +487,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     setAdminSchoolModalOpen(true);
   };
 
-  const handleToggleSchoolCuratorAccess = async (sc: any) => {
-    setSubmitting(true);
-    setFeedback(null);
-    try {
-      const nextVal = !sc.curator_access_active;
-      const { data, error } = await supabase.functions.invoke('panduin-api', {
-        body: {
-          action: 'admin_manage_school_npsn',
-          adminSessionToken: staffSession.session_token,
-          schoolAction: 'toggle_curator_access',
-          schoolId: sc.id,
-          curatorAccessActive: nextVal,
-        },
-      });
-      if (error) throw error;
-      setFeedback({ type: data?.success ? 'ok' : 'err', text: toUserFacingError(data?.message, 'Status diperbarui.') });
-      if (data?.success) fetchAllData();
-    } catch (err: any) {
-      setFeedback({ type: 'err', text: toUserFacingError(err, 'Terjadi kendala. Coba lagi.') });
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
   const handleToggleSchoolActive = async (sc: any) => {
     setSubmitting(true);
     try {
@@ -2681,20 +2657,17 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                           </button>
                         </td>
                         <td className="p-3">
-                          <label className="inline-flex items-center justify-center gap-2 cursor-pointer select-none px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-blue-50/50 w-full">
+                          <label className="inline-flex items-center justify-center gap-2 select-none px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 w-full" title="Status Premium dikelola melalui KITAPANDU Manage">
                             <input
                               type="checkbox"
                               checked={isCuratorActive}
-                              disabled={submitting}
-                              onChange={() => handleToggleSchoolCuratorAccess(sc)}
+                              disabled
+                              readOnly
+                              aria-label="Status Premium readonly"
                               className="w-4 h-4 accent-[#1868DB]"
                             />
-                            <span
-                              className={`text-xs font-extrabold ${
-                                isCuratorActive ? 'text-emerald-700' : 'text-slate-500'
-                              }`}
-                            >
-                              {isCuratorActive ? 'Aktif (Boleh Login & Buat Jadwal)' : 'Nonaktif (Terkunci)'}
+                            <span className={`text-xs font-extrabold ${isCuratorActive ? 'text-emerald-700' : 'text-slate-500'}`}>
+                              {isCuratorActive ? 'Premium aktif · dikelola di Manage' : 'Premium nonaktif · dikelola di Manage'}
                             </span>
                           </label>
                         </td>
@@ -2834,9 +2807,11 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                     <input
                       type="checkbox"
                       checked={admSchoolCuratorActive}
-                      onChange={(e) => setAdmSchoolCuratorActive(e.target.checked)}
+                      disabled
+                      readOnly
+                      aria-label="Status Premium readonly"
                     />
-                    <span>Aktifkan Akses NPSN Kurator &amp; Jadwal Mandiri Tanpa Token</span>
+                    <span>Status Premium (hanya dapat diubah melalui KITAPANDU Manage)</span>
                   </label>
                   <div className="flex justify-end gap-2 pt-2">
                     <button
