@@ -39,7 +39,6 @@ import { ScopedReportPanel } from './ScopedReportPanel';
 import { V11MappingApprovalPanel } from './V11MappingApprovalPanel';
 import { V11ContentReviewPanel } from './V11ContentReviewPanel';
 import { AdminPremiumQuestionQueue } from './AdminPremiumQuestionQueue';
-import { AdminPremiumPackageManager } from './AdminPremiumPackageManager';
 import { PremiumApplicationPanel } from './PremiumApplicationPanel';
 
 interface StaffHierarchyDashboardProps {
@@ -122,7 +121,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     | 'mapping_v1_1'
     | 'content_review_v1_1'
     | 'premium_school_questions'
-    | 'premium_packages'
     | 'premium_application';
   const staffTabStorageKey = `pandu_tka_staff_tab_${staff?.id || 'default'}`;
   const [contentReviewQuestionId, setContentReviewQuestionId] = useState<string | null>(null);
@@ -137,7 +135,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       const saved = window.localStorage.getItem(staffTabStorageKey);
       if (
         saved &&
-        ['master', 'sekolah_npsn', 'laporan', 'monitoring', 'jadwal_token', 'pengumuman', 'bank_soal', 'kelompok', 'checkin', 'mapping_v1_1', 'content_review_v1_1', 'premium_school_questions', 'premium_packages', 'premium_application'].includes(saved)
+        ['master', 'sekolah_npsn', 'laporan', 'monitoring', 'jadwal_token', 'pengumuman', 'bank_soal', 'kelompok', 'checkin', 'mapping_v1_1', 'content_review_v1_1', 'premium_school_questions', 'premium_application'].includes(saved)
       ) {
         return saved as StaffTab;
       }
@@ -1533,7 +1531,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             </div>
           </details>
 
-          <details open={['bank_soal', 'content_review_v1_1', 'mapping_v1_1', 'premium_school_questions', 'premium_packages'].includes(activeTab)} className="group bg-white rounded-2xl border border-slate-200 shadow-2xs">
+          <details open={['bank_soal', 'content_review_v1_1', 'mapping_v1_1', 'premium_school_questions'].includes(activeTab)} className="group bg-white rounded-2xl border border-slate-200 shadow-2xs">
             <summary className="min-h-[48px] cursor-pointer list-none flex items-center justify-between gap-2 px-4 py-3 text-xs font-extrabold text-slate-800">
               <span className="inline-flex items-center gap-2"><BookOpen className="w-4 h-4 text-[#1868DB]" /> Kurasi &amp; Bank Soal V1.1</span>
               <span className="text-slate-400 transition-transform group-open:rotate-180">▾</span>
@@ -1544,7 +1542,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
               )}
               <button type="button" role="tab" aria-selected={activeTab === 'content_review_v1_1'} onClick={() => setActiveTab('content_review_v1_1')} className={`w-full min-h-[42px] text-left px-3 py-2 rounded-xl text-xs font-bold transition ${activeTab === 'content_review_v1_1' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Review Konten V1.1</button>
               <button type="button" role="tab" aria-selected={activeTab === 'mapping_v1_1'} onClick={() => setActiveTab('mapping_v1_1')} className={`w-full min-h-[42px] text-left px-3 py-2 rounded-xl text-xs font-bold transition ${activeTab === 'mapping_v1_1' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Approve Mapping V1.1</button>
-              <button type="button" role="tab" aria-selected={activeTab === 'premium_packages'} onClick={() => setActiveTab('premium_packages')} className={`w-full min-h-[42px] text-left px-3 py-2 rounded-xl text-xs font-bold transition ${activeTab === 'premium_packages' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Manage Paket Premium</button>
               <button type="button" role="tab" aria-selected={activeTab === 'premium_school_questions'} onClick={() => setActiveTab('premium_school_questions')} className={`w-full min-h-[42px] text-left px-3 py-2 rounded-xl text-xs font-bold transition ${activeTab === 'premium_school_questions' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Antrean Soal Sekolah</button>
             </div>
           </details>
@@ -1712,10 +1709,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             setActiveTab('content_review_v1_1');
           }}
         />
-      )}
-
-      {activeTab === 'premium_packages' && role === 'super_admin' && (
-        <AdminPremiumPackageManager adminSessionToken={staffSession?.session_token || ''} />
       )}
 
       {activeTab === 'premium_school_questions' && role === 'super_admin' && (
