@@ -48,3 +48,5 @@ jobs:
           deno check functions/api/manage-session.ts
           deno check functions/api/manage-premium.ts
           deno check functions/api/manage-admins.ts
+          deno check functions/api/manage-curator-pin.ts
+          deno check functions/api/staff-session.ts
