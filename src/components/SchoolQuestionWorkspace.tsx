@@ -18,6 +18,7 @@ export const SchoolQuestionWorkspace: React.FC<Props> = ({ staffSessionToken, ro
   const [notes, setNotes] = useState<Record<string,string>>({});
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [uploadingDocx, setUploadingDocx] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -70,7 +71,7 @@ export const SchoolQuestionWorkspace: React.FC<Props> = ({ staffSessionToken, ro
       <p className="text-xs text-slate-500 mt-1">{role === "headmaster" ? "Periksa soal yang dikirim Guru. Persetujuan KS membuka soal untuk latihan mandiri sekolah." : "Buat soal dan kirim ke Kepala Sekolah untuk verifikasi."}</p></div>
       {role === "headmaster" && <button type="button" onClick={() => void load()} disabled={loading} className="inline-flex items-center gap-2 border rounded-lg px-3 py-2 text-xs font-bold"><RefreshCw className={loading ? "animate-spin" : ""} size={14}/>Muat ulang</button>}
     </header>
-    {role === "teacher" && <form onSubmit={submit} className="rounded-xl border border-indigo-100 bg-indigo-50/40 p-4 space-y-3">
+    {<form onSubmit={submit} className="rounded-xl border border-indigo-100 bg-indigo-50/40 p-4 space-y-3">
       <h4 className="font-bold text-sm">Tambah soal</h4>
       <select value={mapel} onChange={e => setMapel(e.target.value)} className="w-full border rounded-lg p-2 text-sm bg-white"><option>Bahasa Indonesia</option><option>Matematika</option></select>
       <input required value={element} onChange={e => setElement(e.target.value)} placeholder="Elemen" className="w-full border rounded-lg p-2 text-sm bg-white"/>
@@ -82,6 +83,25 @@ export const SchoolQuestionWorkspace: React.FC<Props> = ({ staffSessionToken, ro
       <input type="number" min="0" max="4" value={answerIndex} onChange={e => setAnswerIndex(e.target.value)} className="w-28 border rounded-lg p-2 text-sm bg-white"/>
       <button disabled={busy} className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 text-white px-4 py-2.5 text-xs font-bold disabled:opacity-50"><Send size={14}/>{busy ? "Mengirim..." : "Kirim ke KS"}</button>
     </form>}
+    <div className="rounded-xl border border-dashed border-slate-300 p-4 space-y-2">
+      <h4 className="font-bold text-sm">Upload soal dari DOCX</h4>
+      <p className="text-xs text-slate-500">Gunakan Template Penyusunan Soal TKA PANDU TKA. Maksimal 8 MB.</p>
+      <input type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" disabled={uploadingDocx} onChange={async e => {
+        const file = e.target.files?.[0]; e.target.value = "";
+        if (!file) return;
+        if (!file.name.toLowerCase().endsWith(".docx") || file.size > 8 * 1024 * 1024) { setError("Pilih file DOCX maksimal 8 MB."); return; }
+        setUploadingDocx(true); setError(null); setMessage(null);
+        try {
+          const bytes = new Uint8Array(await file.arrayBuffer()); let binary = "";
+          for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+          const result = await invoke({ action: "staff_import_school_docx", docxBase64: btoa(binary) });
+          setMessage(result.message || "Impor DOCX selesai.");
+          if (role === "headmaster") await load();
+        } catch (err: any) { setError(toUserFacingError(err, "Impor DOCX gagal.")); }
+        finally { setUploadingDocx(false); }
+      }} className="block w-full text-xs"/>
+      {uploadingDocx && <p className="text-xs text-indigo-700">Dokumen sedang diproses...</p>}
+    </div>
     {role === "headmaster" && <div className="space-y-3">
       <h4 className="font-bold text-sm">Menunggu verifikasi ({items.filter(x => x.school_status === "pending_school_review").length})</h4>
       {items.map(item => { const q = item.question_payload || {}; return <article key={item.id} className="border rounded-xl p-4 space-y-3">
