@@ -191,11 +191,57 @@ Deno.serve(async (req: Request) => {
     if (action === "school_request_premium") {
       return response({ success: false, code: "USE_KS_APPLICATION", message: "Pengajuan Premium hanya dapat dikirim melalui tab Premium pada akun Kepala Sekolah." }, 409);
     }
-    if (action !== "admin_generate_curator_pin" && !adminMappingActions.includes(String(action)) && !adminManageSchoolActions.includes(String(action)) && !token) return response({ success: false, message: "Sesi kurator wajib ada." }, 401);
+    const staffSchoolQuestionActions = ["staff_list_school_questions", "staff_submit_school_question", "staff_review_school_question", "staff_import_school_docx"];
+    if (action !== "admin_generate_curator_pin" && !adminMappingActions.includes(String(action)) && !adminManageSchoolActions.includes(String(action)) && !staffSchoolQuestionActions.includes(String(action)) && !token) return response({ success: false, message: "Sesi kurator wajib ada." }, 401);
     const url = Deno.env.get("SUPABASE_URL");
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (!url || !serviceKey) return response({ success: false, message: "Konfigurasi backend belum lengkap." }, 500);
     const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+
+    // School Premium question workflow uses real Guru/KS staff sessions, not the shared school PIN.
+    if (staffSchoolQuestionActions.includes(String(action))) {
+      const staffToken = str(body?.staffSessionToken, 256);
+      if (!staffToken) return response({ success: false, message: "Sesi Guru/KS wajib ada." }, 401);
+      const { data: staffAuth, error: staffAuthError } = await admin.rpc("staff_validate_monitoring_session", { p_session_token: staffToken });
+      if (staffAuthError || !staffAuth?.success || !staffAuth?.staff?.id || !["teacher", "headmaster"].includes(String(staffAuth.staff.role)) || staffAuth.staff.is_active !== true || !staffAuth.staff.school_id) return response({ success: false, message: "Sesi Guru/KS tidak valid atau sekolah dinonaktifkan." }, 401);
+      const staffId = String(staffAuth.staff.id); const schoolId = String(staffAuth.staff.school_id); const role = String(staffAuth.staff.role);
+      const { data: schoolRow, error: schoolError } = await admin.from("schools").select("id,npsn,nama_sekolah,jenjang,is_active").eq("id", schoolId).eq("is_active", true).maybeSingle();
+      if (schoolError || !schoolRow) return response({ success: false, message: "Sekolah tidak aktif atau tidak ditemukan." }, 403);
+      const nowIso = new Date().toISOString();
+      const { data: entitlement, error: entitlementError } = await admin.from("school_premium_subscriptions").select("id").eq("school_id", schoolId).eq("status", "active").not("starts_at", "is", null).lte("starts_at", nowIso).not("ends_at", "is", null).gt("ends_at", nowIso).order("starts_at", { ascending: false }).limit(1).maybeSingle();
+      if (entitlementError || !entitlement) return response({ success: false, code: "PREMIUM_REQUIRED", message: "Fitur soal memerlukan masa Premium sekolah yang masih aktif." }, 403);
+      if (action === "staff_list_school_questions") {
+        if (role !== "headmaster") return response({ success: false, message: "Antrean verifikasi hanya dapat dibuka oleh Kepala Sekolah." }, 403);
+        const { data: rows, error: rowsError } = await admin.from("school_premium_questions").select("id,author_name,jenjang,mapel,question_payload,ai_evaluation,ai_status,school_status,school_review_note,central_status,created_at,school_reviewed_at").eq("school_id", schoolId).order("created_at", { ascending: false }).limit(100);
+        if (rowsError) return response({ success: false, message: "Antrean soal sekolah gagal dimuat." }, 503);
+        return response({ success: true, items: rows || [] });
+      }
+      if (action === "staff_review_school_question") {
+        if (role !== "headmaster") return response({ success: false, message: "Hanya Kepala Sekolah yang dapat memutuskan antrean soal." }, 403);
+        const questionId = str(body?.questionId, 64); const decision = str(body?.decision, 40); const reviewNote = str(body?.reviewNote, 2000);
+        if (!uuidPattern.test(questionId) || !["school_approved", "school_rejected"].includes(decision) || reviewNote.length < 8) return response({ success: false, message: "ID soal, keputusan, atau catatan minimal 8 karakter tidak valid." }, 400);
+        const { data: target, error: targetError } = await admin.from("school_premium_questions").select("id,school_id,school_status").eq("id", questionId).eq("school_id", schoolId).maybeSingle();
+        if (targetError || !target || target.school_status !== "pending_school_review") return response({ success: false, message: "Soal bukan milik sekolah ini atau sudah diproses." }, 409);
+        const { data: updated, error: updateError } = await admin.from("school_premium_questions").update({ school_status: decision, school_review_note: reviewNote, school_reviewed_at: nowIso }).eq("id", questionId).eq("school_id", schoolId).eq("school_status", "pending_school_review").select("id,school_status,school_review_note,school_reviewed_at,central_status").maybeSingle();
+        if (updateError || !updated) return response({ success: false, message: "Keputusan KS gagal disimpan." }, 409);
+        const { error: eventError } = await admin.from("school_premium_question_events").insert({ question_id: questionId, school_id: schoolId, actor_type: "school", actor_session_id: null, event_type: "school_review", previous_status: "pending_school_review", new_status: decision, note: reviewNote });
+        if (eventError) return response({ success: false, message: "Keputusan tersimpan tetapi audit event gagal dicatat." }, 500);
+        return response({ success: true, question: updated, message: decision === "school_approved" ? "Soal disetujui untuk latihan mandiri sekolah." : "Soal ditolak oleh KS." });
+      }
+      if (action === "staff_submit_school_question") {
+        const q = questionInput(body?.question, schoolRow.jenjang || "SD");
+        if (!["SD", "SMP"].includes(String(schoolRow.jenjang || "").toUpperCase()) || !["Bahasa Indonesia", "Matematika"].includes(q.mapel)) return response({ success: false, message: "Workflow Premium saat ini menerima SD/SMP Bahasa Indonesia dan Matematika." }, 409);
+        const keys = geminiKeys(); if (!keys.length) return response({ success: false, message: "Kunci Gemini belum dikonfigurasi." }, 503);
+        const evaluation = normalizeEvaluation(await generate(evaluatePrompt(q), keys));
+        const aiStatus = evaluation.status === "LAYAK" ? "reviewed" : evaluation.status === "TIDAK LAYAK" ? "not_eligible" : "needs_revision";
+        const { data: inserted, error: insertError } = await admin.from("school_premium_questions").insert({ school_id: schoolId, npsn: schoolRow.npsn, created_by_session_id: null, author_name: str(staffAuth.staff.nama_lengkap, 120) || "Pendidik Sekolah", jenjang: String(schoolRow.jenjang).toUpperCase(), mapel: q.mapel, question_payload: q, ai_evaluation: evaluation, ai_status: aiStatus, school_status: "pending_school_review", central_status: "queued", updated_at: nowIso }).select("id,school_status,ai_status,central_status,created_at").single();
+        if (insertError || !inserted) return response({ success: false, message: "Soal gagal disimpan ke antrean KS." }, 400);
+        const { error: eventError } = await admin.from("school_premium_question_events").insert({ question_id: inserted.id, school_id: schoolId, actor_type: "school", actor_session_id: null, event_type: "school_submission", previous_status: null, new_status: "pending_school_review", note: "Dikirim oleh " + String(staffAuth.staff.nama_lengkap || role) });
+        if (eventError) return response({ success: false, message: "Soal tersimpan tetapi riwayat pengiriman gagal dicatat." }, 500);
+        return response({ success: true, question: inserted, message: "Soal berhasil dikirim ke antrean verifikasi Kepala Sekolah." });
+      }
+      if (action === "staff_import_school_docx") return response({ success: false, message: "Impor DOCX sedang disiapkan; gunakan format template resmi dan simpan dokumen untuk tahap impor berikutnya." }, 501);
+    }
 
     if (action === "admin_generate_curator_pin") {
       // PIN reset is server-to-server through KITAPANDU Manage; reject browser-origin calls.
