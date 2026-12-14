@@ -67,3 +67,35 @@ test("Manage reads pending KS applications without enabling activation mutations
   assert.match(premium, /body\?\.action !== "list" && body\?\.action !== "applications"/);
   assert.doesNotMatch(premium, /admin_set_school_premium_subscription/);
 });
+
+const strictPremiumMigration = read("../../supabase/migrations/20261214143000_strict_premium_gate_independent_practice.sql");
+
+test("Strict Premium predicate requires an active school and bounded current subscription dates", () => {
+  assert.match(strictPremiumMigration, /coalesce\(sc\.is_active, false\) = true/);
+  assert.match(strictPremiumMigration, /ps\.status = 'active'/);
+  assert.match(strictPremiumMigration, /ps\.starts_at IS NOT NULL/);
+  assert.match(strictPremiumMigration, /ps\.starts_at <= now\(\)/);
+  assert.match(strictPremiumMigration, /ps\.ends_at IS NOT NULL/);
+  assert.match(strictPremiumMigration, /ps\.ends_at > now\(\)/);
+  assert.doesNotMatch(strictPremiumMigration, /ps\.ends_at IS NULL OR ps\.ends_at > now\(\)/);
+});
+
+test("Independent-practice student and public endpoints enforce Premium server-side", () => {
+  for (const name of [
+    "student_get_practice_schedules_secure",
+    "student_start_practice_questions_secure",
+    "student_submit_practice_attempt_secure",
+    "public_get_school_practice_portal",
+  ]) {
+    const start = strictPremiumMigration.indexOf("FUNCTION public." + name + "(");
+    assert.notEqual(start, -1, name + " definition exists in migration");
+    const next = strictPremiumMigration.indexOf("CREATE OR REPLACE FUNCTION public.", start + 20);
+    const body = strictPremiumMigration.slice(start, next === -1 ? undefined : next);
+    assert.match(body, /school_has_active_premium/ , name + " checks Premium");
+    assert.match(body, /PREMIUM_REQUIRED/, name + " returns an explicit entitlement error");
+  }
+});
+
+test("The Premium gate migration leaves regular TKA authentication functions untouched", () => {
+  assert.doesNotMatch(strictPremiumMigration, /CREATE OR REPLACE FUNCTION public\.(student_login|staff_login|student_login_and_profile)/);
+});
