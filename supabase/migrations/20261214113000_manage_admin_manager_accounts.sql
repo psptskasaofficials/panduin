@@ -113,7 +113,7 @@ BEGIN
     RETURN jsonb_build_object('success', false, 'message', 'Akses hanya untuk super_admin aktif.');
   END IF;
 
-  IF p_role NOT IN ('admin_manager', 'super_admin') THEN
+  IF p_role IS NULL OR p_role NOT IN ('admin_manager', 'super_admin') THEN
     RETURN jsonb_build_object('success', false, 'message', 'Role akun tidak diizinkan.');
   END IF;
   IF coalesce(length(trim(p_login_id)), 0) < 4 OR length(trim(p_login_id)) > 30
