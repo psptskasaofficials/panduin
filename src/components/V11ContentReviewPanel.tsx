@@ -168,7 +168,7 @@ export const V11ContentReviewPanel: React.FC<{ adminSessionToken: string; initia
       {message && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">{message}</div>}
       {loading && <p className="text-xs text-slate-500">Memuat antrean pemeriksaan...</p>}
       {!loading && !filtered.length && !error && <div className="rounded-xl bg-slate-50 border border-slate-200 p-5 text-center text-xs text-slate-500">
-        {initialQuestionId ? <>Soal dengan ID <strong>{initialQuestionId}</strong> tidak ditemukan pada antrean Review Konten. Muat ulang antrean atau pastikan soal masih aktif dan termasuk Bank Soal Bersama.</> : "Tidak ada soal pada antrean/filter ini."}
+        {initialQuestionId ? <>Soal dengan ID <strong>{initialQuestionId}</strong> tidak ditemukan pada antrean Review Konten. Muat ulang antrean atau pastikan soal masih aktif dan masuk jalur kurasi V1.1.</> : "Tidak ada soal pada antrean/filter ini."}
       </div>}
       <div className="space-y-3">
         {pageItems.map((item) => {
@@ -178,7 +178,7 @@ export const V11ContentReviewPanel: React.FC<{ adminSessionToken: string; initia
           return (
             <article key={item.question_id} className="rounded-xl border border-slate-200 p-4 space-y-3">
               <div className="flex flex-wrap gap-2 items-center text-xs">
-                <strong>{item.jenjang} • {item.mapel}</strong><span className="text-slate-500">Status: {item.review_status}</span>
+                <strong>{item.jenjang} • {item.mapel}</strong><span className="text-slate-500">Status: {item.review_status}</span>{q.origin_school && <span className="rounded-full bg-indigo-50 text-indigo-700 px-2 py-1">Asal sekolah: {q.origin_school.nama_sekolah} • NPSN {q.origin_school.npsn}</span>}
                 {q.elemen && <span className="text-slate-500">Elemen: {q.elemen}</span>}
               </div>
               {stimulusPayload != null && (
