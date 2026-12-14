@@ -25,6 +25,7 @@ export default function ManageApp() {
   const [pin, setPin] = useState("");
   const [schools, setSchools] = useState<SchoolRow[]>([]);
   const [applications, setApplications] = useState<ApplicationRow[]>([]);
+  const [applicationQueueError, setApplicationQueueError] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -32,12 +33,16 @@ export default function ManageApp() {
   async function loadSchools() {
     setLoading(true); setError("");
     try {
-      const [schoolData, applicationData] = await Promise.all([
-        requestJson("/api/manage-premium", { method: "POST", body: JSON.stringify({ action: "list" }) }),
-        requestJson("/api/manage-premium", { method: "POST", body: JSON.stringify({ action: "applications" }) }),
-      ]);
+      const schoolData = await requestJson("/api/manage-premium", { method: "POST", body: JSON.stringify({ action: "list" }) });
       setSchools(Array.isArray(schoolData.schools) ? schoolData.schools : []);
-      setApplications(Array.isArray(applicationData.applications) ? applicationData.applications : []);
+      try {
+        const applicationData = await requestJson("/api/manage-premium", { method: "POST", body: JSON.stringify({ action: "applications" }) });
+        setApplications(Array.isArray(applicationData.applications) ? applicationData.applications : []);
+        setApplicationQueueError("");
+      } catch {
+        setApplications([]);
+        setApplicationQueueError("Antrean pengajuan belum tersedia. Migrasi Premium Application perlu diterapkan pada database Preview terlebih dahulu.");
+      }
     } catch (e) { setError(e instanceof Error ? e.message : "Data Premium gagal dimuat."); }
     finally { setLoading(false); }
   }
@@ -88,7 +93,7 @@ export default function ManageApp() {
         {loading ? <div className="manage-empty">Memuat daftar sekolah...</div> : schools.length === 0 ? <div className="manage-empty">Belum ada data sekolah untuk ditampilkan.</div> : <div className="manage-table-wrap"><table className="manage-table"><thead><tr><th>Sekolah</th><th>NPSN</th><th>Status Premium</th><th>Mulai</th><th>Berakhir</th></tr></thead><tbody>{schools.map(s => { const sub = s.premium_subscription; const valid = sub?.status === "active" && !!sub.starts_at && !!sub.ends_at && Date.parse(sub.starts_at) <= Date.now() && Date.parse(sub.ends_at) > Date.now(); return <tr key={s.id}><td><strong>{s.nama_sekolah}</strong><small>{s.jenjang || "Jenjang belum diisi"}</small></td><td>{s.npsn}</td><td><span className={valid ? "manage-status active" : "manage-status"}>{valid ? "Aktif" : sub?.status === "pending" ? "Menunggu" : sub?.status === "cancelled" ? "Dibatalkan" : "Nonaktif"}</span></td><td>{dateLabel(sub?.starts_at)}</td><td>{dateLabel(sub?.ends_at)}</td></tr>; })}</tbody></table></div>}
       </section>
       <section className="manage-panel"><div className="manage-panel-head"><div><h2>Pengajuan dari Kepala Sekolah</h2><p>Permohonan yang dikirim dari akun KS PANDU TKA V1.1.</p></div><span className="manage-readonly">{applications.length} menunggu</span></div>
-        {loading ? <div className="manage-empty">Memuat pengajuan...</div> : applications.length === 0 ? <div className="manage-empty">Belum ada pengajuan Premium dari sekolah.</div> : <div className="manage-application-list">{applications.map(app => <article className="manage-application" key={app.id}><div><strong>{app.school.nama_sekolah}</strong><small>NPSN {app.school.npsn} · {app.school.jenjang || "Jenjang belum diisi"}</small><small>Pengaju: {app.application_details?.applicant_name || "—"} · WA: {app.application_details?.applicant_whatsapp || "—"}</small><p>{app.application_details?.reason || "Tidak ada uraian kebutuhan."}</p>{app.application_details?.notes && <p>Catatan: {app.application_details.notes}</p>}</div><span className="manage-status">Menunggu verifikasi</span></article>)}</div>}
+        {applicationQueueError ? <p className="manage-error manage-banner">{applicationQueueError}</p> : loading ? <div className="manage-empty">Memuat pengajuan...</div> : applications.length === 0 ? <div className="manage-empty">Belum ada pengajuan Premium dari sekolah.</div> : <div className="manage-application-list">{applications.map(app => <article className="manage-application" key={app.id}><div><strong>{app.school.nama_sekolah}</strong><small>NPSN {app.school.npsn} · {app.school.jenjang || "Jenjang belum diisi"}</small><small>Pengaju: {app.application_details?.applicant_name || "—"} · WA: {app.application_details?.applicant_whatsapp || "—"}</small><p>{app.application_details?.reason || "Tidak ada uraian kebutuhan."}</p>{app.application_details?.notes && <p>Catatan: {app.application_details.notes}</p>}</div><span className="manage-status">Menunggu verifikasi</span></article>)}</div>}
       </section>
       <p className="manage-notice">Pengajuan hanya tercatat sebagai pending. Persetujuan dan aktivasi tetap ditahan sampai transaksi atomik, audit log, dan pemeriksaan Premium seluruh endpoint selesai diuji.</p>
     </main>
