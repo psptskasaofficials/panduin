@@ -75,6 +75,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
   const [activeTab, setActiveTab] = useState<CuratorTab>('compose');
   const [workspaceLoading, setWorkspaceLoading] = useState(false);
   const [drafts, setDrafts] = useState<any[]>([]);
+  const [schoolPracticeQuestions, setSchoolPracticeQuestions] = useState<any[]>([]);
   const [practiceSchedules, setPracticeSchedules] = useState<any[]>([]);
   const [practiceAttempts, setPracticeAttempts] = useState<any[]>([]);
   const [aiDrafts, setAiDrafts] = useState<any[]>([]);
@@ -181,6 +182,10 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
       setSchoolInfo(data.school);
       setJenjang(data.school?.jenjang || 'SD');
       setDrafts(data.drafts || []);
+      const { data: practiceCompetencies } = await supabase.rpc('curator_get_school_practice_competencies', {
+        p_session_token: token,
+      });
+      setSchoolPracticeQuestions((practiceCompetencies?.success ? practiceCompetencies.questions : []) || []);
       setPracticeSchedules(data.schedules || []);
       setPracticeAttempts(data.attempts || []);
     } catch (err: any) {
@@ -535,9 +540,12 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
     }
   };
 
-  const scheduleCompetencyDrafts = drafts.filter((d: any) =>
-    d.mapel === schedMapel && d.is_active !== false
-  );
+  const scheduleCompetencyDrafts = [
+    ...drafts.filter((d: any) => d.mapel === schedMapel && d.is_active !== false),
+    ...schoolPracticeQuestions
+      .filter((q: any) => q.mapel === schedMapel)
+      .map((q: any) => ({ elemen: q.elemen, sub_elemen: q.sub_elemen, is_active: true })),
+  ];
   const availableScheduleElements = Array.from(new Set(
     scheduleCompetencyDrafts.map((d: any) => String(d.elemen || '').trim()).filter(Boolean)
   )).sort();
