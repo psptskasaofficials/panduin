@@ -185,7 +185,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [admSchoolSupId, setAdmSchoolSupId] = useState('');
   const [admSchoolActive, setAdmSchoolActive] = useState(true);
   const [admSchoolCuratorActive, setAdmSchoolCuratorActive] = useState(false);
-  const [generatedSchoolPin, setGeneratedSchoolPin] = useState<string | null>(null);
 
   // Form Modal Super Admin -> Korwil
   const [editingSupervisorId, setEditingSupervisorId] = useState<string | null>(null);
@@ -514,7 +513,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     const proceed = window.confirm(`Buat PIN login baru 6 angka untuk ${school.nama_sekolah} (NPSN ${school.npsn})? PIN lama dan sesi login KS yang aktif akan dicabut.`);
     if (!proceed) return;
     setSubmitting(true);
-    setGeneratedSchoolPin(null);
     try {
       const bytes = new Uint32Array(1);
       let value = 0;
@@ -528,7 +526,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       });
       if (error) throw error;
       if (!data?.success) throw new Error(data?.message || 'Reset PIN gagal.');
-      setGeneratedSchoolPin(newPin);
       window.alert(`PIN baru untuk ${school.nama_sekolah} (NPSN ${school.npsn}): ${newPin}\n\nPIN hanya ditampilkan sekali. Simpan dan sampaikan melalui jalur aman.`);
       setGeneratedSchoolPin(null);
       setFeedback({ type: 'ok', text: `PIN login sekolah ${school.nama_sekolah} berhasil direset. PIN baru sudah ditampilkan satu kali.` });
