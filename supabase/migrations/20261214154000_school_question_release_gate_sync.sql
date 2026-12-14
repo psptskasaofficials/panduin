@@ -38,9 +38,14 @@ AS $fn$
 DECLARE
   v_question_id uuid;
 BEGIN
-  v_question_id := COALESCE(NEW.question_id, OLD.question_id);
+  IF TG_OP = 'DELETE' THEN
+    v_question_id := OLD.question_id;
+  ELSE
+    v_question_id := NEW.question_id;
+  END IF;
   PERFORM public.tka_sync_school_question_release_flags(v_question_id);
-  RETURN COALESCE(NEW, OLD);
+  IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
+  RETURN NEW;
 END;
 $fn$;
 
@@ -59,7 +64,7 @@ $fn$;
 DROP TRIGGER IF EXISTS trg_tka_publish_school_question_after_mapping_approval
   ON public.tka_question_competency_mappings;
 CREATE TRIGGER trg_tka_sync_school_question_after_mapping_change
-AFTER INSERT OR UPDATE OF mapping_status OR DELETE
+AFTER INSERT OR UPDATE OR DELETE
 ON public.tka_question_competency_mappings
 FOR EACH ROW
 EXECUTE FUNCTION public.tka_sync_school_question_after_mapping_change();
