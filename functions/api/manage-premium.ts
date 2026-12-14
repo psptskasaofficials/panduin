@@ -44,6 +44,11 @@ export async function onRequest({ request, env }: PagesContext): Promise<Respons
     if (session?.success !== true || session?.staff?.is_active !== true || !["super_admin", "admin_manager"].includes(session?.staff?.role)) {
       return json({ success: false, message: "Akses ditolak. Sesi super_admin aktif diperlukan." }, 403);
     }
+    if (body?.action === "list" && session.staff.role === "admin_manager") {
+      const overview = await rpc(env, "manage_list_school_premium_subscriptions", { p_session_token: token });
+      if (overview?.success !== true) return json({ success: false, message: "Status Premium gagal dimuat." }, 503);
+      return json(overview, 200);
+    }
     if (body?.action === "applications") {
       const applications = await rpc(env, "admin_list_school_premium_applications", { p_session_token: token });
       if (applications?.success !== true) return json({ success: false, message: "Daftar pengajuan Premium gagal dimuat." }, 503);
