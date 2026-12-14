@@ -41,7 +41,7 @@ export async function onRequest({ request, env }: PagesContext): Promise<Respons
   }
   try {
     const session = await rpc(env, "staff_validate_monitoring_session", { p_session_token: token });
-    if (session?.success !== true || session?.staff?.is_active !== true || session?.staff?.role !== "super_admin") {
+    if (session?.success !== true || session?.staff?.is_active !== true || !["super_admin", "admin_manager"].includes(session?.staff?.role)) {
       return json({ success: false, message: "Akses ditolak. Sesi super_admin aktif diperlukan." }, 403);
     }
     if (body?.action === "applications") {
@@ -50,6 +50,7 @@ export async function onRequest({ request, env }: PagesContext): Promise<Respons
       return json(applications, 200);
     }
     if (body?.action === "mutate") {
+      if (session.staff.role !== "super_admin") return json({ success: false, message: "Hanya super_admin yang dapat mengubah status Premium." }, 403);
       const schoolId = typeof body?.schoolId === "string" ? body.schoolId : "";
       const mutation = typeof body?.mutation === "string" ? body.mutation : "";
       const note = typeof body?.internalNote === "string" ? body.internalNote.trim() : "";
