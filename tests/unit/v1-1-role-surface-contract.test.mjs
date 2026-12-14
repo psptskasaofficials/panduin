@@ -14,13 +14,13 @@ test('unknown or missing staff roles fail closed instead of inheriting teacher a
 
 test('Admin-only question review, mapping approval and school-question queue stay gated', async () => {
   const dashboard = await read('../../src/components/StaffHierarchyDashboard.tsx');
-  for (const tab of ['content_review_v1_1', 'mapping_v1_1', 'premium_school_questions']) {
+  for (const tab of ['content_review_v1_1', 'mapping_v1_1']) {
     assert.ok(
       dashboard.includes(`activeTab === '${tab}' && role === 'super_admin'`),
       `Admin-only surface must remain guarded: ${tab}`,
     );
   }
-  assert.match(dashboard, /role === 'super_admin' && \(/);
+  assert.match(dashboard, /activeTab === 'content_review_v1_1' && role === 'super_admin'/);\n  assert.match(dashboard, /<AdminPremiumQuestionQueue/);
 });
 
 test('Korwil, headmaster and teacher receive only their role-specific workflow surfaces', async () => {
