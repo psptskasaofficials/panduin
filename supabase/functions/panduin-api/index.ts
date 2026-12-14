@@ -389,8 +389,21 @@ Deno.serve(async (req: Request) => {
           ? await admin.from("school_premium_subscriptions").select("id,school_id,status,starts_at,ends_at,activation_source,updated_at").in("school_id", ids).order("updated_at", { ascending: false })
           : { data: [], error: null };
         if (subsError) return response({ success: false, message: "Status langganan Premium gagal dimuat. Pastikan migrasi workflow Premium sudah diterapkan." }, 503);
+        const grouped = new Map<string, any[]>();
+        for (const sub of subscriptions || []) {
+          const list = grouped.get(sub.school_id) || [];
+          list.push(sub);
+          grouped.set(sub.school_id, list);
+        }
+        const nowMs = Date.now();
         const latest = new Map<string, any>();
-        for (const sub of subscriptions || []) if (!latest.has(sub.school_id)) latest.set(sub.school_id, sub);
+        for (const [schoolId, rows] of grouped) {
+          const current = rows.find((sub: any) =>
+            sub.status === "active" && !!sub.starts_at && !!sub.ends_at &&
+            Date.parse(sub.starts_at) <= nowMs && Date.parse(sub.ends_at) > nowMs
+          );
+          latest.set(schoolId, current || rows[0] || null);
+        }
         return response({ success: true, schools: (schools || []).map((row: any) => ({ ...row, premium_subscription: latest.get(row.id) || null })) });
       }
 
