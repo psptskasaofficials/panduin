@@ -95,7 +95,7 @@ begin
     'schedules',v_schedules,'my_attempts',v_attempts
   );
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.student_start_practice_questions_secure(p_student_session_token text, p_schedule_id uuid)
@@ -217,7 +217,7 @@ begin
     'practice_session_token',v_session_token
   );
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.student_submit_practice_attempt_secure(p_student_session_token text, p_practice_session_token text, p_answers jsonb)
@@ -406,7 +406,7 @@ begin
     'message','Hasil latihan mandiri berhasil dihitung dan dicatat oleh server.'
   );
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.public_get_school_practice_portal(p_npsn character varying)
@@ -444,5 +444,5 @@ BEGIN
         'schedules', v_schedules
     );
 END;
-$function$
+$function$;
 
