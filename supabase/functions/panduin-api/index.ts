@@ -1125,7 +1125,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const keys = geminiKeys();
-    if (!keys.length && ["draft", "draft_v1_1", "evaluate", "premium_submit_school_question"].includes(action)) {
+    if (!keys.length && ["draft", "draft_v1_1", "premium_submit_school_question"].includes(action)) {
       return response({ success: false, message: "Kunci Gemini belum dikonfigurasi." }, 503);
     }
 
@@ -1256,6 +1256,10 @@ Deno.serve(async (req: Request) => {
     if (action !== "evaluate" && action !== "save") return response({ success: false, message: "Aksi tidak dikenal." }, 400);
     const q = questionInput(body?.question, school.jenjang || "SD");
 
+    if (action === "evaluate") {
+      return response({ success: false, message: "Kurasi AI sedang dinonaktifkan sesuai kebijakan proyek. Draf tetap dapat disimpan secara manual." }, 409);
+    }
+
     if (action === "save") {
       const { data: saved, error: saveError } = await admin.rpc("curator_save_draft_manual", {
         p_session_token: token,
@@ -1269,9 +1273,7 @@ Deno.serve(async (req: Request) => {
       return response({ success: true, saved });
     }
 
-    if (!keys.length) return response({ success: false, message: "Kurasi AI sedang nonaktif; draf tetap dapat disimpan tanpa AI." }, 503);
-    const evaluation = normalizeEvaluation(await generate(evaluatePrompt(q), keys));
-    return response({ success: true, evaluation });
+    return response({ success: false, message: "Aksi kurasi AI tidak tersedia." }, 409);
   } catch (e) {
     const message = e instanceof Error ? e.message : "Terjadi kesalahan layanan.";
     return response({ success: false, message: message.slice(0, 500) }, 400);
