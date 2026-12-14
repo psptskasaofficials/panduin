@@ -48,10 +48,10 @@ BEGIN
     RAISE EXCEPTION 'Expected package CTE anchor not found; migration aborted.';
   END IF;
   v_updated := replace(v_definition,v_anchor,v_insert);
-  v_anchor := '    from public.curator_question_drafts d';
-  IF position(v_anchor IN v_updated)=0 THEN RAISE EXCEPTION 'Private pool source not found.'; END IF;
+  v_anchor := '    where d.school_id=v_school_id and d.is_active=true and d.is_in_practice_bank=true';
+  IF position(v_anchor IN v_updated)=0 THEN RAISE EXCEPTION 'Private pool filter anchor not found.'; END IF;
   v_updated := replace(v_updated,v_anchor,
-    v_anchor || E'\n      and v_sched.question_source in (''mixed'',''curator_school'')');
+    '    where v_sched.question_source in (''mixed'',''curator_school'')' || E'\n      and d.school_id=v_school_id and d.is_active=true and d.is_in_practice_bank=true');
   v_anchor := '    select * from curator_pool' || E'\n    union all' || E'\n    select * from official_pool where v_sched.question_source<>''curator_school''';
   IF position(v_anchor IN v_updated)=0 THEN RAISE EXCEPTION 'Combined pool anchor not found.'; END IF;
   v_updated := replace(v_updated,
