@@ -4,6 +4,13 @@
 ALTER TABLE public.school_premium_subscriptions
   ADD COLUMN IF NOT EXISTS application_details jsonb NOT NULL DEFAULT '{}'::jsonb;
 
+-- Permit the new source while retaining existing activation sources.
+ALTER TABLE public.school_premium_subscriptions
+  DROP CONSTRAINT IF EXISTS school_premium_subscriptions_activation_source_check;
+ALTER TABLE public.school_premium_subscriptions
+  ADD CONSTRAINT school_premium_subscriptions_activation_source_check
+  CHECK (activation_source = ANY (ARRAY['admin_manual'::text, 'payment_verified'::text, 'migration'::text, 'school_application'::text]));
+
 -- Enforce one open application per school even if two KS requests race.
 CREATE UNIQUE INDEX IF NOT EXISTS school_premium_one_pending_per_school_idx
   ON public.school_premium_subscriptions (school_id)
