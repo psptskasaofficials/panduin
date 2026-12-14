@@ -858,8 +858,8 @@ Deno.serve(async (req: Request) => {
               if (mappingError || !mapping || mapping.mapping_role !== "primary" || mapping.mapping_status !== "proposed")
                 return { mappingId, success: false, message: "Mapping tidak lagi berstatus usulan." };
               const { data: question, error: questionError } = await admin.from("question_bank")
-                .select("id,jenjang,mapel,is_active,is_official_exam").eq("id", mapping.question_id).maybeSingle();
-              if (questionError || !question || question.is_active !== true || question.is_official_exam !== true ||
+                .select("id,jenjang,mapel,is_active,is_official_exam,origin_school_id").eq("id", mapping.question_id).maybeSingle();
+              if (questionError || !question || question.is_active !== true || (question.is_official_exam !== true && !question.origin_school_id) ||
                   !["SD", "SMP"].includes(String(question.jenjang).toUpperCase()) ||
                   !["Bahasa Indonesia", "Matematika"].includes(question.mapel))
                 return { mappingId, success: false, message: "Soal di luar cakupan aktif SD/SMP." };
