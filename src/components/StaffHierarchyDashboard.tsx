@@ -187,7 +187,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [admSchoolSupId, setAdmSchoolSupId] = useState('');
   const [admSchoolActive, setAdmSchoolActive] = useState(true);
   const [admSchoolCuratorActive, setAdmSchoolCuratorActive] = useState(false);
-  const [generatedCuratorPin, setGeneratedCuratorPin] = useState<{ schoolName: string; npsn: string; pin: string } | null>(null);
 
   // Form Modal Super Admin -> Korwil
   const [editingSupervisorId, setEditingSupervisorId] = useState<string | null>(null);
@@ -507,38 +506,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       if (data?.success) fetchAllData();
     } catch (err: any) {
       setFeedback({ type: 'err', text: toUserFacingError(err, 'Terjadi kendala. Coba lagi.') });
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleGenerateCuratorPin = async (sc: any) => {
-    if (!sc?.id || !sc.curator_access_active) return;
-    const proceedPin = await confirm({
-      title: 'Reset PIN Kurator',
-      message: `Buat atau reset PIN akses kurator untuk ${sc.nama_sekolah}? PIN lama akan langsung tidak berlaku dan sesi kurator aktif akan dicabut.`,
-      confirmText: 'Ya, Reset',
-    });
-    if (!proceedPin) return;
-    setSubmitting(true);
-    setFeedback(null);
-    try {
-      const { data, error } = await supabase.functions.invoke('panduin-api', {
-        body: {
-          action: 'admin_generate_curator_pin',
-          adminSessionToken: staffSession.session_token,
-          schoolId: sc.id,
-        },
-      });
-      if (error) throw error;
-      if (!data?.success || !data?.pin) {
-        setFeedback({ type: 'err', text: toUserFacingError(data?.message, 'Gagal membuat PIN kurator.') });
-        return;
-      }
-      setGeneratedCuratorPin({ schoolName: data.school_name || sc.nama_sekolah, npsn: data.npsn || sc.npsn, pin: data.pin });
-      setFeedback({ type: 'ok', text: data.message || 'PIN kurator berhasil dibuat.' });
-    } catch (err: any) {
-      setFeedback({ type: 'err', text: toUserFacingError(err, 'Gagal membuat PIN kurator.') });
     } finally {
       setSubmitting(false);
     }
@@ -2741,17 +2708,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                             >
                               <Pencil className="w-3.5 h-3.5" />
                             </button>
-                            {isCuratorActive && (
-                              <button
-                                type="button"
-                                onClick={() => handleGenerateCuratorPin(sc)}
-                                disabled={submitting}
-                                className="px-2.5 py-1.5 rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-100 font-bold text-xs disabled:opacity-50"
-                                title="Buat atau reset PIN login alternatif untuk sekolah tanpa NIP"
-                              >
-                                Buat/Reset PIN
-                              </button>
-                            )}
                             {isCuratorActive && onOpenCuratorPortal && (
                               <button
                                 type="button"
@@ -2903,43 +2859,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             </div>
           )}
 
-          {generatedCuratorPin && (
-            <div className="fixed inset-0 z-[70] bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
-              <div className="w-full max-w-sm rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
-                <div className="px-5 py-4 bg-emerald-50 border-b border-emerald-100">
-                  <h4 className="font-extrabold text-sm text-emerald-900">PIN Kurator Berhasil Dibuat</h4>
-                  <p className="text-xs text-emerald-800 mt-1">{generatedCuratorPin.schoolName} · NPSN {generatedCuratorPin.npsn}</p>
-                </div>
-                <div className="p-5 space-y-3">
-                  <p className="text-xs text-slate-600">Sampaikan PIN ini kepada Kepala Sekolah. PIN hanya ditampilkan sekarang dan tidak dapat dilihat kembali. Pembuatan PIN baru akan membatalkan PIN dan sesi sebelumnya.</p>
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-4 text-center">
-                    <div className="font-mono text-3xl font-black tracking-[0.35em] text-slate-900">{generatedCuratorPin.pin}</div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      try {
-                        await navigator.clipboard.writeText(generatedCuratorPin.pin);
-                        setFeedback({ type: 'ok', text: 'PIN berhasil disalin.' });
-                      } catch {
-                        setFeedback({ type: 'err', text: 'Tidak dapat menyalin otomatis. Silakan salin PIN yang tampil.' });
-                      }
-                    }}
-                    className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
-                  >
-                    Salin PIN
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setGeneratedCuratorPin(null)}
-                    className="w-full rounded-xl bg-[#1868DB] px-4 py-2.5 text-xs font-extrabold text-white hover:bg-blue-700"
-                  >
-                    Saya Sudah Mencatat PIN
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
         </div>
       )}
 
