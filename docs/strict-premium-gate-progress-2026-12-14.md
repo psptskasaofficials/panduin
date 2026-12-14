@@ -54,3 +54,53 @@ Run URL: https://github.com/psptskasaofficials/panduin/actions/runs/49215091857
 ## Safety
 
 No hosted database migration was run. No V1 database, `main`, Production branch, production deployment, DNS, or domain configuration was changed. Existing Murid/Guru/KS/Pengawas/Admin authentication and regular TKA exam workflows were not modified by these changes.
+
+
+## Preview completion update
+
+### Database changes applied to PANDU TKA V1.1 Preview only
+
+Target project: `mpigeujogzqahwtwojiu`.
+
+Applied in order:
+- `preview_premium_scope_backup_20261214` — private, non-exposed scoped snapshot of 4 existing Premium subscription rows, school access flags, the practice-session table (0 rows), and 18 affected function definitions. This is a scoped rollback aid, not a full project backup.
+- `school_premium_application_ks_only_20261214` — KS-only Premium application flow.
+- `strict_premium_gate_independent_practice_20261214` — strict entitlement gate for Tes Mandiri; session start records `premium_authorized_at_start`, allowing an already-started attempt to be submitted after Premium expires.
+- `strict_premium_gate_curator_studio_20261214` — strict entitlement checks for audited Studio RPC entry points.
+- `manage_premium_atomic_audit_20261214` — atomic Premium lifecycle RPC, append-only audit table, one-active-row-per-school index, and read-only school entitlement indicator.
+- `preserve_premium_grantor_history_20261214` — keeps the original activation grantor while later operators are captured in audit events.
+
+### Additional UI/API hardening
+
+- Removed the duplicate `Manage Paket Premium` activation/deactivation panel from the PANDU Admin dashboard.
+- The school Premium checkbox is readonly; its value is now derived from the live entitlement in hierarchy data.
+- The secure school-management RPC is no longer callable by anon/authenticated clients; only the trusted Edge Function service role can call it.
+- Removed the legacy curator Premium request path. The API now directs Premium applications to the KS dashboard tab.
+- Studio Premium endpoints require an active school and non-null, valid start/end dates. Legacy manual pending rows are excluded from the KS application queue.
+- Manage now supports activation, extension, cancellation, KS application rejection, and per-school audit history. Mutations require an active `super_admin` session and are performed in one database transaction.
+- PIN reset remains Manage-only and is gated by the current Premium entitlement.
+
+### Live Preview backend verification
+
+- Supabase Edge Function `panduin-api` deployed to Preview as version 14; `verify_jwt=true`.
+- Retrieved deployed source confirms the KS-only application redirect, strict end-date check, legacy pending filter, and blocked legacy mutation.
+- Invalid-session smoke checks returned `ROLE_FORBIDDEN` / `SESSION_INVALID`; no mutation occurred.
+- Audit table has RLS enabled and no direct SELECT privilege for anon/authenticated.
+- One of two Preview schools currently has a valid Premium entitlement; there are zero open practice sessions.
+- Original grantor assignment remains only on activation; extension/cancellation/rejection actors are recorded in audit events.
+
+### Validation
+
+GitHub Actions run 82 completed successfully for commit `ad80ecd35b77436196b5f04314275c56f9b2cf66`:
+- TypeScript and production build: success
+- Lint: success
+- Regression tests: success
+- Manage server endpoint type-check: success
+
+Run URL: https://github.com/psptskasaofficials/panduin/actions/runs/49221691285
+
+### Remaining release checks
+
+- Cloudflare Pages Preview deployment and browser smoke test are not verified from the available connection. Do not claim the Manage Preview URL is live until checked in Cloudflare Pages.
+- A positive end-to-end activation test still requires a real active super_admin Manage session. No PIN or credential was accessed or changed during this work.
+- Do not switch Production, configure DNS/custom domains, merge to `main`, or touch the V1 database without separate authorization.
