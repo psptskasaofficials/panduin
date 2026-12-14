@@ -1,0 +1,87 @@
+import { useEffect, useState } from "react";
+import { LockKeyhole, LogOut, RefreshCw, ShieldCheck, School } from "lucide-react";
+import "./manage.css";
+
+type Staff = { id: string; nama_lengkap: string; login_id: string; role: string };
+type Subscription = { id: string; status: string; starts_at: string | null; ends_at: string | null; activation_source?: string };
+type SchoolRow = { id: string; npsn: string; nama_sekolah: string; jenjang?: string; is_active: boolean; premium_subscription: Subscription | null };
+
+async function requestJson(url: string, init?: RequestInit) {
+  const response = await fetch(url, { ...init, credentials: "same-origin", headers: { "Content-Type": "application/json", ...(init?.headers || {}) } });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || data?.success === false) throw new Error(data?.message || "Permintaan gagal.");
+  return data;
+}
+function dateLabel(value?: string | null) {
+  if (!value) return "Belum ditetapkan";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "Tanggal tidak valid" : new Intl.DateTimeFormat("id-ID", { dateStyle: "medium" }).format(date);
+}
+
+export default function ManageApp() {
+  const [staff, setStaff] = useState<Staff | null>(null);
+  const [loginId, setLoginId] = useState("");
+  const [pin, setPin] = useState("");
+  const [schools, setSchools] = useState<SchoolRow[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  async function loadSchools() {
+    setLoading(true); setError("");
+    try {
+      const data = await requestJson("/api/manage-premium", { method: "POST", body: JSON.stringify({ action: "list" }) });
+      setSchools(Array.isArray(data.schools) ? data.schools : []);
+    } catch (e) { setError(e instanceof Error ? e.message : "Daftar sekolah gagal dimuat."); }
+    finally { setLoading(false); }
+  }
+  useEffect(() => {
+    requestJson("/api/manage-session").then(data => {
+      setStaff(data.staff);
+    }).catch(() => setStaff(null));
+  }, []);
+  useEffect(() => { if (staff) void loadSchools(); }, [staff]);
+
+  async function signIn(event: React.FormEvent) {
+    event.preventDefault(); setBusy(true); setError("");
+    try {
+      const data = await requestJson("/api/manage-session", { method: "POST", body: JSON.stringify({ loginId, pin }) });
+      setStaff(data.staff); setPin("");
+    } catch (e) { setError(e instanceof Error ? e.message : "Login gagal."); }
+    finally { setBusy(false); }
+  }
+  async function signOut() {
+    setBusy(true);
+    try { await requestJson("/api/manage-session", { method: "DELETE" }); } catch { /* local view still clears */ }
+    setStaff(null); setSchools([]); setPin(""); setBusy(false);
+  }
+
+  if (!staff) return (
+    <main className="manage-shell">
+      <section className="manage-login">
+        <div className="manage-brand"><span className="manage-brand-mark"><ShieldCheck size={25} /></span><div><strong>KITAPANDU</strong><small>Manage • Premium</small></div></div>
+        <div className="manage-login-copy"><span className="manage-eyebrow">PANEL PENGELOLAAN</span><h1>Masuk ke Manage</h1><p>Gunakan akun super_admin PANDU TKA. Akun role lain tidak memiliki akses ke pengelolaan Premium.</p></div>
+        <form onSubmit={signIn} className="manage-form">
+          <label>ID Login<input autoComplete="username" value={loginId} onChange={e => setLoginId(e.target.value)} required /></label>
+          <label>PIN<input type="password" autoComplete="current-password" value={pin} onChange={e => setPin(e.target.value)} required /></label>
+          {error && <p className="manage-error" role="alert">{error}</p>}
+          <button disabled={busy}>{busy ? "Memverifikasi..." : <><LockKeyhole size={17} /> Masuk dengan aman</>}</button>
+        </form>
+        <p className="manage-footnote">Sesi dikelola server melalui cookie HttpOnly. PIN dan token tidak disimpan di penyimpanan browser.</p>
+      </section>
+    </main>
+  );
+
+  return (
+    <main className="manage-shell manage-dashboard">
+      <header className="manage-topbar"><div className="manage-brand"><span className="manage-brand-mark"><ShieldCheck size={24} /></span><div><strong>KITAPANDU</strong><small>Manage • Premium</small></div></div><div className="manage-user"><span>{staff.nama_lengkap}</span><button className="manage-logout" onClick={signOut} disabled={busy}><LogOut size={16} /> Keluar</button></div></header>
+      <section className="manage-heading"><div><span className="manage-eyebrow">SUPER ADMIN</span><h1>Pengelolaan Premium</h1><p>Kelola permohonan dan masa aktif Premium sekolah dari satu tempat.</p></div><button className="manage-refresh" onClick={() => void loadSchools()} disabled={loading}><RefreshCw size={16} /> {loading ? "Memuat..." : "Muat ulang"}</button></section>
+      <div className="manage-stats"><article><School size={20} /><span>Sekolah aktif</span><strong>{schools.length}</strong></article><article><ShieldCheck size={20} /><span>Premium aktif</span><strong>{schools.filter(s => s.premium_subscription?.status === "active" && !!s.premium_subscription.ends_at && Date.parse(s.premium_subscription.ends_at) > Date.now() && !!s.premium_subscription.starts_at && Date.parse(s.premium_subscription.starts_at) <= Date.now()).length}</strong></article></div>
+      {error && <p className="manage-error manage-banner" role="alert">{error}</p>}
+      <section className="manage-panel"><div className="manage-panel-head"><div><h2>Status sekolah</h2><p>Daftar sekolah aktif dan status langganan terakhir yang tercatat.</p></div><span className="manage-readonly">Pratinjau baca saja</span></div>
+        {loading ? <div className="manage-empty">Memuat daftar sekolah...</div> : schools.length === 0 ? <div className="manage-empty">Belum ada data sekolah untuk ditampilkan.</div> : <div className="manage-table-wrap"><table className="manage-table"><thead><tr><th>Sekolah</th><th>NPSN</th><th>Status Premium</th><th>Mulai</th><th>Berakhir</th></tr></thead><tbody>{schools.map(s => { const sub = s.premium_subscription; const valid = sub?.status === "active" && !!sub.starts_at && !!sub.ends_at && Date.parse(sub.starts_at) <= Date.now() && Date.parse(sub.ends_at) > Date.now(); return <tr key={s.id}><td><strong>{s.nama_sekolah}</strong><small>{s.jenjang || "Jenjang belum diisi"}</small></td><td>{s.npsn}</td><td><span className={valid ? "manage-status active" : "manage-status"}>{valid ? "Aktif" : sub?.status === "pending" ? "Menunggu" : sub?.status === "cancelled" ? "Dibatalkan" : "Nonaktif"}</span></td><td>{dateLabel(sub?.starts_at)}</td><td>{dateLabel(sub?.ends_at)}</td></tr>; })}</tbody></table></div>}
+      </section>
+      <p className="manage-notice">Pada tahap Preview ini, panel hanya menampilkan data. Aktivasi, perpanjangan, dan pembatalan akan dibuka setelah transaksi atomik serta audit log diuji.</p>
+    </main>
+  );
+}
