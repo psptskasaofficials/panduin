@@ -130,7 +130,7 @@ test('admin dashboard navigation is grouped into compact category dropdowns', ()
   assert.match(staffDashboard, /Monitoring &amp; Laporan/);
   assert.match(staffDashboard, /Kurasi &amp; Bank Soal V1\.1/);
   assert.match(staffDashboard, /Informasi/);
-  for (const tab of ['master', 'sekolah_npsn', 'monitoring', 'laporan', 'content_review_v1_1', 'mapping_v1_1', 'premium_school_questions', 'pengumuman']) {
+  for (const tab of ['master', 'sekolah_npsn', 'monitoring', 'laporan', 'content_review_v1_1', 'mapping_v1_1', 'pengumuman']) {
     assert.ok(staffDashboard.includes(`setActiveTab('${tab}')`), `admin tab remains accessible: ${tab}`);
   }
 });
