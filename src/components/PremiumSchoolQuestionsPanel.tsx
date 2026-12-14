@@ -91,21 +91,7 @@ export const PremiumSchoolQuestionsPanel: React.FC<Props> = ({ sessionToken, aut
     finally { setSubmitting(false); }
   };
 
-  const decide = async (item: PremiumQuestion, decision: "school_approved" | "school_rejected") => {
-    const note = (notes[item.id] || "").trim();
-    if (note.length < 8) { setError("Catatan persetujuan/penolakan minimal 8 karakter."); return; }
-    setBusyId(item.id); setError(null); setMessage(null);
-    try {
-      const { data, error: invokeError } = await supabase.functions.invoke("panduin-api", {
-        body: { action: "premium_review_school_question", sessionToken, questionId: item.id, decision, reviewNote: note },
-      });
-      if (invokeError) throw invokeError;
-      if (!data?.success) throw new Error(toUserFacingError(data?.message, "Keputusan sekolah gagal disimpan."));
-      setMessage(data.message || "Keputusan sekolah tersimpan.");
-      await load();
-    } catch (err: any) { setError(toUserFacingError(err, "Keputusan sekolah gagal disimpan.")); }
-    finally { setBusyId(null); }
-  };
+
 
   const statusLabel = (value: string) => ({
     pending_school_review: "Menunggu sekolah", school_approved: "Disetujui sekolah",
@@ -169,13 +155,7 @@ export const PremiumSchoolQuestionsPanel: React.FC<Props> = ({ sessionToken, aut
               <p className="mt-1">{ev.summaryHeadline || "Review AI tersimpan."}</p>
               {(ev.revisionSuggestions || []).map((x: string, i: number) => <p key={i}>• {x}</p>)}
             </div>
-            {item.school_status === "pending_school_review" && <>
-              <textarea rows={2} value={notes[item.id] || ""} onChange={e => setNotes(prev => ({...prev,[item.id]:e.target.value}))} placeholder="Catatan sekolah (minimal 8 karakter)" className="w-full border rounded-lg p-2 text-xs" />
-              <div className="flex justify-end gap-2">
-                <button type="button" disabled={busyId === item.id} onClick={() => void decide(item,"school_rejected")} className="inline-flex items-center gap-1 rounded-lg border border-rose-200 text-rose-700 px-3 py-2 text-xs font-bold"><XCircle className="w-4 h-4"/>Tolak</button>
-                <button type="button" disabled={busyId === item.id} onClick={() => void decide(item,"school_approved")} className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 text-white px-3 py-2 text-xs font-bold"><CheckCircle2 className="w-4 h-4"/>Approve privat</button>
-              </div>
-            </>}
+            {item.school_status === "pending_school_review" && <p className="text-xs text-amber-700 bg-amber-50 rounded-lg p-3">Menunggu verifikasi Kepala Sekolah melalui halaman KS.</p>}
           </article>;
         })}
         {!loading && items.length === 0 && <p className="text-xs text-slate-500 border rounded-lg p-4 text-center">Belum ada soal Premium untuk sekolah ini.</p>}
