@@ -1768,9 +1768,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
 
       {/* TAB 1: MASTER DATA */}
       {activeTab === 'master' && (
-        <div className="space-y-4">
+        <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
           {role === 'headmaster' && <PremiumApplicationPanel staffSession={staffSession} />}
-          <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
             <div>
               <h3 className="font-bold text-sm text-slate-900">
