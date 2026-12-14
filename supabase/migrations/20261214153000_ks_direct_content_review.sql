@@ -284,3 +284,53 @@ GRANT EXECUTE ON FUNCTION public.headmaster_list_curator_drafts(text) TO service
 GRANT EXECUTE ON FUNCTION public.headmaster_review_curator_draft(text, uuid, text, text) TO service_role;
 REVOKE ALL ON FUNCTION public.tka_publish_school_question_after_mapping_approval() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.tka_publish_school_question_after_mapping_approval() TO service_role;
+
+
+-- Prevent an approved school question from silently diverging from its Admin review copy.
+CREATE OR REPLACE FUNCTION public.curator_guard_ks_approved_draft_edit()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = ''
+AS $fn$
+BEGIN
+  IF OLD.ks_review_status = 'approved' AND (
+    NEW.ks_review_status IS DISTINCT FROM 'approved'
+    OR ROW(NEW.question_text, NEW.options_json, NEW.correct_answer, NEW.stimulus_data,
+      NEW.question_type, NEW.mapel, NEW.jenjang, NEW.competency_indicator,
+      NEW.hint_text, NEW.explanation_text)
+      IS DISTINCT FROM
+      ROW(OLD.question_text, OLD.options_json, OLD.correct_answer, OLD.stimulus_data,
+      OLD.question_type, OLD.mapel, OLD.jenjang, OLD.competency_indicator,
+      OLD.hint_text, OLD.explanation_text)
+  ) THEN
+    RAISE EXCEPTION 'Soal yang sudah disetujui KS terkunci agar salinan Review Konten tetap konsisten. Hubungi Admin untuk koreksi.';
+  END IF;
+
+  IF OLD.ks_review_status IN ('revision','rejected') AND (
+    ROW(NEW.question_text, NEW.options_json, NEW.correct_answer, NEW.stimulus_data,
+      NEW.question_type, NEW.mapel, NEW.jenjang, NEW.competency_indicator,
+      NEW.hint_text, NEW.explanation_text)
+      IS DISTINCT FROM
+    ROW(OLD.question_text, OLD.options_json, OLD.correct_answer, OLD.stimulus_data,
+      OLD.question_type, OLD.mapel, OLD.jenjang, OLD.competency_indicator,
+      OLD.hint_text, OLD.explanation_text)
+  ) THEN
+    NEW.ks_review_status := 'pending';
+    NEW.ks_reviewed_by := NULL;
+    NEW.ks_reviewed_at := NULL;
+    NEW.ks_review_note := NULL;
+    NEW.review_question_id := NULL;
+    NEW.is_in_practice_bank := false;
+    NEW.curation_status := 'DRAF';
+  END IF;
+  RETURN NEW;
+END;
+$fn$;
+
+DROP TRIGGER IF EXISTS trg_curator_guard_ks_approved_draft_edit ON public.curator_question_drafts;
+CREATE TRIGGER trg_curator_guard_ks_approved_draft_edit
+BEFORE UPDATE ON public.curator_question_drafts
+FOR EACH ROW EXECUTE FUNCTION public.curator_guard_ks_approved_draft_edit();
+
+REVOKE ALL ON FUNCTION public.curator_guard_ks_approved_draft_edit() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.curator_guard_ks_approved_draft_edit() TO service_role;
