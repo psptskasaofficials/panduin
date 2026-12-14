@@ -185,6 +185,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [admSchoolSupId, setAdmSchoolSupId] = useState('');
   const [admSchoolActive, setAdmSchoolActive] = useState(true);
   const [admSchoolCuratorActive, setAdmSchoolCuratorActive] = useState(false);
+  const [generatedSchoolPin, setGeneratedSchoolPin] = useState<string | null>(null);
 
   // Form Modal Super Admin -> Korwil
   const [editingSupervisorId, setEditingSupervisorId] = useState<string | null>(null);
@@ -507,6 +508,33 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleResetSchoolPin = async (school: any) => {
+    const proceed = window.confirm(`Buat PIN login baru 6 angka untuk ${school.nama_sekolah} (NPSN ${school.npsn})? PIN lama dan sesi login KS yang aktif akan dicabut.`);
+    if (!proceed) return;
+    setSubmitting(true);
+    setGeneratedSchoolPin(null);
+    try {
+      const bytes = new Uint32Array(1);
+      let value = 0;
+      const limit = Math.floor(0x100000000 / 1000000) * 1000000;
+      do { crypto.getRandomValues(bytes); value = bytes[0]; } while (value >= limit);
+      const newPin = String(value % 1000000).padStart(6, '0');
+      const { data, error } = await supabase.rpc('staff_reset_school_pin_secure', {
+        p_session_token: staffSession?.session_token,
+        p_school_id: school.id,
+        p_new_pin: newPin,
+      });
+      if (error) throw error;
+      if (!data?.success) throw new Error(data?.message || 'Reset PIN gagal.');
+      setGeneratedSchoolPin(newPin);
+      window.alert(`PIN baru untuk ${school.nama_sekolah} (NPSN ${school.npsn}): ${newPin}\n\nPIN hanya ditampilkan sekali. Simpan dan sampaikan melalui jalur aman.`);
+      setGeneratedSchoolPin(null);
+      setFeedback({ type: 'ok', text: `PIN login sekolah ${school.nama_sekolah} berhasil direset. PIN baru sudah ditampilkan satu kali.` });
+    } catch (err: any) {
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Reset PIN sekolah gagal.') });
+    } finally { setSubmitting(false); }
   };
 
   const handleSaveAdminSchool = async (e: React.FormEvent) => {
@@ -2116,6 +2144,9 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                                 >
                                   <Pencil className="w-3.5 h-3.5" />
                                 </button>
+                                <button type="button" disabled={submitting} onClick={() => void handleResetSchoolPin(sc)} className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 disabled:opacity-50" title="Reset PIN login sekolah (NPSN + PIN 6 angka)">
+                                  <KeyRound className="w-3.5 h-3.5" />
+                                </button>
                                 <button
                                   type="button"
                                   onClick={() => handleDeleteSchoolKs(sc)}
@@ -2546,9 +2577,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                 <School className="w-4 h-4 text-[#1868DB]" />
                 <span>Manajemen Data Sekolah (NPSN)</span>
               </h3>
-              <p className="text-xs text-slate-500">
-                Checkbox <strong>Aktif NPSN</strong> berlaku ganda: mengatur izin login sekolah ke Sub-sistem Bank Soal Latihan TKA sekaligus izin membuat jadwal latihan mandiri (10–30 soal tanpa token).
-              </p>
+
             </div>
             <button
               type="button"
@@ -2675,6 +2704,9 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                               title="Ubah Data Sekolah NPSN"
                             >
                               <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button type="button" disabled={submitting} onClick={() => void handleResetSchoolPin(sc)} className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 disabled:opacity-50" title="Reset PIN login sekolah (NPSN + PIN 6 angka)">
+                              <KeyRound className="w-3.5 h-3.5" />
                             </button>
                             {isCuratorActive && onOpenCuratorPortal && (
                               <button
