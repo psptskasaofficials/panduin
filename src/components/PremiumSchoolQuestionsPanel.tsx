@@ -20,6 +20,8 @@ export const PremiumSchoolQuestionsPanel: React.FC<Props> = ({ sessionToken, aut
   const [optionsText, setOptionsText] = useState("Pilihan A\nPilihan B\nPilihan C\nPilihan D");
   const [answerIndex, setAnswerIndex] = useState("0");
   const [competency, setCompetency] = useState("");
+  const [element, setElement] = useState("");
+  const [subElement, setSubElement] = useState("");
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -74,7 +76,7 @@ export const PremiumSchoolQuestionsPanel: React.FC<Props> = ({ sessionToken, aut
         body: {
           action: "premium_submit_school_question", sessionToken, authorName,
           question: {
-            mapel, questionType: "pg_tunggal", targetLevel: "level_0",
+            mapel, elemen: element, subElemen: subElement, questionType: "pg_tunggal", targetLevel: "level_0",
             competencyIndicator: competency, stimulusType: "none", questionText,
             options, correctAnswer, hintText: "", explanationText: "",
           },
@@ -83,7 +85,7 @@ export const PremiumSchoolQuestionsPanel: React.FC<Props> = ({ sessionToken, aut
       if (invokeError) throw invokeError;
       if (!data?.success) throw new Error(toUserFacingError(data?.message, "Review AI gagal dijalankan."));
       setMessage(data.message || "Soal dikirim untuk review.");
-      setQuestionText(""); setCompetency("");
+      setQuestionText(""); setCompetency(""); setElement(""); setSubElement("");
       await load();
     } catch (err: any) { setError(toUserFacingError(err, "Gagal mengirim soal.")); }
     finally { setSubmitting(false); }
@@ -135,6 +137,8 @@ export const PremiumSchoolQuestionsPanel: React.FC<Props> = ({ sessionToken, aut
         <select value={mapel} onChange={e => setMapel(e.target.value)} className="w-full border rounded-lg p-2 text-sm bg-white">
           <option>Bahasa Indonesia</option><option>Matematika</option>
         </select>
+        <input value={element} onChange={e => setElement(e.target.value)} placeholder="Elemen soal (wajib untuk filter elemen)" className="w-full border rounded-lg p-2 text-sm bg-white" />
+        <input value={subElement} onChange={e => setSubElement(e.target.value)} placeholder="Subelemen soal (opsional)" className="w-full border rounded-lg p-2 text-sm bg-white" />
         <input value={competency} onChange={e => setCompetency(e.target.value)} placeholder="Indikator/kompetensi yang dituju" className="w-full border rounded-lg p-2 text-sm bg-white" />
         <textarea required minLength={10} value={questionText} onChange={e => setQuestionText(e.target.value)} rows={4} placeholder="Tulis pertanyaan..." className="w-full border rounded-lg p-3 text-sm bg-white" />
         <textarea value={optionsText} onChange={e => setOptionsText(e.target.value)} rows={4} placeholder="Satu opsi per baris" className="w-full border rounded-lg p-3 text-sm bg-white" />
