@@ -187,6 +187,9 @@ Deno.serve(async (req: Request) => {
     if (action === "admin_set_school_premium_subscription") {
       return response({ success: false, message: "Aktivasi dan perubahan masa Premium hanya dapat dilakukan melalui KITAPANDU Manage setelah fitur transaksi aman dibuka." }, 409);
     }
+    if (action === "school_request_premium") {
+      return response({ success: false, code: "USE_KS_APPLICATION", message: "Pengajuan Premium hanya dapat dikirim melalui tab Premium pada akun Kepala Sekolah." }, 409);
+    }
     if (action !== "admin_generate_curator_pin" && !adminMappingActions.includes(String(action)) && !adminManageSchoolActions.includes(String(action)) && !token) return response({ success: false, message: "Sesi kurator wajib ada." }, 401);
     const url = Deno.env.get("SUPABASE_URL");
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -926,35 +929,18 @@ Deno.serve(async (req: Request) => {
       return response({ success: false, message: "Sesi kurator tidak dapat diverifikasi untuk tindakan ini." }, 401);
     }
 
-    if (action === "school_request_premium") {
-      const now = new Date().toISOString();
-      const { data: existing, error: existingError } = await admin.from("school_premium_subscriptions")
-        .select("id,status,ends_at").eq("school_id", school.id)
-        .in("status", ["pending", "active"]).order("created_at", { ascending: false }).limit(1).maybeSingle();
-      if (existingError) return response({ success: false, message: "Status paket Premium belum dapat diperiksa." }, 503);
-      if (existing?.status === "active" && (!existing.ends_at || Date.parse(existing.ends_at) > Date.now())) {
-        return response({ success: true, message: "Paket Premium sekolah ini sudah aktif." });
-      }
-      if (existing?.status === "pending") {
-        return response({ success: true, message: "Pengajuan Premium sekolah ini sudah menunggu verifikasi Admin." });
-      }
-      const { data: request, error: requestError } = await admin.from("school_premium_subscriptions").insert({
-        school_id: school.id, plan_code: "premium", status: "pending",
-        activation_source: "admin_manual", internal_note: "Pengajuan paket Premium oleh sekolah melalui portal kurator.",
-      }).select("id,status,created_at").single();
-      if (requestError || !request) return response({ success: false, message: "Pengajuan paket Premium gagal disimpan." }, 500);
-      return response({ success: true, request, message: "Pengajuan Premium terkirim. Admin PANDU TKA akan memverifikasi pembayaran dan mengaktifkan masa langganan." });
-    }
-
     const premiumSchoolActions = ["premium_list_school_questions", "premium_submit_school_question", "premium_review_school_question"];
     if (premiumSchoolActions.includes(String(action))) {
       const nowIso = new Date().toISOString();
+      const { data: activeSchool, error: activeSchoolError } = await admin.from("schools")
+        .select("id").eq("id", school.id).eq("is_active", true).maybeSingle();
       const { data: entitlement, error: entitlementError } = await admin.from("school_premium_subscriptions")
         .select("id,status,starts_at,ends_at").eq("school_id", school.id).eq("status", "active")
-        .lte("starts_at", nowIso).or("ends_at.is.null,ends_at.gt." + nowIso)
+        .not("starts_at", "is", null).lte("starts_at", nowIso)
+        .not("ends_at", "is", null).gt("ends_at", nowIso)
         .order("starts_at", { ascending: false }).limit(1).maybeSingle();
-      if (entitlementError || !entitlement) {
-        return response({ success: false, message: "Fitur ini memerlukan paket Premium sekolah yang aktif." });
+      if (activeSchoolError || !activeSchool || entitlementError || !entitlement) {
+        return response({ success: false, code: "PREMIUM_REQUIRED", message: "Fitur ini memerlukan sekolah aktif dan masa Premium yang masih berlaku." }, 403);
       }
 
       if (action === "premium_list_school_questions") {
