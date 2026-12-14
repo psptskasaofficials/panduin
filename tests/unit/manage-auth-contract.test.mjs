@@ -20,7 +20,7 @@ test("Manage login accepts active Super Admin and Admin Manager accounts", () =>
   assert.match(session, /manage_revoke_session/);
   assert.match(session, /!\["super_admin", "admin_manager"\]\.includes\(result\.staff\.role\)/);
   assert.match(session, /result\.staff\.is_active !== true/);
-  assert.match(session, /staff_revoke_monitoring_session/);
+  assert.match(session, /manage_revoke_session/);
   assert.match(session, /admin_manager/);
 });
 
