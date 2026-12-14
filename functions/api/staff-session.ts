@@ -86,12 +86,17 @@ export async function onRequest({ request, env }: PagesContext): Promise<Respons
       const session = await callSupabaseRpc(env, 'staff_validate_monitoring_session', {
         p_session_token: token,
       });
-      if (session?.success !== true || !session?.staff?.id || session.staff.is_active !== true || session.staff.role === 'admin_manager') {
+      if (session?.success !== true || !session?.staff?.id || session.staff.is_active !== true) {
         return responseJson(
           { success: false, message: 'Akun Admin Manager hanya dapat digunakan melalui KITAPANDU Manage.' },
           401,
           { 'Set-Cookie': clearSessionCookie() },
         );
+      }
+
+      if (session.staff.role === 'admin_manager') {
+        await callSupabaseRpc(env, 'staff_revoke_monitoring_session', { p_session_token: token }).catch(() => null);
+        return responseJson({ success: false, message: 'Akun Admin Manager hanya dapat digunakan melalui KITAPANDU Manage.' }, 403, { 'Set-Cookie': clearSessionCookie() });
       }
 
       return responseJson({
