@@ -133,6 +133,8 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
     return d.toISOString().slice(0, 10);
   });
   const [schedSource, setSchedSource] = useState<'mixed' | 'curator_school' | 'bank_kurasi'>('mixed');
+  const [schedSelectedElements, setSchedSelectedElements] = useState<string[]>([]);
+  const [schedSelectedSubElements, setSchedSelectedSubElements] = useState<string[]>([]);
   const [savingSched, setSavingSched] = useState(false);
 
   // Refs & state bantuan penulisan notasi matematika pada Bacaan, Pertanyaan, & Opsi
@@ -495,7 +497,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
     setFeedback(null);
     try {
       const clampedCount = Math.max(10, Math.min(30, Number(schedCount) || 15));
-      const { data, error } = await supabase.rpc('curator_manage_practice_schedule', {
+      const { data, error } = await supabase.rpc('curator_manage_practice_schedule_v2', {
         p_session_token: sessionToken,
         p_action: 'create',
         p_title: schedTitle,
@@ -506,6 +508,8 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
         p_start_date: schedStart,
         p_end_date: schedEnd,
         p_question_source: schedSource,
+        p_selected_elements: schedSelectedElements,
+        p_selected_sub_elements: schedSelectedSubElements,
       });
       if (error) throw error;
       setFeedback({ type: data?.success ? 'ok' : 'err', text: toUserFacingError(data?.message, 'Status jadwal.') });
@@ -530,6 +534,21 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
       loadWorkspace(sessionToken);
     }
   };
+
+  const scheduleCompetencyDrafts = drafts.filter((d: any) =>
+    d.mapel === schedMapel && d.is_active !== false
+  );
+  const availableScheduleElements = Array.from(new Set(
+    scheduleCompetencyDrafts.map((d: any) => String(d.elemen || '').trim()).filter(Boolean)
+  )).sort();
+  const activeScheduleElements = schedSelectedElements.length
+    ? schedSelectedElements
+    : availableScheduleElements;
+  const availableScheduleSubElements = Array.from(new Set(
+    scheduleCompetencyDrafts
+      .filter((d: any) => activeScheduleElements.length === 0 || activeScheduleElements.includes(String(d.elemen || '').trim()))
+      .map((d: any) => String(d.sub_elemen || '').trim()).filter(Boolean)
+  )).sort();
 
   const filteredDrafts = drafts.filter((d) => {
     if (draftFilterMapel !== 'ALL' && d.mapel !== draftFilterMapel) return false;
@@ -1669,16 +1688,64 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                       />
                     </div>
                     <div>
-                      <label className="block font-bold text-slate-700 mb-1">Sumber Butir Soal</label>
+                      <label className="block font-bold text-slate-700 mb-1">Sumber Soal</label>
                       <select
                         value={schedSource}
                         onChange={(e) => setSchedSource(e.target.value as any)}
                         className="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white"
                       >
-                        <option value="mixed">Campuran (Kurator Sekolah + Bank Kurasi)</option>
-                        <option value="curator_school">Khusus Soal LAYAK Kurator Sekolah</option>
-                        <option value="bank_kurasi">Bank Soal Terstandar</option>
+                        <option value="bank_kurasi">Bank Soal Bersama</option>
+                        <option value="curator_school">Soal Latihan Mandiri Sekolah</option>
+                        <option value="mixed">Gabungan Keduanya</option>
                       </select>
+                    </div>
+                    <div className="md:col-span-2 rounded-xl border border-slate-200 p-3 space-y-3">
+                      <div>
+                        <p className="font-bold text-slate-700">Pilih Elemen</p>
+                        <p className="text-xs text-slate-500">Centang elemen yang ingin diujikan. Tanpa pilihan khusus, semua elemen digunakan.</p>
+                      </div>
+                      {availableScheduleElements.length ? (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {availableScheduleElements.map((element) => {
+                            const selected = schedSelectedElements.length === 0 || schedSelectedElements.includes(element);
+                            return <label key={element} className="flex items-start gap-2 text-xs p-2 rounded-lg bg-slate-50">
+                              <input type="checkbox" checked={selected} onChange={(e) => {
+                                const current = schedSelectedElements.length ? schedSelectedElements : availableScheduleElements;
+                                const next = e.target.checked ? [...current, element] : current.filter((x) => x !== element);
+                                const normalized = Array.from(new Set(next));
+                                setSchedSelectedElements(normalized.length === availableScheduleElements.length ? [] : normalized);
+                                if (!e.target.checked) setSchedSelectedSubElements((prev) => prev.filter((sub) =>
+                                  scheduleCompetencyDrafts.some((d: any) =>
+                                    String(d.sub_elemen || '').trim() === sub &&
+                                    normalized.includes(String(d.elemen || '').trim())
+                                  )
+                                ));
+                              }} />
+                              <span>{element}</span>
+                            </label>;
+                          })}
+                        </div>
+                      ) : <p className="text-xs text-amber-700">Belum ada elemen pada bank soal sekolah untuk mata pelajaran ini.</p>}
+                      <div className="border-t border-slate-100 pt-3 space-y-2">
+                        <p className="font-bold text-slate-700">Pilih Sub Elemen</p>
+                        {availableScheduleSubElements.length ? (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            {availableScheduleSubElements.map((subElement) => {
+                              const selected = schedSelectedSubElements.length === 0 || schedSelectedSubElements.includes(subElement);
+                              return <label key={subElement} className="flex items-start gap-2 text-xs p-2 rounded-lg bg-slate-50">
+                                <input type="checkbox" checked={selected} onChange={(e) => {
+                                  const current = schedSelectedSubElements.length ? schedSelectedSubElements : availableScheduleSubElements;
+                                  const next = e.target.checked ? [...current, subElement] : current.filter((x) => x !== subElement);
+                                  const normalized = Array.from(new Set(next));
+                                  setSchedSelectedSubElements(normalized.length === availableScheduleSubElements.length ? [] : normalized);
+                                }} />
+                                <span>{subElement}</span>
+                              </label>;
+                            })}
+                          </div>
+                        ) : <p className="text-xs text-slate-500">Subelemen belum tersedia untuk elemen terpilih.</p>}
+                      </div>
+                    </div>
                     </div>
                     <div>
                       <label className="block font-bold text-slate-700 mb-1">Tanggal Mulai</label>
