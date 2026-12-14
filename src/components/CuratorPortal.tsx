@@ -789,6 +789,33 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
               </div>
             )}
 
+            <section className="rounded-2xl border border-indigo-200 bg-indigo-50/70 p-4 sm:p-5 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-extrabold text-indigo-950">PANDU TKA Question Builder — Google Docs</p>
+                  <p className="mt-1 text-xs text-indigo-900">
+                    Siapkan soal langsung di Google Docs dengan blok terstruktur, lalu lanjutkan ke alur kurasi PANDU TKA.
+                  </p>
+                </div>
+                <span className="rounded-full border border-amber-300 bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-900">
+                  Prototipe · uji internal
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <a
+                  href="https://github.com/psptskasaofficials/panduin/tree/feat/pandu-question-builder-addon/question-builder-addon"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-800"
+                >
+                  Buka panduan Question Builder
+                </a>
+                <span className="text-[11px] text-slate-600">
+                  Tombol instalasi guru belum diaktifkan. Distribusi umum menunggu pengujian dan persetujuan Google.
+                </span>
+              </div>
+            </section>
+
             {/* TAB 1: PENYUSUNAN & KURASI RUBRIK AI (5 DIMENSI × 1-4 = 20 POIN) */}
             {activeTab === 'compose' && (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
