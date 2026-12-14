@@ -115,14 +115,14 @@ test("Every audited curator Studio RPC switches from the legacy checkbox to stri
   ]) {
     assert.ok(curatorPremiumMigration.includes("public." + signature), signature + " is covered");
   }
-  assert.match(curatorPremiumMigration, /school_has_active_premium\\(v_school\\.id\\)/);
-  assert.match(curatorPremiumMigration, /school_has_active_premium\\(s\\.id\\)/);
+  assert.match(curatorPremiumMigration, /school_has_active_premium\(v_school\.id\)/);
+  assert.match(curatorPremiumMigration, /school_has_active_premium\(s\.id\)/);
   assert.match(curatorPremiumMigration, /Expected authorization predicate not found/);
   assert.match(curatorPremiumMigration, /aborting without partial migration/);
 });
 
 test("Studio entitlement migration does not redefine regular TKA login or exam functions", () => {
-  assert.doesNotMatch(curatorPremiumMigration, /CREATE OR REPLACE FUNCTION public\\.(student_login|staff_login|student_login_and_profile|student_start_exam|student_submit_answer)/);
+  assert.doesNotMatch(curatorPremiumMigration, /CREATE OR REPLACE FUNCTION public\.(student_login|staff_login|student_login_and_profile|student_start_exam|student_submit_answer)/);
 });
 
 test("Manage-only curator PIN reset requires the HttpOnly super_admin session and same-origin request", () => {
