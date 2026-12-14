@@ -332,7 +332,12 @@ Deno.serve(async (req: Request) => {
             if (q.stimulusData) q.stimulusData = JSON.parse(replaceImageRefs(JSON.stringify(q.stimulusData)));
             if (candidateImages.length) {
               q.stimulusType = "gambar_url";
-              q.stimulusData = { ...(q.stimulusData || {}), images: candidateImages.map(({ index, url, path, contentType, size }) => ({ index, url, path, contentType, size })) };
+              q.stimulusData = {
+                ...(q.stimulusData || {}),
+                gambar_url: candidateImages[0].url,
+                extra_images: candidateImages.slice(1).map((image) => image.url),
+                image_assets: candidateImages.map(({ index, url, path, contentType, size }) => ({ index, url, path, contentType, size })),
+              };
             }
             const evaluation = normalizeEvaluation(await generate(evaluatePrompt(q), keys));
             const aiStatus = evaluation.status === "LAYAK" ? "reviewed" : evaluation.status === "TIDAK LAYAK" ? "not_eligible" : "needs_revision";
