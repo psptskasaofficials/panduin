@@ -99,3 +99,22 @@ Read-only verification after migration:
 The `kitaadminin` / **Admin Kita Pandu** Super Admin account must be created from the Manage account-creation UI after the Preview build is available. The UI generates its initial PIN once; save it securely at that time. Do not place the PIN in chat, source code, migration files, or logs.
 
 No Production, `main`, DNS, V1 database, or Production deployment changes were made.
+
+
+## Session isolation refinement — 2026-12-14
+
+A security review identified that sharing the normal staff login session table with Admin Manager would allow a Manager token to be presented to unrelated staff RPCs. The Preview implementation now uses a separate `manage_admin_sessions` table for Admin Manager sessions.
+
+- `manage_login_with_pin` authenticates active Super Admin and Admin Manager accounts with the same bcrypt credential verifier and shared login-attempt throttling.
+- Super Admin Manage sessions are stored in `staff_monitoring_sessions` to remain compatible with the existing Super Admin-only Premium and curator PIN RPCs.
+- Admin Manager Manage sessions are stored only in `manage_admin_sessions`; they cannot be validated by the normal PANDU TKA staff-session validator.
+- The public `staff_login_with_pin` entry point now wraps the prior implementation and immediately revokes any just-created Admin Manager staff session, returning a Manage-only sign-in message. The renamed legacy function has execute privileges revoked from public, anon, and authenticated.
+- Manage endpoints use `manage_validate_session` and `manage_revoke_session`.
+- Admin Manager's school Premium overview uses a dedicated read-only RPC validated against Manage sessions. The KS application queue, Premium mutations, account administration, and curator PIN reset remain unavailable to Admin Manager.
+- Deactivation and PIN reset revoke rows in `manage_admin_sessions`, not the normal staff session table.
+
+Preview-only migrations applied:
+- `manage_isolated_admin_sessions`
+- `manage_readonly_premium_overview`
+
+Read-only verification confirmed the separate session table and RPCs exist, the renamed legacy staff login function is not executable by anon, anon cannot read the Manager session table, invalid Manage sessions are rejected, and no Admin Manager or `kitaadminin` account has been inserted yet.
