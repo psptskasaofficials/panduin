@@ -22,10 +22,8 @@ export const PremiumSchoolQuestionsPanel: React.FC<Props> = ({ sessionToken, aut
   const [competency, setCompetency] = useState("");
   const [element, setElement] = useState("");
   const [subElement, setSubElement] = useState("");
-  const [notes, setNotes] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
