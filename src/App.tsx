@@ -1894,6 +1894,8 @@ export function App() {
                         examToken={activeOfficialExam.tokenCode}
                         mapel={activeOfficialExam.mapel}
                         schoolJenjang={studentData.school?.jenjang}
+                        studentName={studentData.student?.nama_siswa || studentData.student?.nama_lengkap}
+                        studentClass={studentData.student?.kelas}
                         onClose={() => setActiveOfficialExam(null)}
                       />
                     ) : (

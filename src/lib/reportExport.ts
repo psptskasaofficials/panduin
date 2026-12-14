@@ -211,16 +211,23 @@ function renderReportChart(chart: ReportChart): string {
 export function printReportDocument(title: string, subtitle: string, sheets: ReportSheet[], targetWindow?: Window | null): void {
   if (!sheets.some((sheet) => sheet.rows.length > 1)) throw new Error('Tidak ada data laporan untuk dicetak.');
   const sections = sheets.map((sheet) => {
-    const [headers, ...rows] = sheet.rows;
+    const isStudentCompetencySheet = sheet.name.startsWith('Kompetensi ') &&
+      String(sheet.rows?.[0]?.[0] || '') === 'Nama murid';
+    const [firstRow, ...remainingRows] = sheet.rows;
+    const headers = isStudentCompetencySheet ? (remainingRows[0] || []) : (firstRow || []);
+    const rows = isStudentCompetencySheet ? remainingRows.slice(1) : remainingRows;
     const charts = (sheet.charts || []).map(renderReportChart).join('');
     const head = (headers || []).map((cell) => `<th>${xmlEscape(String(cell ?? ''))}</th>`).join('');
     const body = rows.map((row) => `<tr>${row.map((cell) => `<td>${xmlEscape(String(cell ?? ''))}</td>`).join('')}</tr>`).join('');
-    return `<section><h2>${xmlEscape(sheet.name)}</h2>${charts}<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></section>`;
+    const identity = isStudentCompetencySheet
+      ? `<div class="student-meta">${firstRow.map((cell, index) => index % 2 === 0 ? `<strong>${xmlEscape(String(cell ?? ''))}</strong>` : `<span>${xmlEscape(String(cell ?? ''))}</span>`).join('')}</div>`
+      : '';
+    return `<section class="${isStudentCompetencySheet ? 'student-competency' : ''}"><h2>${xmlEscape(sheet.name)}</h2>${identity}${charts}<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></section>`;
   }).join('');
   const win = targetWindow || window.open('', '_blank');
   if (!win) throw new Error('Jendela cetak diblokir browser. Izinkan pop-up untuk mengunduh PDF.');
   win.document.write(`<!doctype html><html lang="id"><head><meta charset="utf-8"><title>${xmlEscape(title)}</title><style>
-    @page{size:A4 landscape;margin:14mm}body{font:11px Arial,sans-serif;color:#172033}h1{font-size:20px;margin:0 0 6px}h2{font-size:14px;margin:18px 0 8px}p{color:#475569;margin:0 0 14px}table{width:100%;border-collapse:collapse;font-size:9px}th,td{border:1px solid #cbd5e1;padding:5px;text-align:left;vertical-align:top}th{background:#eaf0f8}tr{break-inside:avoid}section{break-inside:auto}section+section{break-before:page}.chart{border:1px solid #dbe3ef;border-radius:8px;padding:12px;margin:12px 0;break-inside:avoid}.chart h3{font-size:12px;margin:0 0 10px}.bar-row{display:grid;grid-template-columns:150px 1fr 45px;gap:8px;align-items:center;margin:7px 0}.bar-label{overflow-wrap:anywhere}.bar-track{height:12px;background:#edf2f7;border-radius:8px;overflow:hidden}.bar-fill{height:100%;background:#2563eb;border-radius:8px}.pie-layout{display:flex;align-items:center;gap:18px}.pie-layout svg{width:130px;height:130px;flex:none}.legend{display:grid;gap:6px}.legend-item{display:flex;align-items:center;gap:7px}.legend-item i{width:10px;height:10px;border-radius:50%;display:inline-block}@media screen{body{padding:18px}}
+    @page{size:A4 landscape;margin:12mm}body{font:11px Arial,sans-serif;color:#172033}h1{font-size:20px;margin:0 0 6px}h2{font-size:14px;margin:18px 0 8px}p{color:#475569;margin:0 0 14px}table{width:100%;border-collapse:collapse;font-size:9px}th,td{border:1px solid #cbd5e1;padding:5px;text-align:left;vertical-align:top}th{background:#eaf0f8}tr{break-inside:avoid}section{break-inside:auto}section+section{break-before:page}.student-competency{break-before:page;break-inside:avoid}.student-meta{display:flex;flex-wrap:wrap;gap:6px 10px;padding:8px 10px;margin:6px 0 10px;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:6px}.student-meta strong{color:#334155}.student-meta span{margin-right:12px}.chart{border:1px solid #dbe3ef;border-radius:8px;padding:12px;margin:12px 0;break-inside:avoid}.chart h3{font-size:12px;margin:0 0 10px}.bar-row{display:grid;grid-template-columns:150px 1fr 45px;gap:8px;align-items:center;margin:7px 0}.bar-label{overflow-wrap:anywhere}.bar-track{height:12px;background:#edf2f7;border-radius:8px;overflow:hidden}.bar-fill{height:100%;background:#2563eb;border-radius:8px}.pie-layout{display:flex;align-items:center;gap:18px}.pie-layout svg{width:130px;height:130px;flex:none}.legend{display:grid;gap:6px}.legend-item{display:flex;align-items:center;gap:7px}.legend-item i{width:10px;height:10px;border-radius:50%;display:inline-block}@media screen{body{padding:18px}}
   </style></head><body><h1>${xmlEscape(title)}</h1><p>${xmlEscape(subtitle)}</p>${sections}<script>window.onload=()=>window.print();</script></body></html>`);
   win.document.close();
 }

@@ -3634,7 +3634,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                   cycleId={adminReportCycleId || null}
                   supervisorId={reportFilterSupervisor}
                   schoolId={adminReportSchoolId}
-                  title="Ringkasan Pemetaan"
+                  title="Ringkasan Hasil Diagnosis dan Kompetensi"
                 />
               )}
 
