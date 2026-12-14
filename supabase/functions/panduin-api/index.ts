@@ -240,7 +240,36 @@ Deno.serve(async (req: Request) => {
         if (eventError) return response({ success: false, message: "Soal tersimpan tetapi riwayat pengiriman gagal dicatat." }, 500);
         return response({ success: true, question: inserted, message: "Soal berhasil dikirim ke antrean verifikasi Kepala Sekolah." });
       }
-      if (action === "staff_import_school_docx") return response({ success: false, message: "Impor DOCX sedang disiapkan; gunakan format template resmi dan simpan dokumen untuk tahap impor berikutnya." }, 501);
+      if (action === "staff_import_school_docx") {
+        const encoded = str(body?.docxBase64, 11000000);
+        if (!encoded || encoded.length > 11000000) return response({ success: false, message: "File DOCX kosong atau melebihi batas 8 MB." }, 413);
+        const bytes = Uint8Array.from(atob(encoded), (ch) => ch.charCodeAt(0));
+        const mammothModule = await import("npm:mammoth@1.9.0");
+        const mammoth: any = (mammothModule as any).default || mammothModule;
+        const converted = await mammoth.convertToHtml({ buffer: bytes });
+        const html = String(converted.value || "").slice(0, 90000);
+        if (!html.trim()) return response({ success: false, message: "Isi DOCX tidak terbaca. Pastikan memakai template soal PANDU TKA." }, 400);
+        const keys = geminiKeys();
+        if (!keys.length) return response({ success: false, message: "Kunci Gemini belum dikonfigurasi." }, 503);
+        const prompt = "Ekstrak seluruh blok soal dari dokumen HTML. Kembalikan JSON saja {questions:[{mapel,elemen,subElemen,questionType,competencyIndicator,stimulusType,stimulusData,questionText,options,correctAnswer,hintText,explanationText}]}. Jangan mengarang soal atau kunci. Hanya sertakan soal yang memiliki pertanyaan, opsi cukup, dan kunci jawaban eksplisit. Untuk pg_tunggal correctAnswer indeks 0-based, pgk_mcma array indeks, pgk_kategori array boolean. Jenjang sekolah: " + String(schoolRow.jenjang) + ". HTML dokumen: " + html;
+        const extracted = await generate(prompt, keys, 7000);
+        const candidates = Array.isArray(extracted?.questions) ? extracted.questions.slice(0, 30) : [];
+        if (!candidates.length) return response({ success: false, message: "Tidak ditemukan blok soal lengkap dengan opsi dan kunci. Periksa format template DOCX." }, 422);
+        const inserted: any[] = []; let skipped = 0;
+        for (const candidate of candidates) {
+          try {
+            const q = questionInput(candidate, schoolRow.jenjang || "SD");
+            if (!["Bahasa Indonesia", "Matematika"].includes(q.mapel)) throw new Error("Mapel di luar cakupan");
+            const evaluation = normalizeEvaluation(await generate(evaluatePrompt(q), keys));
+            const aiStatus = evaluation.status === "LAYAK" ? "reviewed" : evaluation.status === "TIDAK LAYAK" ? "not_eligible" : "needs_revision";
+            const { data: row, error: rowError } = await admin.from("school_premium_questions").insert({ school_id: schoolId, npsn: schoolRow.npsn, created_by_session_id: null, author_name: str(staffAuth.staff.nama_lengkap, 120) || "Pendidik Sekolah", jenjang: String(schoolRow.jenjang).toUpperCase(), mapel: q.mapel, question_payload: q, ai_evaluation: evaluation, ai_status: aiStatus, school_status: "pending_school_review", central_status: "queued", updated_at: nowIso }).select("id,school_status,ai_status,central_status,created_at").single();
+            if (rowError || !row) throw new Error("Insert failed");
+            inserted.push(row);
+            await admin.from("school_premium_question_events").insert({ question_id: row.id, school_id: schoolId, actor_type: "school", actor_session_id: null, event_type: "school_submission", previous_status: null, new_status: "pending_school_review", note: "Impor DOCX oleh " + String(staffAuth.staff.nama_lengkap || role) });
+          } catch { skipped++; }
+        }
+        return response({ success: true, imported: inserted.length, skipped, items: inserted, message: inserted.length + " soal masuk antrean KS; " + skipped + " blok dilewati karena format belum lengkap." });
+      }
     }
 
     if (action === "admin_generate_curator_pin") {
