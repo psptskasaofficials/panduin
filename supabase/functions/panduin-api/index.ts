@@ -204,7 +204,7 @@ Deno.serve(async (req: Request) => {
       if (!staffToken) return response({ success: false, message: "Sesi Guru/KS wajib ada." }, 401);
       const { data: staffAuth, error: staffAuthError } = await admin.rpc("staff_validate_monitoring_session", { p_session_token: staffToken });
       if (staffAuthError || !staffAuth?.success || !staffAuth?.staff?.id || !["teacher", "headmaster"].includes(String(staffAuth.staff.role)) || staffAuth.staff.is_active !== true || !staffAuth.staff.school_id) return response({ success: false, message: "Sesi Guru/KS tidak valid atau sekolah dinonaktifkan." }, 401);
-      const staffId = String(staffAuth.staff.id); const schoolId = String(staffAuth.staff.school_id); const role = String(staffAuth.staff.role);
+      const schoolId = String(staffAuth.staff.school_id); const role = String(staffAuth.staff.role);
       const { data: schoolRow, error: schoolError } = await admin.from("schools").select("id,npsn,nama_sekolah,jenjang,is_active").eq("id", schoolId).eq("is_active", true).maybeSingle();
       if (schoolError || !schoolRow) return response({ success: false, message: "Sekolah tidak aktif atau tidak ditemukan." }, 403);
       const nowIso = new Date().toISOString();
