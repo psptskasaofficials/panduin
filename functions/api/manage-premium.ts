@@ -40,7 +40,7 @@ export async function onRequest({ request, env }: PagesContext): Promise<Respons
     return json({ success: false, message: "Aksi Manage tidak dikenali." }, 400);
   }
   try {
-    const session = await rpc(env, "staff_validate_monitoring_session", { p_session_token: token });
+    const session = await rpc(env, "manage_validate_session", { p_session_token: token });
     if (session?.success !== true || session?.staff?.is_active !== true || !["super_admin", "admin_manager"].includes(session?.staff?.role)) {
       return json({ success: false, message: "Akses ditolak. Sesi super_admin aktif diperlukan." }, 403);
     }
