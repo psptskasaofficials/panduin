@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { LockKeyhole, LogOut, RefreshCw, ShieldCheck, School } from "lucide-react";
 import "./manage.css";
 
@@ -42,7 +42,7 @@ export default function ManageApp() {
   }, []);
   useEffect(() => { if (staff) void loadSchools(); }, [staff]);
 
-  async function signIn(event: React.FormEvent) {
+  async function signIn(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError("");
     try {
       const data = await requestJson("/api/manage-session", { method: "POST", body: JSON.stringify({ loginId, pin }) });
