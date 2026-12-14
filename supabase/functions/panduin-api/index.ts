@@ -389,7 +389,7 @@ Deno.serve(async (req: Request) => {
         if (schoolsError) return response({ success: false, message: "Daftar sekolah gagal dimuat." }, 503);
         const ids = (schools || []).map((row: any) => row.id);
         const { data: subscriptions, error: subsError } = ids.length
-          ? await admin.from("school_premium_subscriptions").select("id,school_id,status,starts_at,ends_at,activation_source,updated_at").in("school_id", ids).order("updated_at", { ascending: false })
+          ? await admin.from("school_premium_subscriptions").select("id,school_id,status,starts_at,ends_at,activation_source,updated_at").in("school_id", ids).or("status.neq.pending,activation_source.eq.school_application").order("updated_at", { ascending: false })
           : { data: [], error: null };
         if (subsError) return response({ success: false, message: "Status langganan Premium gagal dimuat. Pastikan migrasi workflow Premium sudah diterapkan." }, 503);
         const grouped = new Map<string, any[]>();
