@@ -1028,6 +1028,7 @@ Deno.serve(async (req: Request) => {
       }
 
       if (action === "premium_review_school_question") {
+        return response({ success: false, message: "Persetujuan soal hanya dapat dilakukan melalui sesi akun Kepala Sekolah pada halaman KS." }, 403);
         const questionId = str(body?.questionId, 64);
         const decision = str(body?.decision, 40);
         const reviewNote = str(body?.reviewNote, 2000);
