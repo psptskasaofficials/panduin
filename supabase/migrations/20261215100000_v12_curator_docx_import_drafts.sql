@@ -62,7 +62,56 @@ begin
 
   if v_type = 'pg_tunggal' then
     if jsonb_typeof(v_correct) <> 'number'
-       or (v_correct #>> '{}') !~ '^\\d+$'
+       or (v_correct #>> '{}') !~ '^[0-9]+
+       or (v_correct #>> '{}')::int >= jsonb_array_length(v_options) then
+      return jsonb_build_object('success', false, 'message', 'Kunci pilihan ganda tidak valid.');
+    end if;
+  elsif v_type = 'pgk_mcma' then
+    if jsonb_typeof(v_correct) <> 'array' or jsonb_array_length(v_correct) < 1 then
+      return jsonb_build_object('success', false, 'message', 'Kunci PG kompleks tidak valid.');
+    end if;
+  elsif v_type = 'pgk_kategori' then
+    if jsonb_typeof(v_correct) <> 'array' or jsonb_array_length(v_correct) <> jsonb_array_length(v_options) then
+      return jsonb_build_object('success', false, 'message', 'Kunci kategori tidak sesuai jumlah opsi.');
+    end if;
+  end if;
+
+  insert into public.curator_question_drafts (
+    school_id, npsn, author_name, author_role, mapel, jenjang,
+    elemen, sub_elemen, target_level, suggested_level, question_type,
+    competency_indicator, stimulus_type, stimulus_data, question_text,
+    options_json, correct_answer, hint_text, explanation_text,
+    rubric_scores_json, rubric_total_score, curation_status,
+    ai_feedback_json, is_in_practice_bank, is_active, ks_review_status
+  ) values (
+    v_school.id, v_school.npsn, 'Impor DOCX', 'import',
+    v_mapel, upper(coalesce(v_school.jenjang, 'SD')),
+    nullif(trim(coalesce(v_question->>'elemen', '')), ''),
+    nullif(trim(coalesce(v_question->>'subElemen', '')), ''),
+    'level_0', 'level_0', v_type,
+    left(coalesce(v_question->>'competencyIndicator', ''), 1000),
+    v_stimulus_type, coalesce(v_question->'stimulusData', '{}'::jsonb),
+    v_question_text, v_options, v_correct,
+    nullif(trim(coalesce(v_question->>'hintText', '')), ''),
+    nullif(trim(coalesce(v_question->>'explanationText', '')), ''),
+    '{}'::jsonb, 0, 'PERLU REVISI',
+    jsonb_build_object('source', 'docx_import', 'review_required', true),
+    false, true, 'pending'
+  ) returning id into v_saved_id;
+
+  return jsonb_build_object(
+    'success', true,
+    'draft_id', v_saved_id,
+    'curation_status', 'PERLU REVISI',
+    'is_in_practice_bank', false,
+    'message', 'Soal tersimpan sebagai draf impor dan menunggu pemeriksaan kurator.'
+  );
+end;
+$function$;
+
+revoke all on function public.curator_import_question_draft(text, jsonb) from public;
+grant execute on function public.curator_import_question_draft(text, jsonb) to anon, authenticated;
+
        or (v_correct #>> '{}')::int >= jsonb_array_length(v_options) then
       return jsonb_build_object('success', false, 'message', 'Kunci pilihan ganda tidak valid.');
     end if;
