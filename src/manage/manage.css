@@ -4,7 +4,7 @@
 
 
 .manage-row-actions,.manage-application-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.manage-action-button,.manage-danger-button,.manage-history-button{border:0;border-radius:9px;padding:8px 10px;font:700 12px/1.2 inherit;cursor:pointer}
+.manage-action-button,.manage-danger-button,.manage-history-button{border:0;border-radius:9px;padding:8px 10px;font:inherit;font-size:12px;font-weight:700;line-height:1.2;cursor:pointer}
 .manage-action-button{background:#e8f1ff;color:#174ea6}
 .manage-danger-button{background:#fff0f0;color:#a12626}
 .manage-history-button{background:#f1f4f8;color:#344054}
