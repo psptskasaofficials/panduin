@@ -122,7 +122,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     | 'mapping_v1_1'
     | 'content_review_v1_1'
     | 'premium_school_questions'
-    | 'premium_packages';
+    | 'premium_packages'
+    | 'premium_application';
   const staffTabStorageKey = `pandu_tka_staff_tab_${staff?.id || 'default'}`;
   const [contentReviewQuestionId, setContentReviewQuestionId] = useState<string | null>(null);
   const [activeTab, setActiveTabState] = useState<StaffTab>(() => {
@@ -136,7 +137,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       const saved = window.localStorage.getItem(staffTabStorageKey);
       if (
         saved &&
-        ['master', 'sekolah_npsn', 'laporan', 'monitoring', 'jadwal_token', 'pengumuman', 'bank_soal', 'kelompok', 'checkin', 'mapping_v1_1', 'content_review_v1_1', 'premium_school_questions', 'premium_packages'].includes(saved)
+        ['master', 'sekolah_npsn', 'laporan', 'monitoring', 'jadwal_token', 'pengumuman', 'bank_soal', 'kelompok', 'checkin', 'mapping_v1_1', 'content_review_v1_1', 'premium_school_questions', 'premium_packages', 'premium_application'].includes(saved)
       ) {
         return saved as StaffTab;
       }
@@ -1674,6 +1675,18 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             </span>
           </button>
 
+          {role === 'headmaster' && (
+            <button
+              type="button"
+              aria-pressed={activeTab === 'premium_application'}
+              onClick={() => setActiveTab('premium_application')}
+              className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${activeTab === 'premium_application' ? 'bg-[#1868DB] text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-50'}`}
+            >
+              <Lock className="w-4 h-4" />
+              <span>Premium</span>
+            </button>
+          )}
+
           <button
             type="button"
             aria-pressed={activeTab === 'bank_soal'}
@@ -1766,10 +1779,11 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         <AdminPremiumQuestionQueue adminSessionToken={staffSession?.session_token || ''} />
       )}
 
+      {activeTab === 'premium_application' && role === 'headmaster' && <PremiumApplicationPanel staffSession={staffSession} />}
+
       {/* TAB 1: MASTER DATA */}
       {activeTab === 'master' && (
         <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
-          {role === 'headmaster' && <PremiumApplicationPanel staffSession={staffSession} />}
           <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
             <div>
               <h3 className="font-bold text-sm text-slate-900">
