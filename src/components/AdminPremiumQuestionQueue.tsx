@@ -34,7 +34,7 @@ export const AdminPremiumQuestionQueue: React.FC<Props> = ({ adminSessionToken }
     finally{setBusyId(null);}
   };
   return <section className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
-    <header className="flex justify-between items-start gap-3"><div><h3 className="font-bold text-sm">Antrean Soal Sekolah</h3><p className="text-xs text-slate-500 mt-1">Persetujuan Admin hanya meneruskan soal ke kurasi bank bersama; tidak memublikasikannya otomatis.</p></div>
+    <header className="flex justify-between items-start gap-3"><div><h3 className="font-bold text-sm">Review Konten — Kiriman Sekolah Premium</h3><p className="text-xs text-slate-500 mt-1">Soal yang telah disetujui KS tersedia untuk latihan mandiri sekolah. Pemeriksaan di sini hanya menentukan apakah soal diteruskan ke kurasi Bank Soal Bersama.</p></div>
       <button onClick={()=>void load()} disabled={loading} className="inline-flex items-center gap-2 border rounded-lg px-3 py-2 text-xs font-bold"><RefreshCw className={`w-3.5 h-3.5 ${loading?"animate-spin":""}`}/>Muat ulang</button></header>
     {error&&<div className="rounded-lg bg-rose-50 border border-rose-200 p-3 text-xs text-rose-800 flex gap-2"><ShieldAlert className="w-4 h-4"/>{error}</div>}
     {message&&<div className="rounded-lg bg-emerald-50 border border-emerald-200 p-3 text-xs text-emerald-800">{message}</div>}
