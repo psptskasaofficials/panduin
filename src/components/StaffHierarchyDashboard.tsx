@@ -583,7 +583,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
           nipKepsek: admSchoolNipKepsek,
           supervisorId: admSchoolSupId || null,
           isActive: admSchoolActive,
-          curatorAccessActive: editingAdminSchoolId ? admSchoolCuratorActive : false,
         },
       });
       if (error) throw error;
@@ -2855,8 +2854,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                     <input
                       type="checkbox"
                       checked={editingAdminSchoolId ? admSchoolCuratorActive : false}
-                      disabled={!editingAdminSchoolId}
-                      onChange={(e) => setAdmSchoolCuratorActive(e.target.checked)}
+                      disabled
+                      aria-label="Status akses Kurator dan Jadwal Mandiri dikelola melalui Manage"
                     />
                     <span>Aktifkan Akses NPSN Kurator &amp; Jadwal Mandiri Tanpa Token</span>
                   </label>
