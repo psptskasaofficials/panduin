@@ -73,6 +73,15 @@ test("Manage can approve or reject pending KS applications through the atomic tr
   assert.doesNotMatch(premium, /admin_set_school_premium_subscription/);
 });
 
+const grantorHistoryMigration = read("../../supabase/migrations/20261214162000_preserve_premium_grantor_history.sql");
+
+test("Grantor identity is preserved while extension, cancellation, and rejection actors remain in audit events", () => {
+  assert.match(grantorHistoryMigration, /granted_by_staff_id = v_staff_id/);
+  assert.match(grantorHistoryMigration, /Expected exactly one extension grantor assignment/);
+  assert.match(grantorHistoryMigration, /Expected exactly two cancellation\/rejection grantor assignments/);
+  assert.match(grantorHistoryMigration, /EXECUTE v_updated/);
+});
+
 const atomicPremiumMigration = read("../../supabase/migrations/20261214160000_manage_premium_atomic_audit.sql");
 
 test("Premium activation, extension, cancellation, and rejection are atomic and audited", () => {
@@ -189,6 +198,10 @@ test("Manage displays a one-time PIN only for active Premium schools and warns b
   assert.match(manageApp, /generatedPin/);
   assert.match(manageApp, /PIN lama dan sesi kurator sebelumnya sudah dicabut/);
   assert.ok(manageApp.includes('setGeneratedPin("");'));
+});
+
+test("Manage subscription listing excludes legacy manual pending records from the KS application queue", () => {
+  assert.match(panduinApi, /status\.neq\.pending,activation_source\.eq\.school_application/);
 });
 
 test("Old PANDU Premium package manager and curator application path are removed", () => {
