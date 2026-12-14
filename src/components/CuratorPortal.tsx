@@ -1667,7 +1667,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                       <label className="block font-bold text-slate-700 mb-1">Mata Pelajaran *</label>
                       <select
                         value={schedMapel}
-                        onChange={(e) => setSchedMapel(e.target.value)}
+                        onChange={(e) => { setSchedMapel(e.target.value); setSchedSelectedElements([]); setSchedSelectedSubElements([]); }}
                         className="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white"
                       >
                         <option value="Bahasa Indonesia">Bahasa Indonesia</option>
