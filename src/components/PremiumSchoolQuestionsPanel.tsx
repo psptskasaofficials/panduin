@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, RefreshCw, Send, ShieldAlert, XCircle } from "lucide-react";
+import { RefreshCw, Send, ShieldAlert } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { toUserFacingError } from "../lib/userFacingErrors";
 
