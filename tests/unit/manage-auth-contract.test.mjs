@@ -14,7 +14,7 @@ test("Manage uses a host-only HttpOnly session cookie", () => {
   assert.doesNotMatch(session, /Domain=/);
 });
 
-test("Manage login accepts only an active super_admin and revokes rejected sessions", () => {
+test("Manage login accepts active Super Admin and Admin Manager accounts", () => {
   assert.match(session, /staff_login_with_pin/);
   assert.match(session, /!\["super_admin", "admin_manager"\]\.includes\(result\.staff\.role\)/);
   assert.match(session, /result\.staff\.is_active !== true/);
@@ -261,7 +261,7 @@ test("Admin Manager role is constrained and account PINs are generated and bcryp
 });
 
 test("Only Super Admin can create or manage Admin Managers and can provision a Super Admin account", () => {
-  assert.match(manageAdmins, /role === "super_admin" \? "super_admin" :/);
+  assert.match(manageAdmins, /body\?\.role === "super_admin"/);
   assert.match(adminMigration, /p_role NOT IN \('admin_manager', 'super_admin'\)/);
   assert.match(adminMigration, /sa\.role = 'super_admin'/);
   assert.match(adminMigration, /WHERE id = p_staff_id AND role = 'admin_manager'/);
