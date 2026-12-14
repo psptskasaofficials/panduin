@@ -36,8 +36,9 @@ export async function onRequest({ request, env }: PagesContext): Promise<Respons
   if (!token) return json({ success: false, message: "Sesi Manage tidak ditemukan." }, 401);
   let body: any;
   try { body = await request.json(); } catch { return json({ success: false, message: "Permintaan tidak valid." }, 400); }
-  // Mutations stay disabled until the atomic Premium transaction and audit migration are reviewed.
-  if (body?.action !== "list" && body?.action !== "applications") return json({ success: false, message: "Perubahan status Premium belum dibuka pada Preview ini." }, 409);
+  if (!["list", "applications", "mutate", "audit"].includes(String(body?.action))) {
+    return json({ success: false, message: "Aksi Manage tidak dikenali." }, 400);
+  }
   try {
     const session = await rpc(env, "staff_validate_monitoring_session", { p_session_token: token });
     if (session?.success !== true || session?.staff?.is_active !== true || session?.staff?.role !== "super_admin") {
@@ -47,6 +48,53 @@ export async function onRequest({ request, env }: PagesContext): Promise<Respons
       const applications = await rpc(env, "admin_list_school_premium_applications", { p_session_token: token });
       if (applications?.success !== true) return json({ success: false, message: "Daftar pengajuan Premium gagal dimuat." }, 503);
       return json(applications, 200);
+    }
+    if (body?.action === "mutate") {
+      const schoolId = typeof body?.schoolId === "string" ? body.schoolId : "";
+      const mutation = typeof body?.mutation === "string" ? body.mutation : "";
+      const note = typeof body?.internalNote === "string" ? body.internalNote.trim() : "";
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(schoolId)) {
+        return json({ success: false, message: "Identitas sekolah tidak valid." }, 400);
+      }
+      if (!["activate", "extend", "cancel", "reject_application"].includes(mutation)) {
+        return json({ success: false, message: "Jenis perubahan Premium tidak valid." }, 400);
+      }
+      if (["cancel", "reject_application"].includes(mutation) && note.length < 8) {
+        return json({ success: false, message: "Alasan pembatalan atau penolakan minimal 8 karakter." }, 400);
+      }
+      const startsAt = typeof body?.startsAt === "string" ? body.startsAt : null;
+      const endsAt = typeof body?.endsAt === "string" ? body.endsAt : null;
+      if (mutation === "activate") {
+        const startMs = startsAt ? Date.parse(startsAt) : NaN;
+        const endMs = endsAt ? Date.parse(endsAt) : NaN;
+        if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || startMs >= endMs || endMs <= Date.now()) {
+          return json({ success: false, message: "Tanggal mulai dan akhir Premium tidak valid." }, 400);
+        }
+      }
+      if (mutation === "extend" && (!endsAt || !Number.isFinite(Date.parse(endsAt)) || Date.parse(endsAt) <= Date.now())) {
+        return json({ success: false, message: "Tanggal akhir baru tidak valid." }, 400);
+      }
+      const result = await rpc(env, "admin_manage_school_premium_subscription", {
+        p_session_token: token,
+        p_school_id: schoolId,
+        p_action: mutation,
+        p_starts_at: mutation === "activate" ? startsAt : null,
+        p_ends_at: ["activate", "extend"].includes(mutation) ? endsAt : null,
+        p_internal_note: note || null,
+      });
+      if (result?.success !== true) return json(result || { success: false, message: "Perubahan Premium ditolak." }, 409);
+      return json(result, 200);
+    }
+    if (body?.action === "audit") {
+      const schoolId = typeof body?.schoolId === "string" ? body.schoolId : "";
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(schoolId)) {
+        return json({ success: false, message: "Identitas sekolah tidak valid." }, 400);
+      }
+      const events = await rpc(env, "admin_list_school_premium_subscription_events", {
+        p_session_token: token, p_school_id: schoolId,
+      });
+      if (events?.success !== true) return json({ success: false, message: "Riwayat Premium gagal dimuat." }, 503);
+      return json(events, 200);
     }
     const base = env.VITE_SUPABASE_URL?.replace(/\/$/, "");
     const key = env.VITE_SUPABASE_ANON_KEY;
