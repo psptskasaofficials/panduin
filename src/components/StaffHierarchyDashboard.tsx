@@ -214,6 +214,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [namaKs, setNamaKs] = useState('');
   const [nipKs, setNipKs] = useState('');
   const [pinKs, setPinKs] = useState('123456');
+  const [schoolCuratorActive, setSchoolCuratorActive] = useState(false);
 
   // Form Modal KS -> Guru
   const [editingTeacherId, setEditingTeacherId] = useState<string | null>(null);
@@ -528,7 +529,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
           nipKepsek: admSchoolNipKepsek,
           supervisorId: admSchoolSupId || null,
           isActive: admSchoolActive,
-          curatorAccessActive: admSchoolCuratorActive,
         },
       });
       if (error) throw error;
@@ -643,6 +643,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       setNamaKs(sc.nama_kepsek || '');
       setNipKs(sc.nip_kepsek || '');
       setPinKs(sc.pin_kepsek || '123456');
+      setSchoolCuratorActive(Boolean(sc.curator_access_active));
     } else {
       setEditingSchoolId(null);
       setNpsn('');
@@ -652,6 +653,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       setNamaKs('');
       setNipKs('');
       setPinKs('123456');
+      setSchoolCuratorActive(false);
     }
     setModalType('school');
   };
@@ -2796,16 +2798,13 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                     />
                     <span>Status Sekolah Aktif</span>
                   </label>
-                  <label className="flex items-center gap-2 font-bold text-indigo-800 bg-indigo-50 p-2.5 rounded-xl border border-indigo-200">
-                    <input
-                      type="checkbox"
-                      checked={admSchoolCuratorActive}
-                      disabled
-                      readOnly
-                      aria-label="Status Premium readonly"
-                    />
-                    <span>Status Premium (hanya dapat diubah melalui KITAPANDU Manage)</span>
-                  </label>
+                  {editingAdminSchoolId && (
+                    <div className="flex items-center gap-2 font-bold text-indigo-800 bg-indigo-50 p-2.5 rounded-xl border border-indigo-200">
+                      <span className="text-xs">
+                        Status Premium: {admSchoolCuratorActive ? 'Aktif' : 'Nonaktif'} · hanya dikelola melalui KITAPANDU Manage
+                      </span>
+                    </div>
+                  )}
                   <div className="flex justify-end gap-2 pt-2">
                     <button
                       type="button"
@@ -3977,6 +3976,11 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                     />
                   </div>
                 </div>
+                {editingSchoolId && (
+                  <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 font-bold text-indigo-800">
+                    Status Premium: {schoolCuratorActive ? 'Aktif' : 'Nonaktif'} · hanya dikelola melalui KITAPANDU Manage
+                  </div>
+                )}
                 <div className="pt-2 flex justify-end gap-2">
                   <button
                     type="button"
