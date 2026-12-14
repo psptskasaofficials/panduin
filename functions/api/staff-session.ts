@@ -86,9 +86,9 @@ export async function onRequest({ request, env }: PagesContext): Promise<Respons
       const session = await callSupabaseRpc(env, 'staff_validate_monitoring_session', {
         p_session_token: token,
       });
-      if (session?.success !== true || !session?.staff?.id || session.staff.is_active !== true) {
+      if (session?.success !== true || !session?.staff?.id || session.staff.is_active !== true || session.staff.role === 'admin_manager') {
         return responseJson(
-          { success: false, message: 'Sesi staf telah berakhir. Silakan masuk kembali.' },
+          { success: false, message: 'Akun Admin Manager hanya dapat digunakan melalui KITAPANDU Manage.' },
           401,
           { 'Set-Cookie': clearSessionCookie() },
         );
@@ -130,6 +130,11 @@ export async function onRequest({ request, env }: PagesContext): Promise<Respons
           success: false,
           message: typeof result?.message === 'string' ? result.message : 'ID Login atau PIN tidak sesuai.',
         }, 401);
+      }
+
+      if (result.staff.role === 'admin_manager') {
+        await callSupabaseRpc(env, 'staff_revoke_monitoring_session', { p_session_token: result.session_token }).catch(() => null);
+        return responseJson({ success: false, message: 'Akun Admin Manager hanya dapat digunakan melalui KITAPANDU Manage.' }, 403);
       }
 
       return responseJson({
