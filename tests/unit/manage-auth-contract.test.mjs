@@ -30,7 +30,8 @@ test("Manage Premium proxy validates the session before read, mutation, and audi
   assert.match(premium, /staff_validate_monitoring_session/);
   assert.match(premium, /session\?\.staff\?\.role !== "super_admin"/);
   assert.match(premium, /\["list", "applications", "mutate", "audit"\]/);
-  assert.match(premium, /admin_manage_school_premium_subscription/);\n  assert.match(premium, /admin_list_school_premium_subscription_events/);
+  assert.match(premium, /admin_manage_school_premium_subscription/);
+  assert.match(premium, /admin_list_school_premium_subscription_events/);
   assert.doesNotMatch(premium, /admin_set_school_premium_subscription/);
 });
 
