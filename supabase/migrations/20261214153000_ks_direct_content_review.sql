@@ -76,6 +76,7 @@ DECLARE
   v_question_id uuid;
   v_note text := btrim(COALESCE(p_review_note, ''));
   v_stimulus_type text;
+  v_min_options integer;
 BEGIN
   v_session := public.staff_validate_monitoring_session(p_session_token);
   IF COALESCE((v_session->>'success')::boolean, false) IS NOT TRUE
@@ -111,9 +112,10 @@ BEGIN
     IF NOT public.school_has_active_premium(v_school_id) THEN
       RETURN jsonb_build_object('success', false, 'message', 'Akses Premium sekolah tidak aktif.');
     END IF;
+    v_min_options := CASE WHEN v_draft.question_type = 'pgk_kategori' THEN 2 ELSE 3 END;
     IF length(btrim(COALESCE(v_draft.question_text,''))) < 10
        OR jsonb_typeof(v_draft.options_json) <> 'array'
-       OR jsonb_array_length(v_draft.options_json) < CASE WHEN v_draft.question_type = 'pgk_kategori' THEN 2 ELSE 3 END THEN
+       OR jsonb_array_length(v_draft.options_json) < v_min_options THEN
       RETURN jsonb_build_object('success', false, 'message', 'Soal belum lengkap untuk disetujui.');
     END IF;
 
