@@ -65,6 +65,82 @@ CREATE UNIQUE INDEX IF NOT EXISTS school_premium_one_active_per_school_idx
   ON public.school_premium_subscriptions (school_id)
   WHERE status = 'active';
 
+-- The old NPSN checkbox is now an indicator only. Block the legacy toggle
+-- even if a client bypasses the Edge Function and attempts the RPC directly.
+CREATE OR REPLACE FUNCTION public.admin_manage_school_npsn_secure(
+  p_session_token text,
+  p_action character varying,
+  p_school_id uuid,
+  p_npsn character varying,
+  p_nama_sekolah character varying,
+  p_jenjang character varying,
+  p_kecamatan character varying,
+  p_kabupaten character varying,
+  p_nama_kepsek character varying,
+  p_nip_kepsek character varying,
+  p_supervisor_id uuid,
+  p_is_active boolean,
+  p_curator_access_active boolean
+) RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $
+DECLARE
+  v_staff_id uuid;
+  v_existing_curator_flag boolean := false;
+BEGIN
+  IF p_action = 'toggle_curator_access' THEN
+    RETURN jsonb_build_object(
+      'success', false,
+      'code', 'MANAGE_ONLY',
+      'message', 'Status Premium hanya dapat diubah melalui KITAPANDU Manage.'
+    );
+  END IF;
+
+  v_staff_id := public.staff_require_role_session(p_session_token, 'super_admin');
+
+  IF p_school_id IS NOT NULL THEN
+    SELECT coalesce(sc.curator_access_active, false)
+    INTO v_existing_curator_flag
+    FROM public.schools sc
+    WHERE sc.id = p_school_id;
+  END IF;
+
+  RETURN public.admin_manage_school_npsn(
+    v_staff_id, p_action, p_school_id, p_npsn, p_nama_sekolah,
+    p_jenjang, p_kecamatan, p_kabupaten, p_nama_kepsek, p_nip_kepsek,
+    p_supervisor_id, p_is_active, v_existing_curator_flag
+  );
+END;
+$;
+
+-- Only the trusted Edge Function server uses this wrapper; browser clients cannot call it directly.
+REVOKE ALL ON FUNCTION public.admin_manage_school_npsn_secure(text,character varying,uuid,character varying,character varying,character varying,character varying,character varying,character varying,character varying,uuid,boolean,boolean) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_manage_school_npsn_secure(text,character varying,uuid,character varying,character varying,character varying,character varying,character varying,character varying,character varying,uuid,boolean,boolean) TO service_role;
+
+-- Make the PANDU school checkbox reflect the live Premium entitlement rather than
+-- a stale legacy boolean. This affects only the displayed indicator in hierarchy data.
+DO $migration$
+DECLARE
+  v_oid oid;
+  v_definition text;
+  v_updated text;
+  v_old text := '''curator_access_active'', COALESCE(sc.curator_access_active, FALSE),';
+BEGIN
+  v_oid := to_regprocedure('public.staff_get_hierarchy_data(uuid)');
+  IF v_oid IS NULL THEN
+    RAISE EXCEPTION 'staff_get_hierarchy_data(uuid) is missing; aborting Premium indicator update.';
+  END IF;
+  v_definition := pg_get_functiondef(v_oid);
+  IF length(v_definition) - length(replace(v_definition, v_old, '')) <> 2 * length(v_old) THEN
+    RAISE EXCEPTION 'Expected two legacy Premium indicator fields in staff_get_hierarchy_data(uuid); found a different definition.';
+  END IF;
+  v_updated := replace(v_definition, v_old, '''curator_access_active'', public.school_has_active_premium(sc.id),');
+  EXECUTE v_updated;
+END;
+$migration$;
+
 CREATE OR REPLACE FUNCTION public.admin_manage_school_premium_subscription(
   p_session_token text,
   p_school_id uuid,
