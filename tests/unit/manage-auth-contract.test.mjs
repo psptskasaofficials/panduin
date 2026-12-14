@@ -238,6 +238,7 @@ const staffSession = read("../../functions/api/staff-session.ts");
 const adminMigration = read("../../supabase/migrations/20261214113000_manage_admin_manager_accounts.sql");
 const isolatedSessionsMigration = read("../../supabase/migrations/20261214120500_manage_isolated_admin_sessions.sql");
 const readonlyOverviewMigration = read("../../supabase/migrations/20261214122500_manage_readonly_premium_overview.sql");
+const loginRoleRejectionMigration = read("../../supabase/migrations/20261214124500_manage_login_role_rejection.sql");
 
 test("Admin Manager may sign in to Manage but cannot use PANDU TKA staff session", () => {
   assert.match(session, /admin_manager/);
@@ -295,4 +296,12 @@ test("Admin Manager Premium overview is read-only and validated through Manage s
   assert.match(readonlyOverviewMigration, /manage_list_school_premium_subscriptions/);
   assert.match(premium, /body\?\.action === "list" && session\.staff\.role === "admin_manager"/);
   assert.match(manageApp, /staff\.role === "super_admin" && <section/);
+});
+
+
+test("Manage login rejects non-Manage staff roles without treating valid credentials as a failed PIN attempt", () => {
+  assert.match(loginRoleRejectionMigration, /role NOT IN \('super_admin', 'admin_manager'\)/);
+  assert.match(loginRoleRejectionMigration, /UPDATE public\.staff_login_attempts/);
+  assert.match(loginRoleRejectionMigration, /Akun ini tidak memiliki akses ke KITAPANDU Manage/);
+  assert.match(isolatedSessionsMigration, /Akun Admin Manager hanya dapat digunakan melalui KITAPANDU Manage/);
 });
