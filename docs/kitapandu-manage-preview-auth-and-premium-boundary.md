@@ -71,3 +71,31 @@ Security follow-up: Manage session lookup revokes a stale or role-ineligible ses
 ## Premium application data finding
 
 The live V1.1 target currently has no separate Premium application table. Its Premium-related tables are the subscription table and the separate school-question workflow tables. To preserve the agreed single source of truth, a school application should be represented as a pending row in school_premium_subscriptions (with school_id and application context in the appropriate fields), rather than introducing a second subscription/application ledger. The current Manage Preview lists the latest subscription state only; the school-side application submission workflow and the Manage decision workflow are not yet implemented.
+
+
+## Admin Manager and Super Admin account management — Preview
+
+Implemented on `feat/kitapandu-manage-preview`:
+- `admin_manager` is an additional staff role, permitted to authenticate to the Manage surface only.
+- The PANDU TKA `/api/staff-session` endpoint rejects and revokes Admin Manager sessions; the normal staff roles remain unchanged.
+- Admin Manager may view Premium status and application information, but all Premium mutations remain Super Admin-only. Curator PIN reset remains Super Admin-only.
+- Only an active Super Admin can list, create, edit, deactivate/reactivate, or reset the PIN of Admin Manager accounts.
+- The same Super Admin-only provisioning flow can create an additional Super Admin account when explicitly selected. Existing Super Admin identities cannot be edited or deactivated through the Admin Manager controls; this preserves the last active Super Admin.
+- Account PINs are generated with database cryptographic randomness, bcrypt-hashed before storage, and returned once to the Manage browser for secure handoff. PINs are not logged or persisted in browser storage.
+- Deactivation and PIN reset revoke the target Admin Manager's existing sessions.
+- An append-only `manage_staff_audit_events` table records account creation, edits, activation changes, and PIN resets. Direct table access is revoked and update/delete operations are blocked by a trigger.
+
+Preview database migrations applied to `mpigeujogzqahwtwojiu`:
+- `manage_admin_manager_accounts`
+- `manage_admin_manager_session_revocation`
+
+Read-only verification after migration:
+- `staff_accounts_role_check` now includes `admin_manager`.
+- The four Manage account RPCs exist.
+- The immutable audit table and trigger exist.
+- No `kitaadminin` account exists yet; no account row or initial PIN has been inserted directly.
+- One active Super Admin remains.
+
+The `kitaadminin` / **Admin Kita Pandu** Super Admin account must be created from the Manage account-creation UI after the Preview build is available. The UI generates its initial PIN once; save it securely at that time. Do not place the PIN in chat, source code, migration files, or logs.
+
+No Production, `main`, DNS, V1 database, or Production deployment changes were made.
