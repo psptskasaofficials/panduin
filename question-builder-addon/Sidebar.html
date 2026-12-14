@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <style>
+    body { font: 13px Arial, sans-serif; color: #202124; padding: 12px; }
+    h2 { font-size: 16px; margin: 0 0 8px; }
+    p { line-height: 1.45; }
+    button { display: block; width: 100%; margin: 7px 0; padding: 9px; border: 1px solid #dadce0; border-radius: 6px; background: #fff; text-align: left; cursor: pointer; }
+    button.primary { background: #174ea6; color: #fff; border-color: #174ea6; text-align: center; }
+    button:disabled { opacity: .5; cursor: default; }
+    .section { border-top: 1px solid #e5e7eb; margin-top: 14px; padding-top: 12px; }
+    .muted { color: #5f6368; font-size: 11px; }
+    #status { white-space: pre-wrap; margin-top: 10px; padding: 8px; background: #f8f9fa; border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <h2>PANDU TKA Question Builder</h2>
+  <p class="muted">Tambahkan blok terstruktur langsung ke dokumen. Isi soal tetap dapat diedit seperti biasa di Google Docs.</p>
+
+  <div class="section">
+    <strong>Tambah soal</strong>
+    <button onclick="addQuestion('PG')">Pilihan Ganda</button>
+    <button onclick="addQuestion('MCMA')">Pilihan Ganda Kompleks</button>
+    <button onclick="addQuestion('TRUE_FALSE')">Benar / Salah</button>
+    <button onclick="addQuestion('MATCHING')">Menjodohkan</button>
+    <button onclick="addQuestion('ORDERING')">Mengurutkan</button>
+    <button onclick="addQuestion('SHORT_ANSWER')">Jawaban Singkat</button>
+    <button onclick="addQuestion('ESSAY')">Uraian</button>
+  </div>
+
+  <div class="section">
+    <strong>Komponen dokumen</strong>
+    <button onclick="addStimulus()">+ Tambah Stimulus</button>
+    <button onclick="validate()">Periksa struktur dokumen</button>
+  </div>
+
+  <div class="section">
+    <strong>Kirim ke PANDU TKA</strong>
+    <p class="muted">Integrasi akun dan pengiriman ke antrean sekolah belum diaktifkan. Tombol kirim akan tersedia setelah endpoint dan alur otorisasi Preview diuji.</p>
+    <button class="primary" disabled>Hubungkan akun / Kirim draf (belum aktif)</button>
+  </div>
+
+  <div id="status" role="status">Memuat dokumen...</div>
+
+  <script>
+    function showStatus(message) {
+      document.getElementById('status').textContent = message;
+    }
+    function addQuestion(type) {
+      showStatus('Menambahkan blok soal...');
+      google.script.run
+        .withSuccessHandler(r => showStatus('Blok ' + r.label + ' ditambahkan. ID: ' + r.id))
+        .withFailureHandler(e => showStatus('Gagal: ' + e.message))
+        .insertQuestion(type);
+    }
+    function addStimulus() {
+      showStatus('Menambahkan stimulus...');
+      google.script.run
+        .withSuccessHandler(r => showStatus('Blok stimulus ditambahkan. ID: ' + r.id))
+        .withFailureHandler(e => showStatus('Gagal: ' + e.message))
+        .insertStimulus();
+    }
+    function validate() {
+      showStatus('Memeriksa struktur...');
+      google.script.run
+        .withSuccessHandler(r => showStatus(
+          'Jumlah blok soal: ' + r.questionCount + '\n' +
+          (r.valid ? 'Struktur dasar terdeteksi.' : r.issues.join('\n'))
+        ))
+        .withFailureHandler(e => showStatus('Gagal: ' + e.message))
+        .validateDraft();
+    }
+    google.script.run.withSuccessHandler(d => {
+      showStatus('Dokumen aktif: ' + d.title + '\nQuestion Builder siap digunakan pada dokumen ini.');
+    }).withFailureHandler(e => showStatus('Tidak dapat membaca dokumen: ' + e.message)).getDocumentInfo();
+  </script>
+</body>
+</html>
