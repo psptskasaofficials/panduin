@@ -141,5 +141,5 @@ test("Manage displays a one-time PIN only for active Premium schools and warns b
   assert.match(manageApp, /school\.premium_subscription\?\.status === "active"/);
   assert.match(manageApp, /generatedPin/);
   assert.match(manageApp, /PIN lama dan sesi kurator sebelumnya sudah dicabut/);
-  assert.match(manageApp, /setGeneratedPin\("\?"\)/);
+  assert.ok(manageApp.includes('setGeneratedPin("");'));
 });
