@@ -120,7 +120,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     | 'checkin'
     | 'mapping_v1_1'
     | 'content_review_v1_1'
-    | 'premium_school_questions'
     | 'premium_application';
   const staffTabStorageKey = `pandu_tka_staff_tab_${staff?.id || 'default'}`;
   const [contentReviewQuestionId, setContentReviewQuestionId] = useState<string | null>(null);
@@ -135,7 +134,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       const saved = window.localStorage.getItem(staffTabStorageKey);
       if (
         saved &&
-        ['master', 'sekolah_npsn', 'laporan', 'monitoring', 'jadwal_token', 'pengumuman', 'bank_soal', 'kelompok', 'checkin', 'mapping_v1_1', 'content_review_v1_1', 'premium_school_questions', 'premium_application'].includes(saved)
+        ['master', 'sekolah_npsn', 'laporan', 'monitoring', 'jadwal_token', 'pengumuman', 'bank_soal', 'kelompok', 'checkin', 'mapping_v1_1', 'content_review_v1_1', 'premium_application'].includes(saved)
       ) {
         return saved as StaffTab;
       }
@@ -1569,7 +1568,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
               )}
               <button type="button" role="tab" aria-selected={activeTab === 'content_review_v1_1'} onClick={() => setActiveTab('content_review_v1_1')} className={`w-full min-h-[42px] text-left px-3 py-2 rounded-xl text-xs font-bold transition ${activeTab === 'content_review_v1_1' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Review Konten V1.1</button>
               <button type="button" role="tab" aria-selected={activeTab === 'mapping_v1_1'} onClick={() => setActiveTab('mapping_v1_1')} className={`w-full min-h-[42px] text-left px-3 py-2 rounded-xl text-xs font-bold transition ${activeTab === 'mapping_v1_1' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Approve Mapping V1.1</button>
-              <button type="button" role="tab" aria-selected={activeTab === 'premium_school_questions'} onClick={() => setActiveTab('premium_school_questions')} className={`w-full min-h-[42px] text-left px-3 py-2 rounded-xl text-xs font-bold transition ${activeTab === 'premium_school_questions' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Antrean Soal Sekolah</button>
             </div>
           </details>
 
@@ -1725,7 +1723,10 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       )}
 
       {activeTab === 'content_review_v1_1' && role === 'super_admin' && (
-        <V11ContentReviewPanel adminSessionToken={staffSession?.session_token || ''} initialQuestionId={contentReviewQuestionId} />
+        <div className="space-y-5">
+          <V11ContentReviewPanel adminSessionToken={staffSession?.session_token || ''} initialQuestionId={contentReviewQuestionId} />
+          <AdminPremiumQuestionQueue adminSessionToken={staffSession?.session_token || ''} />
+        </div>
       )}
 
       {activeTab === 'mapping_v1_1' && role === 'super_admin' && (
@@ -1736,10 +1737,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             setActiveTab('content_review_v1_1');
           }}
         />
-      )}
-
-      {activeTab === 'premium_school_questions' && role === 'super_admin' && (
-        <AdminPremiumQuestionQueue adminSessionToken={staffSession?.session_token || ''} />
       )}
 
       {activeTab === 'premium_application' && role === 'headmaster' && <PremiumApplicationPanel staffSession={staffSession} />}
