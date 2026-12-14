@@ -145,6 +145,12 @@ test("Manage displays a one-time PIN only for active Premium schools and warns b
   assert.ok(manageApp.includes('setGeneratedPin("");'));
 });
 
+test("Legacy Premium activation mutation is blocked in the PANDU API and reserved for Manage", () => {
+  assert.match(panduinApi, /action === "admin_set_school_premium_subscription"/);
+  assert.match(panduinApi, /hanya dapat dilakukan melalui KITAPANDU Manage/);
+  assert.doesNotMatch(panduinApi.match(/const adminMappingActions = \[([^\]]+)\]/)?.[1] || "", /admin_set_school_premium_subscription/);
+});
+
 test("Curator PIN reset is removed from the PANDU dashboard and rejects browser-origin Edge Function calls", () => {
   assert.doesNotMatch(hierarchy, /handleGenerateCuratorPin|generatedCuratorPin|Buat\/Reset PIN/);
   assert.match(panduinApi, /PIN reset is server-to-server through KITAPANDU Manage/);
