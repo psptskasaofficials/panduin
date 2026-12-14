@@ -16,6 +16,7 @@ import {
   FileCheck2,
   Pencil,
   Upload,
+  FileUp,
   X,
   RefreshCw,
 } from 'lucide-react';
@@ -33,7 +34,7 @@ interface CuratorPortalProps {
   onBackToMain: () => void;
 }
 
-type CuratorTab = 'compose' | 'drafts' | 'ai_drafts' | 'schedules';
+type CuratorTab = 'compose' | 'drafts' | 'ai_drafts' | 'schedules' | 'import';
 
 const ELEMEN_MAP: Record<string, string[]> = {
   'Bahasa Indonesia': ['Teks Informasi', 'Teks Fiksi', 'Teks Sastra'],
@@ -746,6 +747,18 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
               >
                 <ShieldAlert className="w-4 h-4" />
                 <span>Draf AI V1.1 ({aiDrafts.length})</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('import')}
+                className={`py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition ${
+                  activeTab === 'import'
+                    ? 'bg-indigo-600 text-white shadow-2xs'
+                    : 'text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                <FileUp className="w-4 h-4" />
+                <span>Import Soal</span>
               </button>
               <button
                 type="button"
@@ -1469,6 +1482,29 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
               </div>
             )}
 
+
+            {activeTab === 'import' && (
+              <section className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3 shadow-2xs">
+                <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
+                  <FileUp className="w-5 h-5 text-indigo-600" />
+                  <div>
+                    <h3 className="font-extrabold text-sm text-slate-900">Import Soal</h3>
+                    <p className="text-xs text-slate-500">Impor dokumen DOCX ke antrean draf untuk diperiksa kurator.</p>
+                  </div>
+                </div>
+                <div className="rounded-xl border border-dashed border-indigo-200 bg-indigo-50/50 p-5">
+                  <p className="text-sm font-bold text-slate-800">Alur impor DOCX</p>
+                  <ol className="mt-2 list-decimal pl-5 space-y-1 text-xs text-slate-600">
+                    <li>Unggah dokumen DOCX berisi soal dan stimulus.</li>
+                    <li>Periksa hasil ekstraksi soal, teks, dan gambar.</li>
+                    <li>Simpan sebagai draf untuk ditinjau kurator.</li>
+                  </ol>
+                  <p className="mt-3 text-xs font-semibold text-amber-800">
+                    Form unggah dan pemrosesan dokumen belum diaktifkan. Belum ada soal yang diimpor atau diterbitkan melalui menu ini.
+                  </p>
+                </div>
+              </section>
+            )}
 
             {activeTab === 'ai_drafts' && (
               <section className="bg-white rounded-2xl border border-indigo-200 p-5 space-y-4 shadow-2xs">
