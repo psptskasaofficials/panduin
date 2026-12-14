@@ -52,7 +52,7 @@ BEGIN
     SELECT * INTO v_application
     FROM public.school_premium_subscriptions
     WHERE school_id = v_school_id
-    ORDER BY created_at DESC
+    ORDER BY CASE WHEN status = 'pending' THEN 0 ELSE 1 END, created_at DESC
     LIMIT 1;
     RETURN jsonb_build_object(
       'success', true,
@@ -107,7 +107,7 @@ BEGIN
 
   v_details := jsonb_build_object(
     'applicant_name', trim(p_applicant_name),
-    'applicant_whatsapp', regexp_replace(trim(p_applicant_whatsapp), '\\s+', '', 'g'),
+    'applicant_whatsapp', regexp_replace(trim(p_applicant_whatsapp), '[[:space:]]+', '', 'g'),
     'reason', trim(p_reason),
     'notes', nullif(trim(coalesce(p_notes, '')), '')
   );
