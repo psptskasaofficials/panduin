@@ -22,7 +22,7 @@ test("Manage login accepts only an active super_admin and revokes rejected sessi
 
 test("Manage session token is not returned to browser JavaScript", () => {
   assert.match(session, /Set-Cookie/);
-  assert.doesNotMatch(session, /success:\\s*true,\\s*session_token:/);
+  assert.doesNotMatch(session, /return json\(\{\s*success:\s*true,\s*session_token:/);
 });
 
 test("Manage Premium proxy validates role and exposes read-only listing only", () => {
