@@ -26,10 +26,10 @@ test("Manage session token is not returned to browser JavaScript", () => {
   assert.doesNotMatch(session, /return json\(\{\s*success:\s*true,\s*session_token:/);
 });
 
-test("Manage Premium proxy validates role and exposes read-only listing only", () => {
+test("Manage Premium proxy validates the session before read, mutation, and audit actions", () => {
   assert.match(premium, /staff_validate_monitoring_session/);
   assert.match(premium, /session\?\.staff\?\.role !== "super_admin"/);
-  assert.match(premium, /body\?\.action !== "list" && body\?\.action !== "applications"/);
+  assert.match(premium, /\["list", "applications", "mutate", "audit"\]/);\n  assert.match(premium, /admin_manage_school_premium_subscription/);\n  assert.match(premium, /admin_list_school_premium_subscription_events/);
   assert.doesNotMatch(premium, /admin_set_school_premium_subscription/);
 });
 
@@ -62,12 +62,47 @@ test("KS application form is mounted only for the headmaster role and derives sc
   assert.doesNotMatch(applicationPanel, /p_school_id|p_npsn/);
 });
 
-test("Manage reads pending KS applications without enabling activation mutations", () => {
+test("Manage can approve or reject pending KS applications through the atomic transaction", () => {
   assert.match(premium, /admin_list_school_premium_applications/);
   assert.match(manageApp, /Pengajuan dari Kepala Sekolah/);
   assert.match(manageApp, /action: "applications"/);
   assert.match(premium, /body\?\.action !== "list" && body\?\.action !== "applications"/);
   assert.doesNotMatch(premium, /admin_set_school_premium_subscription/);
+});
+
+const atomicPremiumMigration = read("../../supabase/migrations/20261214160000_manage_premium_atomic_audit.sql");
+
+test("Premium activation, extension, cancellation, and rejection are atomic and audited", () => {
+  assert.match(atomicPremiumMigration, /CREATE TABLE IF NOT EXISTS public\.school_premium_subscription_events/);
+  assert.match(atomicPremiumMigration, /school_premium_subscription_events_immutable/);
+  assert.match(atomicPremiumMigration, /BEFORE UPDATE OR DELETE/);
+  assert.match(atomicPremiumMigration, /school_premium_one_active_per_school_idx/);
+  assert.match(atomicPremiumMigration, /pg_advisory_xact_lock/);
+  assert.match(atomicPremiumMigration, /staff_validate_monitoring_session/);
+  assert.match(atomicPremiumMigration, /super_admin/);
+  assert.match(atomicPremiumMigration, /'activate', 'extend', 'cancel', 'reject_application'/);
+  assert.match(atomicPremiumMigration, /INSERT INTO public\.school_premium_subscription_events/);
+  assert.match(atomicPremiumMigration, /school_has_active_premium\(p_school_id\)/);
+  assert.match(atomicPremiumMigration, /GRANT EXECUTE ON FUNCTION public\.admin_manage_school_premium_subscription/);
+});
+
+test("An already-started independent-practice session can finish after Premium expiry", () => {
+  assert.match(strictPremiumMigration, /ADD COLUMN IF NOT EXISTS premium_authorized_at_start timestamptz/);
+  assert.match(strictPremiumMigration, /question_ids,expires_at,premium_authorized_at_start/);
+  const submitStart = strictPremiumMigration.indexOf("FUNCTION public.student_submit_practice_attempt_secure(");
+  const submitBody = strictPremiumMigration.slice(submitStart);
+  const sessionLookup = submitBody.indexOf("select * into v_session");
+  const sessionEntitlement = submitBody.indexOf("v_session.premium_authorized_at_start is null");
+  assert.ok(sessionLookup >= 0 && sessionEntitlement > sessionLookup, "submission checks session snapshot after loading the active session");
+  assert.match(submitBody, /Sesi ini tidak dimulai saat Premium sekolah aktif/);
+});
+
+test("PANDU school Premium controls are read-only and the old checkbox mutation path is removed", () => {
+  assert.match(hierarchy, /Status Premium \(hanya dapat diubah melalui KITAPANDU Manage\)/);
+  assert.match(hierarchy, /aria-label="Status Premium readonly"/);
+  assert.doesNotMatch(hierarchy, /handleToggleSchoolCuratorAccess|toggle_curator_access/);
+  assert.match(panduinApi, /const allowedSchoolActions = \["upsert", "toggle_active"\]/);
+  assert.match(panduinApi, /p_curator_access_active: currentCuratorAccess/);
 });
 
 const strictPremiumMigration = read("../../supabase/migrations/20261214143000_strict_premium_gate_independent_practice.sql");
@@ -145,10 +180,11 @@ test("Manage displays a one-time PIN only for active Premium schools and warns b
   assert.ok(manageApp.includes('setGeneratedPin("");'));
 });
 
-test("Legacy Premium activation mutation is blocked in the PANDU API and reserved for Manage", () => {
+test("Legacy non-atomic Premium mutation path is absent and explicitly blocked", () => {
   assert.match(panduinApi, /action === "admin_set_school_premium_subscription"/);
   assert.match(panduinApi, /hanya dapat dilakukan melalui KITAPANDU Manage/);
-  assert.doesNotMatch(panduinApi.match(/const adminMappingActions = \[([^\]]+)\]/)?.[1] || "", /admin_set_school_premium_subscription/);
+  assert.doesNotMatch(panduinApi, /const \{ error: closeError \} = await admin\.from\("school_premium_subscriptions"\)/);
+  assert.doesNotMatch(panduinApi, /const \{ error: createError \} = await admin\.from\("school_premium_subscriptions"\)/);
 });
 
 test("Curator PIN reset is removed from the PANDU dashboard and rejects browser-origin Edge Function calls", () => {
