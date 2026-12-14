@@ -23,6 +23,14 @@ async function rpc(env: Env, name: string, args: Record<string, unknown>) {
   return data;
 }
 export async function onRequest({ request, env }: PagesContext): Promise<Response> {
+  const origin = request.headers.get("Origin");
+  if (origin) {
+    try {
+      if (new URL(origin).origin !== new URL(request.url).origin) return json({ success: false, message: "Permintaan lintas-origin ditolak." }, 403);
+    } catch {
+      return json({ success: false, message: "Origin permintaan tidak valid." }, 403);
+    }
+  }
   if (request.method !== "POST") return json({ success: false, message: "Metode tidak didukung." }, 405);
   const token = cookieToken(request);
   if (!token) return json({ success: false, message: "Sesi Manage tidak ditemukan." }, 401);
