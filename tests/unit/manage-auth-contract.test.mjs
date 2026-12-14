@@ -135,7 +135,11 @@ test("Independent-practice student and public endpoints enforce Premium server-s
     assert.notEqual(start, -1, name + " definition exists in migration");
     const next = strictPremiumMigration.indexOf("CREATE OR REPLACE FUNCTION public.", start + 20);
     const body = strictPremiumMigration.slice(start, next === -1 ? undefined : next);
-    assert.match(body, /school_has_active_premium/ , name + " checks Premium");
+    if (name === "student_submit_practice_attempt_secure") {
+      assert.match(body, /premium_authorized_at_start/, name + " validates the entitlement snapshot from session start");
+    } else {
+      assert.match(body, /school_has_active_premium/ , name + " checks current Premium");
+    }
     assert.match(body, /PREMIUM_REQUIRED/, name + " returns an explicit entitlement error");
   }
 });
