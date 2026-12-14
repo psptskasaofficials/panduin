@@ -63,3 +63,6 @@ Implemented on the isolated branch:
 Database inspection was read-only against the dedicated V1.1 project. The active target contains staff login/session functions and the expected staff session table. The database migration ledger currently reports 29 applied entries; the actual catalog also contains the login/session functions. No database changes were made.
 
 Current Preview scope is read-only Premium visibility. It is not yet connected to a custom domain or deployed. Do not treat the UI as production-ready until the branch validation workflow and browser-level role tests pass.
+
+
+Security follow-up: Manage session lookup revokes a stale or role-ineligible session, and the Premium read proxy rejects cross-origin POST requests. These changes remain server-side and preserve the host-only cookie boundary.
