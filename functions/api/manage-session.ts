@@ -44,7 +44,7 @@ async function rpc(env: Env, name: string, args: Record<string, unknown>) {
   return data;
 }
 async function validate(env: Env, token: string) {
-  const session = await rpc(env, "staff_validate_monitoring_session", { p_session_token: token });
+  const session = await rpc(env, "manage_validate_session", { p_session_token: token });
   if (session?.success !== true || session?.staff?.is_active !== true || !["super_admin", "admin_manager"].includes(session?.staff?.role)) return null;
   return session.staff;
 }
@@ -60,7 +60,7 @@ export async function onRequest({ request, env }: PagesContext): Promise<Respons
     try {
       const staff = await validate(env, token);
       if (!staff) {
-        await rpc(env, "staff_revoke_monitoring_session", { p_session_token: token }).catch(() => null);
+        await rpc(env, "manage_revoke_session", { p_session_token: token }).catch(() => null);
         return json({ success: false, message: "Sesi Manage tidak valid atau role tidak diizinkan." }, 401, { "Set-Cookie": clearCookie() });
       }
       return json({ success: true, staff });
@@ -75,13 +75,13 @@ export async function onRequest({ request, env }: PagesContext): Promise<Respons
     const pin = typeof body?.pin === "string" ? body.pin.trim() : "";
     if (!loginId || !pin || loginId.length > 30 || pin.length > 32) return json({ success: false, message: "ID Login atau PIN tidak sesuai." }, 400);
     try {
-      const result = await rpc(env, "staff_login_with_pin", { p_login_id: loginId, p_pin: pin });
+      const result = await rpc(env, "manage_login_with_pin", { p_login_id: loginId, p_pin: pin });
       const token = typeof result?.session_token === "string" ? result.session_token : "";
       if (result?.success !== true || !/^[a-f0-9]{64}$/i.test(token) || !result?.staff?.id) {
         return json({ success: false, message: result?.message || "ID Login atau PIN tidak sesuai." }, 401);
       }
       if (!["super_admin", "admin_manager"].includes(result.staff.role) || result.staff.is_active !== true) {
-        await rpc(env, "staff_revoke_monitoring_session", { p_session_token: token }).catch(() => null);
+        await rpc(env, "manage_revoke_session", { p_session_token: token }).catch(() => null);
         return json({ success: false, message: "Akses Manage hanya tersedia untuk super_admin atau admin_manager aktif." }, 403);
       }
       return json({ success: true, staff: result.staff }, 200, { "Set-Cookie": setCookie(token) });
@@ -93,7 +93,7 @@ export async function onRequest({ request, env }: PagesContext): Promise<Respons
     const token = readCookie(request);
     if (!token) return json({ success: true }, 200, { "Set-Cookie": clearCookie() });
     try {
-      await rpc(env, "staff_revoke_monitoring_session", { p_session_token: token });
+      await rpc(env, "manage_revoke_session", { p_session_token: token });
       return json({ success: true }, 200, { "Set-Cookie": clearCookie() });
     } catch {
       return json({ success: false, message: "Cookie dihapus, tetapi pencabutan sesi server belum terkonfirmasi." }, 503, { "Set-Cookie": clearCookie() });
