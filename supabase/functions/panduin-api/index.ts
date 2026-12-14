@@ -68,6 +68,7 @@ function questionInput(raw: any, jenjang: string) {
     mapel: str(raw?.mapel, 80),
     jenjang: jenjang || "SD",
     elemen: str(raw?.elemen, 120),
+    subElemen: str(raw?.subElemen, 120),
     targetLevel: str(raw?.targetLevel, 40) || "level_0",
     questionType: questionTypes.includes(raw?.questionType) ? raw.questionType : "pg_tunggal",
     competencyIndicator: str(raw?.competencyIndicator, 500),
