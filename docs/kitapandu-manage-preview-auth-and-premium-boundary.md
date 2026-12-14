@@ -48,3 +48,18 @@ Question Generator remains inactive.
 - Pengawas cannot activate Premium or manage schools outside their scope.
 - Failed activation leaves the prior subscription state unchanged.
 - All five existing role login flows and exam lifecycle tests pass unchanged.
+
+## Preview implementation checkpoint — 2026-12-14
+
+Implemented on the isolated branch:
+- A Manage-only Pages session endpoint with a host-only HttpOnly cookie named __Host-kitapandu_manage_session.
+- Login reuses the existing bcrypt-backed staff PIN verifier, then permits only an active super_admin. Other roles are immediately denied and the just-issued session is revoked.
+- The Manage session endpoint validates the server-side session and supports revocation on logout.
+- A server-side Premium read proxy validates the Manage cookie and allows only the read/list action. The browser never receives the bearer session token.
+- A separate Manage React surface is selected only for /manage paths or the manage.kitapandu.id hostname. The existing PANDU TKA App component remains unchanged.
+- Premium activation and all mutations intentionally remain disabled until an atomic transaction and immutable audit trail are implemented and tested.
+- A dedicated GitHub Actions workflow validates this branch only and performs no deployment.
+
+Database inspection was read-only against the dedicated V1.1 project. The active target contains staff login/session functions and the expected staff session table. The database migration ledger currently reports 29 applied entries; the actual catalog also contains the login/session functions. No database changes were made.
+
+Current Preview scope is read-only Premium visibility. It is not yet connected to a custom domain or deployed. Do not treat the UI as production-ready until the branch validation workflow and browser-level role tests pass.
