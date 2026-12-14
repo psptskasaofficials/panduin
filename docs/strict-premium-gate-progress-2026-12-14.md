@@ -37,6 +37,13 @@ GitHub Actions validation run for commit `2bbf89f2cc727be5f14f6dcf47641e63f009ee
 
 Run URL: https://github.com/psptskasaofficials/panduin/actions/runs/49215091857
 
+## Additional Preview hardening
+
+- Static review found the legacy `admin_set_school_premium_subscription` mutation still listed in the PANDU Edge Function allowlist.
+- The action is now explicitly rejected with HTTP 409 and removed from the Admin mapping-action allowlist. The read-only `admin_list_school_premium_subscriptions` path remains available to the Manage proxy.
+- Added a contract test to prevent the legacy activation path from being re-enabled accidentally.
+- This closes the old API path; atomic activation/extension/cancellation is still not implemented in Manage.
+
 ## Still pending
 
 - The migrations have NOT been applied to the Supabase Preview database.
