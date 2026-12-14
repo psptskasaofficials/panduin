@@ -1125,7 +1125,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const keys = geminiKeys();
-    if (!keys.length && ["draft", "draft_v1_1", "evaluate", "save", "premium_submit_school_question"].includes(action)) {
+    if (!keys.length && ["draft", "draft_v1_1", "evaluate", "premium_submit_school_question"].includes(action)) {
       return response({ success: false, message: "Kunci Gemini belum dikonfigurasi." }, 503);
     }
 
@@ -1255,30 +1255,23 @@ Deno.serve(async (req: Request) => {
 
     if (action !== "evaluate" && action !== "save") return response({ success: false, message: "Aksi tidak dikenal." }, 400);
     const q = questionInput(body?.question, school.jenjang || "SD");
-    const evaluation = normalizeEvaluation(await generate(evaluatePrompt(q), keys));
-    if (action === "evaluate") return response({ success: true, evaluation });
 
-    const { data: saved, error: saveError } = await admin.rpc("curator_submit_draft", {
-      p_npsn: school.npsn,
-      p_draft_id: typeof body?.draftId === "string" ? body.draftId : null,
-      p_author_name: str(body?.authorName, 120) || "Pendidik Sekolah",
-      p_author_role: "teacher",
-      p_mapel: q.mapel, p_jenjang: school.jenjang || "SD", p_elemen: q.elemen,
-      p_sub_elemen: q.competencyIndicator.slice(0, 120), p_target_level: q.targetLevel,
-      p_suggested_level: evaluation.suggestedLevel, p_question_type: q.questionType,
-      p_competency_indicator: q.competencyIndicator, p_stimulus_type: q.stimulusType,
-      p_stimulus_data: q.stimulusData, p_question_text: q.questionText,
-      p_options_json: q.options, p_correct_answer: q.correctAnswer, p_hint_text: q.hintText,
-      p_explanation_text: q.explanationText, p_linked_group_id: q.linkedGroupId,
-      p_linked_order: q.linkedOrder, p_rubric_scores_json: evaluation.scoresMap,
-      p_rubric_total_score: evaluation.totalScore, p_curation_status: evaluation.status,
-      p_ai_feedback_json: {
-        headline: evaluation.summaryHeadline, dimensions: evaluation.dimensions,
-        level_reason: evaluation.levelReason, suggestions: evaluation.revisionSuggestions,
-      },
-    });
-    if (saveError || !saved?.success) return response({ success: false, message: saved?.message || "Gagal menyimpan draf kurasi." }, 400);
-    return response({ success: true, evaluation, saved });
+    if (action === "save") {
+      const { data: saved, error: saveError } = await admin.rpc("curator_save_draft_manual", {
+        p_session_token: token,
+        p_draft_id: typeof body?.draftId === "string" ? body.draftId : null,
+        p_author_name: str(body?.authorName, 120) || "Pendidik Sekolah",
+        p_question: q,
+      });
+      if (saveError || !saved?.success) {
+        return response({ success: false, message: saved?.message || "Gagal menyimpan draf manual." }, 400);
+      }
+      return response({ success: true, saved });
+    }
+
+    if (!keys.length) return response({ success: false, message: "Kurasi AI sedang nonaktif; draf tetap dapat disimpan tanpa AI." }, 503);
+    const evaluation = normalizeEvaluation(await generate(evaluatePrompt(q), keys));
+    return response({ success: true, evaluation });
   } catch (e) {
     const message = e instanceof Error ? e.message : "Terjadi kesalahan layanan.";
     return response({ success: false, message: message.slice(0, 500) }, 400);
