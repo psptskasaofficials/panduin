@@ -47,3 +47,4 @@ jobs:
         run: |
           deno check functions/api/manage-session.ts
           deno check functions/api/manage-premium.ts
+          deno check functions/api/manage-admins.ts
