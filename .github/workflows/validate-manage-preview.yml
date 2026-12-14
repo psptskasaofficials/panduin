@@ -1,0 +1,49 @@
+name: Validate KITAPANDU Manage Preview (no deployment)
+
+on:
+  push:
+    branches:
+      - feat/kitapandu-manage-preview
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-manage-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript and production build
+        run: npm run build
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Regression tests for existing V1.1 flows
+        run: npm run test:v1.1
+
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Type-check Manage server endpoints
+        run: |
+          deno check functions/api/manage-session.ts
+          deno check functions/api/manage-premium.ts
