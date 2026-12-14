@@ -1,0 +1,50 @@
+# KITAPANDU Manage — authentication and Premium boundary
+
+Status: design checkpoint for Preview only
+Branch: feat/kitapandu-manage-preview
+Base: feat/pandu-tka-v1-1
+
+## Product boundary
+- manage.kitapandu.id is a separate management surface.
+- PANDU TKA V1.1 remains the school operations and assessment application.
+- Manage owns Premium application review, activation, extension, cancellation, and termination.
+- Only a validated super_admin may execute Premium administration.
+- Pengawas may provision schools only within their existing jurisdiction; this does not grant Premium administration.
+- Regular school access and exam workflows must remain independent of Premium status.
+- Active Premium entitlement gates Studio Kurator and Tes Mandiri only.
+
+## Session isolation
+The existing Pages staff-session handler uses a host-only __Host- cookie with HttpOnly, Secure, SameSite=Lax, and a 12-hour maximum age. A host-only cookie is not shared between app.kitapandu.id and manage.kitapandu.id; this is desirable isolation.
+Manage must issue and validate its own host-only cookie on its own origin. It must not read, copy, or depend on the PANDU TKA app cookie. It must not persist PINs or bearer tokens in browser storage.
+
+## Authentication gate required before implementation
+The current staff login contract is staff_login_with_pin(p_login_id, p_pin), returning a staff identity and session token. Manage may reuse credential verification only if the deployed V1.1 database contract is verified. After successful credential verification, the Manage server must independently validate the resulting session and require:
+1. staff account exists and is active;
+2. validated role is exactly super_admin;
+3. session is unexpired and not revoked;
+4. each Manage action revalidates the Manage session server-side.
+Any non-super_admin session must be revoked and denied. Never trust a role, staff ID, or school ID supplied by the browser.
+
+## Verified blocker
+The checked-in migration inventory does not define the complete canonical staff-session baseline (staff_login_with_pin, session storage, validator, and revocation contract). Existing audit records explicitly identify this as a clean-database blocker. Therefore a new Manage login endpoint must not be wired to guessed RPCs or assumed columns.
+Before implementing login, reconcile the actual V1.1 target schema and migration chain, then add a dedicated Manage session contract with hashed token storage, expiry, revocation, strict role validation, and tests. Do not apply migrations to any hosted database as part of this Preview work.
+
+## Premium source of truth
+school_premium_subscriptions is the only entitlement source. Entitlement is valid only when the school is active, subscription status is active, and starts_at <= now() AND now() < ends_at. The end timestamp must be non-null.
+The legacy curator_access_active flag must not independently grant or deny entitlement once every Studio and Tes Mandiri server-side path has been migrated and tested. Do not remove or ignore the legacy flag prematurely.
+Premium activation/extension/cancellation must be one database transaction, lock the target school/subscription rows as needed, and append an immutable audit event containing actor, action, school, timestamp, reason, and before/after state.
+
+## No-regression boundary
+Do not change student, teacher, headmaster, supervisor, or operational admin login; student exam tokens, exam schedules, start/confirmation, autosave, resume, submission, scoring, or reports; regular school operations for non-Premium schools; V1 database, main, production branch, DNS, or production deployment.
+Question Generator remains inactive.
+
+## Preview acceptance tests
+- Only active super_admin can sign in to Manage.
+- Teacher, headmaster, supervisor, operational admin, inactive staff, expired session, and revoked session are denied.
+- Manage cookie is host-only and independent from the app cookie.
+- Non-Premium active schools retain regular exam operations.
+- Premium active schools can access Studio and Tes Mandiri.
+- Expired, not-yet-started, cancelled, or inactive-school entitlements cannot access Studio or Tes Mandiri.
+- Pengawas cannot activate Premium or manage schools outside their scope.
+- Failed activation leaves the prior subscription state unchanged.
+- All five existing role login flows and exam lifecycle tests pass unchanged.
