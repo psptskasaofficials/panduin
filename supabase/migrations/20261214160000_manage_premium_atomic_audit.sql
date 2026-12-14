@@ -85,7 +85,7 @@ CREATE OR REPLACE FUNCTION public.admin_manage_school_npsn_secure(
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path TO ''
-AS $
+AS $$
 DECLARE
   v_staff_id uuid;
   v_existing_curator_flag boolean := false;
@@ -113,7 +113,7 @@ BEGIN
     p_supervisor_id, p_is_active, v_existing_curator_flag
   );
 END;
-$;
+$$;
 
 -- Only the trusted Edge Function server uses this wrapper; browser clients cannot call it directly.
 REVOKE ALL ON FUNCTION public.admin_manage_school_npsn_secure(text,character varying,uuid,character varying,character varying,character varying,character varying,character varying,character varying,character varying,uuid,boolean,boolean) FROM PUBLIC, anon, authenticated;
