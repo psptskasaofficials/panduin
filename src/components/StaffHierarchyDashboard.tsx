@@ -39,6 +39,7 @@ import { ScopedReportPanel } from './ScopedReportPanel';
 import { V11MappingApprovalPanel } from './V11MappingApprovalPanel';
 import { V11ContentReviewPanel } from './V11ContentReviewPanel';
 import { AdminPremiumQuestionQueue } from './AdminPremiumQuestionQueue';
+import { RoleSidebar, type RoleSidebarGroup } from './RoleSidebar';
 
 interface StaffHierarchyDashboardProps {
   staffSession: any;
@@ -108,6 +109,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
   type StaffTab =
+    | 'dashboard'
     | 'master'
     | 'sekolah_npsn'
     | 'laporan'
@@ -127,20 +129,20 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     // state from an earlier build must never hijack the initial route.
     if (role === 'super_admin') {
       try { window.localStorage.removeItem(staffTabStorageKey); } catch { /* ignore storage errors */ }
-      return 'master';
+      return 'dashboard';
     }
     try {
       const saved = window.localStorage.getItem(staffTabStorageKey);
       if (
         saved &&
-        ['master', 'sekolah_npsn', 'laporan', 'monitoring', 'jadwal_token', 'pengumuman', 'bank_soal', 'kelompok', 'checkin', 'mapping_v1_1', 'content_review_v1_1', 'premium_school_questions'].includes(saved)
+        ['dashboard', 'master', 'sekolah_npsn', 'laporan', 'monitoring', 'jadwal_token', 'pengumuman', 'bank_soal', 'kelompok', 'checkin', 'mapping_v1_1', 'content_review_v1_1', 'premium_school_questions'].includes(saved)
       ) {
         return saved as StaffTab;
       }
     } catch {
       // ignore storage errors
     }
-    return 'master';
+    return 'dashboard';
   });
   const setActiveTab = (tab: StaffTab) => {
     setActiveTabState(tab);
@@ -1484,6 +1486,94 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     return timeJakarta >= startT && timeJakarta <= endT;
   });
 
+  const sidebarGroups: RoleSidebarGroup[] = role === 'super_admin'
+    ? [
+        { items: [{ key: 'dashboard', label: 'Dashboard', icon: Home }] },
+        { title: 'Data Wilayah', icon: Users, items: [
+          { key: 'master', label: 'Data Korwil', icon: Users, badge: supervisorsList.length },
+          { key: 'sekolah_npsn', label: 'Data Sekolah', icon: School, badge: schoolsList.length },
+        ] },
+        { title: 'Monitoring & Laporan', icon: BarChart3, items: [
+          { key: 'monitoring', label: 'Monitoring', icon: Eye },
+          { key: 'laporan', label: 'Laporan', icon: FileText, badge: reportsList.length },
+        ] },
+        { title: 'Bank Soal', icon: BookOpen, items: [
+          { key: 'bank_soal', label: 'Bank Soal Bersama', icon: BookOpen },
+          { key: 'content_review_v1_1', label: 'Review Konten', icon: CheckCircle2 },
+          { key: 'mapping_v1_1', label: 'Approve Mapping', icon: Layers },
+        ] },
+        { title: 'Informasi', icon: Megaphone, items: [
+          { key: 'pengumuman', label: 'Pengumuman Banner', icon: Megaphone, badge: announcementsList.length },
+        ] },
+      ]
+    : role === 'supervisor'
+    ? [
+        { items: [{ key: 'dashboard', label: 'Dashboard', icon: Home }] },
+        { title: 'Wilayah', icon: School, items: [{ key: 'master', label: 'Sekolah Binaan', icon: School, badge: schoolsList.length }] },
+        { title: 'Pemantauan', icon: BarChart3, items: [
+          { key: 'monitoring', label: 'Monitoring', icon: Eye },
+          { key: 'jadwal_token', label: 'Siklus Wilayah', icon: CalendarClock },
+          { key: 'laporan', label: 'Laporan Wilayah', icon: FileText, badge: reportsList.length },
+        ] },
+      ]
+    : role === 'headmaster'
+    ? [
+        { items: [{ key: 'dashboard', label: 'Dashboard', icon: Home }] },
+        { title: 'Sekolah', icon: Users, items: [{ key: 'master', label: 'Guru', icon: Users, badge: teachersList.length }] },
+        { title: 'Operasional', icon: CalendarClock, items: [
+          { key: 'monitoring', label: 'Monitoring', icon: Eye },
+          { key: 'jadwal_token', label: 'Jadwal Uji', icon: CalendarClock },
+          { key: 'laporan', label: 'Laporan', icon: FileText },
+        ] },
+        { title: 'Pembelajaran', icon: BookOpen, items: [
+          { key: 'bank_soal', label: 'Bank Soal', icon: BookOpen },
+          { key: 'kelompok', label: 'Kelompok Belajar', icon: Layers },
+          { key: 'checkin', label: 'Jurnal Pendampingan', icon: MessageSquareHeart, badge: unansweredCheckinsCount },
+        ] },
+      ]
+    : [
+        { items: [{ key: 'dashboard', label: 'Dashboard', icon: Home }] },
+        { title: 'Kelas', icon: Users, items: [{ key: 'master', label: 'Data Murid', icon: Users, badge: studentsList.length }] },
+        { title: 'Pembelajaran', icon: BookOpen, items: [
+          { key: 'monitoring', label: 'Monitoring', icon: Eye },
+          { key: 'jadwal_token', label: 'Token Ujian', icon: KeyRound, badge: tokensList.length },
+          { key: 'kelompok', label: 'Kelompok Belajar', icon: Layers },
+          { key: 'checkin', label: 'Jurnal Pendampingan', icon: MessageSquareHeart, badge: unansweredCheckinsCount },
+          { key: 'laporan', label: 'Laporan', icon: FileText },
+        ] },
+      ];
+
+  const dashboardCards = role === 'super_admin'
+    ? [
+        { label: 'Koordinator Wilayah', value: supervisorsList.length, note: 'Data Korwil', target: 'master' as StaffTab, icon: Users },
+        { label: 'Sekolah', value: schoolsList.length, note: 'Terdaftar di sistem', target: 'sekolah_npsn' as StaffTab, icon: School },
+        { label: 'Laporan', value: reportsList.length, note: 'Laporan masuk', target: 'laporan' as StaffTab, icon: FileText },
+        { label: 'Review Konten', value: 'V1.1', note: 'Pemeriksaan soal dan mapping', target: 'content_review_v1_1' as StaffTab, icon: BookOpen },
+      ]
+    : role === 'supervisor'
+    ? [
+        { label: 'Sekolah Binaan', value: schoolsList.length, note: 'Dalam wilayah Anda', target: 'master' as StaffTab, icon: School },
+        { label: 'Siklus Aktif', value: activeCycle ? 1 : 0, note: activeCycle?.cycle_name || 'Belum ada siklus aktif', target: 'jadwal_token' as StaffTab, icon: CalendarClock },
+        { label: 'Laporan', value: reportsList.length, note: 'Laporan wilayah', target: 'laporan' as StaffTab, icon: FileText },
+      ]
+    : role === 'headmaster'
+    ? [
+        { label: 'Guru', value: teachersList.length, note: 'Tenaga pendidik', target: 'master' as StaffTab, icon: Users },
+        { label: 'Murid', value: studentsList.length, note: 'Peserta terdaftar', target: 'master' as StaffTab, icon: School },
+        { label: 'Jadwal Uji', value: schedulesList.length, note: 'Jadwal sekolah', target: 'jadwal_token' as StaffTab, icon: CalendarClock },
+        { label: 'Review Soal', value: schoolPremiumActive ? 'Aktif' : 'Tidak aktif', note: 'Mengikuti status Premium sekolah', target: 'bank_soal' as StaffTab, icon: BookOpen },
+      ]
+    : [
+        { label: 'Murid', value: studentsList.length, note: 'Dalam tanggung jawab Anda', target: 'master' as StaffTab, icon: Users },
+        { label: 'Token Ujian', value: tokensList.length, note: 'Token yang tersedia', target: 'jadwal_token' as StaffTab, icon: KeyRound },
+        { label: 'Kelompok Belajar', value: 3, note: 'Pemetaan adaptif', target: 'kelompok' as StaffTab, icon: Layers },
+        { label: 'Jurnal Pendampingan', value: unansweredCheckinsCount, note: 'Menunggu respons', target: 'checkin' as StaffTab, icon: MessageSquareHeart },
+      ];
+
+  useEffect(() => {
+    if (role === 'teacher' && activeTab === 'bank_soal') setActiveTab('dashboard');
+  }, [role, activeTab]);
+
   const allowedStaffRoles = ['super_admin', 'supervisor', 'headmaster', 'teacher'];
   if (!allowedStaffRoles.includes(role)) {
     return (
@@ -1495,6 +1585,13 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   }
 
   return (
+    <RoleSidebar
+      roleTitle={role === 'super_admin' ? 'Admin' : role === 'supervisor' ? 'Pengawas / Korwil' : role === 'headmaster' ? 'Kepala Sekolah' : 'Guru'}
+      userName={staff?.nama_lengkap}
+      activeKey={activeTab}
+      groups={sidebarGroups}
+      onNavigate={(key) => setActiveTab(key as StaffTab)}
+    >
     <div className="space-y-5 pb-16 md:pb-0">
       {confirmNode}
       {/* KARTU IDENTITAS PERAN AKTIF */}
@@ -1557,186 +1654,27 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         </div>
       )}
 
-      {/* NAVIGASI ADMIN PANDU TKA: DROPDOWN PER KATEGORI */}
-      {role === 'super_admin' && (
-        <nav className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2" role="tablist" aria-label="Navigasi kategori Admin PANDU TKA">
-          <details open={['master', 'sekolah_npsn'].includes(activeTab)} className="group bg-white rounded-2xl border border-slate-200 shadow-2xs">
-            <summary className="min-h-[48px] cursor-pointer list-none flex items-center justify-between gap-2 px-4 py-3 text-xs font-extrabold text-slate-800">
-              <span className="inline-flex items-center gap-2"><Users className="w-4 h-4 text-[#1868DB]" /> Data &amp; Wilayah</span>
-              <span className="text-slate-400 transition-transform group-open:rotate-180">▾</span>
-            </summary>
-            <div className="px-2 pb-2 space-y-1">
-              <button type="button" role="tab" aria-selected={activeTab === 'master'} onClick={() => setActiveTab('master')} className={`w-full min-h-[42px] text-left px-3 py-2 rounded-xl text-xs font-bold transition ${activeTab === 'master' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Data Korwil ({supervisorsList.length})</button>
-              <button type="button" role="tab" aria-selected={activeTab === 'sekolah_npsn'} onClick={() => setActiveTab('sekolah_npsn')} className={`w-full min-h-[42px] text-left px-3 py-2 rounded-xl text-xs font-bold transition ${activeTab === 'sekolah_npsn' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Data Sekolah NPSN ({schoolsList.length})</button>
+      {activeTab === 'dashboard' && (
+        <section className="space-y-5" aria-labelledby="role-dashboard-title">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-blue-700">Ringkasan peran</p>
+              <h2 id="role-dashboard-title" className="mt-1 text-xl font-extrabold text-slate-900">Dashboard {role === 'super_admin' ? 'Admin' : role === 'supervisor' ? 'Pengawas / Korwil' : role === 'headmaster' ? 'Kepala Sekolah' : 'Guru'}</h2>
+              <p className="mt-1 text-sm text-slate-500">Ringkasan aktivitas dan akses cepat sesuai kewenangan Anda.</p>
             </div>
-          </details>
-
-          <details open={['monitoring', 'laporan'].includes(activeTab)} className="group bg-white rounded-2xl border border-slate-200 shadow-2xs">
-            <summary className="min-h-[48px] cursor-pointer list-none flex items-center justify-between gap-2 px-4 py-3 text-xs font-extrabold text-slate-800">
-              <span className="inline-flex items-center gap-2"><BarChart3 className="w-4 h-4 text-[#1868DB]" /> Monitoring &amp; Laporan</span>
-              <span className="text-slate-400 transition-transform group-open:rotate-180">▾</span>
-            </summary>
-            <div className="px-2 pb-2 space-y-1">
-              <button type="button" role="tab" aria-selected={activeTab === 'monitoring'} onClick={() => setActiveTab('monitoring')} className={`w-full min-h-[42px] text-left px-3 py-2 rounded-xl text-xs font-bold transition ${activeTab === 'monitoring' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Monitoring</button>
-              <button type="button" role="tab" aria-selected={activeTab === 'laporan'} onClick={() => setActiveTab('laporan')} className={`w-full min-h-[42px] text-left px-3 py-2 rounded-xl text-xs font-bold transition flex items-center justify-between gap-2 ${activeTab === 'laporan' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>
-                <span>Menu Report ({reportsList.length})</span>
-                {unreviewedReportsCount > 0 && <span className="px-1.5 py-0.5 rounded-full text-xs bg-amber-400 text-slate-900 font-extrabold">{unreviewedReportsCount}</span>}
+            <button type="button" onClick={fetchAllData} disabled={loadingList} className="min-h-11 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"><RefreshCw className={`mr-2 inline h-4 w-4 ${loadingList ? 'animate-spin' : ''}`} />Perbarui</button>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {dashboardCards.map((card) => { const Icon = card.icon; return (
+              <button key={card.label} type="button" onClick={() => setActiveTab(card.target)} className="min-h-32 rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
+                <div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold text-slate-500">{card.label}</span><span className="rounded-xl bg-blue-50 p-2 text-blue-700"><Icon className="h-5 w-5" /></span></div>
+                <div className="mt-3 text-2xl font-extrabold text-slate-900">{card.value}</div>
+                <div className="mt-1 text-xs text-slate-500">{card.note}</div>
               </button>
-            </div>
-          </details>
-
-          <details open={['bank_soal', 'content_review_v1_1', 'mapping_v1_1', 'premium_school_questions'].includes(activeTab)} className="group bg-white rounded-2xl border border-slate-200 shadow-2xs">
-            <summary className="min-h-[48px] cursor-pointer list-none flex items-center justify-between gap-2 px-4 py-3 text-xs font-extrabold text-slate-800">
-              <span className="inline-flex items-center gap-2"><BookOpen className="w-4 h-4 text-[#1868DB]" /> Kurasi &amp; Bank Soal V1.1</span>
-              <span className="text-slate-400 transition-transform group-open:rotate-180">▾</span>
-            </summary>
-            <div className="px-2 pb-2 space-y-1">
-              {role === 'super_admin' && (
-                <button type="button" role="tab" aria-selected={activeTab === 'bank_soal'} onClick={() => setActiveTab('bank_soal')} className={`w-full min-h-[42px] text-left px-3 py-2 rounded-xl text-xs font-bold transition ${activeTab === 'bank_soal' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Bank Soal Bersama</button>
-              )}
-              <button type="button" role="tab" aria-selected={activeTab === 'content_review_v1_1'} onClick={() => setActiveTab('content_review_v1_1')} className={`w-full min-h-[42px] text-left px-3 py-2 rounded-xl text-xs font-bold transition ${activeTab === 'content_review_v1_1' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Review Konten V1.1</button>
-              <button type="button" role="tab" aria-selected={activeTab === 'mapping_v1_1'} onClick={() => setActiveTab('mapping_v1_1')} className={`w-full min-h-[42px] text-left px-3 py-2 rounded-xl text-xs font-bold transition ${activeTab === 'mapping_v1_1' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Approve Mapping V1.1</button>
-              <button type="button" role="tab" aria-selected={activeTab === 'premium_school_questions'} onClick={() => setActiveTab('premium_school_questions')} className={`w-full min-h-[42px] text-left px-3 py-2 rounded-xl text-xs font-bold transition ${activeTab === 'premium_school_questions' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Antrean Soal Sekolah</button>
-            </div>
-          </details>
-
-          <details open={activeTab === 'pengumuman'} className="group bg-white rounded-2xl border border-slate-200 shadow-2xs">
-            <summary className="min-h-[48px] cursor-pointer list-none flex items-center justify-between gap-2 px-4 py-3 text-xs font-extrabold text-slate-800">
-              <span className="inline-flex items-center gap-2"><Megaphone className="w-4 h-4 text-[#1868DB]" /> Informasi</span>
-              <span className="text-slate-400 transition-transform group-open:rotate-180">▾</span>
-            </summary>
-            <div className="px-2 pb-2">
-              <button type="button" role="tab" aria-selected={activeTab === 'pengumuman'} onClick={() => setActiveTab('pengumuman')} className={`w-full min-h-[42px] text-left px-3 py-2 rounded-xl text-xs font-bold transition ${activeTab === 'pengumuman' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Pengumuman Banner ({announcementsList.length})</button>
-            </div>
-          </details>
-        </nav>
-      )}
-
-      {/* NAVIGASI SUB-TAB KORWIL / KS / GURU */}
-      {role !== 'super_admin' && (
-        <div className="flex bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs flex-nowrap gap-1.5 overflow-x-auto overscroll-x-contain" role="tablist" aria-label="Navigasi dashboard staf">
-          <button
-            type="button"
-            aria-pressed={activeTab === 'master'}
-            onClick={() => setActiveTab('master')}
-            className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
-              activeTab === 'master'
-                ? 'bg-[#1868DB] text-white shadow-2xs'
-                : 'text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            <Users className="w-4 h-4" />
-            <span>
-              {role === 'supervisor'
-                ? `Sekolah (${schoolsList.length})`
-                : role === 'headmaster'
-                ? `Guru (${teachersList.length})`
-                : `Murid (${studentsList.length})`}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            aria-pressed={activeTab === 'monitoring'}
-            onClick={() => setActiveTab('monitoring')}
-            className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
-              activeTab === 'monitoring'
-                ? 'bg-[#1868DB] text-white shadow-2xs'
-                : 'text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            <BarChart3 className="w-4 h-4" />
-            <span>Monitoring</span>
-          </button>
-
-          <button
-            type="button"
-            aria-pressed={activeTab === 'jadwal_token'}
-            onClick={() => setActiveTab('jadwal_token')}
-            className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
-              activeTab === 'jadwal_token'
-                ? 'bg-[#1868DB] text-white shadow-2xs'
-                : 'text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            <CalendarClock className="w-4 h-4" />
-            <span>
-              {role === 'supervisor'
-                ? 'Siklus'
-                : role === 'headmaster'
-                ? 'Jadwal Uji'
-                : `Token (${tokensList.length})`}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            aria-pressed={activeTab === 'bank_soal'}
-            onClick={() => setActiveTab('bank_soal')}
-            className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
-              activeTab === 'bank_soal'
-                ? 'bg-[#1868DB] text-white shadow-2xs'
-                : 'text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            <BookOpen className="w-4 h-4" />
-            <span>Bank Soal</span>
-          </button>
-
-          {(role === 'supervisor' || role === 'headmaster' || role === 'teacher') && (
-            <button
-              type="button"
-              onClick={() => setActiveTab('laporan')}
-              className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
-                activeTab === 'laporan'
-                  ? 'bg-[#1868DB] text-white shadow-2xs'
-                  : 'text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              <FileText className="w-4 h-4" />
-              <span>
-                {role === 'supervisor'
-                  ? `Menu Report (${reportsList.length})`
-                  : 'Menu Report'}
-              </span>
-            </button>
-          )}
-
-          {(role === 'teacher' || role === 'headmaster') && (
-            <>
-              <button
-                type="button"
-                onClick={() => setActiveTab('kelompok')}
-                className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
-                  activeTab === 'kelompok'
-                    ? 'bg-[#1868DB] text-white shadow-2xs'
-                    : 'text-slate-600 hover:bg-slate-50'
-                }`}
-              >
-                <Layers className="w-4 h-4" />
-                <span>3 Kelompok</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveTab('checkin')}
-                className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
-                  activeTab === 'checkin'
-                    ? 'bg-[#1868DB] text-white shadow-2xs'
-                    : 'text-slate-600 hover:bg-slate-50'
-                }`}
-              >
-                <MessageSquareHeart className="w-4 h-4" />
-                <span>Jurnal Pendampingan</span>
-                {unansweredCheckinsCount > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-full text-xs bg-amber-400 text-slate-900 font-extrabold">
-                    {unansweredCheckinsCount}
-                  </span>
-                )}
-              </button>
-            </>
-          )}
-        </div>
+            ); })}
+          </div>
+          {role === 'super_admin' && unreviewedReportsCount > 0 && <button type="button" onClick={() => setActiveTab('laporan')} className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-left text-sm font-semibold text-amber-900"><span>{unreviewedReportsCount} laporan memerlukan pemeriksaan.</span><span>Lihat laporan →</span></button>}
+        </section>
       )}
 
       {activeTab === 'content_review_v1_1' && role === 'super_admin' && (
@@ -4670,5 +4608,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         </div>
       )}
     </div>
+    </RoleSidebar>
   );
 };
