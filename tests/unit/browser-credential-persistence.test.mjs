@@ -122,15 +122,16 @@ test('scoped report reads use validated staff sessions, not browser-supplied sta
   assert.ok(!scopedReport.includes('p_staff_id: staffId'));
 });
 
-test('admin dashboard navigation is grouped into compact category dropdowns', () => {
-  assert.match(staffDashboard, /Navigasi kategori Admin PANDU TKA/);
-  assert.match(staffDashboard, /Data Korwil/);
+test('admin navigation uses the role sidebar with a compact, simplified category structure', () => {
+  assert.match(staffDashboard, /title: 'Data Wilayah'/);
+  assert.match(staffDashboard, /label: 'Data Korwil'/);
   assert.doesNotMatch(staffDashboard, /Admin Dinas|Pengawas Sekolah/);
-  assert.match(staffDashboard, /Data &amp; Wilayah/);
-  assert.match(staffDashboard, /Monitoring &amp; Laporan/);
-  assert.match(staffDashboard, /Kurasi &amp; Bank Soal V1\.1/);
-  assert.match(staffDashboard, /Informasi/);
-  for (const tab of ['master', 'sekolah_npsn', 'monitoring', 'laporan', 'content_review_v1_1', 'mapping_v1_1', 'premium_school_questions', 'pengumuman']) {
-    assert.ok(staffDashboard.includes(`setActiveTab('${tab}')`), `admin tab remains accessible: ${tab}`);
+  assert.match(staffDashboard, /title: 'Monitoring & Laporan'/);
+  assert.match(staffDashboard, /title: 'Bank Soal'/);
+  assert.match(staffDashboard, /title: 'Informasi'/);
+  assert.match(staffDashboard, /<RoleSidebar/);
+  for (const key of ['dashboard', 'master', 'sekolah_npsn', 'monitoring', 'laporan', 'content_review_v1_1', 'mapping_v1_1', 'pengumuman']) {
+    assert.ok(staffDashboard.includes(`key: '${key}'`), `admin navigation item remains accessible: ${key}`);
   }
+  assert.doesNotMatch(staffDashboard, /key: 'premium_school_questions'/);
 });
