@@ -1983,9 +1983,6 @@ export function App() {
           >
             <StaffHierarchyDashboard
               staffSession={staffSession}
-              onOpenCuratorPortal={(npsn) =>
-                openCuratorPortal(npsn || staffSession?.school?.npsn || '')
-              }
             />
           </React.Suspense>
         )}
