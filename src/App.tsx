@@ -1918,6 +1918,7 @@ export function App() {
                 <StudentIndependentPractice
                   student={studentData.student}
                   school={studentData.school}
+                  studentSessionToken={studentSessionToken}
                 />
               </div>
             )}
