@@ -1478,7 +1478,7 @@ function filterQuestionsByJenjang(questions: NormalizedQuestion[], jenjang?: str
 
 export function buildOfficialExamPackage(
   rawQuestions: any[],
-  params: { nisn: string; mapel: string; tokenCode: string; targetCount?: number; jenjang?: string }
+  params: { nisn: string; mapel: string; tokenCode: string; targetCount?: number; jenjang?: string; serverGraded?: boolean }
 ): NormalizedQuestion[] {
   const targetCount = params.targetCount ?? 30;
   const seedKey = `official|${params.nisn}|${params.mapel}|${params.tokenCode}`;
@@ -1488,6 +1488,15 @@ export function buildOfficialExamPackage(
     rawQuestions.map((q, idx) => normalizeQuestion(q, idx)),
     params.jenjang
   );
+
+  // Secure RPC responses deliberately omit answer keys. Keep original option indexes
+  // so the server grades the exact choices submitted by the student. Never supplement
+  // a server-graded exam with locally bundled or generated questions.
+  if (params.serverGraded) {
+    const databaseQuestions = normalizedDb.filter((q) => Boolean(q.db_question_id));
+    return orderPreservingContextGroups(databaseQuestions.slice(0, targetCount), rng);
+  }
+
   const curatedPool = CURATED_BASE_BANK.filter((q) => {
     if (q.mapel !== params.mapel) return false;
     if (!params.jenjang) return false;
