@@ -1691,7 +1691,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                 <Lock className="w-4 h-4" /><span>Premium</span>
               </button>
               <div className="flex items-center gap-1.5 shrink-0 rounded-xl border border-slate-200 bg-white p-1.5" role="group" aria-label="Subtab Bank Soal">
-                <span className="px-2 text-xs font-extrabold text-slate-700 inline-flex items-center gap-1.5"><BookOpen className="w-4 h-4 text-[#1868DB]" />Bank Soal</span>
+                <span className="px-2 text-xs font-extrabold text-slate-700 inline-flex items-center gap-1.5"><BookOpen className="w-4 h-4 text-[#1868DB]" /><span>Bank Soal</span></span>
                 {premiumStatusChecked && schoolPremiumActive && (
                   <>
                     <button type="button" aria-pressed={activeTab === 'school_review'} onClick={() => setActiveTab('school_review')} className={`shrink-0 min-h-[40px] rounded-lg px-3 py-2 text-xs font-bold transition ${activeTab === 'school_review' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Review Soal</button>
