@@ -1580,143 +1580,78 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         </nav>
       )}
 
-      {/* NAVIGASI SUB-TAB KORWIL / KS / GURU */}
+      {/* NAVIGASI ROLE KS / GURU — urutan sesuai rancangan */}
       {role !== 'super_admin' && (
-        <div className="flex bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs flex-nowrap gap-1.5 overflow-x-auto overscroll-x-contain" role="tablist" aria-label="Navigasi dashboard staf">
+        <div className="flex bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs flex-nowrap gap-1.5 overflow-x-auto overscroll-x-contain" role="tablist" aria-label={role === 'headmaster' ? 'Menu Kepala Sekolah' : role === 'teacher' ? 'Menu Guru' : 'Menu Korwil'}>
           <button
             type="button"
             aria-pressed={activeTab === 'master'}
             onClick={() => setActiveTab('master')}
-            className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
-              activeTab === 'master'
-                ? 'bg-[#1868DB] text-white shadow-2xs'
-                : 'text-slate-600 hover:bg-slate-50'
-            }`}
+            className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${activeTab === 'master' ? 'bg-[#1868DB] text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-50'}`}
           >
             <Users className="w-4 h-4" />
-            <span>
-              {role === 'supervisor'
-                ? `Sekolah (${schoolsList.length})`
-                : role === 'headmaster'
-                ? `Guru (${teachersList.length})`
-                : `Murid (${studentsList.length})`}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            aria-pressed={activeTab === 'monitoring'}
-            onClick={() => setActiveTab('monitoring')}
-            className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
-              activeTab === 'monitoring'
-                ? 'bg-[#1868DB] text-white shadow-2xs'
-                : 'text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            <BarChart3 className="w-4 h-4" />
-            <span>Monitoring</span>
-          </button>
-
-          <button
-            type="button"
-            aria-pressed={activeTab === 'jadwal_token'}
-            onClick={() => setActiveTab('jadwal_token')}
-            className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
-              activeTab === 'jadwal_token'
-                ? 'bg-[#1868DB] text-white shadow-2xs'
-                : 'text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            <CalendarClock className="w-4 h-4" />
-            <span>
-              {role === 'supervisor'
-                ? 'Siklus'
-                : role === 'headmaster'
-                ? 'Jadwal Uji'
-                : `Token (${tokensList.length})`}
-            </span>
+            <span>{role === 'supervisor' ? `Sekolah (${schoolsList.length})` : role === 'headmaster' ? `Guru (${teachersList.length})` : `Murid (${studentsList.length})`}</span>
           </button>
 
           {role === 'headmaster' && (
-            <button
-              type="button"
-              aria-pressed={activeTab === 'premium_application'}
-              onClick={() => setActiveTab('premium_application')}
-              className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${activeTab === 'premium_application' ? 'bg-[#1868DB] text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-50'}`}
-            >
-              <Lock className="w-4 h-4" />
-              <span>Premium</span>
-            </button>
-          )}
-
-          {role === 'headmaster' && (
-          <button
-            type="button"
-            aria-pressed={activeTab === 'bank_soal'}
-            onClick={() => setActiveTab('bank_soal')}
-            className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
-              activeTab === 'bank_soal'
-                ? 'bg-[#1868DB] text-white shadow-2xs'
-                : 'text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            <BookOpen className="w-4 h-4" />
-            <span>Bank Soal</span>
-          </button>
-          )}
-
-          {(role === 'supervisor' || role === 'headmaster' || role === 'teacher') && (
-            <button
-              type="button"
-              onClick={() => setActiveTab('laporan')}
-              className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
-                activeTab === 'laporan'
-                  ? 'bg-[#1868DB] text-white shadow-2xs'
-                  : 'text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              <FileText className="w-4 h-4" />
-              <span>
-                {role === 'supervisor'
-                  ? `Menu Report (${reportsList.length})`
-                  : 'Menu Report'}
-              </span>
-            </button>
-          )}
-
-          {(role === 'teacher' || role === 'headmaster') && (
-            <button
-              type="button"
-              onClick={() => setActiveTab('kelompok')}
-              className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
-                  activeTab === 'kelompok'
-                    ? 'bg-[#1868DB] text-white shadow-2xs'
-                    : 'text-slate-600 hover:bg-slate-50'
-                }`}
-              >
-                <Layers className="w-4 h-4" />
-              <span>Mapping</span>
+            <button type="button" aria-pressed={activeTab === 'jadwal_token'} onClick={() => setActiveTab('jadwal_token')}
+              className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${activeTab === 'jadwal_token' ? 'bg-[#1868DB] text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-50'}`}>
+              <CalendarClock className="w-4 h-4" /><span>Jadwal Uji</span>
             </button>
           )}
 
           {role === 'teacher' && (
-              <button
-                type="button"
-                onClick={() => setActiveTab('checkin')}
-                className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
-                  activeTab === 'checkin'
-                    ? 'bg-[#1868DB] text-white shadow-2xs'
-                    : 'text-slate-600 hover:bg-slate-50'
-                }`}
-              >
-                <MessageSquareHeart className="w-4 h-4" />
-                <span>Jurnal Pendampingan</span>
-                {unansweredCheckinsCount > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-full text-xs bg-amber-400 text-slate-900 font-extrabold">
-                    {unansweredCheckinsCount}
-                  </span>
-                )}
+            <button type="button" aria-pressed={activeTab === 'jadwal_token'} onClick={() => setActiveTab('jadwal_token')}
+              className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${activeTab === 'jadwal_token' ? 'bg-[#1868DB] text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-50'}`}>
+              <CalendarClock className="w-4 h-4" /><span>Token ({tokensList.length})</span>
+            </button>
+          )}
+
+          {role === 'supervisor' && (
+            <button type="button" aria-pressed={activeTab === 'jadwal_token'} onClick={() => setActiveTab('jadwal_token')}
+              className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${activeTab === 'jadwal_token' ? 'bg-[#1868DB] text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-50'}`}>
+              <CalendarClock className="w-4 h-4" /><span>Siklus</span>
+            </button>
+          )}
+
+          <button type="button" aria-pressed={activeTab === 'monitoring'} onClick={() => setActiveTab('monitoring')}
+            className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${activeTab === 'monitoring' ? 'bg-[#1868DB] text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-50'}`}>
+            <BarChart3 className="w-4 h-4" /><span>Monitoring</span>
+          </button>
+
+          {(role === 'supervisor' || role === 'headmaster' || role === 'teacher') && (
+            <button type="button" aria-pressed={activeTab === 'laporan'} onClick={() => setActiveTab('laporan')}
+              className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${activeTab === 'laporan' ? 'bg-[#1868DB] text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-50'}`}>
+              <FileText className="w-4 h-4" /><span>Menu Report</span>
+            </button>
+          )}
+
+          {(role === 'teacher' || role === 'headmaster') && (
+            <button type="button" aria-pressed={activeTab === 'kelompok'} onClick={() => setActiveTab('kelompok')}
+              className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${activeTab === 'kelompok' ? 'bg-[#1868DB] text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-50'}`}>
+              <Layers className="w-4 h-4" /><span>Mapping</span>
+            </button>
+          )}
+
+          {role === 'headmaster' && (
+            <>
+              <button type="button" aria-pressed={activeTab === 'premium_application'} onClick={() => setActiveTab('premium_application')}
+                className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${activeTab === 'premium_application' ? 'bg-[#1868DB] text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-50'}`}>
+                <Lock className="w-4 h-4" /><span>Premium</span>
               </button>
+              <button type="button" aria-pressed={activeTab === 'bank_soal'} onClick={() => setActiveTab('bank_soal')}
+                className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${activeTab === 'bank_soal' ? 'bg-[#1868DB] text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-50'}`}>
+                <BookOpen className="w-4 h-4" /><span>Bank Soal</span>
+              </button>
+            </>
+          )}
+
+          {role === 'teacher' && (
+            <button type="button" aria-pressed={activeTab === 'checkin'} onClick={() => setActiveTab('checkin')}
+              className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${activeTab === 'checkin' ? 'bg-[#1868DB] text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-50'}`}>
+              <MessageSquareHeart className="w-4 h-4" /><span>Jurnal Pendampingan</span>
+              {unansweredCheckinsCount > 0 && <span className="px-1.5 py-0.5 rounded-full text-xs bg-amber-400 text-slate-900 font-extrabold">{unansweredCheckinsCount}</span>}
+            </button>
           )}
         </div>
       )}
