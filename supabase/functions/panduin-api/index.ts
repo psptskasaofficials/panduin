@@ -371,8 +371,8 @@ Deno.serve(async (req: Request) => {
         preparedRows.push({
           school_id: schoolId, npsn: schoolRow.npsn, created_by_session_id: sessionRow.id,
           author_name: authorName, jenjang: String(schoolRow.jenjang || "SD").toUpperCase(),
-          mapel: q.mapel, question_payload: q, school_status: "pending_school_review",
-          central_status: "queued", updated_at: nowIso,
+          mapel: q.mapel, question_payload: q, ai_evaluation: null, ai_status: "not_evaluated",
+          school_status: "pending_school_review", central_status: "queued", updated_at: nowIso,
         });
       }
       const { data: insertedRows, error: insertError } = await admin.from("school_premium_questions").insert(preparedRows)
