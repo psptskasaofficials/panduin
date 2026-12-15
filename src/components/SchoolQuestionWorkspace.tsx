@@ -71,7 +71,7 @@ export const SchoolQuestionWorkspace: React.FC<Props> = ({ staffSessionToken, ro
       <p className="text-xs text-slate-500 mt-1">{role === "headmaster" ? "Periksa soal yang dikirim Guru. Persetujuan KS membuka soal untuk latihan mandiri sekolah." : "Buat soal dan kirim ke Kepala Sekolah untuk verifikasi."}</p></div>
       {role === "headmaster" && <button type="button" onClick={() => void load()} disabled={loading} className="inline-flex items-center gap-2 border rounded-lg px-3 py-2 text-xs font-bold"><RefreshCw className={loading ? "animate-spin" : ""} size={14}/>Muat ulang</button>}
     </header>
-    {<form onSubmit={submit} className="rounded-xl border border-indigo-100 bg-indigo-50/40 p-4 space-y-3">
+    {role === "teacher" && <form onSubmit={submit} className="rounded-xl border border-indigo-100 bg-indigo-50/40 p-4 space-y-3">
       <h4 className="font-bold text-sm">Tambah soal</h4>
       <select value={mapel} onChange={e => setMapel(e.target.value)} className="w-full border rounded-lg p-2 text-sm bg-white"><option>Bahasa Indonesia</option><option>Matematika</option></select>
       <input required value={element} onChange={e => setElement(e.target.value)} placeholder="Elemen" className="w-full border rounded-lg p-2 text-sm bg-white"/>
@@ -83,7 +83,7 @@ export const SchoolQuestionWorkspace: React.FC<Props> = ({ staffSessionToken, ro
       <input type="number" min="0" max="4" value={answerIndex} onChange={e => setAnswerIndex(e.target.value)} className="w-28 border rounded-lg p-2 text-sm bg-white"/>
       <button disabled={busy} className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 text-white px-4 py-2.5 text-xs font-bold disabled:opacity-50"><Send size={14}/>{busy ? "Mengirim..." : "Kirim ke KS"}</button>
     </form>}
-    <div className="rounded-xl border border-dashed border-slate-300 p-4 space-y-2">
+    {role === "teacher" && <div className="rounded-xl border border-dashed border-slate-300 p-4 space-y-2">
       <h4 className="font-bold text-sm">Upload soal dari DOCX</h4>
       <p className="text-xs text-slate-500">Gunakan Template Penyusunan Soal TKA PANDU TKA. Maksimal 8 MB.</p>
       <input type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" disabled={uploadingDocx} onChange={async e => {
@@ -102,6 +102,7 @@ export const SchoolQuestionWorkspace: React.FC<Props> = ({ staffSessionToken, ro
       }} className="block w-full text-xs"/>
       {uploadingDocx && <p className="text-xs text-indigo-700">Dokumen sedang diproses...</p>}
     </div>
+    {role === "teacher" && </div>}
     {role === "headmaster" && <div className="space-y-3">
       <h4 className="font-bold text-sm">Menunggu verifikasi ({items.filter(x => x.school_status === "pending_school_review").length})</h4>
       {items.map(item => { const q = item.question_payload || {}; return <article key={item.id} className="border rounded-xl p-4 space-y-3">
