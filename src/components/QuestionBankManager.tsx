@@ -34,7 +34,6 @@ import { PaginationControls } from './PaginationControls';
 
 interface QuestionBankManagerProps {
   staffSession: any;
-  onOpenCuratorPortal?: (npsn?: string) => void;
 }
 
 const LEVEL_OPTIONS = [
@@ -167,7 +166,6 @@ const StimulusPreviewBox: React.FC<{ type: string; data: any }> = ({ type, data 
 
 export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
   staffSession,
-  onOpenCuratorPortal,
 }) => {
   const { staff, school } = staffSession;
   const role: string = staff?.role || 'teacher';
