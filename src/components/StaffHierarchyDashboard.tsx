@@ -4547,7 +4547,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         </div>
       )}
 
-      {role === 'teacher' && staffSession?.session_token && (
+      {role === 'teacher' && activeTab === 'master' && staffSession?.session_token && (
         <div className="mt-6">
           <SchoolQuestionWorkspace staffSessionToken={staffSession.session_token} role="teacher" schoolJenjang={school?.jenjang || 'SD'} />
         </div>
