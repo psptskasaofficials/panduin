@@ -69,3 +69,33 @@ revoke all on function public.student_save_exam_progress_secure(varchar,text,tex
 revoke all on function public.student_get_exam_progress_secure(varchar,text,text) from public;
 grant execute on function public.student_save_exam_progress_secure(varchar,text,text,jsonb,jsonb,integer) to anon, authenticated;
 grant execute on function public.student_get_exam_progress_secure(varchar,text,text) to anon, authenticated;
+
+-- Serialize session creation and refuse a second active attempt for the same token/mapel.
+create or replace function public.student_start_exam_monitoring_session_secure(
+  p_nisn varchar, p_token_code varchar, p_mapel varchar, p_student_session_token text
+) returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+declare v_student_id uuid; v_existing boolean;
+begin
+  v_student_id := public.student_session_student_id(p_student_session_token);
+  if v_student_id is null or not exists (
+    select 1 from public.students s where s.id=v_student_id and trim(s.nisn)=trim(p_nisn)
+  ) then return jsonb_build_object('success',false,'message','Sesi murid tidak valid atau tidak cocok.'); end if;
+  perform pg_advisory_xact_lock(hashtextextended(v_student_id::text || ':' || lower(trim(p_mapel)) || ':' || upper(trim(p_token_code)),0));
+  select exists (
+    select 1 from public.student_exam_monitoring_sessions ms
+    join public.exam_tokens t on t.id=ms.token_id
+    where ms.student_id=v_student_id
+      and lower(trim(ms.mapel))=lower(trim(p_mapel))
+      and upper(trim(t.token_code))=upper(trim(p_token_code))
+      and ms.revoked_at is null and ms.expires_at>now()
+  ) into v_existing;
+  if v_existing then
+    return jsonb_build_object('success',false,'message','Masih ada sesi ujian aktif. Lanjutkan melalui browser/perangkat yang digunakan saat memulai ujian; sistem tidak membuat sesi baru.');
+  end if;
+  return public.student_start_exam_monitoring_session_legacy(p_nisn,p_token_code,p_mapel);
+end;
+$$;
+revoke all on function public.student_start_exam_monitoring_session_secure(varchar,varchar,varchar,text) from public;
+grant execute on function public.student_start_exam_monitoring_session_secure(varchar,varchar,varchar,text) to anon, authenticated;
