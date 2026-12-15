@@ -36,7 +36,6 @@ export const RoleSidebar: React.FC<RoleSidebarProps> = ({
   hidden = false,
   hideMobileTrigger = false,
 }) => {
-  if (hidden) return <>{children}</>;
   const storageKey = `pandu_tka_sidebar_collapsed_${roleTitle.toLowerCase().replace(/\s+/g, '_')}`;
   const [collapsed, setCollapsed] = useState(() => {
     try { return window.localStorage.getItem(storageKey) === 'true'; } catch { return false; }
@@ -101,6 +100,8 @@ export const RoleSidebar: React.FC<RoleSidebarProps> = ({
       {!compact && <div className="border-t border-slate-700/70 px-4 py-3 text-[10px] text-slate-500">PANDU TKA • Ruang Pemetaan & Pendampingan</div>}
     </div>
   );
+
+  if (hidden) return <>{children}</>;
 
   return (
     <div className="relative min-w-0">
