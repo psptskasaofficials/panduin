@@ -51,6 +51,7 @@ import { MicroDrillPortal } from './components/MicroDrillPortal';
 import { FocusMaterialView } from './components/FocusMaterialView';
 import { ParentDashboard } from './components/ParentDashboard';
 import { StudentIndependentPractice } from './components/StudentIndependentPractice';
+import { StudentExamHistory } from './components/StudentExamHistory';
 import { RoleSidebar, type RoleSidebarGroup } from './components/RoleSidebar';
 
 const StaffHierarchyDashboard = React.lazy(() =>
@@ -64,7 +65,7 @@ const CuratorPortal = React.lazy(() =>
 );
 
 type ActiveRoleTab = 'student' | 'parent' | 'staff';
-type StudentMenuTab = 'tes' | 'latihan' | 'drill' | 'fokus';
+type StudentMenuTab = 'tes' | 'latihan' | 'drill' | 'fokus' | 'riwayat';
 
 const AUTH_STORAGE_KEY = 'pandu_tka_auth_v1';
 const STUDENT_SESSION_STORAGE_KEY = 'pandu_tka_student_session_v1';
@@ -1395,6 +1396,7 @@ export function App() {
               { items: [{ key: 'tes', label: 'Dashboard & Ujian TKA', icon: Home }] },
               { title: 'Pembelajaran', icon: BookOpen, items: [
                 { key: 'latihan', label: 'Latihan Mandiri', icon: BookOpen },
+                { key: 'riwayat', label: 'Riwayat Ujian', icon: History }, 
                 { key: 'drill', label: 'Drill', icon: Sparkles },
                 { key: 'fokus', label: 'Materi Fokus', icon: Compass },
               ] },
@@ -2004,6 +2006,10 @@ export function App() {
                 />
               </div>
             )}
+
+            {studentMenu === 'riwayat' && (
+              <StudentExamHistory studentSessionToken={studentSessionToken} />
+            )}
           </div>
           </RoleSidebar>
         )}
@@ -2073,7 +2079,7 @@ export function App() {
             </button>
           </div>
         ) : studentData ? (
-          <div className="grid grid-cols-5 h-16 text-[10px] font-bold">
+          <div className="grid grid-cols-6 h-16 text-[9px] sm:text-[10px] font-bold">
             <button
               type="button"
               aria-current={studentMenu === 'tes' ? 'page' : undefined}
@@ -2129,6 +2135,18 @@ export function App() {
             >
               <Compass className="w-4 h-4" />
               <span className="truncate max-w-full px-0.5">Fokus</span>
+            </button>
+            <button
+              type="button"
+              aria-current={studentMenu === 'riwayat' ? 'page' : undefined}
+              onClick={() => {
+                setStudentMenu('riwayat');
+                setActiveOfficialExam(null);
+              }}
+              className={`flex flex-col items-center justify-center gap-1 ${studentMenu === 'riwayat' ? 'text-[#1868DB]' : 'text-slate-500'}`}
+            >
+              <History className="w-4 h-4" />
+              <span>Riwayat</span>
             </button>
             <button
               type="button"
