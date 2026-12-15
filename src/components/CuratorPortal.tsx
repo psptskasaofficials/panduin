@@ -1597,6 +1597,10 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                   <p>Setiap butir diawali <strong>SOAL 1</strong>, lalu gunakan label MAPEL, ELEMEN, BENTUK, STIMULUS, PERTANYAAN, opsi A–E, KUNCI, dan PEMBAHASAN. Label harus ditulis sebagai teks biasa.</p>
                   <p>Mapel saat ini: Bahasa Indonesia atau Matematika (SD/SMP). Bentuk: PG Tunggal, PG Kompleks, atau PG Kategori. Kunci PG tunggal: A. Kunci PG kompleks: A,C. Kunci kategori: A:Benar; B:Salah; dan seterusnya.</p>
                   <p className="text-amber-800 font-semibold">Gunakan penanda soal dan label dengan konsisten. Dokumen yang tidak lengkap akan ditolak, bukan dilengkapi otomatis oleh AI.</p>
+                  <details className="rounded-lg border border-indigo-200 bg-white p-3">
+                    <summary className="cursor-pointer font-bold text-indigo-800">Lihat contoh format satu soal</summary>
+                    <pre className="mt-2 whitespace-pre-wrap rounded-lg bg-slate-50 p-3 text-[11px] leading-5 text-slate-700">{"SOAL 1\nMAPEL: Bahasa Indonesia\nELEMEN: Teks Informasi\nBENTUK: PG Tunggal\nSTIMULUS:\nTuliskan bacaan atau stimulus di sini. Sisipkan gambar pada bagian ini jika diperlukan.\nPERTANYAAN:\nApa gagasan utama bacaan tersebut?\nA. Pilihan jawaban pertama\nB. Pilihan jawaban kedua\nC. Pilihan jawaban ketiga\nD. Pilihan jawaban keempat\nKUNCI: B\nINDIKATOR: Menentukan gagasan utama teks informasi.\nPEMBAHASAN:\nTuliskan alasan mengapa pilihan B merupakan jawaban yang tepat."}</pre>
+                  </details>
                 </div>
                 <div className="flex flex-col sm:flex-row gap-3 sm:items-end">
                   <div className="flex-1">
