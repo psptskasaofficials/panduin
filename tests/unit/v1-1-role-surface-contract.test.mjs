@@ -41,6 +41,11 @@ test('Korwil, headmaster and teacher receive only their role-specific workflow s
   assert.ok(dashboard.includes("<span>Bank Soal</span>"));
   assert.ok(dashboard.includes("<span>Jurnal Pendampingan</span>"));
   assert.ok(dashboard.includes("<span>Mapping</span>"));
+  const headmasterMenu = dashboard.slice(dashboard.indexOf("{role === 'headmaster' && (", dashboard.indexOf("NAVIGASI ROLE KS / GURU")), dashboard.indexOf("{role === 'teacher' && (", dashboard.indexOf("Jurnal Pendampingan")));
+  assert.ok(headmasterMenu.indexOf("<span>Premium</span>") < headmasterMenu.indexOf("<span>Bank Soal</span>"));
+  const teacherMenu = dashboard.slice(dashboard.indexOf("{role === 'teacher' && (", dashboard.indexOf("Jurnal Pendampingan")) - 20);
+  assert.ok(dashboard.includes("premiumStatusChecked && schoolPremiumActive"));
+  assert.ok(dashboard.includes("role === 'teacher' && ("));
   assert.ok(dashboard.includes("activeTab === 'school_review' && role === 'headmaster'"));
   assert.ok(dashboard.includes("activeTab === 'school_practice' && role === 'headmaster'"));
   assert.ok(dashboard.includes("activeTab === 'checkin' && role === 'teacher'"));
