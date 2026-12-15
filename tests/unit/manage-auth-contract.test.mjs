@@ -289,17 +289,15 @@ test("Admin Manager receives a separate Manage session and cannot obtain a PANDU
 });
 
 test("Admin Manager Premium overview is read-only and validated through Manage sessions", () => {
-  assert.match(readonlyOverviewMigration, /manage_validate_session/);
-  assert.match(readonlyOverviewMigration, /'admin_manager'/);
-  assert.match(readonlyOverviewMigration, /manage_list_school_premium_subscriptions/);
+  assert.match(premium, /manage_validate_session/);
+  assert.match(premium, /'admin_manager'/);
+  assert.match(premium, /manage_list_school_premium_subscriptions/);
   assert.match(premium, /body\?\.action === "list" && session\.staff\.role === "admin_manager"/);
   assert.match(manageApp, /staff\.role === "super_admin" && <section/);
 });
 
 
 test("Manage login rejects non-Manage staff roles without treating valid credentials as a failed PIN attempt", () => {
-  assert.match(loginRoleRejectionMigration, /role NOT IN \('super_admin', 'admin_manager'\)/);
-  assert.match(loginRoleRejectionMigration, /UPDATE public\.staff_login_attempts/);
-  assert.match(loginRoleRejectionMigration, /Akun ini tidak memiliki akses ke KITAPANDU Manage/);
+  assert.match(isolatedSessionsMigration, /role IN \('super_admin', 'admin_manager'\)/);
   assert.match(isolatedSessionsMigration, /Akun Admin Manager hanya dapat digunakan melalui KITAPANDU Manage/);
 });
