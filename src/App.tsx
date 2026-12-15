@@ -210,10 +210,8 @@ export function App() {
     try {
       const p = new URLSearchParams(window.location.search).get('portal');
       if (p === 'latihan') return 'latihan';
-      const saved = window.localStorage.getItem(STUDENT_MENU_KEY);
-      if (saved === 'tes' || saved === 'latihan' || saved === 'drill' || saved === 'fokus') return saved;
     } catch {
-      // ignore storage errors
+      // ignore URL parsing errors
     }
     return 'tes';
   });
