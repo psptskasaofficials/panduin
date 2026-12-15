@@ -237,8 +237,6 @@ const manageAdmins = read("../../functions/api/manage-admins.ts");
 const staffSession = read("../../functions/api/staff-session.ts");
 const adminMigration = read("../../supabase/migrations/20261214113000_manage_admin_manager_accounts.sql");
 const isolatedSessionsMigration = read("../../supabase/migrations/20261214120500_manage_isolated_admin_sessions.sql");
-const readonlyOverviewMigration = read("../../supabase/migrations/20261214122500_manage_readonly_premium_overview.sql");
-const loginRoleRejectionMigration = read("../../supabase/migrations/20261214124500_manage_login_role_rejection.sql");
 
 test("Admin Manager may sign in to Manage but cannot use PANDU TKA staff session", () => {
   assert.match(session, /admin_manager/);
