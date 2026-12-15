@@ -122,7 +122,7 @@ export const StudentIndependentPractice: React.FC<StudentIndependentPracticeProp
       const rawList: any[] = Array.isArray(data.questions) ? data.questions : [];
       if (rawList.length === 0) {
         setErrorMsg(
-          'Belum ada butir soal berstatus LAYAK pada bank latihan untuk mata pelajaran dan jenjang jadwal ini.'
+          'Belum ada soal aktif yang sesuai dengan sumber, mata pelajaran, jenjang, dan pilihan kompetensi pada jadwal ini. Soal sekolah baru tersedia setelah disetujui Kepala Sekolah.'
         );
         return;
       }
