@@ -1583,6 +1583,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       {/* NAVIGASI ADMIN PANDU TKA: DROPDOWN PER KATEGORI */}
       {role === 'super_admin' && (
         <nav className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2" role="tablist" aria-label="Navigasi kategori Admin PANDU TKA">
+          <button type="button" role="tab" aria-selected={activeTab === 'admin_dashboard'} onClick={() => setActiveTab('admin_dashboard')} className={`min-h-[48px] rounded-2xl border px-4 py-3 text-xs font-extrabold text-left ${activeTab === 'admin_dashboard' ? 'border-blue-300 bg-blue-50 text-blue-800' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>Dashboard Utama</button>
           <section className="bg-white rounded-2xl border border-slate-200 shadow-2xs p-3 space-y-2">
             <div className="flex items-center gap-2 px-1 text-xs font-extrabold text-slate-800"><Users className="w-4 h-4 text-[#1868DB]" /> Data Wilayah</div>
             <div className="flex flex-wrap gap-2">
