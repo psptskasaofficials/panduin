@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { History, RefreshCw, ChevronDown, ChevronUp, CalendarDays, BookOpenCheck, AlertCircle } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
