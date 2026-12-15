@@ -1291,7 +1291,7 @@ export function App() {
       <main
         id="layanan"
         tabIndex={-1}
-        className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-4 sm:py-6 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-6 focus:outline-none"
+        className={`${staffSession || studentData ? "max-w-none" : "max-w-6xl"} flex-1 w-full mx-auto px-4 sm:px-6 py-4 sm:py-6 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-6 focus:outline-none`}
       >
         {!isAuthenticated && (
           <div className="space-y-4">
