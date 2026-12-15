@@ -270,7 +270,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
             throw new Error(sessionData?.message || 'Sesi ujian belum dapat disiapkan. Silakan masukkan kembali token.');
           }
           activeExamSessionToken = sessionData.exam_session_token;
-          window.localStorage.setItem(storageKey, activeExamSessionToken);
+          window.localStorage.setItem(storageKey, sessionData.exam_session_token);
           const initialProgress = await supabase.rpc('student_get_exam_progress_secure', {
             p_nisn: student.nisn,
             p_student_session_token: studentSessionToken,
