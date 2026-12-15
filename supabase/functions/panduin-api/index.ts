@@ -209,6 +209,87 @@ function normalizeEvaluation(raw: any) {
   };
 }
 
+
+
+async function parseSchoolQuestionDocx(encoded: string) {
+  if (!encoded || encoded.length > 11_000_000) throw new Error("File DOCX kosong atau melebihi batas 8 MB.");
+  const bytes = Uint8Array.from(atob(encoded), (ch) => ch.charCodeAt(0));
+  const mammothModule = await import("npm:mammoth@1.9.0");
+  const mammoth: any = (mammothModule as any).default || mammothModule;
+  const images: Array<{ base64: string; contentType: string }> = [];
+  const imageConverter = mammoth.images.imgElement(async (image: any) => {
+    const base64 = await image.read("base64");
+    const index = images.push({ base64, contentType: image.contentType }) - 1;
+    return { src: "PANDU_IMAGE_" + index, alt: "Gambar stimulus " + (index + 1) };
+  });
+  const converted = await mammoth.convertToHtml({ buffer: bytes }, { convertImage: imageConverter });
+  if (images.length > 30) throw new Error("DOCX berisi lebih dari 30 gambar. Pisahkan dokumen menjadi beberapa unggahan.");
+  const imageBytes = images.reduce((sum, item) => sum + item.base64.length, 0);
+  if (imageBytes > 8_000_000) throw new Error("Total gambar hasil ekstraksi terlalu besar. Kurangi ukuran gambar pada DOCX.");
+  const html = String(converted.value || "");
+  const plain = html
+    .replace(/<img\b[^>]*src=["']PANDU_IMAGE_(\d+)["'][^>]*>/gi, " PANDU_IMAGE_$1 ")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/(?:p|div|li|tr|h[1-6])\s*>/gi, "\n")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<").replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"').replace(/&#39;/gi, "'")
+    .replace(/[ \t]+/g, " ").replace(/\n\s*\n+/g, "\n").trim();
+  const marker = /(?:^|\n)\s*(?:SOAL|NOMOR SOAL)\s*[:#]?\s*(\d+)\s*/gi;
+  const starts: Array<{ index: number; number: number; length: number }> = [];
+  let match: RegExpExecArray | null;
+  while ((match = marker.exec(plain)) !== null) starts.push({ index: match.index, number: Number(match[1]), length: match[0].length });
+  if (!starts.length) throw new Error("Penanda SOAL 1, SOAL 2, dan seterusnya tidak ditemukan. Gunakan template DOCX PANDU TKA.");
+  const questions: any[] = [];
+  for (let i = 0; i < starts.length; i++) {
+    const start = starts[i];
+    const end = i + 1 < starts.length ? starts[i + 1].index : plain.length;
+    const block = plain.slice(start.index + start.length, end).trim();
+    const field = (name: string) => {
+      const re = new RegExp("(?:^|\\\\n)\\\\s*" + name + "\\\\s*:\\\\s*([^\\\\n]*)", "i");
+      return (block.match(re)?.[1] || "").trim();
+    };
+    const mapel = field("MAPEL");
+    const elemen = field("ELEMEN") || "Teks Informasi";
+    const kind = field("BENTUK").toLowerCase();
+    const stimulusMatch = block.match(/(?:^|\n)\s*STIMULUS\s*:\s*([\s\S]*?)(?=\n\s*PERTANYAAN\s*:)/i);
+    const questionMatch = block.match(/(?:^|\n)\s*PERTANYAAN\s*:\s*([\s\S]*?)(?=\n\s*[A-E][.)]\s*)/i);
+    const optionMatches = [...block.matchAll(/(?:^|\n)\s*([A-E])[.)]\s*([^\n]+)/g)];
+    const key = field("KUNCI").toUpperCase();
+    const explanation = block.match(/(?:^|\n)\s*PEMBAHASAN\s*:\s*([\s\S]*)$/i)?.[1]?.trim() || "";
+    const competency = field("INDIKATOR");
+    if (!["Bahasa Indonesia", "Matematika"].includes(mapel)) throw new Error("Mapel pada SOAL " + start.number + " harus Bahasa Indonesia atau Matematika.");
+    if (!questionMatch?.[1]?.trim() || optionMatches.length < 3 || !key) throw new Error("SOAL " + start.number + " belum lengkap. Pastikan ada PERTANYAAN, minimal 3 opsi, dan KUNCI.");
+    const labels = optionMatches.map((item) => item[1]);
+    const options = optionMatches.map((item) => item[2].trim());
+    const questionType = kind.includes("kategori") ? "pgk_kategori" : kind.includes("kompleks") ? "pgk_mcma" : "pg_tunggal";
+    let correctAnswer: any;
+    if (questionType === "pg_tunggal") {
+      const idx = labels.indexOf(key.trim().slice(0, 1));
+      if (idx < 0) throw new Error("KUNCI pada SOAL " + start.number + " tidak cocok dengan opsi.");
+      correctAnswer = idx;
+    } else if (questionType === "pgk_mcma") {
+      const keys = key.split(/[,; ]+/).filter(Boolean);
+      correctAnswer = keys.map((letter) => labels.indexOf(letter)).filter((idx) => idx >= 0);
+      if (!correctAnswer.length) throw new Error("KUNCI PG kompleks SOAL " + start.number + " tidak valid.");
+    } else {
+      correctAnswer = labels.map((letter) => new RegExp("(?:^|[,; ]+)" + letter + "\\\\s*[:=]\\\\s*(BENAR|B)", "i").test(key));
+      if (!key.includes(":") && !key.includes("=")) throw new Error("KUNCI kategori SOAL " + start.number + " harus ditulis A:Benar; B:Salah, dan seterusnya.");
+    }
+    const imageIndexes = [...new Set([...block.matchAll(/PANDU_IMAGE_(\d+)/g)].map((item) => Number(item[1])))];
+    const stimulusBody = stimulusMatch?.[1]?.trim() || "";
+    questions.push({
+      sourceNumber: start.number, mapel, elemen, questionType, competencyIndicator: competency,
+      stimulusType: imageIndexes.length ? "gambar_url" : stimulusBody ? "text" : "none",
+      stimulusData: stimulusBody ? { title: "", body: stimulusBody } : null,
+      questionText: questionMatch[1].trim(), options, correctAnswer,
+      hintText: "", explanationText: explanation, imageIndexes,
+    });
+  }
+  return { questions, images };
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return response({ success: false, message: "Method tidak didukung." }, 405);
@@ -224,12 +305,88 @@ Deno.serve(async (req: Request) => {
     if (action === "school_request_premium") {
       return response({ success: false, code: "USE_KS_APPLICATION", message: "Pengajuan Premium hanya dapat dikirim melalui tab Premium pada akun Kepala Sekolah." }, 409);
     }
-    const staffSchoolQuestionActions = ["staff_list_school_questions", "staff_submit_school_question", "staff_review_school_question", "staff_import_school_docx"];
-    if (action !== "admin_generate_curator_pin" && !adminMappingActions.includes(String(action)) && !adminManageSchoolActions.includes(String(action)) && !staffSchoolQuestionActions.includes(String(action)) && !token) return response({ success: false, message: "Sesi kurator wajib ada." }, 401);
+    const staffSchoolQuestionActions = ["staff_list_school_questions", "staff_submit_school_question", "staff_review_school_question"];
+    const schoolDocxImportActions = ["school_docx_import_preview", "school_docx_import_submit"];
+    if (action !== "admin_generate_curator_pin" && !adminMappingActions.includes(String(action)) && !adminManageSchoolActions.includes(String(action)) && !staffSchoolQuestionActions.includes(String(action)) && !schoolDocxImportActions.includes(String(action)) && !token) return response({ success: false, message: "Sesi kurator wajib ada." }, 401);
     const url = Deno.env.get("SUPABASE_URL");
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (!url || !serviceKey) return response({ success: false, message: "Konfigurasi backend belum lengkap." }, 500);
     const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+
+
+    if (schoolDocxImportActions.includes(String(action))) {
+      const sessionToken = str(body?.sessionToken, 256);
+      if (!sessionToken) return response({ success: false, message: "Sesi NPSN + PIN sekolah wajib ada." }, 401);
+      const { data: workspace, error: workspaceError } = await admin.rpc("curator_get_workspace", { p_session_token: sessionToken });
+      if (workspaceError || !workspace?.success || !workspace?.school?.id) return response({ success: false, message: "Sesi sekolah tidak valid atau akses Premium tidak aktif. Silakan masuk kembali." }, 401);
+      const schoolId = String(workspace.school.id);
+      const { data: schoolRow, error: schoolError } = await admin.from("schools").select("id,npsn,nama_sekolah,jenjang,is_active").eq("id", schoolId).eq("is_active", true).maybeSingle();
+      if (schoolError || !schoolRow) return response({ success: false, message: "Sekolah tidak aktif atau tidak ditemukan." }, 403);
+      const tokenDigest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(sessionToken));
+      const tokenHash = Array.from(new Uint8Array(tokenDigest)).map((value) => value.toString(16).padStart(2, "0")).join("");
+      const { data: sessionRow, error: sessionError } = await admin.from("curator_auth_sessions").select("id,school_id,expires_at").eq("token_hash", tokenHash).eq("school_id", schoolId).gt("expires_at", new Date().toISOString()).maybeSingle();
+      if (sessionError || !sessionRow) return response({ success: false, message: "Sesi sekolah telah berakhir. Silakan login kembali." }, 401);
+      if (action === "school_docx_import_preview") {
+        try {
+          const parsed = await parseSchoolQuestionDocx(str(body?.docxBase64, 11_000_000));
+          if (!["SD", "SMP"].includes(String(schoolRow.jenjang || "").toUpperCase())) return response({ success: false, message: "Impor soal sekolah saat ini mendukung jenjang SD dan SMP." }, 409);
+          return response({ success: true, questions: parsed.questions, images: parsed.images, school: { npsn: schoolRow.npsn, nama_sekolah: schoolRow.nama_sekolah, jenjang: schoolRow.jenjang }, message: parsed.questions.length + " soal berhasil diekstrak. Periksa seluruh isi sebelum dikirim ke Kepala Sekolah." });
+        } catch (error) {
+          return response({ success: false, message: error instanceof Error ? error.message : "DOCX gagal dibaca." }, 422);
+        }
+      }
+      const authorName = str(body?.authorName, 120).trim();
+      const questions = Array.isArray(body?.questions) ? body.questions.slice(0, 30) : [];
+      const images = Array.isArray(body?.images) ? body.images.slice(0, 30) : [];
+      if (authorName.length < 2 || !questions.length) return response({ success: false, message: "Nama penyusun dan minimal satu soal wajib diisi." }, 400);
+      const nowIso = new Date().toISOString();
+      const uploadedImages: Array<{ index: number; url: string; path: string; contentType: string; size: number }> = [];
+      const referenced = [...new Set(questions.flatMap((q: any) => Array.isArray(q.imageIndexes) ? q.imageIndexes : []))].map(Number);
+      try {
+        for (const index of referenced) {
+          const source = images[index];
+          if (!source?.base64 || !source?.contentType) throw new Error("Data gambar nomor " + (index + 1) + " tidak lengkap.");
+          const usedQuestion = questions.find((q: any) => Array.isArray(q.imageIndexes) && q.imageIndexes.includes(index));
+          const uploaded = await uploadSchoolQuestionImage(String(source.base64), String(source.contentType), String(schoolRow.npsn), String(usedQuestion?.mapel || "umum"), index + 1);
+          uploadedImages.push({ index, ...uploaded });
+        }
+      } catch (error) {
+        return response({ success: false, message: error instanceof Error ? error.message : "Gagal menyimpan gambar." }, 503);
+      }
+      const imageByIndex = new Map(uploadedImages.map((item) => [item.index, item]));
+      const inserted: any[] = [];
+      for (const candidate of questions) {
+        try {
+          const imageIndexes = Array.isArray(candidate.imageIndexes) ? candidate.imageIndexes.map(Number) : [];
+          const candidateImages = imageIndexes.map((index: number) => imageByIndex.get(index)).filter(Boolean) as typeof uploadedImages;
+          const replaceImageRefs = (value: string) => value.replace(/PANDU_IMAGE_(\d+)/g, (_match: string, indexText: string) => imageByIndex.get(Number(indexText))?.url || "");
+          const rawQuestion = { ...candidate, stimulusData: candidate.stimulusData ? JSON.parse(replaceImageRefs(JSON.stringify(candidate.stimulusData))) : null, questionText: replaceImageRefs(String(candidate.questionText || "")) };
+          const q = questionInput(rawQuestion, String(schoolRow.jenjang || "SD"));
+          if (!["Bahasa Indonesia", "Matematika"].includes(q.mapel)) throw new Error("Mapel tidak didukung.");
+          if (candidateImages.length) {
+            q.stimulusType = "gambar_url";
+            q.stimulusData = { ...(q.stimulusData || {}), gambar_url: candidateImages[0].url, extra_images: candidateImages.slice(1).map((image) => image.url), image_assets: candidateImages.map(({ index, url, path, contentType, size }) => ({ index, url, path, contentType, size })) };
+          }
+          const { data: row, error: insertError } = await admin.from("school_premium_questions").insert({
+            school_id: schoolId, npsn: schoolRow.npsn, created_by_session_id: sessionRow.id,
+            author_name: authorName, jenjang: String(schoolRow.jenjang || "SD").toUpperCase(),
+            mapel: q.mapel, question_payload: q, school_status: "pending_school_review",
+            central_status: "queued", updated_at: nowIso,
+          }).select("id,author_name,jenjang,mapel,school_status,central_status,created_at").single();
+          if (insertError || !row) throw new Error("Gagal menyimpan soal nomor " + candidate.sourceNumber + ".");
+          inserted.push(row);
+          await admin.from("school_premium_question_events").insert({
+            question_id: row.id, school_id: schoolId, actor_type: "school",
+            actor_session_id: sessionRow.id, event_type: "school_submission",
+            previous_status: null, new_status: "pending_school_review",
+            note: "Impor DOCX oleh " + authorName,
+          });
+        } catch (error) {
+          return response({ success: false, imported: inserted.length, message: error instanceof Error ? error.message : "Gagal menyimpan salah satu soal. Periksa antrean sebelum mengirim ulang." }, 400);
+        }
+      }
+      return response({ success: true, imported: inserted.length, imageCount: uploadedImages.length, items: inserted, message: inserted.length + " soal berhasil dikirim ke antrean Kepala Sekolah. Gambar disimpan di GitHub." });
+    }
 
     // School Premium question workflow uses real Guru/KS staff sessions, not the shared school PIN.
     if (staffSchoolQuestionActions.includes(String(action))) {
@@ -568,7 +725,7 @@ Deno.serve(async (req: Request) => {
       if (action === "admin_list_school_premium_questions") {
         const { data: queued, error: queueError } = await admin.from("school_premium_questions")
           .select("id,school_id,npsn,author_name,jenjang,mapel,question_payload,ai_evaluation,ai_status,school_status,school_review_note,central_status,created_at")
-          .eq("central_status", "queued").order("created_at", { ascending: true }).limit(300);
+          .eq("central_status", "queued").eq("school_status", "school_approved").order("created_at", { ascending: true }).limit(300);
         if (queueError) return response({ success: false, message: "Antrean soal Premium belum dapat dimuat. Pastikan migrasi workflow Premium sudah diterapkan." }, 503);
         const schoolIds = [...new Set((queued || []).map((row: any) => row.school_id))];
         const { data: schools } = schoolIds.length
