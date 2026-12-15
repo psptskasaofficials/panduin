@@ -2071,6 +2071,9 @@ export function App() {
                                     <div className="min-w-0">
                                       <p className="text-xs font-bold text-slate-800">Butir {answer.no || answerIndex + 1}</p>
                                       <p className="text-[11px] text-slate-500 mt-0.5 break-words">{answer.competency || answer.sub_elemen || answer.elemen || 'Kompetensi belum dipetakan'}</p>
+                                      {answer.user_answer !== null && answer.user_answer !== undefined && (
+                                        <p className="text-[11px] text-slate-600 mt-1">Jawaban tersimpan: <span className="font-semibold">{String(answer.user_answer)}</span></p>
+                                      )}
                                     </div>
                                     <span className={'shrink-0 rounded-md px-2 py-1 text-[10px] font-extrabold ' + (answer.is_correct === true ? 'bg-emerald-100 text-emerald-800' : answer.is_correct === false ? 'bg-amber-100 text-amber-800' : 'bg-slate-200 text-slate-600')}>
                                       {answer.is_correct === true ? 'Benar' : answer.is_correct === false ? 'Belum tepat' : 'Tersimpan'}
