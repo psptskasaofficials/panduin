@@ -244,7 +244,7 @@ const manageAdmins = read("../../functions/api/manage-admins.ts");
 const staffSession = read("../../functions/api/staff-session.ts");
 const adminMigration = read("../../supabase/migrations/20261214113000_manage_admin_manager_accounts.sql");
 const isolatedSessionsMigration = read("../../supabase/migrations/20261214120500_manage_isolated_admin_sessions.sql");
-const sharedSchoolPinMigration = read("../../supabase/migrations/20261215140000_v12_curator_login_uses_shared_school_pin.sql");
+const sharedSchoolPinMigration = read("../../supabase/migrations/20261215091020_v12_curator_login_uses_shared_school_pin.sql");
 
 test("Admin Manager may sign in to Manage but cannot use PANDU TKA staff session", () => {
   assert.match(session, /admin_manager/);
