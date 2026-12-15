@@ -32,13 +32,17 @@ test('Korwil, headmaster and teacher receive only their role-specific workflow s
   assert.ok(dashboard.includes("role === 'supervisor' && ("));
   assert.ok(dashboard.includes("role === 'headmaster' && ("));
   assert.ok(dashboard.includes("role === 'teacher' && ("));
-  assert.ok(dashboard.includes("{role === 'headmaster' && (\n          <button"));
+  assert.ok(dashboard.includes("{role === 'headmaster' && ("));
+  assert.ok(dashboard.includes("<span>Review Soal</span>"));
+  assert.ok(dashboard.includes("<span>Soal Mandiri</span>"));
   assert.ok(dashboard.includes("<span>Bank Soal</span>"));
-  assert.ok(dashboard.includes("{role === 'teacher' && (\n              <button"));
   assert.ok(dashboard.includes("<span>Jurnal Pendampingan</span>"));
   assert.ok(dashboard.includes("<span>Mapping</span>"));
-  assert.ok(dashboard.includes("activeTab === 'bank_soal' && (role === 'headmaster' || role === 'super_admin')"));
+  assert.ok(dashboard.includes("activeTab === 'school_review' && role === 'headmaster'"));
+  assert.ok(dashboard.includes("activeTab === 'school_practice' && role === 'headmaster'"));
   assert.ok(dashboard.includes("activeTab === 'checkin' && role === 'teacher'"));
+  assert.ok(dashboard.includes("role === 'teacher' && staffSession?.session_token"));
+  assert.ok(dashboard.includes("role === 'headmaster' && staffSession?.session_token"));
 });
 
 test('student, parent and curator remain separate portal entry points', async () => {
