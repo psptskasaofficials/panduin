@@ -33,8 +33,8 @@ test('Korwil, headmaster and teacher receive only their role-specific workflow s
   assert.ok(dashboard.includes("role === 'headmaster' && ("));
   assert.ok(dashboard.includes("role === 'teacher' && ("));
   assert.ok(dashboard.includes("{role === 'headmaster' && ("));
-  assert.ok(dashboard.includes("<span>Review Soal</span>"));
-  assert.ok(dashboard.includes("<span>Soal Mandiri</span>"));
+  assert.ok(dashboard.includes(">Review Soal</button>"));
+  assert.ok(dashboard.includes(">Soal Mandiri</button>"));
   assert.ok(dashboard.includes("<span>Bank Soal</span>"));
   assert.ok(dashboard.includes("<span>Jurnal Pendampingan</span>"));
   assert.ok(dashboard.includes("<span>Mapping</span>"));
