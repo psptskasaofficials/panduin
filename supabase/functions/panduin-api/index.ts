@@ -241,6 +241,7 @@ async function parseSchoolQuestionDocx(encoded: string) {
   let match: RegExpExecArray | null;
   while ((match = marker.exec(plain)) !== null) starts.push({ index: match.index, number: Number(match[1]), length: match[0].length });
   if (!starts.length) throw new Error("Penanda SOAL 1, SOAL 2, dan seterusnya tidak ditemukan. Gunakan template DOCX PANDU TKA.");
+  if (starts.length > 30) throw new Error("Maksimal 30 soal dalam satu dokumen DOCX.");
   const questions: any[] = [];
   for (let i = 0; i < starts.length; i++) {
     const start = starts[i];
@@ -255,7 +256,8 @@ async function parseSchoolQuestionDocx(encoded: string) {
     const kind = field("BENTUK").toLowerCase();
     const stimulusMatch = block.match(/(?:^|\n)\s*STIMULUS\s*:\s*([\s\S]*?)(?=\n\s*PERTANYAAN\s*:)/i);
     const questionMatch = block.match(/(?:^|\n)\s*PERTANYAAN\s*:\s*([\s\S]*?)(?=\n\s*[A-E][.)]\s*)/i);
-    const optionMatches = [...block.matchAll(/(?:^|\n)\s*([A-E])[.)]\s*([^\n]+)/g)];
+    const afterQuestion = questionMatch ? block.slice((questionMatch.index || 0) + questionMatch[0].length) : "";
+    const optionMatches = [...afterQuestion.matchAll(/(?:^|\n)\s*([A-E])[.)]\s*([^\n]+)/g)];
     const key = field("KUNCI").toUpperCase();
     const explanation = block.match(/(?:^|\n)\s*PEMBAHASAN\s*:\s*([\s\S]*)$/i)?.[1]?.trim() || "";
     const competency = field("INDIKATOR");
