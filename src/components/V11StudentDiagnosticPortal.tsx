@@ -292,7 +292,11 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
                 : 'Tes menggunakan token resmi. Sesi hanya dibuat setelah token terverifikasi.'}
             </p>
           </div>
-          {!assessment && (
+          {assessment && !result ? (
+            <button type="button" onClick={onClose} disabled={busy} className="min-h-11 rounded-lg border border-rose-200 bg-white px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-50">
+              Keluar Tes
+            </button>
+          ) : !assessment && (
             <button type="button" onClick={leaveBeforeStart} disabled={busy} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-50">
               Tutup
             </button>
