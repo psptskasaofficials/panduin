@@ -125,26 +125,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     | 'premium_school_questions';
   const staffTabStorageKey = `pandu_tka_staff_tab_${staff?.id || 'default'}`;
   const [contentReviewQuestionId, setContentReviewQuestionId] = useState<string | null>(null);
-  const [activeTab, setActiveTabState] = useState<StaffTab>(() => {
-    // Admin PANDU TKA must always enter the dashboard overview; stale review-tab
-    // state from an earlier build must never hijack the initial route.
-    if (role === 'super_admin') {
-      try { window.localStorage.removeItem(staffTabStorageKey); } catch { /* ignore storage errors */ }
-      return 'dashboard';
-    }
-    try {
-      const saved = window.localStorage.getItem(staffTabStorageKey);
-      if (
-        saved &&
-        ['dashboard', 'master', 'sekolah_npsn', 'laporan', 'monitoring', 'jadwal_token', 'pengumuman', 'bank_soal', 'kelompok', 'checkin', 'mapping_v1_1', 'content_review_v1_1', 'premium_school_questions'].includes(saved)
-      ) {
-        return saved as StaffTab;
-      }
-    } catch {
-      // ignore storage errors
-    }
-    return 'dashboard';
-  });
+  const [activeTab, setActiveTabState] = useState<StaffTab>('dashboard');
   const setActiveTab = (tab: StaffTab) => {
     setActiveTabState(tab);
     try {
