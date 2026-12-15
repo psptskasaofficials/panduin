@@ -18,8 +18,6 @@ import { supabase } from '../lib/supabase';
 import {
   buildCognitiveAnalysis,
   type CognitiveAnalysisResult,
-  computeMasteryLevel,
-  evaluateQuestionAnswer,
 } from '../lib/cognitiveAnalysis';
 import {
   buildOfficialExamPackage,
@@ -35,6 +33,7 @@ import { maskLevelTermsForStudent } from '../lib/studentRank';
 
 interface StudentExamPortalProps {
   student: any;
+  studentSessionToken: string | null;
   mapel: 'Bahasa Indonesia' | 'Matematika' | 'Bahasa Inggris';
   tokenCode: string;
   schoolJenjang?: string;
@@ -200,6 +199,7 @@ const ExamStimulusViewer: React.FC<{
 
 export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
   student,
+  studentSessionToken,
   mapel,
   tokenCode,
   schoolJenjang,
@@ -207,6 +207,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
   onCancel,
 }) => {
   const [questions, setQuestions] = useState<NormalizedQuestion[]>([]);
+  const [examSessionToken, setExamSessionToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -224,20 +225,44 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
   } | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
     const loadExamQuestions = async () => {
       setLoading(true);
       setErrorMsg(null);
+      setQuestions([]);
+      setExamSessionToken(null);
       try {
-        const { data, error } = await supabase.rpc('student_get_official_exam_questions', {
+        if (!studentSessionToken) {
+          throw new Error('Sesi login murid tidak tersedia. Silakan masuk kembali sebelum memulai tes.');
+        }
+
+        const { data: sessionData, error: sessionError } = await supabase.rpc(
+          'student_start_exam_monitoring_session_secure',
+          {
+            p_nisn: student.nisn,
+            p_token_code: tokenCode,
+            p_mapel: mapel,
+            p_student_session_token: studentSessionToken,
+          }
+        );
+        if (sessionError) throw sessionError;
+        if (!sessionData?.success || typeof sessionData.exam_session_token !== 'string') {
+          throw new Error(sessionData?.message || 'Sesi ujian belum dapat disiapkan. Silakan masukkan kembali token.');
+        }
+        const activeExamSessionToken = sessionData.exam_session_token;
+        if (cancelled) return;
+
+        const { data, error } = await supabase.rpc('student_get_official_exam_questions_secure', {
           p_nisn: student.nisn,
           p_mapel: mapel,
           p_token_code: tokenCode,
+          p_student_session_token: studentSessionToken,
+          p_exam_session_token: activeExamSessionToken,
         });
 
         if (error) throw error;
         if (!data?.success) {
-          setErrorMsg(data?.message || 'Gagal memuat 30 paket soal resmi.');
-          return;
+          throw new Error(data?.message || 'Gagal memuat 30 paket soal resmi.');
         }
 
         const rawList = Array.isArray(data.questions) ? data.questions : [];
@@ -247,6 +272,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
           tokenCode,
           targetCount: 30,
           jenjang: schoolJenjang || student?.jenjang,
+          serverGraded: true,
         });
         if (packaged.length !== 30) {
           setQuestions([]);
@@ -255,17 +281,20 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
           );
           return;
         }
+        if (cancelled) return;
+        setExamSessionToken(activeExamSessionToken);
         setQuestions(packaged);
         setCurrentIndex(0);
       } catch (err: any) {
-        setErrorMsg(friendlyError(err, 'Terjadi kesalahan saat mengambil soal.'));
+        if (!cancelled) setErrorMsg(friendlyError(err, 'Terjadi kesalahan saat mengambil soal.'));
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
-    loadExamQuestions();
-  }, [student?.nisn, mapel, tokenCode, schoolJenjang, student?.jenjang]);
+    void loadExamQuestions();
+    return () => { cancelled = true; };
+  }, [student?.nisn, studentSessionToken, mapel, tokenCode, schoolJenjang, student?.jenjang]);
 
   useEffect(() => {
     if (loading || resultSummary || questions.length === 0) return;
@@ -310,33 +339,30 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
     setSubmitting(true);
     setErrorMsg(null);
     try {
-      const auditList = questions.map((q, i) => {
-        const userAns = answersMap[q.id];
-        const isCorrect = evaluateQuestionAnswer(q, userAns);
-        return {
-          no: i + 1,
-          question_id: q.db_question_id || q.id,
-          elemen: q.elemen || 'Umum',
-          sub_elemen: q.sub_elemen || '',
-          level_code: q.level_code,
-          question_type: q.question_type,
-          competency: q.competency_indicator,
-          user_answer: userAns ?? null,
-          is_correct: isCorrect,
-        };
-      });
+      if (!examSessionToken) {
+        throw new Error('Sesi ujian tidak ditemukan. Silakan masukkan kembali token ujian.');
+      }
+      const submittedAnswers = questions.map((q, i) => ({
+        no: i + 1,
+        question_id: q.db_question_id || q.id,
+        elemen: q.elemen || 'Umum',
+        sub_elemen: q.sub_elemen || '',
+        level_code: q.level_code,
+        question_type: q.question_type,
+        competency: q.competency_indicator,
+        user_answer: answersMap[q.id] ?? null,
+      }));
 
-      const correctCount = auditList.filter((a) => a.is_correct).length;
-      const scorePct = Math.round((correctCount / questions.length) * 100);
-      const finalLevel = computeMasteryLevel(auditList);
-
-      const { data, error } = await supabase.rpc('student_complete_official_exam', {
+      // The secure database function recalculates correctness and mastery from the
+      // original question bank. Client-side score/key calculations are intentionally omitted.
+      const { data, error } = await supabase.rpc('student_complete_official_exam_secure', {
         p_nisn: student.nisn,
         p_mapel: mapel,
         p_token_code: tokenCode,
-        p_final_level: finalLevel,
-        p_score_pct: scorePct,
-        p_answers_audit: auditList,
+        p_final_level: 'cakap',
+        p_score_pct: 0,
+        p_answers_audit: submittedAnswers,
+        p_exam_session_token: examSessionToken,
       });
 
       if (error) throw error;
@@ -345,9 +371,15 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
         return;
       }
 
+      const verifiedAnswers = Array.isArray(data?.verified_answers) ? data.verified_answers : null;
+      if (!verifiedAnswers || verifiedAnswers.length !== 30) {
+        throw new Error('Server belum mengembalikan audit 30 jawaban yang tervalidasi. Hasil belum dapat ditampilkan.');
+      }
+      const scorePct = Number(data.score_percentage);
+      const finalLevel = String(data.determined_level || 'cakap');
       const analysis = buildCognitiveAnalysis({
         mapel,
-        auditList,
+        auditList: verifiedAnswers,
         finalLevel,
         scorePct,
         serverAnalysis: data?.cognitive_analysis,
