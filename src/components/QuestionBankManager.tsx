@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   BookOpen,
-  Sparkles,
   Pencil,
   Trash2,
   X,
