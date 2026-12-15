@@ -90,7 +90,7 @@ export function StudentExamHistory({ studentSessionToken }: { studentSessionToke
               <History className="w-5 h-5 text-[#1868DB]" />
               <h2 className="font-extrabold text-base">Riwayat Ujian</h2>
             </div>
-            <p className="text-xs text-slate-500 mt-1">Rekam ujian terdahulu dari PANDU TKA V1 dan V1.2. Riwayat latihan drill ditampilkan terpisah.</p>
+            <p className="text-xs text-slate-500 mt-1">Rekam hasil ujian yang telah diselesaikan. Riwayat latihan drill ditampilkan terpisah.</p>
           </div>
           <button type="button" onClick={() => void loadHistory(true)} disabled={loading || refreshing}
             className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
@@ -99,15 +99,9 @@ export function StudentExamHistory({ studentSessionToken }: { studentSessionToke
           </button>
         </div>
         {payload && (
-          <div className="grid grid-cols-2 gap-2 mt-4">
-            <div className="rounded-xl bg-blue-50 border border-blue-100 p-3">
-              <p className="text-[11px] text-blue-700 font-semibold">Arsip V1</p>
-              <p className="text-xl font-extrabold text-blue-900 tabular-nums">{payload.counts?.legacy ?? payload.legacy_history?.length ?? 0}</p>
-            </div>
-            <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
-              <p className="text-[11px] text-slate-600 font-semibold">Ujian V1.2</p>
-              <p className="text-xl font-extrabold text-slate-900 tabular-nums">{payload.counts?.current ?? payload.current_history?.length ?? 0}</p>
-            </div>
+          <div className="mt-4 rounded-xl bg-slate-50 border border-slate-200 p-3">
+            <p className="text-[11px] text-slate-600 font-semibold">Total ujian selesai</p>
+            <p className="text-xl font-extrabold text-slate-900 tabular-nums">{entries.length}</p>
           </div>
         )}
       </div>
@@ -140,7 +134,6 @@ export function StudentExamHistory({ studentSessionToken }: { studentSessionToke
                   className="w-full text-left p-4 flex items-center justify-between gap-3 hover:bg-slate-50">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2 mb-1">
-                      <span className={`text-[10px] font-extrabold px-2 py-1 rounded-full ${entry.origin === 'V1' ? 'bg-blue-50 text-blue-700' : 'bg-slate-100 text-slate-700'}`}>{entry.origin} {entry.is_historical ? '• Arsip' : ''}</span>
                       <span className="text-xs font-bold text-slate-900">{entry.mapel || 'Mata pelajaran'}</span>
                     </div>
                     <p className="text-xs text-slate-500 flex items-center gap-1"><CalendarDays className="w-3 h-3" />{formatDate(date)}</p>
@@ -175,9 +168,6 @@ export function StudentExamHistory({ studentSessionToken }: { studentSessionToke
                           ))}
                         </div>
                       </div>
-                    )}
-                    {entry.origin === 'V1.2' && (
-                      <p className="text-[11px] text-slate-500">Detail diagnostik mengikuti hasil yang tersedia pada sesi V1.2.</p>
                     )}
                   </div>
                 )}
