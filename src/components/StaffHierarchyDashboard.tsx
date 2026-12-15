@@ -102,6 +102,51 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     ? STANDARD_MAPELS.filter((m) => !isEnglishMapel(m))
     : [...STANDARD_MAPELS];
 
+  const [schoolPremiumActive, setSchoolPremiumActive] = useState(false);
+  const [premiumStatusChecked, setPremiumStatusChecked] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    const checkPremium = async () => {
+      if (role !== 'headmaster' || !staffSession?.session_token) {
+        if (!cancelled) {
+          setSchoolPremiumActive(false);
+          setPremiumStatusChecked(true);
+        }
+        return;
+      }
+      try {
+        const { data, error } = await supabase.rpc('school_submit_premium_application', {
+          p_session_token: staffSession.session_token,
+          p_action: 'status',
+        });
+        if (error) throw error;
+        const application = data?.application;
+        const now = Date.now();
+        const active = data?.success === true &&
+          application?.status === 'active' &&
+          !!application?.starts_at && !!application?.ends_at &&
+          Date.parse(application.starts_at) <= now &&
+          Date.parse(application.ends_at) > now;
+        if (!cancelled) setSchoolPremiumActive(active);
+      } catch {
+        if (!cancelled) setSchoolPremiumActive(false);
+      } finally {
+        if (!cancelled) setPremiumStatusChecked(true);
+      }
+    };
+    setPremiumStatusChecked(false);
+    void checkPremium();
+    return () => { cancelled = true; };
+  }, [role, staffSession?.session_token]);
+
+  useEffect(() => {
+    if (role === 'headmaster' && premiumStatusChecked && !schoolPremiumActive &&
+        (activeTab === 'school_review' || activeTab === 'school_practice')) {
+      setActiveTab('master');
+    }
+  }, [role, premiumStatusChecked, schoolPremiumActive, activeTab]);
+
   const [loadingList, setLoadingList] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -1651,8 +1696,12 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                   <BookOpen className="w-4 h-4" /><span>Bank Soal</span><span aria-hidden="true">▾</span>
                 </summary>
                 <div className="absolute right-0 top-full z-30 mt-1 min-w-44 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
-                  <button type="button" onClick={() => setActiveTab('school_review')} className={`block w-full rounded-lg px-3 py-2.5 text-left text-xs font-semibold ${activeTab === 'school_review' ? 'bg-blue-50 text-blue-700' : 'text-slate-700 hover:bg-slate-50'}`}>Review Soal</button>
-                  <button type="button" onClick={() => setActiveTab('school_practice')} className={`block w-full rounded-lg px-3 py-2.5 text-left text-xs font-semibold ${activeTab === 'school_practice' ? 'bg-blue-50 text-blue-700' : 'text-slate-700 hover:bg-slate-50'}`}>Soal Mandiri</button>
+                  {premiumStatusChecked && schoolPremiumActive && (
+                    <>
+                      <button type="button" onClick={() => setActiveTab('school_review')} className={`block w-full rounded-lg px-3 py-2.5 text-left text-xs font-semibold ${activeTab === 'school_review' ? 'bg-blue-50 text-blue-700' : 'text-slate-700 hover:bg-slate-50'}`}>Review Soal</button>
+                      <button type="button" onClick={() => setActiveTab('school_practice')} className={`block w-full rounded-lg px-3 py-2.5 text-left text-xs font-semibold ${activeTab === 'school_practice' ? 'bg-blue-50 text-blue-700' : 'text-slate-700 hover:bg-slate-50'}`}>Soal Mandiri</button>
+                    </>
+                  )}
                   <button type="button" onClick={() => setActiveTab('bank_soal')} className={`block w-full rounded-lg px-3 py-2.5 text-left text-xs font-semibold ${activeTab === 'bank_soal' ? 'bg-blue-50 text-blue-700' : 'text-slate-700 hover:bg-slate-50'}`}>Bank Soal</button>
                 </div>
               </details>
