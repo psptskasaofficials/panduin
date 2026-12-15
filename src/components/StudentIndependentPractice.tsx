@@ -29,6 +29,7 @@ import { isEnglishHiddenForStudent, isEnglishMapel } from '../lib/studentRank';
 interface StudentIndependentPracticeProps {
   student: any;
   school: any;
+  onTestStateChange?: (active: boolean) => void;
 }
 
 /**
@@ -38,6 +39,7 @@ interface StudentIndependentPracticeProps {
 export const StudentIndependentPractice: React.FC<StudentIndependentPracticeProps> = ({
   student,
   school,
+  onTestStateChange,
 }) => {
   const hideEnglish = isEnglishHiddenForStudent(school?.jenjang, student?.jenjang);
   const [loading, setLoading] = useState(true);
@@ -59,6 +61,12 @@ export const StudentIndependentPractice: React.FC<StudentIndependentPracticeProp
     scorePct: number;
     message?: string;
   } | null>(null);
+
+  useEffect(() => {
+    onTestStateChange?.(Boolean(activeSchedule && !resultSummary));
+    return () => onTestStateChange?.(false);
+  }, [activeSchedule, resultSummary, onTestStateChange]);
+
 
   const loadPracticeSchedules = async () => {
     const npsn = String(school?.npsn || '').trim();
@@ -248,8 +256,12 @@ export const StudentIndependentPractice: React.FC<StudentIndependentPracticeProp
           <button
             type="button"
             onClick={() => {
+              const leave = window.confirm('PERINGATAN: Latihan mandiri sedang berlangsung. Jika keluar sekarang, jawaban yang belum dikirim dapat hilang. Yakin ingin mengakhiri latihan?');
+              if (!leave) return;
               setActiveSchedule(null);
               setQuestions([]);
+              setAnswers({});
+              setResultSummary(null);
             }}
             className="text-rose-700 font-bold hover:underline"
           >
