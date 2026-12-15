@@ -63,7 +63,7 @@ const CuratorPortal = React.lazy(() =>
 );
 
 type ActiveRoleTab = 'student' | 'parent' | 'staff';
-type StudentMenuTab = 'tes' | 'latihan' | 'drill' | 'fokus';
+type StudentMenuTab = 'tes' | 'latihan' | 'drill' | 'fokus' | 'riwayat';
 
 const AUTH_STORAGE_KEY = 'pandu_tka_auth_v1';
 const STUDENT_SESSION_STORAGE_KEY = 'pandu_tka_student_session_v1';
@@ -210,7 +210,7 @@ export function App() {
       const p = new URLSearchParams(window.location.search).get('portal');
       if (p === 'latihan') return 'latihan';
       const saved = window.localStorage.getItem(STUDENT_MENU_KEY);
-      if (saved === 'tes' || saved === 'latihan' || saved === 'drill' || saved === 'fokus') return saved;
+      if (saved === 'tes' || saved === 'latihan' || saved === 'drill' || saved === 'fokus' || saved === 'riwayat') return saved;
     } catch {
       // ignore storage errors
     }
@@ -224,6 +224,41 @@ export function App() {
       // ignore storage errors
     }
   };
+  const [legacyExamHistory, setLegacyExamHistory] = useState<any[]>([]);
+  const [legacyHistoryLoading, setLegacyHistoryLoading] = useState(false);
+  const [legacyHistoryError, setLegacyHistoryError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (studentMenu !== 'riwayat') return;
+    if (!studentSessionToken) {
+      setLegacyHistoryError('Sesi murid tidak tersedia. Silakan masuk kembali untuk melihat riwayat.');
+      setLegacyExamHistory([]);
+      return;
+    }
+    let cancelled = false;
+    setLegacyHistoryLoading(true);
+    setLegacyHistoryError(null);
+    void supabase.rpc('student_get_legacy_exam_history', {
+      p_student_session_token: studentSessionToken,
+    }).then(({ data, error }) => {
+      if (cancelled) return;
+      if (error || !data?.success) {
+        setLegacyHistoryError(data?.message || toUserFacingError(error, 'Riwayat ujian lama belum dapat dimuat.'));
+        setLegacyExamHistory([]);
+        return;
+      }
+      setLegacyExamHistory(Array.isArray(data.sessions) ? data.sessions : []);
+    }).catch((error: any) => {
+      if (!cancelled) {
+        setLegacyHistoryError(toUserFacingError(error, 'Riwayat ujian lama belum dapat dimuat.'));
+        setLegacyExamHistory([]);
+      }
+    }).finally(() => {
+      if (!cancelled) setLegacyHistoryLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [studentMenu, studentSessionToken]);
+
   const [drillInitialMapel, setDrillInitialMapel] = useState<FocusMapel | undefined>(undefined);
   const [curatorPortalOpen, setCuratorPortalOpen] = useState<boolean>(() => {
     try {
@@ -1689,7 +1724,7 @@ export function App() {
             })()}
 
             {!activeOfficialExam && (
-              <div className="hidden md:grid bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs grid-cols-5 gap-1.5">
+              <div className="hidden md:grid bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs grid-cols-6 gap-1.5">
                 <button
                   type="button"
                   onClick={() => {
@@ -1755,6 +1790,19 @@ export function App() {
                 >
                   <Compass className="w-4 h-4 shrink-0" />
                   <span>Materi Fokus</span>
+                </button>
+
+                <button
+                  type="button"
+                  aria-current={studentMenu === 'riwayat' ? 'page' : undefined}
+                  onClick={() => {
+                    setStudentMenu('riwayat');
+                    setErrorMsg(null);
+                  }}
+                  className={'py-3 px-3 rounded-xl text-xs lg:text-sm font-extrabold flex items-center justify-center gap-2 transition ' + (studentMenu === 'riwayat' ? 'bg-sky-600 text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-50')}
+                >
+                  <History className="w-4 h-4 shrink-0" />
+                  <span>Riwayat Ujian</span>
                 </button>
 
                 <button
@@ -1944,6 +1992,105 @@ export function App() {
               </div>
             )}
 
+            {studentMenu === 'riwayat' && (() => {
+              const currentSessions = (studentData.sessions || []).map((session: any) => ({
+                ...session,
+                origin: session.origin || 'V1.2',
+                is_historical: false,
+              }));
+              const combinedHistory = [...legacyExamHistory, ...currentSessions]
+                .filter((session: any) => !hideEnglishForStudent || !isEnglishMapel(session?.mapel))
+                .sort((a: any, b: any) => {
+                  const aTime = Date.parse(a.completed_at || '');
+                  const bTime = Date.parse(b.completed_at || '');
+                  return (Number.isFinite(bTime) ? bTime : 0) - (Number.isFinite(aTime) ? aTime : 0);
+                });
+              return (
+                <section className="bg-white rounded-2xl border border-slate-200 shadow-2xs p-4 sm:p-5 space-y-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <h2 className="font-extrabold text-base text-slate-900 flex items-center gap-2">
+                        <History className="w-5 h-5 text-[#1868DB]" />
+                        Riwayat Ujian
+                      </h2>
+                      <p className="text-xs text-slate-500 mt-1">
+                        Arsip ujian V1 dan hasil ujian V1.2 ditampilkan terpisah dari sesi yang sedang berlangsung.
+                      </p>
+                    </div>
+                    <span className="shrink-0 rounded-full bg-blue-50 text-[#1868DB] px-2.5 py-1 text-xs font-extrabold">
+                      {combinedHistory.length} ujian
+                    </span>
+                  </div>
+                  {legacyHistoryLoading && <div className="py-6 text-center text-sm text-slate-500">Memuat arsip ujian...</div>}
+                  {legacyHistoryError && (
+                    <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+                      {legacyHistoryError}
+                    </div>
+                  )}
+                  {!legacyHistoryLoading && !legacyHistoryError && combinedHistory.length === 0 && (
+                    <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center">
+                      <History className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+                      <p className="text-sm font-bold text-slate-700">Belum ada riwayat ujian</p>
+                      <p className="text-xs text-slate-500 mt-1">Hasil ujian yang sudah selesai akan muncul di halaman ini.</p>
+                    </div>
+                  )}
+                  <div className="space-y-2.5">
+                    {combinedHistory.map((session: any, index: number) => {
+                      const answers = Array.isArray(session.answers_detail) ? session.answers_detail : [];
+                      const score = session.score_percentage ?? session.score;
+                      const completedAt = session.completed_at ? new Date(session.completed_at) : null;
+                      const dateLabel = completedAt && Number.isFinite(completedAt.getTime())
+                        ? completedAt.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
+                        : 'Tanggal tidak tersedia';
+                      return (
+                        <details key={(session.origin || 'exam') + '-' + (session.id || session.source_session_id || index)} className="rounded-xl border border-slate-200 bg-white">
+                          <summary className="list-none cursor-pointer p-3.5 flex items-center justify-between gap-3">
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-extrabold text-sm text-slate-900">{session.mapel || 'Ujian'}</span>
+                                <span className={'rounded-full px-2 py-0.5 text-[10px] font-extrabold ' + (session.is_historical ? 'bg-slate-100 text-slate-600' : 'bg-blue-50 text-blue-700')}>{session.origin || 'V1.2'}</span>
+                              </div>
+                              <p className="text-xs text-slate-500 mt-1">{dateLabel}</p>
+                            </div>
+                            <div className="text-right shrink-0">
+                              <p className="font-extrabold text-base text-[#1868DB]">{score !== null && score !== undefined ? String(score) + '%' : '—'}</p>
+                              <p className="text-[10px] text-slate-500">{answers.length} butir</p>
+                            </div>
+                          </summary>
+                          <div className="border-t border-slate-100 p-3.5 space-y-3">
+                            <div className="flex flex-wrap gap-2 text-xs">
+                              {session.determined_level && <span className="rounded-lg bg-indigo-50 text-indigo-700 px-2.5 py-1">Level: {session.determined_level}</span>}
+                              {session.student_class && <span className="rounded-lg bg-slate-100 text-slate-600 px-2.5 py-1">Kelas: {session.student_class}</span>}
+                              {session.school_name && <span className="rounded-lg bg-slate-100 text-slate-600 px-2.5 py-1">{session.school_name}</span>}
+                            </div>
+                            {answers.length > 0 ? (
+                              <div className="space-y-2">
+                                <p className="text-xs font-extrabold text-slate-700">Rekam jawaban per butir</p>
+                                {answers.map((answer: any, answerIndex: number) => (
+                                  <div key={String(answer.question_id || answer.no || answerIndex)} className="rounded-lg bg-slate-50 border border-slate-100 p-2.5 flex items-start justify-between gap-3">
+                                    <div className="min-w-0">
+                                      <p className="text-xs font-bold text-slate-800">Butir {answer.no || answerIndex + 1}</p>
+                                      <p className="text-[11px] text-slate-500 mt-0.5 break-words">{answer.competency || answer.sub_elemen || answer.elemen || 'Kompetensi belum dipetakan'}</p>
+                                    </div>
+                                    <span className={'shrink-0 rounded-md px-2 py-1 text-[10px] font-extrabold ' + (answer.is_correct === true ? 'bg-emerald-100 text-emerald-800' : answer.is_correct === false ? 'bg-amber-100 text-amber-800' : 'bg-slate-200 text-slate-600')}>
+                                      {answer.is_correct === true ? 'Benar' : answer.is_correct === false ? 'Belum tepat' : 'Tersimpan'}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            ) : (
+                              <p className="text-xs text-slate-500">Rincian jawaban per butir tidak tersedia untuk sesi ini.</p>
+                            )}
+                            {session.is_historical && <p className="text-[10px] text-slate-400">Arsip historis V1. Data ini tidak dihitung sebagai sesi ujian aktif V1.2.</p>}
+                          </div>
+                        </details>
+                      );
+                    })}
+                  </div>
+                </section>
+              );
+            })()}
+
             {studentMenu === 'fokus' && (
               <div className="space-y-3">
                 <FocusMaterialView
@@ -2030,7 +2177,7 @@ export function App() {
             </button>
           </div>
         ) : studentData ? (
-          <div className="grid grid-cols-5 h-16 text-[10px] font-bold">
+          <div className="grid grid-cols-6 h-16 text-[10px] font-bold">
             <button
               type="button"
               aria-current={studentMenu === 'tes' ? 'page' : undefined}
@@ -2086,6 +2233,18 @@ export function App() {
             >
               <Compass className="w-4 h-4" />
               <span className="truncate max-w-full px-0.5">Fokus</span>
+            </button>
+            <button
+              type="button"
+              aria-current={studentMenu === 'riwayat' ? 'page' : undefined}
+              onClick={() => {
+                setStudentMenu('riwayat');
+                setActiveOfficialExam(null);
+              }}
+              className={'flex flex-col items-center justify-center gap-1 ' + (studentMenu === 'riwayat' ? 'text-sky-600' : 'text-slate-500')}
+            >
+              <History className="w-4 h-4" />
+              <span className="truncate max-w-full px-0.5">Riwayat</span>
             </button>
             <button
               type="button"
