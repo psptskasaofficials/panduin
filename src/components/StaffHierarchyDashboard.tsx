@@ -1,4 +1,5 @@
 import { SchoolQuestionWorkspace } from './SchoolQuestionWorkspace';
+import { SchoolPracticePoolPanel } from './SchoolPracticePoolPanel';
 import React, { useState, useEffect } from 'react';
 import {
   Users,
@@ -114,6 +115,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     | 'jadwal_token'
     | 'pengumuman'
     | 'bank_soal'
+    | 'school_review'
+    | 'school_practice'
     | 'kelompok'
     | 'checkin'
     | 'mapping_v1_1'
@@ -132,7 +135,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       const saved = window.localStorage.getItem(staffTabStorageKey);
       if (
         saved &&
-        ['master', 'sekolah_npsn', 'laporan', 'monitoring', 'jadwal_token', 'pengumuman', 'kelompok', 'mapping_v1_1', 'content_review_v1_1', 'premium_application'].includes(saved) || (saved === 'bank_soal' && (role === 'headmaster' || role === 'super_admin')) || (saved === 'checkin' && role === 'teacher')
+        ['master', 'sekolah_npsn', 'laporan', 'monitoring', 'jadwal_token', 'pengumuman', 'kelompok', 'mapping_v1_1', 'content_review_v1_1', 'premium_application'].includes(saved) || (['bank_soal', 'school_review', 'school_practice'].includes(saved) && role === 'headmaster') || (saved === 'bank_soal' && role === 'super_admin') || (saved === 'checkin' && role === 'teacher')
       ) {
         return saved as StaffTab;
       }
@@ -1639,10 +1642,16 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                 className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${activeTab === 'premium_application' ? 'bg-[#1868DB] text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-50'}`}>
                 <Lock className="w-4 h-4" /><span>Premium</span>
               </button>
-              <button type="button" aria-pressed={activeTab === 'bank_soal'} onClick={() => setActiveTab('bank_soal')}
-                className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${activeTab === 'bank_soal' ? 'bg-[#1868DB] text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-50'}`}>
-                <BookOpen className="w-4 h-4" /><span>Bank Soal</span>
-              </button>
+              <details open={['school_review', 'school_practice', 'bank_soal'].includes(activeTab)} className="relative shrink-0 rounded-xl border border-slate-200 bg-white">
+                <summary className={`min-h-[44px] cursor-pointer list-none px-3 py-2.5 text-xs font-bold flex items-center gap-2 ${['school_review', 'school_practice', 'bank_soal'].includes(activeTab) ? 'text-[#1868DB]' : 'text-slate-600'}`}>
+                  <BookOpen className="w-4 h-4" /><span>Bank Soal</span><span aria-hidden="true">▾</span>
+                </summary>
+                <div className="absolute right-0 top-full z-30 mt-1 min-w-44 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
+                  <button type="button" onClick={() => setActiveTab('school_review')} className={`block w-full rounded-lg px-3 py-2.5 text-left text-xs font-semibold ${activeTab === 'school_review' ? 'bg-blue-50 text-blue-700' : 'text-slate-700 hover:bg-slate-50'}`}>Review Soal</button>
+                  <button type="button" onClick={() => setActiveTab('school_practice')} className={`block w-full rounded-lg px-3 py-2.5 text-left text-xs font-semibold ${activeTab === 'school_practice' ? 'bg-blue-50 text-blue-700' : 'text-slate-700 hover:bg-slate-50'}`}>Soal Mandiri</button>
+                  <button type="button" onClick={() => setActiveTab('bank_soal')} className={`block w-full rounded-lg px-3 py-2.5 text-left text-xs font-semibold ${activeTab === 'bank_soal' ? 'bg-blue-50 text-blue-700' : 'text-slate-700 hover:bg-slate-50'}`}>Bank Soal Umum</button>
+                </div>
+              </details>
             </>
           )}
 
@@ -1671,6 +1680,12 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       )}
 
       {activeTab === 'premium_application' && role === 'headmaster' && <PremiumApplicationPanel staffSession={staffSession} />}
+      {activeTab === 'school_review' && role === 'headmaster' && staffSession?.session_token && (
+        <SchoolQuestionWorkspace staffSessionToken={staffSession.session_token} role="headmaster" schoolJenjang={school?.jenjang || 'SD'} />
+      )}
+      {activeTab === 'school_practice' && role === 'headmaster' && staffSession?.session_token && (
+        <SchoolPracticePoolPanel staffSessionToken={staffSession.session_token} />
+      )}
 
       {/* TAB 1: MASTER DATA */}
       {activeTab === 'master' && (
@@ -4532,9 +4547,9 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         </div>
       )}
 
-      {(role === 'teacher' || role === 'headmaster') && staffSession?.session_token && (
+      {role === 'teacher' && staffSession?.session_token && (
         <div className="mt-6">
-          <SchoolQuestionWorkspace staffSessionToken={staffSession.session_token} role={role as 'teacher' | 'headmaster'} schoolJenjang={school?.jenjang || 'SD'} />
+          <SchoolQuestionWorkspace staffSessionToken={staffSession.session_token} role="teacher" schoolJenjang={school?.jenjang || 'SD'} />
         </div>
       )}
     </div>
