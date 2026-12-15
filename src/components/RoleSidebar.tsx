@@ -23,6 +23,7 @@ interface RoleSidebarProps {
   onNavigate: (key: string) => void;
   children: React.ReactNode;
   hidden?: boolean;
+  hideMobileTrigger?: boolean;
 }
 
 export const RoleSidebar: React.FC<RoleSidebarProps> = ({
@@ -33,6 +34,7 @@ export const RoleSidebar: React.FC<RoleSidebarProps> = ({
   onNavigate,
   children,
   hidden = false,
+  hideMobileTrigger = false,
 }) => {
   if (hidden) return <>{children}</>;
   const storageKey = `pandu_tka_sidebar_collapsed_${roleTitle.toLowerCase().replace(/\s+/g, '_')}`;
@@ -111,7 +113,7 @@ export const RoleSidebar: React.FC<RoleSidebarProps> = ({
         {renderNavigation(false)}
       </aside>
       <div className={`min-w-0 transition-[margin] duration-200 ${collapsed ? 'md:ml-20' : 'md:ml-64'}`}>
-        <div className="sticky top-14 z-30 -mx-1 mb-3 flex items-center justify-between rounded-xl border border-slate-200 bg-white/95 px-3 py-2 shadow-sm backdrop-blur md:hidden">
+        <div className={`${hideMobileTrigger ? "hidden" : "flex"} sticky top-14 z-30 -mx-1 mb-3 items-center justify-between rounded-xl border border-slate-200 bg-white/95 px-3 py-2 shadow-sm backdrop-blur md:hidden">
           <button type="button" onClick={() => setMobileOpen(true)} className="inline-flex min-h-10 items-center gap-2 rounded-lg px-2 text-sm font-bold text-slate-700 hover:bg-slate-100"><Menu className="h-5 w-5" /> Menu</button>
           <span className="max-w-[65%] truncate text-xs font-semibold text-slate-500">{roleTitle}</span>
         </div>
