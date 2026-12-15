@@ -84,6 +84,13 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
   const [aiReviewingId, setAiReviewingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
+  const [importFile, setImportFile] = useState<File | null>(null);
+  const [importQuestions, setImportQuestions] = useState<any[]>([]);
+  const [importImages, setImportImages] = useState<Array<{ base64: string; contentType: string }>>([]);
+  const [importLoading, setImportLoading] = useState(false);
+  const [importSubmitting, setImportSubmitting] = useState(false);
+
+
   // Composer state + AI Rubric
   const [editingDraftId, setEditingDraftId] = useState<string | null>(null);
   const [mapel, setMapel] = useState('Bahasa Indonesia');
@@ -491,6 +498,73 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
       setFeedback({ type: 'err', text: toUserFacingError(err, 'Terjadi kesalahan saat analisis kurasi.') });
     } finally {
       setSubmittingDraft(false);
+    }
+  };
+
+
+  const handlePreviewDocxImport = async () => {
+    if (!importFile || !sessionToken) {
+      setFeedback({ type: "err", text: "Pilih dokumen DOCX terlebih dahulu." });
+      return;
+    }
+    if (!importFile.name.toLowerCase().endsWith(".docx") || importFile.size > 8 * 1024 * 1024) {
+      setFeedback({ type: "err", text: "File harus berformat DOCX dan berukuran maksimal 8 MB." });
+      return;
+    }
+    setImportLoading(true);
+    setFeedback(null);
+    try {
+      const base64 = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("File gagal dibaca."));
+        reader.onload = () => {
+          const value = String(reader.result || "");
+          const comma = value.indexOf(",");
+          if (comma < 0) reject(new Error("Format file tidak dapat dibaca."));
+          else resolve(value.slice(comma + 1));
+        };
+        reader.readAsDataURL(importFile);
+      });
+      const { data, error } = await supabase.functions.invoke("panduin-api", {
+        body: { action: "school_docx_import_preview", sessionToken, docxBase64: base64 },
+      });
+      if (error) throw error;
+      if (!data?.success) throw new Error(toUserFacingError(data?.message, "Ekstraksi DOCX gagal."));
+      setImportQuestions(data.questions || []);
+      setImportImages(data.images || []);
+      setFeedback({ type: "ok", text: data.message || "Pratinjau DOCX berhasil dibuat. Periksa seluruh soal sebelum dikirim." });
+    } catch (err: any) {
+      setFeedback({ type: "err", text: toUserFacingError(err, "Dokumen DOCX gagal diproses.") });
+      setImportQuestions([]);
+      setImportImages([]);
+    } finally {
+      setImportLoading(false);
+    }
+  };
+
+  const handleSubmitDocxImport = async () => {
+    if (!sessionToken || !importQuestions.length) return;
+    if (authorNameInput.trim().length < 2) {
+      setFeedback({ type: "err", text: "Isi nama pendidik/penyusun soal terlebih dahulu." });
+      return;
+    }
+    if (!window.confirm("Kirim " + importQuestions.length + " soal ke antrean verifikasi Kepala Sekolah?")) return;
+    setImportSubmitting(true);
+    setFeedback(null);
+    try {
+      const { data, error } = await supabase.functions.invoke("panduin-api", {
+        body: { action: "school_docx_import_submit", sessionToken, authorName: authorNameInput.trim(), questions: importQuestions, images: importImages },
+      });
+      if (error) throw error;
+      if (!data?.success) throw new Error(toUserFacingError(data?.message, "Pengiriman soal gagal."));
+      setFeedback({ type: "ok", text: data.message || "Soal berhasil dikirim ke Kepala Sekolah." });
+      setImportQuestions([]);
+      setImportImages([]);
+      setImportFile(null);
+    } catch (err: any) {
+      setFeedback({ type: "err", text: toUserFacingError(err, "Pengiriman soal gagal.") });
+    } finally {
+      setImportSubmitting(false);
     }
   };
 
@@ -1484,25 +1558,75 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
 
 
             {activeTab === 'import' && (
-              <section className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3 shadow-2xs">
+              <section className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4 shadow-2xs">
                 <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
                   <FileUp className="w-5 h-5 text-indigo-600" />
                   <div>
-                    <h3 className="font-extrabold text-sm text-slate-900">Import Soal</h3>
-                    <p className="text-xs text-slate-500">Impor dokumen DOCX ke antrean draf untuk diperiksa kurator.</p>
+                    <h3 className="font-extrabold text-sm text-slate-900">Import Soal DOCX</h3>
+                    <p className="text-xs text-slate-500">Akses bersama melalui NPSN + PIN sekolah. Hasil impor masuk ke antrean Kepala Sekolah.</p>
                   </div>
                 </div>
-                <div className="rounded-xl border border-dashed border-indigo-200 bg-indigo-50/50 p-5">
-                  <p className="text-sm font-bold text-slate-800">Alur impor DOCX</p>
-                  <ol className="mt-2 list-decimal pl-5 space-y-1 text-xs text-slate-600">
-                    <li>Unggah dokumen DOCX berisi soal dan stimulus.</li>
-                    <li>Periksa hasil ekstraksi soal, teks, dan gambar.</li>
-                    <li>Simpan sebagai draf untuk ditinjau kurator.</li>
-                  </ol>
-                  <p className="mt-3 text-xs font-semibold text-amber-800">
-                    Form unggah dan pemrosesan dokumen belum diaktifkan. Belum ada soal yang diimpor atau diterbitkan melalui menu ini.
-                  </p>
+                <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-4 space-y-2 text-xs text-slate-700">
+                  <p className="font-extrabold text-slate-900">Format dokumen yang didukung</p>
+                  <p>Setiap butir diawali <strong>SOAL 1</strong>, lalu gunakan label MAPEL, ELEMEN, BENTUK, STIMULUS, PERTANYAAN, opsi A–E, KUNCI, dan PEMBAHASAN. Label harus ditulis sebagai teks biasa.</p>
+                  <p>Mapel saat ini: Bahasa Indonesia atau Matematika (SD/SMP). Bentuk: PG Tunggal, PG Kompleks, atau PG Kategori. Kunci PG tunggal: A. Kunci PG kompleks: A,C. Kunci kategori: A:Benar; B:Salah; dan seterusnya.</p>
+                  <p className="text-amber-800 font-semibold">Gunakan penanda soal dan label dengan konsisten. Dokumen yang tidak lengkap akan ditolak, bukan dilengkapi otomatis oleh AI.</p>
                 </div>
+                <div className="flex flex-col sm:flex-row gap-3 sm:items-end">
+                  <div className="flex-1">
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Dokumen DOCX (maksimal 8 MB)</label>
+                    <input type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                      onChange={(e) => { setImportFile(e.target.files?.[0] || null); setImportQuestions([]); setImportImages([]); }}
+                      className="block w-full text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-100 file:px-3 file:py-2 file:font-bold file:text-indigo-800" />
+                    {importFile && <p className="mt-1 text-xs text-slate-500">{importFile.name} • {(importFile.size / 1024 / 1024).toFixed(2)} MB</p>}
+                  </div>
+                  <button type="button" onClick={handlePreviewDocxImport} disabled={!importFile || importLoading || importSubmitting}
+                    className="px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-extrabold disabled:opacity-50">
+                    {importLoading ? "Mengekstrak..." : "Ekstrak & Pratinjau"}
+                  </button>
+                </div>
+                {importQuestions.length > 0 && (
+                  <div className="space-y-3 border-t border-slate-200 pt-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h4 className="font-extrabold text-sm text-slate-900">Pratinjau hasil ekstraksi ({importQuestions.length} soal)</h4>
+                        <p className="text-xs text-slate-500">{importImages.length} gambar ditemukan. Gambar baru disimpan ke GitHub setelah tombol kirim ditekan.</p>
+                      </div>
+                      <button type="button" onClick={() => { setImportQuestions([]); setImportImages([]); }}
+                        className="px-3 py-2 rounded-lg border border-slate-300 text-xs font-bold text-slate-600">Hapus pratinjau</button>
+                    </div>
+                    <div className="space-y-3 max-h-[560px] overflow-y-auto pr-1">
+                      {importQuestions.map((q, index) => (
+                        <article key={q.sourceNumber || index} className="rounded-xl border border-slate-200 p-4 space-y-2">
+                          <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold text-indigo-700">
+                            <span>SOAL {q.sourceNumber}</span><span>•</span><span>{q.mapel}</span><span>•</span><span>{q.questionType}</span>
+                          </div>
+                          {q.stimulusData?.body && <div className="rounded-lg bg-slate-50 p-3 text-xs whitespace-pre-wrap"><strong>Stimulus:</strong>{"\n"}{q.stimulusData.body}</div>}
+                          {Array.isArray(q.imageIndexes) && q.imageIndexes.map((imageIndex: number) => {
+                            const img = importImages[imageIndex];
+                            return img ? <img key={imageIndex} src={"data:" + img.contentType + ";base64," + img.base64} alt={"Gambar stimulus " + (imageIndex + 1)} className="max-h-48 max-w-full rounded-lg border border-slate-200 object-contain" /> : null;
+                          })}
+                          <p className="text-sm font-bold text-slate-900 whitespace-pre-wrap">{q.questionText}</p>
+                          <ol className="list-[upper-alpha] pl-5 space-y-1 text-xs text-slate-700">
+                            {q.options.map((option: string, optionIndex: number) => <li key={optionIndex}>{option}</li>)}
+                          </ol>
+                          <p className="text-xs font-bold text-emerald-700">Kunci: {q.questionType === "pg_tunggal" ? String.fromCharCode(65 + Number(q.correctAnswer)) : q.questionType === "pgk_mcma" ? q.correctAnswer.map((n: number) => String.fromCharCode(65 + n)).join(", ") : q.correctAnswer.map((v: boolean, n: number) => String.fromCharCode(65 + n) + ":" + (v ? "Benar" : "Salah")).join("; ")}</p>
+                          {q.explanationText && <p className="text-xs text-slate-600 whitespace-pre-wrap"><strong>Pembahasan:</strong> {q.explanationText}</p>}
+                        </article>
+                      ))}
+                    </div>
+                    <div className="rounded-xl bg-slate-50 p-4 space-y-2">
+                      <label className="block text-xs font-bold text-slate-700">Nama Pendidik / Penyusun Soal</label>
+                      <input type="text" value={authorNameInput} onChange={(e) => setAuthorNameInput(e.target.value)}
+                        placeholder="Nama guru/penyusun" className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" />
+                      <button type="button" onClick={handleSubmitDocxImport} disabled={importSubmitting || importLoading}
+                        className="w-full rounded-xl bg-emerald-600 px-4 py-3 text-xs font-extrabold text-white disabled:opacity-50">
+                        {importSubmitting ? "Mengirim ke Kepala Sekolah..." : "Kirim " + importQuestions.length + " Soal ke Kepala Sekolah"}
+                      </button>
+                      <p className="text-[11px] text-slate-500">Setelah dikirim, soal berstatus menunggu verifikasi KS. Belum otomatis masuk bank bersama.</p>
+                    </div>
+                  </div>
+                )}
               </section>
             )}
 
