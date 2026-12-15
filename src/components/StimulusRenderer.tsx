@@ -1,6 +1,7 @@
 import React from 'react';
 import { isValidImageSrc } from '../lib/imageUpload';
 import { MathText } from './MathText';
+import { MarkdownTextWithTables } from './MarkdownTextWithTables';
 import { QuestionImage } from './QuestionImage';
 
 interface StimulusRendererProps {
@@ -9,18 +10,49 @@ interface StimulusRendererProps {
 }
 
 export const StimulusRenderer: React.FC<StimulusRendererProps> = ({ type, payload }) => {
-  if (!payload || type === 'none') return null;
+  if (!payload) return null;
 
-  const title = payload.judul || payload.title;
-  const imgSrc = payload.gambar_url || payload.image_url || payload.url;
-  const extraImages: string[] = Array.isArray(payload.extra_images)
-    ? payload.extra_images.filter((s: any) => isValidImageSrc(s))
+  const normalizedPayload = typeof payload === 'string'
+    ? (() => {
+        const trimmed = payload.trim();
+        if (trimmed.startsWith('https://') || trimmed.startsWith('http://') || trimmed.startsWith('data:image/')) {
+          return { gambar_url: trimmed };
+        }
+        if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+          try {
+            const parsed = JSON.parse(trimmed);
+            if (parsed && typeof parsed === 'object') return parsed;
+          } catch {
+            // Keep malformed JSON visible as readable stimulus text below.
+          }
+        }
+        return { body: payload };
+      })()
+    : payload;
+  const inferredType = type === 'none'
+    ? (normalizedPayload.gambar_url || normalizedPayload.image_url || normalizedPayload.url || normalizedPayload.src
+        ? 'gambar_url'
+        : Array.isArray(normalizedPayload.headers) && Array.isArray(normalizedPayload.rows)
+          ? 'tabel_json'
+          : Array.isArray(normalizedPayload.bars) || (Array.isArray(normalizedPayload.labels) && Array.isArray(normalizedPayload.values))
+            ? 'chart_json'
+            : normalizedPayload.body || normalizedPayload.teks || normalizedPayload.text
+              ? 'teks'
+              : 'none')
+    : type;
+  const data = normalizedPayload;
+  if (inferredType === 'none') return null;
+
+  const title = data.judul || data.title;
+  const imgSrc = data.gambar_url || data.image_url || data.url || data.src;
+  const extraImages: string[] = Array.isArray(data.extra_images)
+    ? data.extra_images.filter((s: any) => isValidImageSrc(s))
     : [];
   const allImgs = [imgSrc, ...extraImages].filter((s) => isValidImageSrc(s));
 
   // 1. RENDER TEKS BACAAN (CERPEN / TEKS INFORMASI) + OPSIONAL GAMBAR
-  if (type === 'teks' || type === 'text') {
-    const bodyText = payload.teks || payload.body || payload.text;
+  if (inferredType === 'teks' || inferredType === 'text') {
+    const bodyText = data.teks || data.body || data.text;
     return (
       <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 lg:p-5 space-y-3">
         {title && (
@@ -38,14 +70,14 @@ export const StimulusRenderer: React.FC<StimulusRendererProps> = ({ type, payloa
                 className="max-h-56 max-w-full rounded-xl object-contain border border-gray-200 bg-white p-1"
               />
             ))}
-            {payload.caption && (
-              <span className="text-[11px] text-gray-500 mt-1 italic">{payload.caption}</span>
+            {data.caption && (
+              <span className="text-xs text-gray-500 mt-1 italic">{data.caption}</span>
             )}
           </div>
         )}
         {bodyText && (
           <p className="text-gray-700 leading-relaxed whitespace-pre-line text-justify">
-            <MathText text={bodyText} />
+            <MarkdownTextWithTables text={bodyText} />
           </p>
         )}
       </div>
@@ -53,9 +85,9 @@ export const StimulusRenderer: React.FC<StimulusRendererProps> = ({ type, payloa
   }
 
   // 2. RENDER TABEL DATA TERSTRUKTUR
-  if (type === 'tabel_json' || type === 'table') {
-    const headers: string[] = payload.headers || [];
-    const rows: string[][] = payload.rows || [];
+  if (inferredType === 'tabel_json' || inferredType === 'table') {
+    const headers: string[] = data.headers || [];
+    const rows: string[][] = data.rows || [];
     return (
       <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
         {title && (
@@ -99,12 +131,12 @@ export const StimulusRenderer: React.FC<StimulusRendererProps> = ({ type, payloa
   }
 
   // 3. RENDER GRAFIK BATANG SVG RINGAN & TAJAM (HEMAT EGRESS)
-  if (type === 'chart_json' || type === 'chart') {
-    const bars: Array<{ label: string; value: number }> = Array.isArray(payload.bars)
-      ? payload.bars
-      : (payload.labels || []).map((lbl: string, idx: number) => ({
+  if (inferredType === 'chart_json' || inferredType === 'chart') {
+    const bars: Array<{ label: string; value: number }> = Array.isArray(data.bars)
+      ? data.bars
+      : (data.labels || []).map((lbl: string, idx: number) => ({
           label: lbl,
-          value: Number((payload.values || [])[idx] || 0),
+          value: Number((data.values || [])[idx] || 0),
         }));
     const labels = bars.map((b) => b.label);
     const values = bars.map((b) => Number(b.value) || 0);
@@ -126,9 +158,9 @@ export const StimulusRenderer: React.FC<StimulusRendererProps> = ({ type, payloa
           />
         )}
         <div className="bg-white border border-gray-200 rounded-xl p-4">
-          {(payload.y_label || payload.unit) && (
-            <div className="text-[11px] font-semibold text-gray-500 mb-2">
-              {payload.y_label || `Satuan: ${payload.unit}`}
+          {(data.y_label || data.unit) && (
+            <div className="text-xs font-semibold text-gray-500 mb-2">
+              {data.y_label || `Satuan: ${data.unit}`}
             </div>
           )}
           <div className="flex items-end justify-around gap-3 h-48 pt-6 pb-2 px-2 border-b-2 border-l-2 border-gray-400">
@@ -152,9 +184,9 @@ export const StimulusRenderer: React.FC<StimulusRendererProps> = ({ type, payloa
               </div>
             ))}
           </div>
-          {payload.x_label && (
-            <div className="text-center text-[11px] font-semibold text-gray-500 mt-2">
-              {payload.x_label}
+          {data.x_label && (
+            <div className="text-center text-xs font-semibold text-gray-500 mt-2">
+              {data.x_label}
             </div>
           )}
         </div>
@@ -163,17 +195,17 @@ export const StimulusRenderer: React.FC<StimulusRendererProps> = ({ type, payloa
   }
 
   // 4. RENDER GAMBAR MURNI (INFOGRAFIK / GEOMETRI)
-  if (type === 'gambar_url' && isValidImageSrc(imgSrc)) {
+  if (inferredType === 'gambar_url' && isValidImageSrc(imgSrc)) {
     return (
       <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex flex-col items-center space-y-2">
         {title && <h4 className="font-bold text-center text-gray-800 text-sm">{title}</h4>}
         <QuestionImage
           src={imgSrc}
-          alt={payload.caption || title || 'Stimulus Gambar'}
+          alt={data.caption || title || 'Stimulus Gambar'}
           className="max-h-64 max-w-full rounded-xl object-contain bg-white border border-gray-200 p-2"
         />
-        {payload.caption && (
-          <p className="text-xs text-gray-600 text-center">{payload.caption}</p>
+        {data.caption && (
+          <p className="text-xs text-gray-600 text-center">{data.caption}</p>
         )}
       </div>
     );

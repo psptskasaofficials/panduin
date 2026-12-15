@@ -4,6 +4,13 @@ const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+  // The anon key is a public, project-scoped JWT accepted by the Functions gateway.
+  // Supabase Auth access tokens, when present, are still applied by supabase-js.
+  global: {
+    headers: {
+      Authorization: `Bearer ${supabaseAnonKey}`,
+    },
+  },
   auth: {
     persistSession: true,
     autoRefreshToken: true,

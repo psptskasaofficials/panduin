@@ -1,0 +1,209 @@
+name: Validate PANDU TKA V1.1 (no deployment)
+# Includes isolated Premium school question workflow tests and request flow; named SQL delimiter applied.
+
+on:
+  push:
+    branches:
+      - feat/pandu-tka-v1-1
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-v1-1-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript and production build
+        run: npm run build
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Install Deno dependencies
+        run: deno install
+
+      - name: Type-check Supabase Edge Functions
+        run: |
+          deno check supabase/functions/panduin-api/index.ts
+          deno check supabase/functions/pandu-tka-v1-1-assessment/index.ts
+
+      - name: Test V1.1 scope and generator feature flags
+        run: deno test tests/deno/v1_1_flags_test.ts
+
+      - name: Test V1.1 AI-assisted competency mapping analysis (no auto-approval)
+        run: deno test tests/deno/v1_1_mapping_assistant_test.ts
+
+      - name: Test V1.1 Cloudflare Workers AI mapping provider (no live API calls)
+        run: deno test tests/deno/v1_1_cloudflare_ai_test.ts
+
+      - name: Test V1.1 Cloudflare-only Free-plan mapping provider (no live API calls)
+        run: deno test tests/deno/v1_1_cloudflare_only_test.ts
+
+      - name: Test V1.1 Edge Function authentication and result ownership
+        run: deno test tests/deno/v1_1_assessment_endpoint_test.ts
+
+      - name: Test V1.1 concurrent endpoint isolation at 1, 5, 10 and 20 synthetic students
+        run: deno test tests/deno/v1_1_concurrency_smoke_test.ts
+
+      - name: Test V1.1 answer serialization and answer-key compatibility
+        run: deno test tests/deno/v1_1_assessment_answers_test.ts
+
+      - name: Test V1.1 verified competency diagnostic rules
+        run: npm run test:v1.1
+
+      - name: Test canonical V1.1 schema-only bootstrap on fresh PostgreSQL 17
+        env:
+          PGPASSWORD: postgres
+        run: |
+          createdb -h localhost -U postgres canonical_schema_bootstrap_test
+          psql -h localhost -U postgres -d canonical_schema_bootstrap_test -v ON_ERROR_STOP=1 -f tests/sql/canonical_schema_bootstrap_test.sql
+          dropdb -h localhost -U postgres canonical_schema_bootstrap_test
+
+      - name: Test official framework provenance migration on disposable PostgreSQL
+        env:
+          PGPASSWORD: postgres
+        run: |
+          createdb -h localhost -U postgres framework_provenance_test
+          psql -h localhost -U postgres -d framework_provenance_test -v ON_ERROR_STOP=1 -f tests/sql/framework_provenance_test.sql
+          dropdb -h localhost -U postgres framework_provenance_test
+
+      - name: Test isolated AI draft migration on disposable PostgreSQL
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f tests/sql/ai_draft_persistence_test.sql
+
+      - name: Test V1.1 question release gate migration
+        env:
+          PGPASSWORD: postgres
+        run: |
+          createdb -h localhost -U postgres question_release_gate_test
+          psql -h localhost -U postgres -d question_release_gate_test -v ON_ERROR_STOP=1 -f tests/sql/question_release_gate_test.sql
+          dropdb -h localhost -U postgres question_release_gate_test
+
+      - name: Test official SD/SMP framework verification migrations
+        env:
+          PGPASSWORD: postgres
+        run: |
+          createdb -h localhost -U postgres framework_verification_test
+          psql -h localhost -U postgres -d framework_verification_test -v ON_ERROR_STOP=1 -f tests/sql/framework_verification_test.sql
+          dropdb -h localhost -U postgres framework_verification_test
+
+      - name: Test V1.1 mapping edit audit and withdrawal workflow
+        env:
+          PGPASSWORD: postgres
+        run: |
+          createdb -h localhost -U postgres mapping_edit_withdrawal_test
+          psql -h localhost -U postgres -d mapping_edit_withdrawal_test -v ON_ERROR_STOP=1 -f tests/sql/v1_1_mapping_edit_withdrawal_test.sql
+          dropdb -h localhost -U postgres mapping_edit_withdrawal_test
+
+      - name: Test Admin-only V1.1 mapping approval guard
+        env:
+          PGPASSWORD: postgres
+        run: |
+          createdb -h localhost -U postgres admin_mapping_approval_test
+          psql -h localhost -U postgres -d admin_mapping_approval_test -v ON_ERROR_STOP=1 -f tests/sql/admin_mapping_approval_guard_test.sql
+          dropdb -h localhost -U postgres admin_mapping_approval_test
+
+      - name: Test V1.1 transactional student assessment submit
+        env:
+          PGPASSWORD: postgres
+        run: |
+          createdb -h localhost -U postgres v1_1_transactional_submit_test
+          psql -h localhost -U postgres -d v1_1_transactional_submit_test -v ON_ERROR_STOP=1 -f tests/sql/v1_1_transactional_submit_test.sql
+          dropdb -h localhost -U postgres v1_1_transactional_submit_test
+
+      - name: Test student login requires active school and issues no login token
+        env:
+          PGPASSWORD: postgres
+        run: |
+          createdb -h localhost -U postgres student_login_school_active_test
+          psql -h localhost -U postgres -d student_login_school_active_test -v ON_ERROR_STOP=1 -f tests/sql/student_login_school_active_no_token_test.sql
+          dropdb -h localhost -U postgres student_login_school_active_test
+
+      - name: Test student password changes require a valid session
+        env:
+          PGPASSWORD: postgres
+        run: |
+          createdb -h localhost -U postgres student_password_session_guard_test
+          psql -h localhost -U postgres -d student_password_session_guard_test -v ON_ERROR_STOP=1 -f tests/sql/student_password_session_guard_test.sql
+          dropdb -h localhost -U postgres student_password_session_guard_test
+
+      - name: Test isolated Premium school question workflow
+        env:
+          PGPASSWORD: postgres
+        run: |
+          createdb -h localhost -U postgres school_premium_workflow_test
+          psql -h localhost -U postgres -d school_premium_workflow_test -v ON_ERROR_STOP=1 -f tests/sql/school_premium_question_workflow_test.sql
+          dropdb -h localhost -U postgres school_premium_workflow_test
+
+      - name: Test legacy NPSN-only curator RPC privilege revocation
+        env:
+          PGPASSWORD: postgres
+        run: |
+          createdb -h localhost -U postgres legacy_curator_rpc_test
+          psql -h localhost -U postgres -d legacy_curator_rpc_test -v ON_ERROR_STOP=1 -f tests/sql/legacy_curator_rpc_privileges_test.sql
+          dropdb -h localhost -U postgres legacy_curator_rpc_test
+
+      - name: Test Drill level integrity against forged client level
+        env:
+          PGPASSWORD: postgres
+        run: |
+          createdb -h localhost -U postgres drill_level_integrity_test
+          psql -h localhost -U postgres -d drill_level_integrity_test -v ON_ERROR_STOP=1 -f tests/sql/drill_level_integrity_test.sql
+          dropdb -h localhost -U postgres drill_level_integrity_test
+
+      - name: Fail closed on incomplete V1.1 migration baseline or version collisions
+        run: node scripts/check-v1-1-migration-readiness.mjs
+
+      - name: Replay the complete V1.1 migration chain twice on fresh PostgreSQL 17 databases
+        env:
+          PGPASSWORD: postgres
+        run: |
+          set -euo pipefail
+          for db in v1_1_full_chain_a v1_1_full_chain_b; do
+            createdb -h localhost -U postgres "$db"
+            psql -h localhost -U postgres -d "$db" -v ON_ERROR_STOP=1 -f tests/sql/v1_1_clean_chain_setup.sql
+            for migration in supabase/migrations/*.sql; do
+              echo "Applying $migration to $db"
+              psql -h localhost -U postgres -d "$db" -v ON_ERROR_STOP=1 -f "$migration"
+            done
+            psql -h localhost -U postgres -d "$db" -v ON_ERROR_STOP=1 -f tests/sql/v1_1_full_chain_assertions.sql
+            dropdb -h localhost -U postgres "$db"
+          done

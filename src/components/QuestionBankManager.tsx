@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   BookOpen,
   Sparkles,
@@ -15,8 +15,11 @@ import {
   Brain,
   Eye
 } from 'lucide-react';
+import { useConfirm } from './ConfirmDialog';
 import { supabase } from '../lib/supabase';
+import { toUserFacingError, withTimeout } from '../lib/userFacingErrors';
 import { compressImageFileToDataUrl, isValidImageSrc } from '../lib/imageUpload';
+import { uploadQuestionAssetToGitHub, uploadQuestionDataUrlToGitHub } from '../lib/githubQuestionAssets';
 import {
   analyzeQuestionBank,
   auditQuestionBank,
@@ -25,6 +28,9 @@ import {
 import { StudentQuestionPreview } from './StudentQuestionPreview';
 import { QuestionImage } from './QuestionImage';
 import { MathText } from './MathText';
+import { MarkdownTextWithTables } from './MarkdownTextWithTables';
+import { MathNotationToolbar } from './MathNotationToolbar';
+import { PaginationControls } from './PaginationControls';
 
 interface QuestionBankManagerProps {
   staffSession: any;
@@ -91,7 +97,7 @@ const StimulusPreviewBox: React.FC<{ type: string; data: any }> = ({ type, data 
             className="max-h-44 max-w-full rounded-lg mx-auto border border-slate-200 object-contain"
           />
         )}
-        <p className="text-slate-700 leading-relaxed whitespace-pre-line">{data.body || data.text}</p>
+        <MarkdownTextWithTables text={data.body || data.text || ''} className="text-slate-700 leading-relaxed" />
       </div>
     );
   }
@@ -139,7 +145,7 @@ const StimulusPreviewBox: React.FC<{ type: string; data: any }> = ({ type, data 
             const pct = Math.round(((Number(b.value) || 0) / maxVal) * 100);
             return (
               <div key={i} className="space-y-0.5">
-                <div className="flex justify-between text-[11px] font-semibold text-slate-700">
+                <div className="flex justify-between text-xs font-semibold text-slate-700">
                   <span>{b.label}</span>
                   <span>
                     {b.value} {data.unit || ''}
@@ -166,11 +172,17 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
   const { staff, school } = staffSession;
   const role: string = staff?.role || 'teacher';
   const canModifyExisting = role === 'super_admin' || role === 'supervisor';
+  const { confirm, node: confirmNode } = useConfirm();
   const [questions, setQuestions] = useState<any[]>([]);
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
+  const [returnToPreviewId, setReturnToPreviewId] = useState<string | null>(null);
   const [filterMapel, setFilterMapel] = useState<string>('Semua');
   const [filterJenjang, setFilterJenjang] = useState<string>('SEMUA');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const PAGE_SIZE = 10;
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
@@ -191,6 +203,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
   const [stimKategoriLabels, setStimKategoriLabels] = useState<string[] | null>(null);
   const [stimExtraImages, setStimExtraImages] = useState<string[]>([]);
   const [imageUploadError, setImageUploadError] = useState<string | null>(null);
+  const [migratingEmbeddedImage, setMigratingEmbeddedImage] = useState(false);
   const [tableHeadersText, setTableHeadersText] = useState('Kolom 1, Kolom 2, Kolom 3');
   const [tableRowsText, setTableRowsText] = useState('Data A1, Data A2, Data A3\nData B1, Data B2, Data B3');
   const [chartUnit, setChartUnit] = useState('buah');
@@ -203,22 +216,52 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
   const [catCorrect, setCatCorrect] = useState<boolean[]>([true, false, true]);
   const [hintText, setHintText] = useState('');
   const [explanationText, setExplanationText] = useState('');
+
+  const stimBodyRef = useRef<HTMLTextAreaElement | null>(null);
+  const questionTextRef = useRef<HTMLTextAreaElement | null>(null);
+  const optionInputRefs = useRef<Array<HTMLInputElement | null>>([]);
+  const hintTextRef = useRef<HTMLInputElement | null>(null);
+  const explanationTextRef = useRef<HTMLInputElement | null>(null);
+
+  const insertAtCursor = (
+    el: HTMLTextAreaElement | HTMLInputElement | null,
+    currentValue: string,
+    snippet: string,
+    onApply: (nextValue: string) => void
+  ) => {
+    if (!el || typeof el.selectionStart !== 'number') {
+      onApply(`${currentValue}${snippet}`);
+      return;
+    }
+    const start = el.selectionStart;
+    const end = el.selectionEnd ?? start;
+    const nextValue = `${currentValue.slice(0, start)}${snippet}${currentValue.slice(end)}`;
+    onApply(nextValue);
+    requestAnimationFrame(() => {
+      el.focus();
+      const caret = start + snippet.length;
+      el.setSelectionRange(caret, caret);
+    });
+  };
   const [isOfficialExam, setIsOfficialExam] = useState(true);
   const [isDrillAvailable, setIsDrillAvailable] = useState(true);
 
   const loadQuestions = async () => {
     if (!staff?.id) return;
     setLoading(true);
+    setLoadError(null);
     try {
-      const { data, error } = await supabase.rpc('staff_get_questions_v2', {
-        p_staff_id: staff.id,
+      const { data, error } = await withTimeout(supabase.rpc('staff_get_questions_v2_secure', {
+        p_session_token: staffSession?.session_token,
         p_mapel: filterMapel,
         p_jenjang: filterJenjang,
-      });
+      }), 15000);
       if (error) throw error;
-      if (data?.success) setQuestions(data.questions || []);
+      if (!data?.success) throw new Error(data?.message || 'Bank soal belum dapat dimuat.');
+      setQuestions(data.questions || []);
     } catch (err) {
-      console.error(err);
+      console.error('Gagal memuat bank soal:', err);
+      setLoadError(toUserFacingError(err, 'Bank soal belum dapat dimuat. Periksa koneksi atau hak akses, lalu coba lagi.'));
     } finally {
       setLoading(false);
     }
@@ -227,6 +270,13 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
   useEffect(() => {
     loadQuestions();
   }, [staff?.id, filterMapel, filterJenjang]);
+
+  useEffect(() => {
+    if (!returnToPreviewId || loading) return;
+    const updatedIndex = questions.findIndex((question) => question.id === returnToPreviewId);
+    if (updatedIndex >= 0) setPreviewIndex(updatedIndex);
+    setReturnToPreviewId(null);
+  }, [questions, loading, returnToPreviewId]);
 
   const buildStimulusPayload = () => {
     const cleanImg = stimImageUrl.trim();
@@ -277,12 +327,41 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
     if (!file) return;
     setImageUploadError(null);
     try {
-      const dataUrl = await compressImageFileToDataUrl(file);
-      setStimImageUrl(dataUrl);
+      if (role === 'super_admin') {
+        const uploaded = await uploadQuestionAssetToGitHub(file);
+        setStimImageUrl(uploaded.path);
+        setImageUploadError(null);
+        setFeedback({
+          type: 'ok',
+          text: `Gambar tersimpan di GitHub sebagai WebP (${Math.round(uploaded.outputBytes / 1024)} KB; hemat ${uploaded.savedPercent}%).`,
+        });
+      } else {
+        // School/staff-authored content keeps its existing isolated upload behavior.
+        const dataUrl = await compressImageFileToDataUrl(file);
+        setStimImageUrl(dataUrl);
+      }
     } catch (err: any) {
-      setImageUploadError(err.message || 'Gagal memproses gambar.');
+      setImageUploadError(toUserFacingError(err, 'Gagal memproses atau menyimpan gambar.'));
     } finally {
       e.target.value = '';
+    }
+  };
+
+  const handleMigrateEmbeddedImage = async () => {
+    if (role !== 'super_admin' || !stimImageUrl.startsWith('data:image/')) return;
+    setMigratingEmbeddedImage(true);
+    setImageUploadError(null);
+    try {
+      const uploaded = await uploadQuestionDataUrlToGitHub(stimImageUrl);
+      setStimImageUrl(uploaded.path);
+      setFeedback({
+        type: 'ok',
+        text: `Gambar tertanam berhasil dipindahkan ke GitHub sebagai WebP (${Math.round(uploaded.outputBytes / 1024)} KB). Klik Simpan untuk memperbarui referensi soal.`,
+      });
+    } catch (err: any) {
+      setImageUploadError(toUserFacingError(err, 'Gagal memindahkan gambar ke GitHub.'));
+    } finally {
+      setMigratingEmbeddedImage(false);
     }
   };
 
@@ -347,8 +426,8 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
           ? mcmaCorrect
           : catCorrect.slice(0, cleanOptions.length);
 
-      const { data, error } = await supabase.rpc('staff_upsert_question_v3', {
-        p_staff_id: staff.id,
+      const { data, error } = await supabase.rpc('staff_upsert_question_v3_secure', {
+        p_session_token: staffSession?.session_token,
         p_question_id: editingId,
         p_mapel: mapel,
         p_level_code: levelCode,
@@ -373,10 +452,11 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
       } else {
         setFeedback({ type: 'ok', text: data.message });
         setIsModalOpen(false);
+        if (editingId) setReturnToPreviewId(editingId);
         loadQuestions();
       }
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message || 'Gagal menyimpan butir soal.' });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Gagal menyimpan butir soal.') });
     } finally {
       setSubmitting(false);
     }
@@ -390,13 +470,14 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
       });
       return;
     }
-    if (!window.confirm('Hapus butir soal ini dari Bank Soal?')) return;
-    const { data, error } = await supabase.rpc('staff_delete_question', {
-      p_staff_id: staff.id,
+    const proceedDelete = await confirm({ message: 'Hapus butir soal ini dari Bank Soal?' });
+    if (!proceedDelete) return;
+    const { data, error } = await supabase.rpc('staff_delete_question_secure', {
+      p_session_token: staffSession?.session_token,
       p_question_id: qId,
     });
     if (error) {
-      setFeedback({ type: 'err', text: error.message || 'Gagal menghapus butir soal.' });
+      setFeedback({ type: 'err', text: toUserFacingError(error, 'Gagal menghapus butir soal.') });
       return;
     }
     if (data?.success) {
@@ -417,9 +498,22 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
     (filterJenjang as StandardJenjang) || 'SEMUA'
   );
   const bankAuditIssues = auditQuestionBank(questions);
+  const filteredQuestions = questions.map((question, index) => ({ question, index })).filter(({ question }) => {
+    const query = searchQuery.trim().toLocaleLowerCase('id');
+    const searchable = [
+      question.id, question.question_text, question.pertanyaan, question.mapel,
+      question.jenjang, question.elemen, question.sub_elemen, question.competency_indicator,
+      typeof question.stimulus_content === 'string' ? question.stimulus_content : JSON.stringify(question.stimulus_content || question.stimulus_data || ''),
+    ].filter(Boolean).join(' ').toLocaleLowerCase('id');
+    return (!query || searchable.includes(query)) &&
+      (filterMapel === 'Semua' || question.mapel === filterMapel) &&
+      (filterJenjang === 'SEMUA' || question.jenjang === filterJenjang);
+  });
+  const pageQuestions = filteredQuestions.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
   return (
     <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
+      {confirmNode}
       <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
         <div>
           <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
@@ -434,7 +528,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
         <div className="flex flex-wrap items-center gap-2">
           <select
             value={filterMapel}
-            onChange={(e) => setFilterMapel(e.target.value)}
+            onChange={(e) => { setFilterMapel(e.target.value); setCurrentPage(1); }}
             className="text-xs font-bold border border-slate-200 rounded-xl px-3 py-2 bg-slate-50"
           >
             <option value="Semua">Semua Mata Uji</option>
@@ -445,7 +539,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
 
           <select
             value={filterJenjang}
-            onChange={(e) => setFilterJenjang(e.target.value)}
+            onChange={(e) => { setFilterJenjang(e.target.value); setCurrentPage(1); }}
             className="text-xs font-bold border border-slate-200 rounded-xl px-3 py-2 bg-slate-50"
           >
             <option value="SEMUA">Semua Jenjang</option>
@@ -456,8 +550,8 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
 
           <button
             type="button"
-            disabled={questions.length === 0}
-            onClick={() => setPreviewIndex(0)}
+            disabled={filteredQuestions.length === 0}
+            onClick={() => setPreviewIndex(filteredQuestions[0]?.index ?? 0)}
             className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white font-bold text-xs px-3.5 py-2 rounded-xl"
           >
             <Eye className="w-4 h-4" />
@@ -487,7 +581,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
                 Pemetaan Analis Bank Soal (Kesiapan Paket 30 Soal: {bankAnalysis.readinessPct}%)
               </span>
             </div>
-            <span className="text-[11px] font-bold text-purple-800 bg-purple-100 px-2.5 py-0.5 rounded-full">
+            <span className="text-xs font-bold text-purple-800 bg-purple-100 px-2.5 py-0.5 rounded-full">
               {bankAnalysis.topGap.reason}
             </span>
           </div>
@@ -495,12 +589,12 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
             {bankAnalysis.levelCoverage.map((lv) => (
               <div key={lv.key} className="p-2.5 rounded-xl bg-white border border-slate-200 text-center">
-                <span className="text-[10px] font-bold text-slate-500 block">{lv.label}</span>
+                <span className="text-xs font-bold text-slate-500 block">{lv.label}</span>
                 <strong className="text-sm text-slate-900">
                   {lv.count} / {lv.target}
                 </strong>
                 <span
-                  className={`block text-[10px] font-bold mt-0.5 ${
+                  className={`block text-xs font-bold mt-0.5 ${
                     lv.deficit === 0 ? 'text-emerald-700' : 'text-amber-700'
                   }`}
                 >
@@ -510,7 +604,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
             ))}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-[11px]">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs">
             <div className="p-2.5 rounded-xl bg-white border border-slate-200">
               <span className="font-extrabold text-slate-700 block mb-1">Sebaran Elemen:</span>
               <div className="flex flex-wrap gap-1">
@@ -543,7 +637,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
             </div>
           </div>
 
-          <div className="p-3 rounded-xl bg-white border border-purple-200 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <div className="p-3 rounded-xl bg-white border border-purple-200 flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="text-slate-700">
               <strong className="text-purple-900">Pola Pusmendik ({bankAnalysis.topGap.jenjang}):</strong>{' '}
               {bankAnalysis.topGap.difficultyGuide}
@@ -570,12 +664,12 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
             <span className="rounded-full bg-white px-2.5 py-1 font-bold text-amber-800 border border-amber-200">
               {bankAuditIssues.length} temuan perlu ditinjau
             </span>
-            <div className="flex gap-1.5 text-[10px] font-bold">
+            <div className="flex gap-1.5 text-xs font-bold">
               <span className="rounded-full bg-rose-100 text-rose-800 px-2 py-1">{bankAuditIssues.filter((item) => item.severity === 'warning').length} peringatan</span>
               <span className="rounded-full bg-blue-100 text-blue-800 px-2 py-1">{bankAuditIssues.filter((item) => item.severity === 'review').length} telaah</span>
             </div>
           </div>
-          <p className="text-[11px] leading-relaxed text-slate-600">
+          <p className="text-xs leading-relaxed text-slate-600">
             Audit mencakup pemetaan, jenjang, level, kunci, opsi duplikat, stimulus yang dirujuk, URL gambar pada stimulus maupun opsi, placeholder, notasi matematika, dan pembahasan. Kemiripan kalimat umum tidak otomatis dianggap duplikat; saran pemetaan tidak mengubah soal otomatis.
           </p>
           {bankAuditIssues.length === 0 ? (
@@ -592,11 +686,11 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
                   <span className="font-bold text-slate-800">Soal #{issue.questionIndex + 1}:</span>{' '}
                   <span className={issue.severity === 'warning' ? 'text-rose-700 font-semibold' : 'text-blue-700 font-semibold'}>{issue.severity === 'warning' ? 'Peringatan: ' : 'Perlu telaah: '}</span>
                   <span className="text-slate-700">{issue.message}</span>
-                  {issue.suggestion && <span className="mt-1 block text-[10px] text-slate-500">Saran: {issue.suggestion}</span>}
+                  {issue.suggestion && <span className="mt-1 block text-xs text-slate-500">Saran: {issue.suggestion}</span>}
                 </button>
               ))}
               {bankAuditIssues.length > 8 && (
-                <p className="px-1 text-[10px] text-slate-500">Menampilkan 20 dari {bankAuditIssues.length} temuan. Gunakan filter mata uji/jenjang untuk meninjau kelompok lainnya.</p>
+                <p className="px-1 text-xs text-slate-500">Menampilkan 20 dari {bankAuditIssues.length} temuan. Gunakan filter mata uji/jenjang untuk meninjau kelompok lainnya.</p>
               )}
             </div>
           )}
@@ -614,6 +708,8 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
 
       {feedback && (
         <div
+          role={feedback.type === 'err' ? 'alert' : 'status'}
+          aria-live={feedback.type === 'err' ? 'assertive' : 'polite'}
           className={`p-3 rounded-xl text-xs font-medium flex items-center gap-2 ${
             feedback.type === 'ok' ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'
           }`}
@@ -624,20 +720,36 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
       )}
 
       {loading ? (
-        <p className="text-xs text-slate-400 py-8 text-center">Memuat Bank Soal...</p>
+        <div role="status" aria-live="polite" className="py-8 space-y-3">
+          <div className="h-3 w-2/3 mx-auto rounded bg-slate-100 animate-pulse" />
+          <div className="h-3 w-1/2 mx-auto rounded bg-slate-100 animate-pulse" />
+          <p className="text-xs text-slate-500 text-center">Memuat Bank Soal...</p>
+        </div>
+      ) : loadError ? (
+        <div role="alert" aria-live="assertive" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-center space-y-3">
+          <p className="text-sm text-rose-800">{loadError}</p>
+          <button type="button" onClick={() => void loadQuestions()} className="min-h-11 px-4 rounded-lg bg-[#1868DB] text-white text-sm font-bold">Coba lagi</button>
+        </div>
       ) : questions.length === 0 ? (
         <div className="p-8 text-center border border-dashed border-slate-200 rounded-2xl space-y-2">
           <p className="text-xs font-bold text-slate-700">Belum ada butir soal di Bank Soal terstandar</p>
-          <p className="text-[11px] text-slate-500">
+          <p className="text-xs text-slate-500">
             Penyusunan, analisis kurasi rubrik AI, dan latihan penyusunan soal berpusat di Sub-sistem Kurator &amp; Bank Soal Latihan TKA.
           </p>
         </div>
       ) : (
         <div className="space-y-3">
-          {questions.map((q, idx) => (
+          <div className="flex flex-wrap items-center gap-2">
+            <input type="search" value={searchQuery} onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
+              aria-label="Cari item bank soal" placeholder="Cari soal, ID, elemen, atau kompetensi..."
+              className="min-w-[220px] flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs" />
+            <span className="text-xs text-slate-500">{filteredQuestions.length} hasil</span>
+          </div>
+          {filteredQuestions.length === 0 && <p className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-center text-xs text-slate-500">Tidak ada item Bank Soal yang cocok dengan pencarian atau filter.</p>}
+          {pageQuestions.map(({ question: q, index: idx }) => (
             <div key={q.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+                <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold">
                   <span className="px-2 py-0.5 rounded-md bg-slate-800 text-white">#{idx + 1}</span>
                   <span className="px-2 py-0.5 rounded-md bg-blue-100 text-blue-800">{q.mapel}</span>
                   <span className="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-800">
@@ -684,7 +796,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
                   <button
                     type="button"
                     onClick={() => setPreviewIndex(idx)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-50 text-[#1D63DC] hover:bg-blue-100 text-[11px] font-bold"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-50 text-[#1D63DC] hover:bg-blue-100 text-xs font-bold"
                     title="Lihat Soal versi murid 1 per 1"
                   >
                     <Eye className="w-3.5 h-3.5" />
@@ -713,7 +825,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
                 </div>
               </div>
 
-              <p className="text-[11px] font-semibold text-slate-500">
+              <p className="text-xs font-semibold text-slate-500">
                 <span className="text-slate-700">Indikator:</span>{' '}
                 <MathText text={q.competency_indicator} />
               </p>
@@ -722,6 +834,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
               </p>
             </div>
           ))}
+          <PaginationControls page={currentPage} pageSize={PAGE_SIZE} totalItems={filteredQuestions.length} onPageChange={setCurrentPage} />
         </div>
       )}
 
@@ -735,7 +848,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
                   <Eye className="w-4 h-4 text-[#1D63DC]" />
                   <span>Pratinjau Butir Bank Soal (Tampilan Murid + Verifikasi Kunci)</span>
                 </h3>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-xs text-slate-500">
                   Menampilkan soal ke-{previewIndex + 1} dari {questions.length} butir terfilter
                 </p>
               </div>
@@ -752,6 +865,21 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
                     </option>
                   ))}
                 </select>
+                {canModifyExisting && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const selectedQuestion = questions[previewIndex];
+                      setReturnToPreviewId(selectedQuestion.id);
+                      setPreviewIndex(null);
+                      openEditQuestionModal(selectedQuestion);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-100 text-amber-800 hover:bg-amber-200 text-xs font-bold"
+                    title="Edit butir soal ini"
+                  >
+                    <Pencil className="w-3.5 h-3.5" /> Edit Soal
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setPreviewIndex(null)}
@@ -921,13 +1049,21 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
                       className="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white"
                     />
                     {stimulusType === 'text' && (
-                      <textarea
-                        rows={3}
-                        value={stimBody}
-                        onChange={(e) => setStimBody(e.target.value)}
-                        placeholder="Tuliskan paragraf bacaan..."
-                        className="w-full border border-slate-300 rounded-xl p-2.5 bg-white"
-                      />
+                      <>
+                        <MathNotationToolbar
+                          label="Notasi pada Stimulus"
+                          previewText={stimBody}
+                          onInsert={(snippet) => insertAtCursor(stimBodyRef.current, stimBody, snippet, setStimBody)}
+                        />
+                        <textarea
+                          ref={stimBodyRef}
+                          rows={3}
+                          value={stimBody}
+                          onChange={(e) => setStimBody(e.target.value)}
+                          placeholder="Tuliskan paragraf bacaan..."
+                          className="w-full border border-slate-300 rounded-xl p-2.5 bg-white"
+                        />
+                      </>
                     )}
                     {(stimulusType === 'gambar_url' || stimulusType === 'text') && (
                       <div className="p-3 rounded-xl bg-white border border-dashed border-slate-300 space-y-2">
@@ -965,10 +1101,20 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
                           value={stimImageUrl}
                           onChange={(e) => setStimImageUrl(e.target.value)}
                           placeholder="Atau tempel URL gambar (https://...)"
-                          className="w-full border border-slate-300 rounded-xl px-3 py-1.5 text-[11px]"
+                          className="w-full border border-slate-300 rounded-xl px-3 py-1.5 text-xs"
                         />
                         {imageUploadError && (
-                          <p className="text-[11px] text-rose-600 font-semibold">{imageUploadError}</p>
+                          <p className="text-xs text-rose-600 font-semibold">{imageUploadError}</p>
+                        )}
+                        {role === 'super_admin' && stimImageUrl.startsWith('data:image/') && (
+                          <button
+                            type="button"
+                            onClick={handleMigrateEmbeddedImage}
+                            disabled={migratingEmbeddedImage}
+                            className="px-3 py-2 rounded-lg bg-indigo-50 text-indigo-700 font-bold disabled:opacity-50"
+                          >
+                            {migratingEmbeddedImage ? 'Memindahkan ke GitHub...' : 'Pindahkan gambar tertanam ke GitHub (WebP)'}
+                          </button>
                         )}
                       </div>
                     )}
@@ -1010,7 +1156,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
                     )}
 
                     <div className="pt-1 space-y-1">
-                      <span className="text-[10px] font-bold uppercase text-slate-400 block">
+                      <span className="text-xs font-bold uppercase text-slate-400 block">
                         Pratinjau Tampilan Murid:
                       </span>
                       <StimulusPreviewBox type={stimulusType} data={buildStimulusPayload()} />
@@ -1021,8 +1167,14 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
 
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Pertanyaan Soal *</label>
+                <MathNotationToolbar
+                  label="Notasi pada Pertanyaan"
+                  previewText={questionText}
+                  onInsert={(snippet) => insertAtCursor(questionTextRef.current, questionText, snippet, setQuestionText)}
+                />
                 <textarea
-                  rows={2}
+                  ref={questionTextRef}
+                  rows={3}
                   required
                   value={questionText}
                   onChange={(e) => setQuestionText(e.target.value)}
@@ -1067,18 +1219,28 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
                         <option value="false">Salah</option>
                       </select>
                     )}
-                    <input
-                      type="text"
-                      required={idx < 3}
-                      value={opt}
-                      onChange={(e) => {
-                        const next = [...options];
-                        next[idx] = e.target.value;
-                        setOptions(next);
-                      }}
-                      placeholder={`Opsi / Pernyataan ${idx + 1}`}
-                      className="flex-1 border border-slate-300 rounded-xl px-3 py-1.5"
-                    />
+                    <div className="flex-1 min-w-0 space-y-1">
+                      <input
+                        ref={(el) => { optionInputRefs.current[idx] = el; }}
+                        type="text"
+                        required={idx < 3}
+                        value={opt}
+                        onChange={(e) => {
+                          const next = [...options];
+                          next[idx] = e.target.value;
+                          setOptions(next);
+                        }}
+                        placeholder={`Opsi / Pernyataan ${idx + 1}`}
+                        className="w-full border border-slate-300 rounded-xl px-3 py-1.5"
+                      />
+                      <MathNotationToolbar
+                        label={`Notasi Opsi ${idx + 1}`}
+                        previewText={opt}
+                        onInsert={(snippet) => insertAtCursor(optionInputRefs.current[idx], opt, snippet, (value) => {
+                          const next = [...options]; next[idx] = value; setOptions(next);
+                        })}
+                      />
+                    </div>
                   </div>
                 ))}
               </div>
@@ -1087,19 +1249,31 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Petunjuk (Hint untuk Drill)</label>
                   <input
+                    ref={hintTextRef}
                     type="text"
                     value={hintText}
                     onChange={(e) => setHintText(e.target.value)}
                     className="w-full border border-slate-300 rounded-xl px-3 py-2"
                   />
+                  <MathNotationToolbar
+                    label="Notasi Petunjuk"
+                    previewText={hintText}
+                    onInsert={(snippet) => insertAtCursor(hintTextRef.current, hintText, snippet, setHintText)}
+                  />
                 </div>
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Pembahasan Singkat</label>
                   <input
+                    ref={explanationTextRef}
                     type="text"
                     value={explanationText}
                     onChange={(e) => setExplanationText(e.target.value)}
                     className="w-full border border-slate-300 rounded-xl px-3 py-2"
+                  />
+                  <MathNotationToolbar
+                    label="Notasi Pembahasan"
+                    previewText={explanationText}
+                    onInsert={(snippet) => insertAtCursor(explanationTextRef.current, explanationText, snippet, setExplanationText)}
                   />
                 </div>
               </div>
