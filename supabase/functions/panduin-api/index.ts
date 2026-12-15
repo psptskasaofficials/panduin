@@ -307,7 +307,7 @@ Deno.serve(async (req: Request) => {
     if (action === "school_request_premium") {
       return response({ success: false, code: "USE_KS_APPLICATION", message: "Pengajuan Premium hanya dapat dikirim melalui tab Premium pada akun Kepala Sekolah." }, 409);
     }
-    const staffSchoolQuestionActions = ["staff_list_school_questions", "staff_submit_school_question", "staff_review_school_question"];
+    const staffSchoolQuestionActions = ["staff_list_school_questions", "staff_list_school_practice_questions", "staff_submit_school_question", "staff_review_school_question"];
     const schoolDocxImportActions = ["school_docx_import_preview", "school_docx_import_submit"];
     if (action !== "admin_generate_curator_pin" && !adminMappingActions.includes(String(action)) && !adminManageSchoolActions.includes(String(action)) && !staffSchoolQuestionActions.includes(String(action)) && !schoolDocxImportActions.includes(String(action)) && !token) return response({ success: false, message: "Sesi kurator wajib ada." }, 401);
     const url = Deno.env.get("SUPABASE_URL");
@@ -407,6 +407,12 @@ Deno.serve(async (req: Request) => {
         if (role !== "headmaster") return response({ success: false, message: "Antrean verifikasi hanya dapat dibuka oleh Kepala Sekolah." }, 403);
         const { data: rows, error: rowsError } = await admin.from("school_premium_questions").select("id,author_name,jenjang,mapel,question_payload,ai_evaluation,ai_status,school_status,school_review_note,central_status,created_at,school_reviewed_at").eq("school_id", schoolId).order("created_at", { ascending: false }).limit(100);
         if (rowsError) return response({ success: false, message: "Antrean soal sekolah gagal dimuat." }, 503);
+        return response({ success: true, items: rows || [] });
+      }
+      if (action === "staff_list_school_practice_questions") {
+        if (role !== "headmaster") return response({ success: false, message: "Daftar Soal Mandiri hanya dapat dibuka oleh Kepala Sekolah." }, 403);
+        const { data: rows, error: rowsError } = await admin.from("school_premium_questions").select("id,author_name,jenjang,mapel,question_payload,school_status,school_review_note,school_reviewed_at,created_at").eq("school_id", schoolId).eq("school_status", "school_approved").order("school_reviewed_at", { ascending: false }).limit(200);
+        if (rowsError) return response({ success: false, message: "Daftar soal mandiri sekolah gagal dimuat." }, 503);
         return response({ success: true, items: rows || [] });
       }
       if (action === "staff_review_school_question") {
