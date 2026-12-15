@@ -1274,33 +1274,6 @@ Deno.serve(async (req: Request) => {
 
       if (action === "premium_review_school_question") {
         return response({ success: false, message: "Persetujuan soal hanya dapat dilakukan melalui sesi akun Kepala Sekolah pada halaman KS." }, 403);
-        const questionId = str(body?.questionId, 64);
-        const decision = str(body?.decision, 40);
-        const reviewNote = str(body?.reviewNote, 2000);
-        if (!uuidPattern.test(questionId) || !["school_approved", "school_rejected"].includes(decision) || reviewNote.length < 8) {
-          return response({ success: false, message: "ID soal, keputusan, atau catatan sekolah tidak valid." }, 400);
-        }
-        const { data: target, error: targetError } = await admin.from("school_premium_questions")
-          .select("id,school_id,school_status").eq("id", questionId).eq("school_id", school.id).maybeSingle();
-        if (targetError || !target || target.school_status !== "pending_school_review") {
-          return response({ success: false, message: "Soal bukan milik sekolah ini atau sudah ditinjau." }, 409);
-        }
-        const { data: updated, error: updateError } = await admin.from("school_premium_questions")
-          .update({
-            school_status: decision, school_review_session_id: actorSession.id,
-            school_review_note: reviewNote, school_reviewed_at: nowIso, updated_at: nowIso,
-          }).eq("id", questionId).eq("school_id", school.id).eq("school_status", "pending_school_review")
-          .select("id,school_status,school_review_note,school_reviewed_at,central_status").maybeSingle();
-        if (updateError || !updated) return response({ success: false, message: "Keputusan sekolah gagal disimpan." }, 409);
-        const { error: eventError } = await admin.from("school_premium_question_events").insert({
-          question_id: questionId, school_id: school.id, actor_type: "school",
-          actor_session_id: actorSession.id, event_type: "school_review",
-          previous_status: "pending_school_review", new_status: decision, note: reviewNote,
-        });
-        if (eventError) return response({ success: false, message: "Keputusan tersimpan, tetapi audit event gagal dicatat." }, 500);
-        return response({ success: true, question: updated, message: decision === "school_approved"
-          ? "Soal disetujui untuk bank privat sekolah ini. Soal tetap masuk antrean Admin pusat."
-          : "Soal ditolak untuk penggunaan sekolah. Salinan dan riwayat tetap tersimpan." });
       }
     }
 
