@@ -41,7 +41,7 @@ test('Korwil, headmaster and teacher receive only their role-specific workflow s
   assert.ok(dashboard.includes("activeTab === 'school_review' && role === 'headmaster'"));
   assert.ok(dashboard.includes("activeTab === 'school_practice' && role === 'headmaster'"));
   assert.ok(dashboard.includes("activeTab === 'checkin' && role === 'teacher'"));
-  assert.ok(dashboard.includes("role === 'teacher' && staffSession?.session_token"));
+  assert.ok(dashboard.includes("role === 'teacher' && activeTab === 'master' && staffSession?.session_token"));
   assert.ok(dashboard.includes("role === 'headmaster' && staffSession?.session_token"));
 });
 
