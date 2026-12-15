@@ -43,8 +43,9 @@ jobs:
         with:
           deno-version: v2.x
 
-      - name: Type-check Manage server endpoints
+      - name: Type-check PANDU Edge Function and Manage server endpoints
         run: |
+          deno check supabase/functions/panduin-api/index.ts
           deno check functions/api/manage-session.ts
           deno check functions/api/manage-premium.ts
           deno check functions/api/manage-admins.ts
