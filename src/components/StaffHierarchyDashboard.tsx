@@ -39,7 +39,6 @@ import { MonitoringAnalyticsView } from './MonitoringAnalyticsView';
 import { ScopedReportPanel } from './ScopedReportPanel';
 import { V11MappingApprovalPanel } from './V11MappingApprovalPanel';
 import { V11ContentReviewPanel } from './V11ContentReviewPanel';
-import { AdminPremiumQuestionQueue } from './AdminPremiumQuestionQueue';
 import { PremiumApplicationPanel } from './PremiumApplicationPanel';
 
 interface StaffHierarchyDashboardProps {
@@ -1721,10 +1720,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       )}
 
       {activeTab === 'content_review_v1_1' && role === 'super_admin' && (
-        <div className="space-y-5">
-          <V11ContentReviewPanel adminSessionToken={staffSession?.session_token || ''} initialQuestionId={contentReviewQuestionId} />
-          <AdminPremiumQuestionQueue adminSessionToken={staffSession?.session_token || ''} />
-        </div>
+        <V11ContentReviewPanel adminSessionToken={staffSession?.session_token || ''} initialQuestionId={contentReviewQuestionId} />
       )}
 
       {activeTab === 'mapping_v1_1' && role === 'super_admin' && (
