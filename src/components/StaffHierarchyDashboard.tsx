@@ -132,7 +132,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       const saved = window.localStorage.getItem(staffTabStorageKey);
       if (
         saved &&
-        ['master', 'sekolah_npsn', 'laporan', 'monitoring', 'jadwal_token', 'pengumuman', 'bank_soal', 'kelompok', 'checkin', 'mapping_v1_1', 'content_review_v1_1', 'premium_application'].includes(saved)
+        ['master', 'sekolah_npsn', 'laporan', 'monitoring', 'jadwal_token', 'pengumuman', 'kelompok', 'mapping_v1_1', 'content_review_v1_1', 'premium_application'].includes(saved) || (saved === 'bank_soal' && (role === 'headmaster' || role === 'super_admin')) || (saved === 'checkin' && role === 'teacher')
       ) {
         return saved as StaffTab;
       }
@@ -1649,6 +1649,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             </button>
           )}
 
+          {role === 'headmaster' && (
           <button
             type="button"
             aria-pressed={activeTab === 'bank_soal'}
@@ -1662,6 +1663,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             <BookOpen className="w-4 h-4" />
             <span>Bank Soal</span>
           </button>
+          )}
 
           {(role === 'supervisor' || role === 'headmaster' || role === 'teacher') && (
             <button
@@ -1683,10 +1685,9 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
           )}
 
           {(role === 'teacher' || role === 'headmaster') && (
-            <>
-              <button
-                type="button"
-                onClick={() => setActiveTab('kelompok')}
+            <button
+              type="button"
+              onClick={() => setActiveTab('kelompok')
                 className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
                   activeTab === 'kelompok'
                     ? 'bg-[#1868DB] text-white shadow-2xs'
@@ -1694,9 +1695,11 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                 }`}
               >
                 <Layers className="w-4 h-4" />
-                <span>3 Kelompok</span>
-              </button>
+              <span>Mapping</span>
+            </button>
+          )}
 
+          {role === 'teacher' && (
               <button
                 type="button"
                 onClick={() => setActiveTab('checkin')}
@@ -1714,7 +1717,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                   </span>
                 )}
               </button>
-            </>
           )}
         </div>
       )}
@@ -3213,19 +3215,19 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       )}
 
       {/* TAB 4: BANK SOAL TERSTANDAR */}
-      {activeTab === 'bank_soal' && (
+      {activeTab === 'bank_soal' && (role === 'headmaster' || role === 'super_admin') && (
         <QuestionBankManager
           staffSession={staffSession}
         />
       )}
 
-      {/* TAB 5: 3 KELOMPOK BELAJAR ADAPTIF */}
+      {/* TAB 5: MAPPING KELOMPOK BELAJAR ADAPTIF */}
       {activeTab === 'kelompok' && (role === 'teacher' || role === 'headmaster') && (
         <div className="space-y-4">
           <div className="bg-white rounded-2xl p-4 border border-slate-200 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="font-bold text-sm text-slate-900">
-                Pemetaan 3 Kelompok Belajar Adaptif
+                Mapping Kelompok Belajar Adaptif
               </h3>
               <p className="text-xs text-slate-500">
                 Diferensiasi otomatis berdasarkan hasil diagnosis terakhir
@@ -3696,7 +3698,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       )}
 
       {/* TAB 6: JURNAL PENDAMPINGAN MURID & ORANG TUA */}
-      {activeTab === 'checkin' && (role === 'teacher' || role === 'headmaster') && (
+      {activeTab === 'checkin' && role === 'teacher' && (
         <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
             <div>
