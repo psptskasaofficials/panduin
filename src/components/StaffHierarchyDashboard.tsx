@@ -41,6 +41,7 @@ import { ScopedReportPanel } from './ScopedReportPanel';
 import { V11MappingApprovalPanel } from './V11MappingApprovalPanel';
 import { V11ContentReviewPanel } from './V11ContentReviewPanel';
 import { PremiumApplicationPanel } from './PremiumApplicationPanel';
+import { AdminHomeDashboard } from './AdminHomeDashboard';
 
 interface StaffHierarchyDashboardProps {
   staffSession: any;
@@ -146,6 +147,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
   type StaffTab =
+    | 'admin_dashboard'
     | 'master'
     | 'sekolah_npsn'
     | 'laporan'
@@ -167,13 +169,13 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     // state from an earlier build must never hijack the initial route.
     if (role === 'super_admin') {
       try { window.localStorage.removeItem(staffTabStorageKey); } catch { /* ignore storage errors */ }
-      return 'master';
+      return 'admin_dashboard';
     }
     try {
       const saved = window.localStorage.getItem(staffTabStorageKey);
       if (
         saved && (
-          ['master', 'sekolah_npsn', 'laporan', 'monitoring', 'jadwal_token', 'pengumuman', 'kelompok', 'mapping_v1_1', 'content_review_v1_1', 'premium_application'].includes(saved) ||
+          ['admin_dashboard', 'master', 'sekolah_npsn', 'laporan', 'monitoring', 'jadwal_token', 'pengumuman', 'kelompok', 'mapping_v1_1', 'content_review_v1_1', 'premium_application'].includes(saved) ||
           (['bank_soal', 'school_review', 'school_practice'].includes(saved) && role === 'headmaster') ||
           (saved === 'bank_soal' && role === 'super_admin') ||
           (saved === 'checkin' && role === 'teacher')
@@ -1581,16 +1583,13 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       {/* NAVIGASI ADMIN PANDU TKA: DROPDOWN PER KATEGORI */}
       {role === 'super_admin' && (
         <nav className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2" role="tablist" aria-label="Navigasi kategori Admin PANDU TKA">
-          <details open={['master', 'sekolah_npsn'].includes(activeTab)} className="group bg-white rounded-2xl border border-slate-200 shadow-2xs">
-            <summary className="min-h-[48px] cursor-pointer list-none flex items-center justify-between gap-2 px-4 py-3 text-xs font-extrabold text-slate-800">
-              <span className="inline-flex items-center gap-2"><Users className="w-4 h-4 text-[#1868DB]" /> Data &amp; Wilayah</span>
-              <span className="text-slate-400 transition-transform group-open:rotate-180">▾</span>
-            </summary>
-            <div className="px-2 pb-2 space-y-1">
-              <button type="button" role="tab" aria-selected={activeTab === 'master'} onClick={() => setActiveTab('master')} className={`w-full min-h-[42px] text-left px-3 py-2 rounded-xl text-xs font-bold transition ${activeTab === 'master' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Data Korwil ({supervisorsList.length})</button>
-              <button type="button" role="tab" aria-selected={activeTab === 'sekolah_npsn'} onClick={() => setActiveTab('sekolah_npsn')} className={`w-full min-h-[42px] text-left px-3 py-2 rounded-xl text-xs font-bold transition ${activeTab === 'sekolah_npsn' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Data Sekolah NPSN ({schoolsList.length})</button>
+          <section className="bg-white rounded-2xl border border-slate-200 shadow-2xs p-3 space-y-2">
+            <div className="flex items-center gap-2 px-1 text-xs font-extrabold text-slate-800"><Users className="w-4 h-4 text-[#1868DB]" /> Data Wilayah</div>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" role="tab" aria-selected={activeTab === 'master'} onClick={() => setActiveTab('master')} className={`min-h-[40px] px-3 py-2 rounded-xl text-xs font-bold ${activeTab === 'master' ? 'bg-[#1868DB] text-white' : 'bg-slate-50 text-slate-600 hover:bg-slate-100'}`}>Korwil ({supervisorsList.length})</button>
+              <button type="button" role="tab" aria-selected={activeTab === 'sekolah_npsn'} onClick={() => setActiveTab('sekolah_npsn')} className={`min-h-[40px] px-3 py-2 rounded-xl text-xs font-bold ${activeTab === 'sekolah_npsn' ? 'bg-[#1868DB] text-white' : 'bg-slate-50 text-slate-600 hover:bg-slate-100'}`}>Sekolah ({schoolsList.length})</button>
             </div>
-          </details>
+          </section>
 
           <details open={['monitoring', 'laporan'].includes(activeTab)} className="group bg-white rounded-2xl border border-slate-200 shadow-2xs">
             <summary className="min-h-[48px] cursor-pointer list-none flex items-center justify-between gap-2 px-4 py-3 text-xs font-extrabold text-slate-800">
@@ -1735,6 +1734,21 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         <SchoolPracticePoolPanel staffSessionToken={staffSession.session_token} />
       )}
 
+      {role === 'super_admin' && activeTab === 'admin_dashboard' && (
+        <AdminHomeDashboard
+          supervisorsCount={supervisorsList.length}
+          schoolsCount={schoolsList.length}
+          reportsCount={reportsList.length}
+          pendingReportsCount={unreviewedReportsCount}
+          onOpenKorwil={() => setActiveTab('master')}
+          onOpenSchools={() => setActiveTab('sekolah_npsn')}
+          onOpenMonitoring={() => setActiveTab('monitoring')}
+          onOpenReports={() => setActiveTab('laporan')}
+          onOpenQuestionReview={() => setActiveTab('content_review_v1_1')}
+          onOpenMapping={() => setActiveTab('mapping_v1_1')}
+        />
+      )}
+
       {/* TAB 1: MASTER DATA */}
       {activeTab === 'master' && (
         <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
@@ -1825,7 +1839,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
-                      <th className="p-3 font-bold">NIP &amp; PIN</th>
+                      <th className="p-3 font-bold">ID Login</th>
                       <th className="p-3 font-bold">Nama Korwil</th>
                       <th className="p-3 font-bold text-center">Sekolah Binaan</th>
                       <th className="p-3 font-bold text-center">Laporan</th>
@@ -1849,7 +1863,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                           >
                             <td className="p-3">
                               <p className="font-mono font-bold text-blue-700">{sp.login_id}</p>
-                              <p className="text-xs font-mono text-slate-500">PIN: {sp.pin_code}</p>
                             </td>
                             <td className="p-3">
                               <p className="font-bold text-slate-800">{sp.nama_lengkap}</p>
