@@ -140,13 +140,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     return () => { cancelled = true; };
   }, [role, staffSession?.session_token]);
 
-  useEffect(() => {
-    if (role === 'headmaster' && premiumStatusChecked && !schoolPremiumActive &&
-        (activeTab === 'school_review' || activeTab === 'school_practice')) {
-      setActiveTab('master');
-    }
-  }, [role, premiumStatusChecked, schoolPremiumActive, activeTab]);
-
   const [loadingList, setLoadingList] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -201,6 +194,13 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       // ignore storage errors
     }
   };
+  useEffect(() => {
+    if (role === 'headmaster' && premiumStatusChecked && !schoolPremiumActive &&
+        (activeTab === 'school_review' || activeTab === 'school_practice')) {
+      setActiveTab('master');
+    }
+  }, [role, premiumStatusChecked, schoolPremiumActive, activeTab]);
+
   const [groupMapel, setGroupMapel] = useState<'bindo' | 'mtk' | 'bing'>('bindo');
   const [schoolFilterJenjang, setSchoolFilterJenjang] = useState<'ALL' | 'SD' | 'SMP' | 'SMA/SMK'>('ALL');
 
