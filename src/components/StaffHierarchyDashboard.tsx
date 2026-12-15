@@ -2700,15 +2700,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                             <button type="button" disabled={submitting} onClick={() => void handleResetSchoolPin(sc)} className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 disabled:opacity-50" title="Reset PIN login sekolah (NPSN + PIN 6 angka)">
                               <KeyRound className="w-3.5 h-3.5" />
                             </button>
-                            {isCuratorActive && onOpenCuratorPortal && (
-                              <button
-                                type="button"
-                                onClick={() => onOpenCuratorPortal(sc.npsn)}
-                                className="px-2.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 font-bold text-xs"
-                              >
-                                Buka Kurator
-                              </button>
-                            )}
+                            
                           </div>
                         </td>
                       </tr>
