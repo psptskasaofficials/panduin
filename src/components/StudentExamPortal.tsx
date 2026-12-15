@@ -280,6 +280,10 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
         }
         if (cancelled) return;
 
+        if (!activeExamSessionToken) {
+          throw new Error('Token sesi ujian tidak tersedia. Silakan mulai ulang proses masuk ujian.');
+        }
+
         const { data, error } = await supabase.rpc('student_get_official_exam_questions_secure', {
           p_nisn: student.nisn,
           p_mapel: mapel,
