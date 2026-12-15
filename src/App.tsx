@@ -985,7 +985,7 @@ export function App() {
         Lewati ke konten utama
       </a>
       {/* TOP BAR BIRU SOLID KHAS RUANG GTK (#1868DB) */}
-      <header className="bg-[#1868DB] text-white sticky top-0 z-40 shadow-xs">
+      <header className={`${studentData && studentTestActive ? "hidden" : "bg-[#1868DB] text-white sticky top-0 z-40 shadow-xs"}`}>
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-4">
           <div
             onClick={() => {
@@ -1390,6 +1390,7 @@ export function App() {
             userName={studentData.student?.nama_siswa || studentData.student?.nama_lengkap}
             activeKey={studentMenu}
             hidden={studentTestActive}
+            hideMobileTrigger
             groups={[
               { items: [{ key: 'tes', label: 'Dashboard & Ujian TKA', icon: Home }] },
               { title: 'Pembelajaran', icon: BookOpen, items: [
