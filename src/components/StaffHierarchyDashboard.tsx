@@ -134,8 +134,12 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     try {
       const saved = window.localStorage.getItem(staffTabStorageKey);
       if (
-        saved &&
-        ['master', 'sekolah_npsn', 'laporan', 'monitoring', 'jadwal_token', 'pengumuman', 'kelompok', 'mapping_v1_1', 'content_review_v1_1', 'premium_application'].includes(saved) || (['bank_soal', 'school_review', 'school_practice'].includes(saved) && role === 'headmaster') || (saved === 'bank_soal' && role === 'super_admin') || (saved === 'checkin' && role === 'teacher')
+        saved && (
+          ['master', 'sekolah_npsn', 'laporan', 'monitoring', 'jadwal_token', 'pengumuman', 'kelompok', 'mapping_v1_1', 'content_review_v1_1', 'premium_application'].includes(saved) ||
+          (['bank_soal', 'school_review', 'school_practice'].includes(saved) && role === 'headmaster') ||
+          (saved === 'bank_soal' && role === 'super_admin') ||
+          (saved === 'checkin' && role === 'teacher')
+        )
       ) {
         return saved as StaffTab;
       }
