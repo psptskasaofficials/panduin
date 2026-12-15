@@ -58,6 +58,8 @@ const decisions = [
 
 export const V11ContentReviewPanel: React.FC<{ adminSessionToken: string; initialQuestionId?: string | null }> = ({ adminSessionToken, initialQuestionId }) => {
   const [items, setItems] = useState<ReviewItem[]>([]);
+  const [schoolItems, setSchoolItems] = useState<any[]>([]);
+  const [schoolNotes, setSchoolNotes] = useState<Record<string, string>>({});
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [jenjang, setJenjang] = useState("ALL");
   const [mapel, setMapel] = useState("ALL");
@@ -73,12 +75,16 @@ export const V11ContentReviewPanel: React.FC<{ adminSessionToken: string; initia
     if (!adminSessionToken) { setError("Sesi Admin tidak tersedia."); return; }
     setLoading(true); setError(null);
     try {
-      const { data, error: invokeError } = await supabase.functions.invoke("panduin-api", {
-        body: { action: "admin_list_v1_1_content_reviews", adminSessionToken },
-      });
-      if (invokeError) throw invokeError;
-      if (!data?.success) throw new Error(toUserFacingError(data?.message, "Antrean pemeriksaan konten gagal dimuat."));
-      setItems(data.items || []);
+      const [contentResult, schoolResult] = await Promise.all([
+        supabase.functions.invoke("panduin-api", { body: { action: "admin_list_v1_1_content_reviews", adminSessionToken } }),
+        supabase.functions.invoke("panduin-api", { body: { action: "admin_list_school_premium_questions", adminSessionToken } }),
+      ]);
+      if (contentResult.error) throw contentResult.error;
+      if (schoolResult.error) throw schoolResult.error;
+      if (!contentResult.data?.success) throw new Error(toUserFacingError(contentResult.data?.message, "Antrean pemeriksaan konten gagal dimuat."));
+      if (!schoolResult.data?.success) throw new Error(toUserFacingError(schoolResult.data?.message, "Soal kiriman sekolah gagal dimuat."));
+      setItems(contentResult.data.items || []);
+      setSchoolItems(schoolResult.data.items || []);
     } catch (err: any) {
       setError(toUserFacingError(err, "Antrean pemeriksaan konten gagal dimuat."));
     } finally { setLoading(false); }
@@ -131,6 +137,22 @@ export const V11ContentReviewPanel: React.FC<{ adminSessionToken: string; initia
     } catch (err: any) {
       setError(toUserFacingError(err, "Keputusan pemeriksaan gagal disimpan."));
     } finally { setBusyId(null); }
+  };
+
+  const decideSchoolQuestion = async (item: any, decision: "approved_for_shared_curation" | "rejected") => {
+    const note = (schoolNotes[item.id] || "").trim();
+    if (note.length < 8) { setError("Catatan Admin minimal 8 karakter."); return; }
+    setBusyId(item.id); setError(null); setMessage(null);
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke("panduin-api", {
+        body: { action: "admin_review_school_premium_question", adminSessionToken, questionId: item.id, decision, reviewNote: note },
+      });
+      if (invokeError) throw invokeError;
+      if (!data?.success) throw new Error(toUserFacingError(data?.message, "Keputusan soal sekolah gagal disimpan."));
+      setMessage(data.message || "Keputusan soal sekolah tersimpan.");
+      await load();
+    } catch (err: any) { setError(toUserFacingError(err, "Keputusan soal sekolah gagal disimpan.")); }
+    finally { setBusyId(null); }
   };
 
   const questionText = (q: Record<string, any>) => q.question_text || q.pertanyaan || "Teks soal tidak tersedia.";
@@ -215,6 +237,33 @@ export const V11ContentReviewPanel: React.FC<{ adminSessionToken: string; initia
           );
         })}
         <PaginationControls page={currentPage} pageSize={PAGE_SIZE} totalItems={filtered.length} onPageChange={setCurrentPage} />
+      <div className="mt-6 border-t border-slate-200 pt-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div><h3 className="font-bold text-sm text-slate-900">Soal Kiriman Sekolah</h3>
+            <p className="text-xs text-slate-500 mt-1">Terintegrasi dalam Review Konten. Soal yang disetujui KS tetap tersedia untuk latihan mandiri sekolah; pemeriksaan Admin menentukan apakah soal diteruskan ke kurasi Bank Soal Bersama.</p></div>
+          <span className="text-xs text-slate-500">{schoolItems.length} soal menunggu review</span>
+        </div>
+        {schoolItems.map((item) => {
+          const q = item.question_payload || {}, ev = item.ai_evaluation || {};
+          return <article key={`school-${item.id}`} className="rounded-xl border border-indigo-200 bg-indigo-50/30 p-4 space-y-3">
+            <div className="flex flex-wrap gap-2 items-center text-xs"><strong>{item.school?.nama_sekolah || "Sekolah tidak ditemukan"}</strong>
+              <span className="text-slate-500">NPSN {item.npsn}</span><span className="text-slate-500">{item.jenjang} • {item.mapel}</span>
+              <span className="rounded-full bg-indigo-100 text-indigo-800 px-2 py-1">Kiriman sekolah • Disetujui KS</span></div>
+            <div className="text-sm font-semibold whitespace-pre-wrap">{q.questionText || "Teks soal tidak tersedia."}</div>
+            {Array.isArray(q.options) && q.options.length > 0 && <ol className="list-[upper-alpha] pl-5 space-y-1 text-xs">{q.options.map((option: any, index: number) => <li key={index}>{typeof option === "string" ? option : JSON.stringify(option)}</li>)}</ol>}
+            <div className="rounded-lg border border-slate-200 bg-white p-3 text-xs space-y-1">
+              <p><strong>Penyusun:</strong> {item.author_name || "—"}</p><p><strong>Catatan KS:</strong> {item.school_review_note || "—"}</p>
+              <p><strong>Evaluasi AI:</strong> {ev.summaryHeadline || (item.ai_status === "not_evaluated" ? "Belum dinilai AI." : ev.status || item.ai_status || "—")}</p>
+              <p><strong>Status latihan mandiri:</strong> Disetujui KS; mengikuti masa aktif Premium sekolah.</p></div>
+            <textarea value={schoolNotes[item.id] || ""} onChange={(e) => setSchoolNotes((prev) => ({ ...prev, [item.id]: e.target.value }))} rows={2} placeholder="Catatan Admin (minimal 8 karakter)" className="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white" />
+            <div className="flex flex-wrap gap-2">
+              <button type="button" disabled={busyId === item.id} onClick={() => void decideSchoolQuestion(item, "rejected")} className="rounded-lg border border-rose-200 text-rose-700 px-3 py-2 text-xs font-bold disabled:opacity-50">Tolak dari kurasi bersama</button>
+              <button type="button" disabled={busyId === item.id} onClick={() => void decideSchoolQuestion(item, "approved_for_shared_curation")} className="rounded-lg bg-emerald-600 text-white px-3 py-2 text-xs font-bold disabled:opacity-50">Teruskan ke kurasi bersama</button>
+            </div>
+          </article>;
+        })}
+        {!loading && schoolItems.length === 0 && <p className="rounded-xl border border-slate-200 p-4 text-center text-xs text-slate-500">Belum ada kiriman sekolah yang menunggu pemeriksaan Admin.</p>}
+      </div>
       </div>
     </section>
   );
