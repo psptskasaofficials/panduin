@@ -51,6 +51,7 @@ import { MicroDrillPortal } from './components/MicroDrillPortal';
 import { FocusMaterialView } from './components/FocusMaterialView';
 import { ParentDashboard } from './components/ParentDashboard';
 import { StudentIndependentPractice } from './components/StudentIndependentPractice';
+import { RoleSidebar, type RoleSidebarGroup } from './components/RoleSidebar';
 
 const StaffHierarchyDashboard = React.lazy(() =>
   import('./components/StaffHierarchyDashboard').then((m) => ({
@@ -1365,6 +1366,25 @@ export function App() {
 
         {/* HALAMAN MURID */}
         {studentData && (
+          <RoleSidebar
+            roleTitle="Murid"
+            userName={studentData.student?.nama_siswa || studentData.student?.nama_lengkap}
+            activeKey={studentMenu}
+            groups={[
+              { items: [{ key: 'tes', label: 'Dashboard & Ujian TKA', icon: Home }] },
+              { title: 'Pembelajaran', icon: BookOpen, items: [
+                { key: 'latihan', label: 'Latihan Mandiri', icon: BookOpen },
+                { key: 'drill', label: 'Drill', icon: Sparkles },
+                { key: 'fokus', label: 'Materi Fokus', icon: Compass },
+              ] },
+              { items: [{ key: 'logout', label: 'Keluar', icon: LogOut }] },
+            ] as RoleSidebarGroup[]}
+            onNavigate={(key) => {
+              if (key === 'logout') { requestLogout(); return; }
+              setStudentMenu(key as StudentMenuTab);
+              setActiveOfficialExam(null);
+            }}
+          >
           <div className="space-y-5">
             <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-start gap-3.5">
@@ -1689,7 +1709,7 @@ export function App() {
             })()}
 
             {!activeOfficialExam && (
-              <div className="hidden md:grid bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs grid-cols-5 gap-1.5">
+              <div className="hidden">
                 <button
                   type="button"
                   onClick={() => {
@@ -1962,6 +1982,7 @@ export function App() {
               </div>
             )}
           </div>
+          </RoleSidebar>
         )}
 
         {/* PORTAL ORANG TUA / WALI */}
@@ -1992,7 +2013,7 @@ export function App() {
       </main>
 
       {/* MOBILE BOTTOM NAVIGATION BAR */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 shadow-[0_-2px_10px_rgba(0,0,0,0.05)] pb-[env(safe-area-inset-bottom)]">
+      <nav className={studentData ? "hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 shadow-[0_-2px_10px_rgba(0,0,0,0.05)] pb-[env(safe-area-inset-bottom)]" : "md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 shadow-[0_-2px_10px_rgba(0,0,0,0.05)] pb-[env(safe-area-inset-bottom)]"}>
         {!isAuthenticated ? (
           <div className="grid grid-cols-4 h-16 text-xs font-bold">
             <button
