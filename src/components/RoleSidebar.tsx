@@ -37,6 +37,15 @@ export const RoleSidebar: React.FC<RoleSidebarProps> = ({
     try { return window.localStorage.getItem(storageKey) === 'true'; } catch { return false; }
   });
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const handleKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') setMobileOpen(false); };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => { document.body.style.overflow = previousOverflow; window.removeEventListener('keydown', handleKeyDown); };
+  }, [mobileOpen]);
   const activeGroupIndex = groups.findIndex((group) => group.items.some((item) => item.key === activeKey));
   const [openGroup, setOpenGroup] = useState<number | null>(activeGroupIndex >= 0 ? activeGroupIndex : null);
 
@@ -90,7 +99,7 @@ export const RoleSidebar: React.FC<RoleSidebarProps> = ({
 
   return (
     <div className="relative min-w-0">
-      <aside className={`fixed bottom-0 left-0 top-0 z-40 hidden border-r border-slate-800 bg-slate-900 shadow-xl transition-[width] duration-200 md:block ${collapsed ? 'w-20' : 'w-64'}`}>
+      <aside className={`fixed bottom-0 left-0 top-16 z-40 hidden border-r border-slate-800 bg-slate-900 shadow-xl transition-[width] duration-200 md:block ${collapsed ? 'w-20' : 'w-64'}`}>
         {renderNavigation(collapsed)}
       </aside>
       {mobileOpen && <button type="button" aria-label="Tutup menu" onClick={() => setMobileOpen(false)} className="fixed inset-0 z-40 bg-slate-950/50 md:hidden" />}
