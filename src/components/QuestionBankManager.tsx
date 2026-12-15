@@ -166,7 +166,7 @@ const StimulusPreviewBox: React.FC<{ type: string; data: any }> = ({ type, data 
 export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
   staffSession,
 }) => {
-  const { staff, school } = staffSession;
+  const { staff } = staffSession;
   const role: string = staff?.role || 'teacher';
   const canModifyExisting = role === 'super_admin' || role === 'supervisor';
   const { confirm, node: confirmNode } = useConfirm();
