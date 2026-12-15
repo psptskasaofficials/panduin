@@ -1606,19 +1606,18 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             </div>
           </details>
 
-          <details open={['bank_soal', 'content_review_v1_1', 'mapping_v1_1', 'premium_school_questions'].includes(activeTab)} className="group bg-white rounded-2xl border border-slate-200 shadow-2xs">
-            <summary className="min-h-[48px] cursor-pointer list-none flex items-center justify-between gap-2 px-4 py-3 text-xs font-extrabold text-slate-800">
-              <span className="inline-flex items-center gap-2"><BookOpen className="w-4 h-4 text-[#1868DB]" /> Kurasi &amp; Bank Soal V1.1</span>
-              <span className="text-slate-400 transition-transform group-open:rotate-180">▾</span>
-            </summary>
-            <div className="px-2 pb-2 space-y-1">
-              {role === 'super_admin' && (
-                <button type="button" role="tab" aria-selected={activeTab === 'bank_soal'} onClick={() => setActiveTab('bank_soal')} className={`w-full min-h-[42px] text-left px-3 py-2 rounded-xl text-xs font-bold transition ${activeTab === 'bank_soal' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Bank Soal Bersama</button>
-              )}
-              <button type="button" role="tab" aria-selected={activeTab === 'content_review_v1_1'} onClick={() => setActiveTab('content_review_v1_1')} className={`w-full min-h-[42px] text-left px-3 py-2 rounded-xl text-xs font-bold transition ${activeTab === 'content_review_v1_1' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Review Konten V1.1</button>
-              <button type="button" role="tab" aria-selected={activeTab === 'mapping_v1_1'} onClick={() => setActiveTab('mapping_v1_1')} className={`w-full min-h-[42px] text-left px-3 py-2 rounded-xl text-xs font-bold transition ${activeTab === 'mapping_v1_1' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Approve Mapping V1.1</button>
+          <section className="bg-white rounded-2xl border border-slate-200 shadow-2xs p-3 space-y-2">
+            <div className="flex items-center gap-2 px-1 text-xs font-extrabold text-slate-800">
+              <BookOpen className="w-4 h-4 text-[#1868DB]" /> Kurasi &amp; Bank Soal V1.1
             </div>
-          </details>
+            <div className="flex flex-nowrap gap-1.5 overflow-x-auto" role="tablist" aria-label="Kurasi dan Bank Soal Admin">
+              {role === 'super_admin' && (
+                <button type="button" role="tab" aria-selected={activeTab === 'bank_soal'} onClick={() => setActiveTab('bank_soal')} className={`shrink-0 min-h-[40px] px-3 py-2 rounded-xl text-xs font-bold transition ${activeTab === 'bank_soal' ? 'bg-[#1868DB] text-white' : 'bg-slate-50 text-slate-600 hover:bg-slate-100'}`}>Bank Soal Bersama</button>
+              )}
+              <button type="button" role="tab" aria-selected={activeTab === 'content_review_v1_1'} onClick={() => setActiveTab('content_review_v1_1')} className={`shrink-0 min-h-[40px] px-3 py-2 rounded-xl text-xs font-bold transition ${activeTab === 'content_review_v1_1' ? 'bg-[#1868DB] text-white' : 'bg-slate-50 text-slate-600 hover:bg-slate-100'}`}>Review Konten V1.1</button>
+              <button type="button" role="tab" aria-selected={activeTab === 'mapping_v1_1'} onClick={() => setActiveTab('mapping_v1_1')} className={`shrink-0 min-h-[40px] px-3 py-2 rounded-xl text-xs font-bold transition ${activeTab === 'mapping_v1_1' ? 'bg-[#1868DB] text-white' : 'bg-slate-50 text-slate-600 hover:bg-slate-100'}`}>Approve Mapping V1.1</button>
+            </div>
+          </section>
 
           <details open={activeTab === 'pengumuman'} className="group bg-white rounded-2xl border border-slate-200 shadow-2xs">
             <summary className="min-h-[48px] cursor-pointer list-none flex items-center justify-between gap-2 px-4 py-3 text-xs font-extrabold text-slate-800">
@@ -1691,20 +1690,16 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                 className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${activeTab === 'premium_application' ? 'bg-[#1868DB] text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-50'}`}>
                 <Lock className="w-4 h-4" /><span>Premium</span>
               </button>
-              <details open={['school_review', 'school_practice', 'bank_soal'].includes(activeTab)} className="relative shrink-0 rounded-xl border border-slate-200 bg-white">
-                <summary className={`min-h-[44px] cursor-pointer list-none px-3 py-2.5 text-xs font-bold flex items-center gap-2 ${['school_review', 'school_practice', 'bank_soal'].includes(activeTab) ? 'text-[#1868DB]' : 'text-slate-600'}`}>
-                  <BookOpen className="w-4 h-4" /><span>Bank Soal</span><span aria-hidden="true">▾</span>
-                </summary>
-                <div className="absolute right-0 top-full z-30 mt-1 min-w-44 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
-                  {premiumStatusChecked && schoolPremiumActive && (
-                    <>
-                      <button type="button" onClick={() => setActiveTab('school_review')} className={`block w-full rounded-lg px-3 py-2.5 text-left text-xs font-semibold ${activeTab === 'school_review' ? 'bg-blue-50 text-blue-700' : 'text-slate-700 hover:bg-slate-50'}`}>Review Soal</button>
-                      <button type="button" onClick={() => setActiveTab('school_practice')} className={`block w-full rounded-lg px-3 py-2.5 text-left text-xs font-semibold ${activeTab === 'school_practice' ? 'bg-blue-50 text-blue-700' : 'text-slate-700 hover:bg-slate-50'}`}>Soal Mandiri</button>
-                    </>
-                  )}
-                  <button type="button" onClick={() => setActiveTab('bank_soal')} className={`block w-full rounded-lg px-3 py-2.5 text-left text-xs font-semibold ${activeTab === 'bank_soal' ? 'bg-blue-50 text-blue-700' : 'text-slate-700 hover:bg-slate-50'}`}>Bank Soal</button>
-                </div>
-              </details>
+              <div className="flex items-center gap-1.5 shrink-0 rounded-xl border border-slate-200 bg-white p-1.5" role="group" aria-label="Subtab Bank Soal">
+                <span className="px-2 text-xs font-extrabold text-slate-700 inline-flex items-center gap-1.5"><BookOpen className="w-4 h-4 text-[#1868DB]" />Bank Soal</span>
+                {premiumStatusChecked && schoolPremiumActive && (
+                  <>
+                    <button type="button" aria-pressed={activeTab === 'school_review'} onClick={() => setActiveTab('school_review')} className={`shrink-0 min-h-[40px] rounded-lg px-3 py-2 text-xs font-bold transition ${activeTab === 'school_review' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Review Soal</button>
+                    <button type="button" aria-pressed={activeTab === 'school_practice'} onClick={() => setActiveTab('school_practice')} className={`shrink-0 min-h-[40px] rounded-lg px-3 py-2 text-xs font-bold transition ${activeTab === 'school_practice' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Soal Mandiri</button>
+                  </>
+                )}
+                <button type="button" aria-pressed={activeTab === 'bank_soal'} onClick={() => setActiveTab('bank_soal')} className={`shrink-0 min-h-[40px] rounded-lg px-3 py-2 text-xs font-bold transition ${activeTab === 'bank_soal' ? 'bg-[#1868DB] text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Bank Bersama</button>
+              </div>
             </>
           )}
 
