@@ -247,7 +247,7 @@ async function parseSchoolQuestionDocx(encoded: string) {
     const end = i + 1 < starts.length ? starts[i + 1].index : plain.length;
     const block = plain.slice(start.index + start.length, end).trim();
     const field = (name: string) => {
-      const re = new RegExp("(?:^|\\\\n)\\\\s*" + name + "\\\\s*:\\\\s*([^\\\\n]*)", "i");
+      const re = new RegExp("(?:^|\\n)\\s*" + name + "\\s*:\\s*([^\\n]*)", "i");
       return (block.match(re)?.[1] || "").trim();
     };
     const mapel = field("MAPEL");
@@ -274,7 +274,7 @@ async function parseSchoolQuestionDocx(encoded: string) {
       correctAnswer = keys.map((letter) => labels.indexOf(letter)).filter((idx) => idx >= 0);
       if (!correctAnswer.length) throw new Error("KUNCI PG kompleks SOAL " + start.number + " tidak valid.");
     } else {
-      correctAnswer = labels.map((letter) => new RegExp("(?:^|[,; ]+)" + letter + "\\\\s*[:=]\\\\s*(BENAR|B)", "i").test(key));
+      correctAnswer = labels.map((letter) => new RegExp("(?:^|[,; ]+)" + letter + "\\s*[:=]\\s*(BENAR|B)", "i").test(key));
       if (!key.includes(":") && !key.includes("=")) throw new Error("KUNCI kategori SOAL " + start.number + " harus ditulis A:Benar; B:Salah, dan seterusnya.");
     }
     const imageIndexes = [...new Set([...block.matchAll(/PANDU_IMAGE_(\d+)/g)].map((item) => Number(item[1])))];
@@ -354,38 +354,39 @@ Deno.serve(async (req: Request) => {
         return response({ success: false, message: error instanceof Error ? error.message : "Gagal menyimpan gambar." }, 503);
       }
       const imageByIndex = new Map(uploadedImages.map((item) => [item.index, item]));
-      const inserted: any[] = [];
+      const preparedRows: any[] = [];
       for (const candidate of questions) {
-        try {
-          const imageIndexes = Array.isArray(candidate.imageIndexes) ? candidate.imageIndexes.map(Number) : [];
-          const candidateImages = imageIndexes.map((index: number) => imageByIndex.get(index)).filter(Boolean) as typeof uploadedImages;
-          const replaceImageRefs = (value: string) => value.replace(/PANDU_IMAGE_(\d+)/g, (_match: string, indexText: string) => imageByIndex.get(Number(indexText))?.url || "");
-          const rawQuestion = { ...candidate, stimulusData: candidate.stimulusData ? JSON.parse(replaceImageRefs(JSON.stringify(candidate.stimulusData))) : null, questionText: replaceImageRefs(String(candidate.questionText || "")) };
-          const q = questionInput(rawQuestion, String(schoolRow.jenjang || "SD"));
-          if (!["Bahasa Indonesia", "Matematika"].includes(q.mapel)) throw new Error("Mapel tidak didukung.");
-          if (candidateImages.length) {
-            q.stimulusType = "gambar_url";
-            q.stimulusData = { ...(q.stimulusData || {}), gambar_url: candidateImages[0].url, extra_images: candidateImages.slice(1).map((image) => image.url), image_assets: candidateImages.map(({ index, url, path, contentType, size }) => ({ index, url, path, contentType, size })) };
-          }
-          const { data: row, error: insertError } = await admin.from("school_premium_questions").insert({
-            school_id: schoolId, npsn: schoolRow.npsn, created_by_session_id: sessionRow.id,
-            author_name: authorName, jenjang: String(schoolRow.jenjang || "SD").toUpperCase(),
-            mapel: q.mapel, question_payload: q, school_status: "pending_school_review",
-            central_status: "queued", updated_at: nowIso,
-          }).select("id,author_name,jenjang,mapel,school_status,central_status,created_at").single();
-          if (insertError || !row) throw new Error("Gagal menyimpan soal nomor " + candidate.sourceNumber + ".");
-          inserted.push(row);
-          await admin.from("school_premium_question_events").insert({
-            question_id: row.id, school_id: schoolId, actor_type: "school",
-            actor_session_id: sessionRow.id, event_type: "school_submission",
-            previous_status: null, new_status: "pending_school_review",
-            note: "Impor DOCX oleh " + authorName,
-          });
-        } catch (error) {
-          return response({ success: false, imported: inserted.length, message: error instanceof Error ? error.message : "Gagal menyimpan salah satu soal. Periksa antrean sebelum mengirim ulang." }, 400);
+        const imageIndexes = Array.isArray(candidate.imageIndexes) ? candidate.imageIndexes.map(Number) : [];
+        const candidateImages = imageIndexes.map((index: number) => imageByIndex.get(index)).filter(Boolean) as typeof uploadedImages;
+        const replaceImageRefs = (value: string) => value.replace(/PANDU_IMAGE_(\d+)/g, (_match: string, indexText: string) => imageByIndex.get(Number(indexText))?.url || "");
+        const rawQuestion = { ...candidate, stimulusData: candidate.stimulusData ? JSON.parse(replaceImageRefs(JSON.stringify(candidate.stimulusData))) : null, questionText: replaceImageRefs(String(candidate.questionText || "")) };
+        const q = questionInput(rawQuestion, String(schoolRow.jenjang || "SD"));
+        if (!["Bahasa Indonesia", "Matematika"].includes(q.mapel)) throw new Error("Mapel tidak didukung.");
+        if (candidateImages.length) {
+          q.stimulusType = "gambar_url";
+          q.stimulusData = { ...(q.stimulusData || {}), gambar_url: candidateImages[0].url, extra_images: candidateImages.slice(1).map((image) => image.url), image_assets: candidateImages.map(({ index, url, path, contentType, size }) => ({ index, url, path, contentType, size })) };
         }
+        preparedRows.push({
+          school_id: schoolId, npsn: schoolRow.npsn, created_by_session_id: sessionRow.id,
+          author_name: authorName, jenjang: String(schoolRow.jenjang || "SD").toUpperCase(),
+          mapel: q.mapel, question_payload: q, school_status: "pending_school_review",
+          central_status: "queued", updated_at: nowIso,
+        });
       }
-      return response({ success: true, imported: inserted.length, imageCount: uploadedImages.length, items: inserted, message: inserted.length + " soal berhasil dikirim ke antrean Kepala Sekolah. Gambar disimpan di GitHub." });
+      const { data: insertedRows, error: insertError } = await admin.from("school_premium_questions").insert(preparedRows)
+        .select("id,author_name,jenjang,mapel,school_status,central_status,created_at");
+      if (insertError || !insertedRows || insertedRows.length !== preparedRows.length) {
+        return response({ success: false, message: "Penyimpanan soal gagal. Tidak ada konfirmasi bahwa seluruh soal masuk antrean KS." }, 400);
+      }
+      const events = insertedRows.map((row: any) => ({
+        question_id: row.id, school_id: schoolId, actor_type: "school",
+        actor_session_id: sessionRow.id, event_type: "school_submission",
+        previous_status: null, new_status: "pending_school_review",
+        note: "Impor DOCX oleh " + authorName,
+      }));
+      const { error: eventError } = await admin.from("school_premium_question_events").insert(events);
+      if (eventError) return response({ success: true, imported: insertedRows.length, imageCount: uploadedImages.length, items: insertedRows, message: insertedRows.length + " soal tersimpan di antrean KS. Catatan audit perlu diperiksa Admin." });
+      return response({ success: true, imported: insertedRows.length, imageCount: uploadedImages.length, items: insertedRows, message: insertedRows.length + " soal berhasil dikirim ke antrean Kepala Sekolah. Gambar disimpan di GitHub." });
     }
 
     // School Premium question workflow uses real Guru/KS staff sessions, not the shared school PIN.
