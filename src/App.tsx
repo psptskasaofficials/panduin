@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   GraduationCap,
   Users,
@@ -252,6 +252,27 @@ export function App() {
     mapel: 'Bahasa Indonesia' | 'Matematika' | 'Bahasa Inggris';
     tokenCode: string;
   } | null>(null);
+  const [independentPracticeActive, setIndependentPracticeActive] = useState(false);
+
+  const studentTestActive = Boolean(activeOfficialExam || independentPracticeActive);
+  const handleIndependentPracticeStateChange = useCallback((active: boolean) => {
+    setIndependentPracticeActive(active);
+  }, []);
+
+  const confirmLeaveStudentTest = (testName: string) => window.confirm(
+    'PERINGATAN: ' + testName + ' sedang berlangsung. Keluar atau berpindah sekarang dapat mengakhiri sesi dan menyebabkan jawaban yang belum dikirim tidak tersimpan. Apakah Anda yakin ingin keluar?'
+  );
+
+  useEffect(() => {
+    if (!studentData || !studentTestActive) return;
+    const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warnBeforeLeaving);
+    return () => window.removeEventListener('beforeunload', warnBeforeLeaving);
+  }, [studentData, studentTestActive]);
+
   const [completedPeriodKeys, setCompletedPeriodKeys] = useState<string[]>([]);
   const [selectedHistorySessionId, setSelectedHistorySessionId] = useState<string | null>(null);
   const [expandedSummaryMapels, setExpandedSummaryMapels] = useState<Record<string, boolean>>({});
@@ -1368,6 +1389,7 @@ export function App() {
             roleTitle="Murid"
             userName={studentData.student?.nama_siswa || studentData.student?.nama_lengkap}
             activeKey={studentMenu}
+            hidden={studentTestActive}
             groups={[
               { items: [{ key: 'tes', label: 'Dashboard & Ujian TKA', icon: Home }] },
               { title: 'Pembelajaran', icon: BookOpen, items: [
@@ -1721,7 +1743,7 @@ export function App() {
                   }`}
                 >
                   <KeyRound className="w-4 h-4 shrink-0" />
-                  <span>Menu Test</span>
+                  <span>Test Utama</span>
                 </button>
 
                 <button
@@ -1914,7 +1936,7 @@ export function App() {
                         schoolJenjang={studentData.school?.jenjang}
                         studentName={studentData.student?.nama_siswa || studentData.student?.nama_lengkap}
                         studentClass={studentData.student?.kelas}
-                        onClose={() => setActiveOfficialExam(null)}
+                        onClose={() => { if (confirmLeaveStudentTest('Tes bertoken')) setActiveOfficialExam(null); }}
                       />
                     ) : (
                       <StudentExamPortal
@@ -1923,7 +1945,7 @@ export function App() {
                         tokenCode={activeOfficialExam.tokenCode}
                         schoolJenjang={studentData.school?.jenjang}
                         onComplete={refreshStudentDashboard}
-                        onCancel={() => setActiveOfficialExam(null)}
+                        onCancel={() => { if (confirmLeaveStudentTest('Tes bertoken')) setActiveOfficialExam(null); }}
                       />
                     )}
                   </div>
@@ -1936,6 +1958,7 @@ export function App() {
                 <StudentIndependentPractice
                   student={studentData.student}
                   school={studentData.school}
+                  onTestStateChange={handleIndependentPracticeStateChange}
                 />
               </div>
             )}
@@ -2011,7 +2034,7 @@ export function App() {
       </main>
 
       {/* MOBILE BOTTOM NAVIGATION BAR */}
-      <nav className={studentData ? "hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 shadow-[0_-2px_10px_rgba(0,0,0,0.05)] pb-[env(safe-area-inset-bottom)]" : "md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 shadow-[0_-2px_10px_rgba(0,0,0,0.05)] pb-[env(safe-area-inset-bottom)]"}>
+      <nav className={studentData ? (studentTestActive ? "hidden" : "md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 shadow-[0_-2px_10px_rgba(0,0,0,0.05)] pb-[env(safe-area-inset-bottom)]") : "md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 shadow-[0_-2px_10px_rgba(0,0,0,0.05)] pb-[env(safe-area-inset-bottom)]"}>
         {!isAuthenticated ? (
           <div className="grid grid-cols-4 h-16 text-xs font-bold">
             <button
@@ -2075,7 +2098,7 @@ export function App() {
               }`}
             >
               <BookOpen className="w-4 h-4" />
-              <span className="truncate max-w-full px-0.5">Latihan</span>
+              <span className="truncate max-w-full px-0.5">Test Mandiri</span>
             </button>
             <button
               type="button"
