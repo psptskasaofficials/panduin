@@ -502,6 +502,30 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
   };
 
 
+  const optimizeDocxImage = async (image: { base64: string; contentType: string }) => {
+    if (!["image/jpeg", "image/png", "image/webp"].includes(String(image.contentType).toLowerCase())) return image;
+    try {
+      const sourceBlob = await (await fetch("data:" + image.contentType + ";base64," + image.base64)).blob();
+      const bitmap = await createImageBitmap(sourceBlob);
+      const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const context = canvas.getContext("2d");
+      if (!context) return image;
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      bitmap.close();
+      const optimized = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", 0.78));
+      if (!optimized || optimized.size >= sourceBlob.size) return image;
+      const base64 = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("Gambar gagal dikompres."));
+        reader.onload = () => { const value = String(reader.result || ""); const comma = value.indexOf(","); if (comma < 0) reject(new Error("Hasil kompresi gambar tidak valid.")); else resolve(value.slice(comma + 1)); };
+        reader.readAsDataURL(optimized);
+      });
+      return { base64, contentType: "image/webp" };
+    } catch { return image; }
+  };
   const handlePreviewDocxImport = async () => {
     if (!importFile || !sessionToken) {
       setFeedback({ type: "err", text: "Pilih dokumen DOCX terlebih dahulu." });
@@ -531,7 +555,9 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
       if (error) throw error;
       if (!data?.success) throw new Error(toUserFacingError(data?.message, "Ekstraksi DOCX gagal."));
       setImportQuestions(data.questions || []);
-      setImportImages(data.images || []);
+      const extractedImages = (data.images || []) as Array<{ base64: string; contentType: string }>;
+      const optimizedImages = await Promise.all(extractedImages.map((image) => optimizeDocxImage(image)));
+      setImportImages(optimizedImages);
       setFeedback({ type: "ok", text: data.message || "Pratinjau DOCX berhasil dibuat. Periksa seluruh soal sebelum dikirim." });
     } catch (err: any) {
       setFeedback({ type: "err", text: toUserFacingError(err, "Dokumen DOCX gagal diproses.") });
