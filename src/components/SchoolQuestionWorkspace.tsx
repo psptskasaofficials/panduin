@@ -83,7 +83,7 @@ export const SchoolQuestionWorkspace: React.FC<Props> = ({ staffSessionToken, ro
       <input type="number" min="0" max="4" value={answerIndex} onChange={e => setAnswerIndex(e.target.value)} className="w-28 border rounded-lg p-2 text-sm bg-white"/>
       <button disabled={busy} className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 text-white px-4 py-2.5 text-xs font-bold disabled:opacity-50"><Send size={14}/>{busy ? "Mengirim..." : "Kirim ke KS"}</button>
     </form>}
-    {role === "teacher" && <div className="rounded-xl border border-dashed border-slate-300 p-4 space-y-2">
+    {role === "teacher" && (<div className="rounded-xl border border-dashed border-slate-300 p-4 space-y-2">
       <h4 className="font-bold text-sm">Upload soal dari DOCX</h4>
       <p className="text-xs text-slate-500">Gunakan Template Penyusunan Soal TKA PANDU TKA. Maksimal 8 MB.</p>
       <input type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" disabled={uploadingDocx} onChange={async e => {
@@ -101,8 +101,7 @@ export const SchoolQuestionWorkspace: React.FC<Props> = ({ staffSessionToken, ro
         finally { setUploadingDocx(false); }
       }} className="block w-full text-xs"/>
       {uploadingDocx && <p className="text-xs text-indigo-700">Dokumen sedang diproses...</p>}
-    </div>
-    {role === "teacher" && </div>}
+    </div>)}
     {role === "headmaster" && <div className="space-y-3">
       <h4 className="font-bold text-sm">Menunggu verifikasi ({items.filter(x => x.school_status === "pending_school_review").length})</h4>
       {items.map(item => { const q = item.question_payload || {}; return <article key={item.id} className="border rounded-xl p-4 space-y-3">
