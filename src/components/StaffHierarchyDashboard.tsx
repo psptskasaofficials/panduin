@@ -1687,8 +1687,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
           {(role === 'teacher' || role === 'headmaster') && (
             <button
               type="button"
-              onClick={() => setActiveTab('kelompok')
-                className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
+              onClick={() => setActiveTab('kelompok')}
+              className={`shrink-0 min-w-[44px] min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
                   activeTab === 'kelompok'
                     ? 'bg-[#1868DB] text-white shadow-2xs'
                     : 'text-slate-600 hover:bg-slate-50'
