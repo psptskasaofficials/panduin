@@ -2617,7 +2617,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                   <th className="p-3 font-bold text-center">Jenjang</th>
                   <th className="p-3 font-bold">Korwil &amp; Kepsek</th>
                   <th className="p-3 font-bold text-center">Status Sekolah</th>
-                  <th className="p-3 font-bold text-center">Status Premium (readonly)</th>
+                  <th className="p-3 font-bold text-center">Status Premium (hanya dapat diubah melalui KITAPANDU Manage)</th>
                   <th className="p-3 font-bold text-right">Aksi</th>
                 </tr>
               </thead>
@@ -2675,7 +2675,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                           </button>
                         </td>
                         <td className="p-3">
-                          <label className="inline-flex items-center justify-center gap-2 select-none px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 w-full" title="Status Premium dikelola melalui KITAPANDU Manage">
+                          <label className="inline-flex items-center justify-center gap-2 select-none px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 w-full" title="Status Premium (hanya dapat diubah melalui KITAPANDU Manage)">
                             <input
                               type="checkbox"
                               checked={isCuratorActive}
