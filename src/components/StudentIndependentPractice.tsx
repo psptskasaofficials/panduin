@@ -14,7 +14,6 @@ import {
 } from 'lucide-react';
 import { friendlyError } from '../lib/errors';
 import { supabase } from '../lib/supabase';
-import { evaluateQuestionAnswer } from '../lib/cognitiveAnalysis';
 import {
   extractKategoriLabels,
   normalizeQuestion,
