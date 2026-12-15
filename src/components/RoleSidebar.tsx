@@ -32,7 +32,7 @@ export const RoleSidebar: React.FC<RoleSidebarProps> = ({
   onNavigate,
   children,
 }) => {
-  const storageKey = `pandu_tka_sidebar_collapsed_${roleTitle.toLowerCase().replace(/\\s+/g, '_')}`;
+  const storageKey = `pandu_tka_sidebar_collapsed_${roleTitle.toLowerCase().replace(/\s+/g, '_')}`;
   const [collapsed, setCollapsed] = useState(() => {
     try { return window.localStorage.getItem(storageKey) === 'true'; } catch { return false; }
   });
