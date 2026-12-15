@@ -44,7 +44,6 @@ import { PremiumApplicationPanel } from './PremiumApplicationPanel';
 
 interface StaffHierarchyDashboardProps {
   staffSession: any;
-  onOpenCuratorPortal?: (npsn?: string) => void;
 }
 
 const LEVEL_BADGE: Record<string, { label: string; cls: string }> = {
@@ -92,7 +91,6 @@ function clampDateToRange(target: string, minDate?: string, maxDate?: string): s
 
 export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = ({
   staffSession,
-  onOpenCuratorPortal,
 }) => {
   const { staff, school } = staffSession;
   const role: string = staff?.role || '';
@@ -3230,7 +3228,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       {activeTab === 'bank_soal' && (
         <QuestionBankManager
           staffSession={staffSession}
-          onOpenCuratorPortal={onOpenCuratorPortal}
         />
       )}
 
