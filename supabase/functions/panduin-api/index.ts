@@ -351,20 +351,6 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    if (action === "curator_save_import_draft") {
-      if (!token) return response({ success: false, message: "Sesi kurator wajib ada." }, 401);
-      const question = body?.question;
-      if (!question || typeof question !== "object" || Array.isArray(question)) {
-        return response({ success: false, message: "Data soal impor tidak valid." }, 400);
-      }
-      const { data: saved, error: saveError } = await admin.rpc("curator_import_question_draft", {
-        p_session_token: token,
-        p_question: question,
-      });
-      if (saveError) return response({ success: false, message: "Gagal menyimpan draf impor. Pastikan migrasi Import Soal V1.2 sudah diterapkan." }, 503);
-      return response(saved || { success: false, message: "Penyimpanan draf tidak memberikan hasil." });
-    }
-
     if (action === "admin_generate_curator_pin") {
       // PIN reset is server-to-server through KITAPANDU Manage; reject browser-origin calls.
       if (req.headers.get("Origin")) {
