@@ -1543,7 +1543,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         { label: 'Guru', value: teachersList.length, note: 'Tenaga pendidik', target: 'master' as StaffTab, icon: Users },
         { label: 'Murid', value: studentsList.length, note: 'Peserta terdaftar', target: 'master' as StaffTab, icon: School },
         { label: 'Jadwal Uji', value: schedulesList.length, note: 'Jadwal sekolah', target: 'jadwal_token' as StaffTab, icon: CalendarClock },
-        { label: 'Review Soal', value: 'Premium', note: 'Mengikuti hak akses sekolah', target: 'bank_soal' as StaffTab, icon: BookOpen },
+        { label: 'Laporan', value: reportsList.length, note: 'Hasil dan evaluasi sekolah', target: 'laporan' as StaffTab, icon: FileText },
       ]
     : [
         { label: 'Murid', value: studentsList.length, note: 'Dalam tanggung jawab Anda', target: 'master' as StaffTab, icon: Users },
