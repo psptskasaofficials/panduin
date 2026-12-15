@@ -1395,8 +1395,8 @@ export function App() {
             groups={[
               { items: [{ key: 'tes', label: 'Dashboard & Ujian TKA', icon: Home }] },
               { title: 'Pembelajaran', icon: BookOpen, items: [
+                { key: 'riwayat', label: 'Riwayat Ujian', icon: History },
                 { key: 'latihan', label: 'Latihan Mandiri', icon: BookOpen },
-                { key: 'riwayat', label: 'Riwayat Ujian', icon: History }, 
                 { key: 'drill', label: 'Drill', icon: Sparkles },
                 { key: 'fokus', label: 'Materi Fokus', icon: Compass },
               ] },
@@ -2096,6 +2096,18 @@ export function App() {
             </button>
             <button
               type="button"
+              aria-current={studentMenu === 'riwayat' ? 'page' : undefined}
+              onClick={() => {
+                setStudentMenu('riwayat');
+                setActiveOfficialExam(null);
+              }}
+              className={`flex flex-col items-center justify-center gap-1 ${studentMenu === 'riwayat' ? 'text-[#1868DB]' : 'text-slate-500'}`}
+            >
+              <History className="w-4 h-4" />
+              <span>Riwayat</span>
+            </button>
+            <button
+              type="button"
               aria-current={studentMenu === 'latihan' ? 'page' : undefined}
               onClick={() => {
                 setStudentMenu('latihan');
@@ -2135,18 +2147,6 @@ export function App() {
             >
               <Compass className="w-4 h-4" />
               <span className="truncate max-w-full px-0.5">Fokus</span>
-            </button>
-            <button
-              type="button"
-              aria-current={studentMenu === 'riwayat' ? 'page' : undefined}
-              onClick={() => {
-                setStudentMenu('riwayat');
-                setActiveOfficialExam(null);
-              }}
-              className={`flex flex-col items-center justify-center gap-1 ${studentMenu === 'riwayat' ? 'text-[#1868DB]' : 'text-slate-500'}`}
-            >
-              <History className="w-4 h-4" />
-              <span>Riwayat</span>
             </button>
             <button
               type="button"
