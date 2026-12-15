@@ -67,7 +67,7 @@ export const SchoolQuestionWorkspace: React.FC<Props> = ({ staffSessionToken, ro
 
   return <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-5">
     <header className="flex items-center justify-between gap-3">
-      <div><h3 className="font-bold text-sm text-slate-900">{role === "headmaster" ? "Antrean Verifikasi Soal Sekolah" : "Studio Soal Premium"}</h3>
+      <div><h3 className="font-bold text-sm text-slate-900">{role === "headmaster" ? "Antrean Verifikasi Soal Sekolah" : "Studio Soal"}</h3>
       <p className="text-xs text-slate-500 mt-1">{role === "headmaster" ? "Periksa soal yang dikirim Guru. Persetujuan KS membuka soal untuk latihan mandiri sekolah." : "Buat soal dan kirim ke Kepala Sekolah untuk verifikasi."}</p></div>
       {role === "headmaster" && <button type="button" onClick={() => void load()} disabled={loading} className="inline-flex items-center gap-2 border rounded-lg px-3 py-2 text-xs font-bold"><RefreshCw className={loading ? "animate-spin" : ""} size={14}/>Muat ulang</button>}
     </header>
