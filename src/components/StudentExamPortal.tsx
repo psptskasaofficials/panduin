@@ -780,6 +780,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
       </div>
 
       <div className="bg-slate-50 border-t border-slate-200 px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+        <button type="button" onClick={onCancel} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-3 py-2.5 text-xs font-extrabold text-rose-700 hover:bg-rose-50"><X className="h-4 w-4" /><span>Keluar Tes</span></button>
         <button
           type="button"
           disabled={currentIndex === 0}
