@@ -556,16 +556,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
             Lihat Soal (1 per 1)
           </button>
 
-          {onOpenCuratorPortal && (
-            <button
-              type="button"
-              onClick={() => onOpenCuratorPortal(school?.npsn)}
-              className="inline-flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs px-3.5 py-2 rounded-xl"
-            >
-              <Sparkles className="w-4 h-4" />
-              Buka Sub-sistem Kurator TKA
-            </button>
-          )}
+          
         </div>
       </div>
 
