@@ -25,15 +25,22 @@ import {
   Link2,
   FileText,
   Eye,
-  School
+  School,
+  Home
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { toUserFacingError } from '../lib/userFacingErrors';
 import { BANNER_THEMES, getBannerTheme } from '../lib/bannerThemes';
 import { compressImageFileToDataUrl, isValidImageSrc } from '../lib/imageUpload';
 import { isEnglishHiddenForJenjang, isEnglishMapel } from '../lib/studentRank';
+import { useConfirm } from './ConfirmDialog';
 import { QuestionBankManager } from './QuestionBankManager';
 import { MonitoringAnalyticsView } from './MonitoringAnalyticsView';
 import { ScopedReportPanel } from './ScopedReportPanel';
+import { V11MappingApprovalPanel } from './V11MappingApprovalPanel';
+import { V11ContentReviewPanel } from './V11ContentReviewPanel';
+import { AdminPremiumQuestionQueue } from './AdminPremiumQuestionQueue';
+import { RoleSidebar, type RoleSidebarGroup } from './RoleSidebar';
 
 interface StaffHierarchyDashboardProps {
   staffSession: any;
@@ -88,7 +95,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   onOpenCuratorPortal,
 }) => {
   const { staff, school } = staffSession;
-  const role: string = staff?.role || 'teacher';
+  const role: string = staff?.role || '';
+  const { confirm, node: confirmNode } = useConfirm();
   const hideEnglishForStaffSchool =
     (role === 'teacher' || role === 'headmaster') &&
     isEnglishHiddenForJenjang(school?.jenjang);
@@ -102,6 +110,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
   type StaffTab =
+    | 'dashboard'
     | 'master'
     | 'sekolah_npsn'
     | 'laporan'
@@ -110,22 +119,13 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     | 'pengumuman'
     | 'bank_soal'
     | 'kelompok'
-    | 'checkin';
+    | 'checkin'
+    | 'mapping_v1_1'
+    | 'content_review_v1_1'
+    | 'premium_school_questions';
   const staffTabStorageKey = `pandu_tka_staff_tab_${staff?.id || 'default'}`;
-  const [activeTab, setActiveTabState] = useState<StaffTab>(() => {
-    try {
-      const saved = window.localStorage.getItem(staffTabStorageKey);
-      if (
-        saved &&
-        ['master', 'sekolah_npsn', 'laporan', 'monitoring', 'jadwal_token', 'pengumuman', 'bank_soal', 'kelompok', 'checkin'].includes(saved)
-      ) {
-        return saved as StaffTab;
-      }
-    } catch {
-      // ignore storage errors
-    }
-    return 'master';
-  });
+  const [contentReviewQuestionId, setContentReviewQuestionId] = useState<string | null>(null);
+  const [activeTab, setActiveTabState] = useState<StaffTab>('dashboard');
   const setActiveTab = (tab: StaffTab) => {
     setActiveTabState(tab);
     try {
@@ -169,11 +169,11 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [admSchoolCuratorActive, setAdmSchoolCuratorActive] = useState(false);
   const [generatedCuratorPin, setGeneratedCuratorPin] = useState<{ schoolName: string; npsn: string; pin: string } | null>(null);
 
-  // Form Modal Super Admin -> Pengawas
+  // Form Modal Super Admin -> Korwil
   const [editingSupervisorId, setEditingSupervisorId] = useState<string | null>(null);
   const [supNip, setSupNip] = useState('');
   const [supNama, setSupNama] = useState('');
-  const [supJabatan, setSupJabatan] = useState('Pengawas Sekolah');
+  const [supJabatan, setSupJabatan] = useState('Korwil');
   const [supPin, setSupPin] = useState('123456');
 
   // Form Pengumuman Hero Banner Admin
@@ -188,7 +188,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [annCtaUrl, setAnnCtaUrl] = useState('');
   const [annImgErr, setAnnImgErr] = useState<string | null>(null);
 
-  // Form Modal Pengawas -> Sekolah & KS (Tambah & Edit)
+  // Form Modal Korwil -> Sekolah & KS (Tambah & Edit)
   const [editingSchoolId, setEditingSchoolId] = useState<string | null>(null);
   const [npsn, setNpsn] = useState('');
   const [namaSekolah, setNamaSekolah] = useState('');
@@ -248,7 +248,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [newJournalActivity, setNewJournalActivity] = useState('Pendampingan Belajar Terarah (10 Menit di Rumah)');
   const [newJournalNote, setNewJournalNote] = useState('');
 
-  // State Detail Sekolah Binaan Pengawas (Admin) & Laporan Berjenjang
+  // State Detail Sekolah Binaan Korwil (Admin) & Laporan Berjenjang
   const [selectedSupervisorDetailId, setSelectedSupervisorDetailId] = useState<string>('ALL');
   const [adminDetailCycleId, setAdminDetailCycleId] = useState<string>('');
   const [reportsList, setReportsList] = useState<any[]>([]);
@@ -366,7 +366,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   };
 
   // =========================================================================
-  // HANDLER SUPER ADMIN -> PENGAWAS & PENGUMUMAN BANNER
+  // HANDLER SUPER ADMIN -> KORWIL & PENGUMUMAN BANNER
   // =========================================================================
   const openSupervisorModal = (sp?: any) => {
     setFeedback(null);
@@ -374,13 +374,13 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       setEditingSupervisorId(sp.id);
       setSupNip(sp.login_id);
       setSupNama(sp.nama_lengkap);
-      setSupJabatan(sp.jabatan || 'Pengawas Sekolah');
+      setSupJabatan(sp.jabatan || 'Korwil');
       setSupPin(sp.pin_code || '123456');
     } else {
       setEditingSupervisorId(null);
       setSupNip('');
       setSupNama('');
-      setSupJabatan('Pengawas Sekolah');
+      setSupJabatan('Korwil');
       setSupPin('123456');
     }
     setModalType('supervisor');
@@ -391,8 +391,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     setSubmitting(true);
     setFeedback(null);
     try {
-      const { data, error } = await supabase.rpc('admin_upsert_supervisor', {
-        p_admin_id: staff.id,
+      const { data, error } = await supabase.rpc('admin_upsert_supervisor_secure', {
+        p_session_token: staffSession?.session_token,
         p_supervisor_id: editingSupervisorId,
         p_nip: supNip,
         p_nama_lengkap: supNama,
@@ -408,25 +408,31 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         fetchAllData();
       }
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message || 'Gagal menyimpan data Pengawas.' });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Gagal menyimpan data Korwil.') });
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleDeleteSupervisor = async (sp: any) => {
-    if (!window.confirm(`Hapus akun Pengawas "${sp.nama_lengkap}" (NIP: ${sp.login_id})?`)) return;
+    const proceedDelete = await confirm({
+      title: 'Hapus Akun Korwil',
+      message: `Hapus akun Korwil "${sp.nama_lengkap}" (NIP: ${sp.login_id})?`,
+      confirmText: 'Ya, Hapus',
+      danger: true,
+    });
+    if (!proceedDelete) return;
     setSubmitting(true);
     try {
-      const { data, error } = await supabase.rpc('admin_delete_supervisor', {
-        p_admin_id: staff.id,
+      const { data, error } = await supabase.rpc('admin_delete_supervisor_secure', {
+        p_session_token: staffSession?.session_token,
         p_supervisor_id: sp.id,
       });
       if (error) throw error;
       setFeedback({ type: data.success ? 'ok' : 'err', text: data.message });
       if (data.success) fetchAllData();
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Terjadi kendala. Coba lagi.') });
     } finally {
       setSubmitting(false);
     }
@@ -467,17 +473,20 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     setFeedback(null);
     try {
       const nextVal = !sc.curator_access_active;
-      const { data, error } = await supabase.rpc('admin_manage_school_npsn', {
-        p_admin_id: staff.id,
-        p_action: 'toggle_curator_access',
-        p_school_id: sc.id,
-        p_curator_access_active: nextVal,
+      const { data, error } = await supabase.functions.invoke('panduin-api', {
+        body: {
+          action: 'admin_manage_school_npsn',
+          adminSessionToken: staffSession.session_token,
+          schoolAction: 'toggle_curator_access',
+          schoolId: sc.id,
+          curatorAccessActive: nextVal,
+        },
       });
       if (error) throw error;
-      setFeedback({ type: data?.success ? 'ok' : 'err', text: data?.message || 'Status diperbarui.' });
+      setFeedback({ type: data?.success ? 'ok' : 'err', text: toUserFacingError(data?.message, 'Status diperbarui.') });
       if (data?.success) fetchAllData();
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Terjadi kendala. Coba lagi.') });
     } finally {
       setSubmitting(false);
     }
@@ -485,7 +494,12 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
 
   const handleGenerateCuratorPin = async (sc: any) => {
     if (!sc?.id || !sc.curator_access_active) return;
-    if (!window.confirm(`Buat atau reset PIN akses kurator untuk ${sc.nama_sekolah}? PIN lama akan langsung tidak berlaku dan sesi kurator aktif akan dicabut.`)) return;
+    const proceedPin = await confirm({
+      title: 'Reset PIN Kurator',
+      message: `Buat atau reset PIN akses kurator untuk ${sc.nama_sekolah}? PIN lama akan langsung tidak berlaku dan sesi kurator aktif akan dicabut.`,
+      confirmText: 'Ya, Reset',
+    });
+    if (!proceedPin) return;
     setSubmitting(true);
     setFeedback(null);
     try {
@@ -498,13 +512,13 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       });
       if (error) throw error;
       if (!data?.success || !data?.pin) {
-        setFeedback({ type: 'err', text: data?.message || 'Gagal membuat PIN kurator.' });
+        setFeedback({ type: 'err', text: toUserFacingError(data?.message, 'Gagal membuat PIN kurator.') });
         return;
       }
       setGeneratedCuratorPin({ schoolName: data.school_name || sc.nama_sekolah, npsn: data.npsn || sc.npsn, pin: data.pin });
       setFeedback({ type: 'ok', text: data.message || 'PIN kurator berhasil dibuat.' });
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message || 'Gagal membuat PIN kurator.' });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Gagal membuat PIN kurator.') });
     } finally {
       setSubmitting(false);
     }
@@ -514,17 +528,20 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     setSubmitting(true);
     try {
       const nextVal = !(sc.is_active !== false);
-      const { data, error } = await supabase.rpc('admin_manage_school_npsn', {
-        p_admin_id: staff.id,
-        p_action: 'toggle_active',
-        p_school_id: sc.id,
-        p_is_active: nextVal,
+      const { data, error } = await supabase.functions.invoke('panduin-api', {
+        body: {
+          action: 'admin_manage_school_npsn',
+          adminSessionToken: staffSession.session_token,
+          schoolAction: 'toggle_active',
+          schoolId: sc.id,
+          isActive: nextVal,
+        },
       });
       if (error) throw error;
-      setFeedback({ type: data?.success ? 'ok' : 'err', text: data?.message || 'Status sekolah diperbarui.' });
+      setFeedback({ type: data?.success ? 'ok' : 'err', text: toUserFacingError(data?.message, 'Status sekolah diperbarui.') });
       if (data?.success) fetchAllData();
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Terjadi kendala. Coba lagi.') });
     } finally {
       setSubmitting(false);
     }
@@ -535,29 +552,31 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     setSubmitting(true);
     setFeedback(null);
     try {
-      const { data, error } = await supabase.rpc('admin_manage_school_npsn', {
-        p_admin_id: staff.id,
-        p_action: 'upsert',
-        p_school_id: editingAdminSchoolId,
-        p_npsn: admSchoolNpsn,
-        p_nama_sekolah: admSchoolNama,
-        p_jenjang: admSchoolJenjang,
-        p_kecamatan: admSchoolKec,
-        p_kabupaten: admSchoolKab,
-        p_nama_kepsek: admSchoolKepsek,
-        p_nip_kepsek: admSchoolNipKepsek,
-        p_supervisor_id: admSchoolSupId || null,
-        p_is_active: admSchoolActive,
-        p_curator_access_active: admSchoolCuratorActive,
+      const { data, error } = await supabase.functions.invoke('panduin-api', {
+        body: {
+          action: 'admin_manage_school_npsn',
+          adminSessionToken: staffSession.session_token,
+          schoolAction: 'upsert',
+          schoolId: editingAdminSchoolId,
+          npsn: admSchoolNpsn,
+          namaSekolah: admSchoolNama,
+          jenjang: admSchoolJenjang,
+          kecamatan: admSchoolKec,
+          kabupaten: admSchoolKab,
+          namaKepsek: admSchoolKepsek,
+          nipKepsek: admSchoolNipKepsek,
+          supervisorId: admSchoolSupId || null,
+          isActive: admSchoolActive,
+        },
       });
       if (error) throw error;
-      setFeedback({ type: data?.success ? 'ok' : 'err', text: data?.message || 'Tersimpan.' });
+      setFeedback({ type: data?.success ? 'ok' : 'err', text: toUserFacingError(data?.message, 'Tersimpan.') });
       if (data?.success) {
         setAdminSchoolModalOpen(false);
         fetchAllData();
       }
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Terjadi kendala. Coba lagi.') });
     } finally {
       setSubmitting(false);
     }
@@ -575,7 +594,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       });
       setAnnImageUrl(dataUrl);
     } catch (err: any) {
-      setAnnImgErr(err.message || 'Gagal mengunggah gambar banner.');
+      setAnnImgErr(toUserFacingError(err, 'Gagal mengunggah gambar banner.'));
     } finally {
       e.target.value = '';
     }
@@ -586,8 +605,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     setSubmitting(true);
     setFeedback(null);
     try {
-      const { data, error } = await supabase.rpc('admin_upsert_announcement_v2', {
-        p_admin_id: staff.id,
+      const { data, error } = await supabase.rpc('admin_upsert_announcement_v2_secure', {
+        p_session_token: staffSession?.session_token,
         p_announcement_id: editingAnnId,
         p_title: annTitle,
         p_subtitle: annSubtitle,
@@ -616,18 +635,24 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         fetchAllData();
       }
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message || 'Gagal menyimpan pengumuman banner.' });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Gagal menyimpan pengumuman banner.') });
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleDeleteAnnouncement = async (annId: string) => {
-    if (!window.confirm('Hapus pengumuman banner ini dari halaman beranda?')) return;
+    const proceedDeleteAnn = await confirm({
+      title: 'Hapus Pengumuman',
+      message: 'Hapus pengumuman banner ini dari halaman beranda?',
+      confirmText: 'Ya, Hapus',
+      danger: true,
+    });
+    if (!proceedDeleteAnn) return;
     setSubmitting(true);
     try {
-      const { data, error } = await supabase.rpc('admin_delete_announcement', {
-        p_admin_id: staff.id,
+      const { data, error } = await supabase.rpc('admin_delete_announcement_secure', {
+        p_session_token: staffSession?.session_token,
         p_announcement_id: annId,
       });
       if (error) throw error;
@@ -636,14 +661,14 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         fetchAllData();
       }
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Terjadi kendala. Coba lagi.') });
     } finally {
       setSubmitting(false);
     }
   };
 
   // =========================================================================
-  // HANDLER PENGAWAS -> SEKOLAH BINAAN & KEPALA SEKOLAH
+  // HANDLER KORWIL -> SEKOLAH BINAAN & KEPALA SEKOLAH
   // =========================================================================
   const openSchoolModal = (sc?: any) => {
     setFeedback(null);
@@ -674,8 +699,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     setSubmitting(true);
     setFeedback(null);
     try {
-      const { data, error } = await supabase.rpc('supervisor_upsert_school_ks', {
-        p_supervisor_id: staff.id,
+      const { data, error } = await supabase.rpc('supervisor_upsert_school_ks_secure', {
+        p_session_token: staffSession?.session_token,
         p_school_id: editingSchoolId,
         p_npsn: npsn,
         p_nama_sekolah: namaSekolah,
@@ -695,30 +720,31 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         fetchAllData();
       }
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message || 'Gagal menyimpan data sekolah & KS.' });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Gagal menyimpan data sekolah & KS.') });
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleDeleteSchoolKs = async (sc: any) => {
-    if (
-      !window.confirm(
-        `Hapus sekolah "${sc.nama_sekolah}" (NPSN: ${sc.npsn}) beserta akun Kepala Sekolahnya?`
-      )
-    )
-      return;
+    const proceedDeleteSchool = await confirm({
+      title: 'Hapus Sekolah & KS',
+      message: `Hapus sekolah "${sc.nama_sekolah}" (NPSN: ${sc.npsn}) beserta akun Kepala Sekolahnya?`,
+      confirmText: 'Ya, Hapus',
+      danger: true,
+    });
+    if (!proceedDeleteSchool) return;
     setSubmitting(true);
     try {
-      const { data, error } = await supabase.rpc('supervisor_delete_school_ks', {
-        p_supervisor_id: staff.id,
+      const { data, error } = await supabase.rpc('supervisor_delete_school_ks_secure', {
+        p_session_token: staffSession?.session_token,
         p_school_id: sc.id,
       });
       if (error) throw error;
       setFeedback({ type: data.success ? 'ok' : 'err', text: data.message });
       if (data.success) fetchAllData();
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message || 'Gagal menghapus data sekolah.' });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Gagal menghapus data sekolah.') });
     } finally {
       setSubmitting(false);
     }
@@ -750,8 +776,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     setSubmitting(true);
     setFeedback(null);
     try {
-      const { data, error } = await supabase.rpc('ks_upsert_teacher', {
-        p_ks_id: staff.id,
+      const { data, error } = await supabase.rpc('ks_upsert_teacher_secure', {
+        p_session_token: staffSession?.session_token,
         p_teacher_id: editingTeacherId,
         p_nuptk: nuptk,
         p_nama_guru: namaGuru,
@@ -767,25 +793,31 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         fetchAllData();
       }
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message || 'Gagal menyimpan data guru.' });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Gagal menyimpan data guru.') });
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleDeleteTeacher = async (tc: any) => {
-    if (!window.confirm(`Hapus akun Guru "${tc.nama_lengkap}" (NUPTK: ${tc.login_id})?`)) return;
+    const proceedDeleteTeacher = await confirm({
+      title: 'Hapus Akun Guru',
+      message: `Hapus akun Guru "${tc.nama_lengkap}" (NUPTK: ${tc.login_id})?`,
+      confirmText: 'Ya, Hapus',
+      danger: true,
+    });
+    if (!proceedDeleteTeacher) return;
     setSubmitting(true);
     try {
-      const { data, error } = await supabase.rpc('ks_delete_teacher', {
-        p_ks_id: staff.id,
+      const { data, error } = await supabase.rpc('ks_delete_teacher_secure', {
+        p_session_token: staffSession?.session_token,
         p_teacher_id: tc.id,
       });
       if (error) throw error;
       setFeedback({ type: data.success ? 'ok' : 'err', text: data.message });
       if (data.success) fetchAllData();
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Terjadi kendala. Coba lagi.') });
     } finally {
       setSubmitting(false);
     }
@@ -821,8 +853,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     setSubmitting(true);
     setFeedback(null);
     try {
-      const { data, error } = await supabase.rpc('teacher_upsert_student', {
-        p_teacher_id: staff.id,
+      const { data, error } = await supabase.rpc('teacher_upsert_student_secure', {
+        p_session_token: staffSession?.session_token,
         p_student_id: editingStudentId,
         p_nisn: nisn,
         p_nama_siswa: namaSiswa,
@@ -840,25 +872,31 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         fetchAllData();
       }
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message || 'Gagal menyimpan data peserta TKA.' });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Gagal menyimpan data peserta TKA.') });
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleDeleteStudent = async (st: any) => {
-    if (!window.confirm(`Hapus Peserta TKA "${st.nama_siswa}" (NISN: ${st.nisn})?`)) return;
+    const proceedDeleteStudent = await confirm({
+      title: 'Hapus Peserta TKA',
+      message: `Hapus Peserta TKA "${st.nama_siswa}" (NISN: ${st.nisn})?`,
+      confirmText: 'Ya, Hapus',
+      danger: true,
+    });
+    if (!proceedDeleteStudent) return;
     setSubmitting(true);
     try {
-      const { data, error } = await supabase.rpc('teacher_delete_student', {
-        p_teacher_id: staff.id,
+      const { data, error } = await supabase.rpc('teacher_delete_student_secure', {
+        p_session_token: staffSession?.session_token,
         p_student_id: st.id,
       });
       if (error) throw error;
       setFeedback({ type: data.success ? 'ok' : 'err', text: data.message });
       if (data.success) fetchAllData();
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Terjadi kendala. Coba lagi.') });
     } finally {
       setSubmitting(false);
     }
@@ -921,8 +959,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         return;
       }
 
-      const { data, error } = await supabase.rpc('teacher_bulk_import_students', {
-        p_teacher_id: staff.id,
+      const { data, error } = await supabase.rpc('teacher_bulk_import_students_secure', {
+        p_session_token: staffSession?.session_token,
         p_students_json: parsedRows,
       });
       if (error) throw error;
@@ -935,7 +973,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         fetchAllData();
       }
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message || 'Gagal mengimpor file CSV.' });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Gagal mengimpor file CSV.') });
     } finally {
       setSubmitting(false);
     }
@@ -967,8 +1005,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     setSubmitting(true);
     setFeedback(null);
     try {
-      const { data, error } = await supabase.rpc('supervisor_manage_cycle', {
-        p_supervisor_id: staff.id,
+      const { data, error } = await supabase.rpc('supervisor_manage_cycle_secure', {
+        p_session_token: staffSession?.session_token,
         p_action: editingCycleId ? 'update' : 'create',
         p_cycle_name: cycleName,
         p_start_date: cycleStart,
@@ -984,19 +1022,29 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         fetchAllData();
       }
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Terjadi kendala. Coba lagi.') });
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleCloseCycle = async (cycleId: string) => {
-    if (!window.confirm('Tutup periode siklus ini? Token ujian di dalam siklus ini tidak lagi aktif.')) return;
+    const proceedClose = await confirm({
+      title: 'Tutup Siklus',
+      message: 'Tutup periode siklus ini? Token ujian di dalam siklus ini tidak lagi aktif.',
+      confirmText: 'Ya, Tutup',
+      danger: true,
+    });
+    if (!proceedClose) return;
     setSubmitting(true);
     try {
-      const { data } = await supabase.rpc('supervisor_manage_cycle', {
-        p_supervisor_id: staff.id,
+      const { data } = await supabase.rpc('supervisor_manage_cycle_secure', {
+        p_session_token: staffSession?.session_token,
         p_action: 'close',
+        p_cycle_name: null,
+        p_start_date: null,
+        p_end_date: null,
+        p_notes: null,
         p_cycle_id: cycleId,
       });
       if (data?.success) {
@@ -1009,12 +1057,21 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   };
 
   const handleReopenCycle = async (cycleId: string) => {
-    if (!window.confirm('Aktifkan kembali siklus ini? Siklus lain yang sedang aktif akan otomatis ditutup.')) return;
+    const proceedReopen = await confirm({
+      title: 'Aktifkan Kembali Siklus',
+      message: 'Aktifkan kembali siklus ini? Siklus lain yang sedang aktif akan otomatis ditutup.',
+      confirmText: 'Ya, Aktifkan',
+    });
+    if (!proceedReopen) return;
     setSubmitting(true);
     try {
-      const { data } = await supabase.rpc('supervisor_manage_cycle', {
-        p_supervisor_id: staff.id,
+      const { data } = await supabase.rpc('supervisor_manage_cycle_secure', {
+        p_session_token: staffSession?.session_token,
         p_action: 'reopen',
+        p_cycle_name: null,
+        p_start_date: null,
+        p_end_date: null,
+        p_notes: null,
         p_cycle_id: cycleId,
       });
       if (data) {
@@ -1027,12 +1084,22 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   };
 
   const handleDeleteCycle = async (cy: any) => {
-    if (!window.confirm(`Hapus siklus "${cy.cycle_name}"? Hanya siklus tanpa jadwal/sesi terkait yang dapat dihapus.`)) return;
+    const proceedDeleteCycle = await confirm({
+      title: 'Hapus Siklus',
+      message: `Hapus siklus "${cy.cycle_name}"? Hanya siklus tanpa jadwal/sesi terkait yang dapat dihapus.`,
+      confirmText: 'Ya, Hapus',
+      danger: true,
+    });
+    if (!proceedDeleteCycle) return;
     setSubmitting(true);
     try {
-      const { data, error } = await supabase.rpc('supervisor_manage_cycle', {
-        p_supervisor_id: staff.id,
+      const { data, error } = await supabase.rpc('supervisor_manage_cycle_secure', {
+        p_session_token: staffSession?.session_token,
         p_action: 'delete',
+        p_cycle_name: null,
+        p_start_date: null,
+        p_end_date: null,
+        p_notes: null,
         p_cycle_id: cy.id,
       });
       if (error) throw error;
@@ -1042,7 +1109,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         fetchAllData();
       }
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Terjadi kendala. Coba lagi.') });
     } finally {
       setSubmitting(false);
     }
@@ -1053,7 +1120,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     if (!activeCycle) {
       setFeedback({
         type: 'err',
-        text: 'Menunggu Pengawas membuka periode siklus aktif terlebih dahulu.',
+        text: 'Menunggu Korwil membuka periode siklus aktif terlebih dahulu.',
       });
       return;
     }
@@ -1072,14 +1139,14 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     if (!activeCycle) {
       setFeedback({
         type: 'err',
-        text: 'Siklus aktif dari Pengawas belum tersedia.',
+        text: 'Siklus aktif dari Korwil belum tersedia.',
       });
       return;
     }
     if (!examDate || examDate < activeCycle.start_date || examDate > activeCycle.end_date) {
       setFeedback({
         type: 'err',
-        text: `Tanggal uji sekolah hanya dapat ditentukan dalam rentang tanggal Pengawas (${activeCycle.start_date} s.d. ${activeCycle.end_date}).`,
+        text: `Tanggal uji sekolah hanya dapat ditentukan dalam rentang tanggal Korwil (${activeCycle.start_date} s.d. ${activeCycle.end_date}).`,
       });
       return;
     }
@@ -1099,8 +1166,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     }
     setSubmitting(true);
     try {
-      const { data, error } = await supabase.rpc('ks_create_exam_schedule_v2', {
-        p_ks_id: staff.id,
+      const { data, error } = await supabase.rpc('ks_create_exam_schedule_v2_secure', {
+        p_session_token: staffSession?.session_token,
         p_cycle_id: activeCycle.id,
         p_session_label: sessionLabel,
         p_exam_date: examDate,
@@ -1115,33 +1182,33 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         fetchAllData();
       }
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Terjadi kendala. Coba lagi.') });
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleDeleteSchedule = async (sc: any) => {
-    if (
-      !window.confirm(
-        `Hapus jadwal "${sc.session_label}" (${sc.exam_date})? Seluruh token di bawah jadwal ini juga akan otomatis terhapus.`
-      )
-    ) {
-      return;
-    }
+    const proceedDeleteSchedule = await confirm({
+      title: 'Hapus Jadwal Uji',
+      message: `Hapus jadwal "${sc.session_label}" (${sc.exam_date})? Seluruh token di bawah jadwal ini juga akan otomatis terhapus.`,
+      confirmText: 'Ya, Hapus',
+      danger: true,
+    });
+    if (!proceedDeleteSchedule) return;
     setSubmitting(true);
     setFeedback(null);
     try {
-      const { data, error } = await supabase.rpc('ks_manage_exam_schedule', {
-        p_ks_id: staff.id,
+      const { data, error } = await supabase.rpc('ks_manage_exam_schedule_secure', {
+        p_session_token: staffSession?.session_token,
         p_schedule_id: sc.id,
         p_action: 'delete',
       });
       if (error) throw error;
-      setFeedback({ type: data?.success ? 'ok' : 'err', text: data?.message || 'Jadwal diperbarui.' });
+      setFeedback({ type: data?.success ? 'ok' : 'err', text: toUserFacingError(data?.message, 'Jadwal diperbarui.') });
       if (data?.success) fetchAllData();
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message || 'Gagal menghapus jadwal.' });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Gagal menghapus jadwal.') });
     } finally {
       setSubmitting(false);
     }
@@ -1184,8 +1251,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     }
     setSubmitting(true);
     try {
-      const { data, error } = await supabase.rpc('teacher_generate_exam_token', {
-        p_teacher_id: staff.id,
+      const { data, error } = await supabase.rpc('teacher_generate_exam_token_secure', {
+        p_session_token: staffSession?.session_token,
         p_schedule_id: chosenSchedule.id,
         p_token_label: tokenLabel,
         p_mapel_scope: tokenMapelScope,
@@ -1198,7 +1265,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         fetchAllData();
       }
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Terjadi kendala. Coba lagi.') });
     } finally {
       setSubmitting(false);
     }
@@ -1207,8 +1274,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const handleToggleToken = async (tokenId: string, nextOpen: boolean) => {
     setSubmitting(true);
     try {
-      const { data } = await supabase.rpc('teacher_toggle_exam_token', {
-        p_teacher_id: staff.id,
+      const { data } = await supabase.rpc('teacher_toggle_exam_token_secure', {
+        p_session_token: staffSession?.session_token,
         p_token_id: tokenId,
         p_is_open: nextOpen,
       });
@@ -1227,8 +1294,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     setSubmitting(true);
     setFeedback(null);
     try {
-      const { data, error } = await supabase.rpc('teacher_reply_checkin', {
-        p_teacher_id: staff.id,
+      const { data, error } = await supabase.rpc('teacher_reply_checkin_secure', {
+        p_session_token: staffSession?.session_token,
         p_checkin_id: checkinId,
         p_reply_text: text,
       });
@@ -1239,10 +1306,10 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         setEditingReplyId(null);
         fetchAllData();
       } else {
-        setFeedback({ type: 'err', text: data?.message || 'Gagal menyimpan balasan.' });
+        setFeedback({ type: 'err', text: toUserFacingError(data?.message, 'Gagal menyimpan balasan.') });
       }
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Terjadi kendala. Coba lagi.') });
     } finally {
       setSubmitting(false);
     }
@@ -1257,15 +1324,15 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     setSubmitting(true);
     setFeedback(null);
     try {
-      const { data, error } = await supabase.rpc('teacher_create_journal_entry', {
-        p_teacher_id: staff.id,
+      const { data, error } = await supabase.rpc('teacher_create_journal_entry_secure', {
+        p_session_token: staffSession?.session_token,
         p_student_id: newJournalStudentId,
         p_activity: newJournalActivity,
         p_teacher_note: newJournalNote,
       });
       if (error) throw error;
       if (!data?.success) {
-        setFeedback({ type: 'err', text: data?.message || 'Gagal mengirim catatan jurnal.' });
+        setFeedback({ type: 'err', text: toUserFacingError(data?.message, 'Gagal mengirim catatan jurnal.') });
       } else {
         setFeedback({ type: 'ok', text: data.message });
         setNewJournalNote('');
@@ -1273,7 +1340,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         fetchAllData();
       }
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message || 'Gagal menyimpan catatan jurnal.' });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Gagal menyimpan catatan jurnal.') });
     } finally {
       setSubmitting(false);
     }
@@ -1284,8 +1351,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     setSubmitting(true);
     setFeedback(null);
     try {
-      const { data, error } = await supabase.rpc('supervisor_submit_report', {
-        p_supervisor_id: staff.id,
+      const { data, error } = await supabase.rpc('supervisor_submit_report_secure', {
+        p_session_token: staffSession?.session_token,
         p_school_id: reportSchoolId || null,
         p_cycle_id: reportCycleId || null,
         p_report_title: reportTitle,
@@ -1295,7 +1362,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       });
       if (error) throw error;
       if (!data?.success) {
-        setFeedback({ type: 'err', text: data?.message || 'Gagal mengirim laporan pengawas.' });
+        setFeedback({ type: 'err', text: toUserFacingError(data?.message, 'Gagal mengirim laporan Korwil.') });
       } else {
         setFeedback({ type: 'ok', text: data.message });
         setReportTitle('');
@@ -1304,7 +1371,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         fetchAllData();
       }
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message || 'Gagal mengirim laporan.' });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Gagal mengirim laporan.') });
     } finally {
       setSubmitting(false);
     }
@@ -1316,21 +1383,21 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     setSubmitting(true);
     setFeedback(null);
     try {
-      const { data, error } = await supabase.rpc('admin_review_supervisor_report', {
-        p_admin_id: staff.id,
+      const { data, error } = await supabase.rpc('admin_review_supervisor_report_secure', {
+        p_session_token: staffSession?.session_token,
         p_report_id: reportId,
         p_status: nextStatus,
         p_admin_feedback: feedbackText,
       });
       if (error) throw error;
       if (!data?.success) {
-        setFeedback({ type: 'err', text: data?.message || 'Gagal menanggapi laporan.' });
+        setFeedback({ type: 'err', text: toUserFacingError(data?.message, 'Gagal menanggapi laporan.') });
       } else {
         setFeedback({ type: 'ok', text: data.message });
         fetchAllData();
       }
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message || 'Gagal menyimpan tanggapan.' });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Gagal menyimpan tanggapan.') });
     } finally {
       setSubmitting(false);
     }
@@ -1401,16 +1468,122 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     return timeJakarta >= startT && timeJakarta <= endT;
   });
 
+  const sidebarGroups: RoleSidebarGroup[] = role === 'super_admin'
+    ? [
+        { items: [{ key: 'dashboard', label: 'Dashboard', icon: Home }] },
+        { title: 'Data Wilayah', icon: Users, items: [
+          { key: 'master', label: 'Data Korwil', icon: Users, badge: supervisorsList.length },
+          { key: 'sekolah_npsn', label: 'Data Sekolah', icon: School, badge: schoolsList.length },
+        ] },
+        { title: 'Monitoring & Laporan', icon: BarChart3, items: [
+          { key: 'monitoring', label: 'Monitoring', icon: Eye },
+          { key: 'laporan', label: 'Laporan', icon: FileText, badge: reportsList.length },
+        ] },
+        { title: 'Bank Soal', icon: BookOpen, items: [
+          { key: 'bank_soal', label: 'Bank Soal Bersama', icon: BookOpen },
+          { key: 'content_review_v1_1', label: 'Review Konten', icon: CheckCircle2 },
+          { key: 'mapping_v1_1', label: 'Approve Mapping', icon: Layers },
+        ] },
+        { title: 'Informasi', icon: Megaphone, items: [
+          { key: 'pengumuman', label: 'Pengumuman Banner', icon: Megaphone, badge: announcementsList.length },
+        ] },
+      ]
+    : role === 'supervisor'
+    ? [
+        { items: [{ key: 'dashboard', label: 'Dashboard', icon: Home }] },
+        { title: 'Wilayah', icon: School, items: [{ key: 'master', label: 'Sekolah Binaan', icon: School, badge: schoolsList.length }] },
+        { title: 'Pemantauan', icon: BarChart3, items: [
+          { key: 'monitoring', label: 'Monitoring', icon: Eye },
+          { key: 'jadwal_token', label: 'Siklus Wilayah', icon: CalendarClock },
+          { key: 'laporan', label: 'Laporan Wilayah', icon: FileText, badge: reportsList.length },
+        ] },
+      ]
+    : role === 'headmaster'
+    ? [
+        { items: [{ key: 'dashboard', label: 'Dashboard', icon: Home }] },
+        { title: 'Sekolah', icon: Users, items: [{ key: 'master', label: 'Guru', icon: Users, badge: teachersList.length }] },
+        { title: 'Operasional', icon: CalendarClock, items: [
+          { key: 'monitoring', label: 'Monitoring', icon: Eye },
+          { key: 'jadwal_token', label: 'Jadwal Uji', icon: CalendarClock },
+          { key: 'laporan', label: 'Laporan', icon: FileText },
+        ] },
+        { title: 'Pembelajaran', icon: BookOpen, items: [
+          { key: 'bank_soal', label: 'Bank Soal', icon: BookOpen },
+          { key: 'kelompok', label: 'Kelompok Belajar', icon: Layers },
+          { key: 'checkin', label: 'Jurnal Pendampingan', icon: MessageSquareHeart, badge: unansweredCheckinsCount },
+        ] },
+      ]
+    : [
+        { items: [{ key: 'dashboard', label: 'Dashboard', icon: Home }] },
+        { title: 'Kelas', icon: Users, items: [{ key: 'master', label: 'Data Murid', icon: Users, badge: studentsList.length }] },
+        { title: 'Pembelajaran', icon: BookOpen, items: [
+          { key: 'monitoring', label: 'Monitoring', icon: Eye },
+          { key: 'jadwal_token', label: 'Token Ujian', icon: KeyRound, badge: tokensList.length },
+          { key: 'kelompok', label: 'Kelompok Belajar', icon: Layers },
+          { key: 'checkin', label: 'Jurnal Pendampingan', icon: MessageSquareHeart, badge: unansweredCheckinsCount },
+          { key: 'laporan', label: 'Laporan', icon: FileText },
+        ] },
+      ];
+
+  const dashboardCards = role === 'super_admin'
+    ? [
+        { label: 'Koordinator Wilayah', value: supervisorsList.length, note: 'Data Korwil', target: 'master' as StaffTab, icon: Users },
+        { label: 'Sekolah', value: schoolsList.length, note: 'Terdaftar di sistem', target: 'sekolah_npsn' as StaffTab, icon: School },
+        { label: 'Laporan', value: reportsList.length, note: 'Laporan masuk', target: 'laporan' as StaffTab, icon: FileText },
+        { label: 'Review Konten', value: 'V1.1', note: 'Pemeriksaan soal dan mapping', target: 'content_review_v1_1' as StaffTab, icon: BookOpen },
+      ]
+    : role === 'supervisor'
+    ? [
+        { label: 'Sekolah Binaan', value: schoolsList.length, note: 'Dalam wilayah Anda', target: 'master' as StaffTab, icon: School },
+        { label: 'Siklus Aktif', value: activeCycle ? 1 : 0, note: activeCycle?.cycle_name || 'Belum ada siklus aktif', target: 'jadwal_token' as StaffTab, icon: CalendarClock },
+        { label: 'Laporan', value: reportsList.length, note: 'Laporan wilayah', target: 'laporan' as StaffTab, icon: FileText },
+      ]
+    : role === 'headmaster'
+    ? [
+        { label: 'Guru', value: teachersList.length, note: 'Tenaga pendidik', target: 'master' as StaffTab, icon: Users },
+        { label: 'Murid', value: studentsList.length, note: 'Peserta terdaftar', target: 'master' as StaffTab, icon: School },
+        { label: 'Jadwal Uji', value: schedulesList.length, note: 'Jadwal sekolah', target: 'jadwal_token' as StaffTab, icon: CalendarClock },
+        { label: 'Laporan', value: reportsList.length, note: 'Hasil dan evaluasi sekolah', target: 'laporan' as StaffTab, icon: FileText },
+      ]
+    : [
+        { label: 'Murid', value: studentsList.length, note: 'Dalam tanggung jawab Anda', target: 'master' as StaffTab, icon: Users },
+        { label: 'Token Ujian', value: tokensList.length, note: 'Token yang tersedia', target: 'jadwal_token' as StaffTab, icon: KeyRound },
+        { label: 'Kelompok Belajar', value: 3, note: 'Pemetaan adaptif', target: 'kelompok' as StaffTab, icon: Layers },
+        { label: 'Jurnal Pendampingan', value: unansweredCheckinsCount, note: 'Menunggu respons', target: 'checkin' as StaffTab, icon: MessageSquareHeart },
+      ];
+
+  useEffect(() => {
+    if (role === 'teacher' && activeTab === 'bank_soal') setActiveTab('dashboard');
+  }, [role, activeTab]);
+
+  const allowedStaffRoles = ['super_admin', 'supervisor', 'headmaster', 'teacher'];
+  if (!allowedStaffRoles.includes(role)) {
+    return (
+      <section role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">
+        <h2 className="font-bold">Akses staf tidak dikenali</h2>
+        <p className="mt-1">Sesi ini tidak memiliki peran PANDU TKA yang valid. Silakan keluar dan masuk kembali atau hubungi Admin.</p>
+      </section>
+    );
+  }
+
   return (
+    <RoleSidebar
+      roleTitle={role === 'super_admin' ? 'Admin' : role === 'supervisor' ? 'Pengawas / Korwil' : role === 'headmaster' ? 'Kepala Sekolah' : 'Guru'}
+      userName={staff?.nama_lengkap}
+      activeKey={activeTab}
+      groups={sidebarGroups}
+      onNavigate={(key) => setActiveTab(key as StaffTab)}
+    >
     <div className="space-y-5 pb-16 md:pb-0">
+      {confirmNode}
       {/* KARTU IDENTITAS PERAN AKTIF */}
       <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs flex flex-wrap items-center justify-between gap-4">
         <div>
-          <span className="inline-block text-[11px] font-bold uppercase tracking-wider bg-blue-50 text-[#1868DB] px-2.5 py-0.5 rounded-full mb-1">
+          <span className="inline-block text-xs font-bold uppercase tracking-wider bg-blue-50 text-[#1868DB] px-2.5 py-0.5 rounded-full mb-1">
             {role === 'super_admin'
-              ? 'Admin Dinas Pendidikan'
+              ? 'Admin PANDU TKA'
               : role === 'supervisor'
-              ? 'Pengawas Sekolah'
+              ? 'Korwil'
               : role === 'headmaster'
               ? 'Kepala Sekolah'
               : 'Guru Kelas / Mata Pelajaran'}
@@ -1436,6 +1609,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       {/* NOTIFIKASI STATUS */}
       {feedback && (
         <div
+          role={feedback.type === 'err' ? 'alert' : 'status'}
+          aria-live={feedback.type === 'err' ? 'assertive' : 'polite'}
           className={`p-4 rounded-2xl border text-xs font-medium flex items-center justify-between gap-3 ${
             feedback.type === 'ok'
               ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
@@ -1444,214 +1619,62 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         >
           <div className="flex items-center gap-2.5">
             {feedback.type === 'ok' ? (
-              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" aria-hidden="true" />
             ) : (
-              <ShieldAlert className="w-4 h-4 shrink-0 text-rose-600" />
+              <ShieldAlert className="w-4 h-4 shrink-0 text-rose-600" aria-hidden="true" />
             )}
             <span>{feedback.text}</span>
           </div>
-          <button onClick={() => setFeedback(null)} className="text-slate-400 hover:text-slate-700">
-            <X className="w-4 h-4" />
+          <button
+            type="button"
+            onClick={() => setFeedback(null)}
+            aria-label="Tutup notifikasi"
+            className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:text-slate-800 hover:bg-white/60"
+          >
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
       )}
 
-      {/* NAVIGASI SUB-TAB ADMIN DINAS (DATA PENGAWAS, MONITORING, LAPORAN PENGAWAS, & PENGUMUMAN BANNER) */}
-      {role === 'super_admin' && (
-        <div className="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs flex flex-wrap gap-1.5">
-          <button
-            type="button"
-            onClick={() => setActiveTab('master')}
-            className={`flex-1 min-w-[130px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
-              activeTab === 'master'
-                ? 'bg-[#1868DB] text-white shadow-2xs'
-                : 'text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            <Users className="w-4 h-4" />
-            <span>Data Pengawas ({supervisorsList.length})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('sekolah_npsn')}
-            className={`flex-1 min-w-[150px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
-              activeTab === 'sekolah_npsn'
-                ? 'bg-[#1868DB] text-white shadow-2xs'
-                : 'text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            <School className="w-4 h-4" />
-            <span>Data Sekolah NPSN ({schoolsList.length})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('monitoring')}
-            className={`flex-1 min-w-[130px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
-              activeTab === 'monitoring'
-                ? 'bg-[#1868DB] text-white shadow-2xs'
-                : 'text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            <BarChart3 className="w-4 h-4" />
-            <span>Monitoring</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('laporan')}
-            className={`flex-1 min-w-[165px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
-              activeTab === 'laporan'
-                ? 'bg-[#1868DB] text-white shadow-2xs'
-                : 'text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            <FileText className="w-4 h-4" />
-            <span>Menu Report ({reportsList.length})</span>
-            {unreviewedReportsCount > 0 && (
-              <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-amber-400 text-slate-900 font-extrabold">
-                {unreviewedReportsCount}
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('pengumuman')}
-            className={`flex-1 min-w-[155px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
-              activeTab === 'pengumuman'
-                ? 'bg-[#1868DB] text-white shadow-2xs'
-                : 'text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            <Megaphone className="w-4 h-4" />
-            <span>Pengumuman Banner ({announcementsList.length})</span>
-          </button>
-        </div>
+      {activeTab === 'dashboard' && (
+        <section className="space-y-5" aria-labelledby="role-dashboard-title">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-blue-700">Ringkasan peran</p>
+              <h2 id="role-dashboard-title" className="mt-1 text-xl font-extrabold text-slate-900">Dashboard {role === 'super_admin' ? 'Admin' : role === 'supervisor' ? 'Pengawas / Korwil' : role === 'headmaster' ? 'Kepala Sekolah' : 'Guru'}</h2>
+              <p className="mt-1 text-sm text-slate-500">Ringkasan aktivitas dan akses cepat sesuai kewenangan Anda.</p>
+            </div>
+            <button type="button" onClick={fetchAllData} disabled={loadingList} className="min-h-11 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"><RefreshCw className={`mr-2 inline h-4 w-4 ${loadingList ? 'animate-spin' : ''}`} />Perbarui</button>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {dashboardCards.map((card) => { const Icon = card.icon; return (
+              <button key={card.label} type="button" onClick={() => setActiveTab(card.target)} className="min-h-32 rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
+                <div className="flex items-center justify-between gap-2"><span className="text-xs font-semibold text-slate-500">{card.label}</span><span className="rounded-xl bg-blue-50 p-2 text-blue-700"><Icon className="h-5 w-5" /></span></div>
+                <div className="mt-3 text-2xl font-extrabold text-slate-900">{card.value}</div>
+                <div className="mt-1 text-xs text-slate-500">{card.note}</div>
+              </button>
+            ); })}
+          </div>
+          {role === 'super_admin' && unreviewedReportsCount > 0 && <button type="button" onClick={() => setActiveTab('laporan')} className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-left text-sm font-semibold text-amber-900"><span>{unreviewedReportsCount} laporan memerlukan pemeriksaan.</span><span>Lihat laporan →</span></button>}
+        </section>
       )}
 
-      {/* NAVIGASI SUB-TAB PENGAWAS / KS / GURU */}
-      {role !== 'super_admin' && (
-        <div className="flex bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs flex-wrap gap-1.5">
-          <button
-            type="button"
-            onClick={() => setActiveTab('master')}
-            className={`flex-1 min-w-[125px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
-              activeTab === 'master'
-                ? 'bg-[#1868DB] text-white shadow-2xs'
-                : 'text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            <Users className="w-4 h-4" />
-            <span>
-              {role === 'supervisor'
-                ? `Sekolah (${schoolsList.length})`
-                : role === 'headmaster'
-                ? `Guru (${teachersList.length})`
-                : `Murid (${studentsList.length})`}
-            </span>
-          </button>
+      {activeTab === 'content_review_v1_1' && role === 'super_admin' && (
+        <V11ContentReviewPanel adminSessionToken={staffSession?.session_token || ''} initialQuestionId={contentReviewQuestionId} />
+      )}
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('monitoring')}
-            className={`flex-1 min-w-[140px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
-              activeTab === 'monitoring'
-                ? 'bg-[#1868DB] text-white shadow-2xs'
-                : 'text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            <BarChart3 className="w-4 h-4" />
-            <span>Monitoring</span>
-          </button>
+      {activeTab === 'mapping_v1_1' && role === 'super_admin' && (
+        <V11MappingApprovalPanel
+          adminSessionToken={staffSession?.session_token || ''}
+          onOpenContentReview={(questionId) => {
+            setContentReviewQuestionId(questionId);
+            setActiveTab('content_review_v1_1');
+          }}
+        />
+      )}
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('jadwal_token')}
-            className={`flex-1 min-w-[140px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
-              activeTab === 'jadwal_token'
-                ? 'bg-[#1868DB] text-white shadow-2xs'
-                : 'text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            <CalendarClock className="w-4 h-4" />
-            <span>
-              {role === 'supervisor'
-                ? 'Siklus'
-                : role === 'headmaster'
-                ? 'Jadwal Uji'
-                : `Token (${tokensList.length})`}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('bank_soal')}
-            className={`flex-1 min-w-[130px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
-              activeTab === 'bank_soal'
-                ? 'bg-[#1868DB] text-white shadow-2xs'
-                : 'text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            <BookOpen className="w-4 h-4" />
-            <span>Bank Soal</span>
-          </button>
-
-          {(role === 'supervisor' || role === 'headmaster') && (
-            <button
-              type="button"
-              onClick={() => setActiveTab('laporan')}
-              className={`flex-1 min-w-[140px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
-                activeTab === 'laporan'
-                  ? 'bg-[#1868DB] text-white shadow-2xs'
-                  : 'text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              <FileText className="w-4 h-4" />
-              <span>
-                {role === 'supervisor'
-                  ? `Menu Report (${reportsList.length})`
-                  : 'Menu Report'}
-              </span>
-            </button>
-          )}
-
-          {(role === 'teacher' || role === 'headmaster') && (
-            <>
-              <button
-                type="button"
-                onClick={() => setActiveTab('kelompok')}
-                className={`flex-1 min-w-[130px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
-                  activeTab === 'kelompok'
-                    ? 'bg-[#1868DB] text-white shadow-2xs'
-                    : 'text-slate-600 hover:bg-slate-50'
-                }`}
-              >
-                <Layers className="w-4 h-4" />
-                <span>3 Kelompok</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveTab('checkin')}
-                className={`flex-1 min-w-[165px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${
-                  activeTab === 'checkin'
-                    ? 'bg-[#1868DB] text-white shadow-2xs'
-                    : 'text-slate-600 hover:bg-slate-50'
-                }`}
-              >
-                <MessageSquareHeart className="w-4 h-4" />
-                <span>Jurnal Pendampingan</span>
-                {unansweredCheckinsCount > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-amber-400 text-slate-900 font-extrabold">
-                    {unansweredCheckinsCount}
-                  </span>
-                )}
-              </button>
-            </>
-          )}
-        </div>
+      {activeTab === 'premium_school_questions' && role === 'super_admin' && (
+        <AdminPremiumQuestionQueue adminSessionToken={staffSession?.session_token || ''} />
       )}
 
       {/* TAB 1: MASTER DATA */}
@@ -1660,7 +1683,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
           <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
             <div>
               <h3 className="font-bold text-sm text-slate-900">
-                {role === 'super_admin' && `Daftar Pengawas Sekolah (${supervisorsList.length})`}
+                {role === 'super_admin' && `Daftar Korwil (${supervisorsList.length})`}
                 {role === 'supervisor' && `Daftar Sekolah Binaan & Kepala Sekolah (${schoolsList.length})`}
                 {role === 'headmaster' && `Daftar Guru Satuan Pendidikan (${teachersList.length})`}
                 {role === 'teacher' && `Daftar Peserta TKA & Akses Orang Tua (${studentsList.length})`}
@@ -1678,7 +1701,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                   className="inline-flex items-center gap-1.5 bg-[#1868DB] hover:bg-blue-700 text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow-2xs transition"
                 >
                   <Plus className="w-4 h-4" />
-                  Tambah Pengawas
+                  Tambah Korwil
                 </button>
               )}
 
@@ -1740,12 +1763,12 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
 
           {role === 'super_admin' && (
             <div className="space-y-5">
-              <div className="overflow-x-auto border border-slate-200 rounded-xl">
+              <div tabIndex={0} role="region" aria-label="Tabel data, geser ke samping untuk melihat kolom lain" className="overflow-x-auto border border-slate-200 rounded-xl">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
                       <th className="p-3 font-bold">NIP &amp; PIN</th>
-                      <th className="p-3 font-bold">Nama Pengawas</th>
+                      <th className="p-3 font-bold">Nama Korwil</th>
                       <th className="p-3 font-bold text-center">Sekolah Binaan</th>
                       <th className="p-3 font-bold text-center">Laporan</th>
                       <th className="p-3 font-bold text-right">Aksi</th>
@@ -1755,7 +1778,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                     {supervisorsList.length === 0 ? (
                       <tr>
                         <td colSpan={5} className="p-6 text-center text-slate-400">
-                          Belum ada data Pengawas. Klik "Tambah Pengawas".
+                          Belum ada data Korwil. Klik "Tambah Korwil".
                         </td>
                       </tr>
                     ) : (
@@ -1768,11 +1791,11 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                           >
                             <td className="p-3">
                               <p className="font-mono font-bold text-blue-700">{sp.login_id}</p>
-                              <p className="text-[11px] font-mono text-slate-500">PIN: {sp.pin_code}</p>
+                              <p className="text-xs font-mono text-slate-500">PIN: {sp.pin_code}</p>
                             </td>
                             <td className="p-3">
                               <p className="font-bold text-slate-800">{sp.nama_lengkap}</p>
-                              <p className="text-[11px] text-slate-500">{sp.jabatan}</p>
+                              <p className="text-xs text-slate-500">{sp.jabatan}</p>
                             </td>
                             <td className="p-3 text-center">
                               <button
@@ -1785,7 +1808,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                                     ? 'bg-[#1868DB] text-white'
                                     : 'bg-blue-50 text-[#1868DB] hover:bg-blue-100'
                                 }`}
-                                title="Lihat detail sekolah binaan pengawas ini"
+                                title="Lihat detail sekolah binaan Korwil ini"
                               >
                                 <School className="w-3.5 h-3.5" />
                                 <span>{sp.school_count || 0} Sekolah</span>
@@ -1812,7 +1835,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                                   onClick={() =>
                                     setSelectedSupervisorDetailId(isSelected ? 'ALL' : sp.id)
                                   }
-                                  className="p-1.5 rounded-lg bg-blue-50 text-[#1868DB] hover:bg-blue-100"
+                                  className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg bg-blue-50 text-[#1868DB] hover:bg-blue-100"
                                   title="Lihat Detail Sekolah Binaan"
                                 >
                                   <Eye className="w-3.5 h-3.5" />
@@ -1820,16 +1843,16 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                                 <button
                                   type="button"
                                   onClick={() => openSupervisorModal(sp)}
-                                  className="p-1.5 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100"
-                                  title="Edit Pengawas"
+                                  className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100"
+                                  title="Edit Korwil"
                                 >
                                   <Pencil className="w-3.5 h-3.5" />
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => handleDeleteSupervisor(sp)}
-                                  className="p-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100"
-                                  title="Hapus Pengawas"
+                                  className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100"
+                                  title="Hapus Korwil"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                 </button>
@@ -1843,7 +1866,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                 </table>
               </div>
 
-              {/* DETAIL SEKOLAH BINAAN PENGAWAS (ADMIN DINAS) */}
+              {/* DETAIL SEKOLAH BINAAN KORWIL (ADMIN PANDU TKA) */}
               <div className="rounded-2xl border border-blue-200 bg-blue-50/40 p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
@@ -1853,10 +1876,10 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                         Detail Sekolah Binaan{' '}
                         {selectedSupervisorObj
                           ? `• ${selectedSupervisorObj.nama_lengkap}`
-                          : '(Seluruh Pengawas)'}
+                          : '(Seluruh Korwil)'}
                       </span>
                     </h4>
-                    <p className="text-[11px] text-slate-600">
+                    <p className="text-xs text-slate-600">
                       Menampilkan {adminSupervisedSchools.length} satuan pendidikan binaan beserta kepala sekolah, guru, murid, dan progres pemetaan TKA.
                     </p>
                   </div>
@@ -1867,7 +1890,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                       onChange={(e) => setSelectedSupervisorDetailId(e.target.value)}
                       className="border border-slate-300 rounded-xl px-3 py-1.5 bg-white font-semibold text-slate-700"
                     >
-                      <option value="ALL">Semua Pengawas ({schoolsList.length} Sekolah)</option>
+                      <option value="ALL">Semua Korwil ({schoolsList.length} Sekolah)</option>
                       {supervisorsList.map((sp) => (
                         <option key={sp.id} value={sp.id}>
                           {sp.nama_lengkap} ({sp.school_count || 0} Sekolah)
@@ -1880,7 +1903,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                       onChange={(e) => setAdminDetailCycleId(e.target.value)}
                       className="border border-slate-300 rounded-xl px-3 py-1.5 bg-white font-semibold text-slate-700"
                     >
-                      <option value="">Siklus Aktif Masing-Masing Pengawas</option>
+                      <option value="">Siklus Aktif Masing-Masing Korwil</option>
                       {cyclesList
                         .filter(
                           (c) =>
@@ -1889,20 +1912,20 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                         )
                         .map((c) => (
                           <option key={c.id} value={c.id}>
-                            {c.cycle_name} ({c.supervisor_nama || 'Pengawas'}) {c.status === 'active' ? '• Aktif' : ''}
+                            {c.cycle_name} ({c.supervisor_nama || 'Korwil'}) {c.status === 'active' ? '• Aktif' : ''}
                           </option>
                         ))}
                     </select>
                   </div>
                 </div>
 
-                <div className="overflow-x-auto bg-white border border-slate-200 rounded-xl">
+                <div tabIndex={0} role="region" aria-label="Tabel data, geser ke samping untuk melihat kolom lain" className="overflow-x-auto bg-white border border-slate-200 rounded-xl">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
                       <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
                         <th className="p-3 font-bold">NPSN &amp; Sekolah</th>
                         <th className="p-3 font-bold">Kepala Sekolah</th>
-                        <th className="p-3 font-bold">Pengawas Pembina</th>
+                        <th className="p-3 font-bold">Korwil Pembina</th>
                         <th className="p-3 font-bold text-center">Guru</th>
                         <th className="p-3 font-bold text-center">Murid</th>
                         <th className="p-3 font-bold text-center">Sudah Tes TKA</th>
@@ -1913,7 +1936,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                       {adminSupervisedSchools.length === 0 ? (
                         <tr>
                           <td colSpan={7} className="p-6 text-center text-slate-400">
-                            Pengawas ini belum mendaftarkan sekolah binaan.
+                            Korwil ini belum mendaftarkan sekolah binaan.
                           </td>
                         </tr>
                       ) : (
@@ -1921,14 +1944,14 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                           <tr key={sc.id} className="hover:bg-slate-50">
                             <td className="p-3">
                               <p className="font-bold text-slate-900">{sc.nama_sekolah}</p>
-                              <p className="text-[11px] text-slate-500 font-mono">
+                              <p className="text-xs text-slate-500 font-mono">
                                 NPSN: {sc.npsn} • {sc.jenjang} • Kec. {sc.kecamatan || '-'}
                               </p>
                             </td>
                             <td className="p-3">
                               <p className="font-semibold text-slate-800">{sc.nama_kepsek || '-'}</p>
                               {sc.nip_kepsek && (
-                                <p className="text-[11px] font-mono text-slate-500">
+                                <p className="text-xs font-mono text-slate-500">
                                   NIP: {sc.nip_kepsek}
                                 </p>
                               )}
@@ -1936,7 +1959,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                             <td className="p-3">
                               <p className="font-semibold text-blue-800">{sc.supervisor_nama || '-'}</p>
                               {sc.supervisor_nip && (
-                                <p className="text-[11px] font-mono text-slate-500">
+                                <p className="text-xs font-mono text-slate-500">
                                   {sc.supervisor_nip}
                                 </p>
                               )}
@@ -1966,6 +1989,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
 
                 <ScopedReportPanel
                   staffId={staff.id}
+                  sessionToken={staffSession?.session_token}
                   role="super_admin"
                   cycleId={adminDetailCycleId || null}
                   supervisorId={selectedSupervisorDetailId}
@@ -1981,10 +2005,10 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
           {role === 'supervisor' && (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[11px] font-bold text-slate-600">
+                <span className="text-xs font-bold text-slate-600">
                   Filter Jenjang Sekolah Binaan:
                 </span>
-                <div className="flex flex-wrap gap-1.5 text-[11px] font-bold">
+                <div className="flex flex-wrap gap-1.5 text-xs font-bold">
                   {(['ALL', 'SD', 'SMP', 'SMA/SMK'] as const).map((jn) => (
                     <button
                       key={jn}
@@ -2001,7 +2025,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                   ))}
                 </div>
               </div>
-              <div className="overflow-x-auto border border-slate-200 rounded-xl">
+              <div tabIndex={0} role="region" aria-label="Tabel data, geser ke samping untuk melihat kolom lain" className="overflow-x-auto border border-slate-200 rounded-xl">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
@@ -2030,14 +2054,14 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                             <td className="p-3 font-mono font-bold text-blue-700">{sc.npsn}</td>
                             <td className="p-3">
                               <p className="font-bold text-slate-800">{sc.nama_sekolah}</p>
-                              <p className="text-[11px] text-slate-500">
+                              <p className="text-xs text-slate-500">
                                 {sc.jenjang} • Kec. {sc.kecamatan || '-'}
                               </p>
                             </td>
                             <td className="p-3">
                               <p className="font-semibold text-slate-800">{sc.nama_kepsek || '-'}</p>
                               {sc.nip_kepsek && (
-                                <p className="text-[11px] font-mono text-slate-500">NIP: {sc.nip_kepsek}</p>
+                                <p className="text-xs font-mono text-slate-500">NIP: {sc.nip_kepsek}</p>
                               )}
                             </td>
                             <td className="p-3 text-right">
@@ -2045,7 +2069,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                                 <button
                                   type="button"
                                   onClick={() => openSchoolModal(sc)}
-                                  className="p-1.5 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100"
+                                  className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100"
                                   title="Edit Sekolah & Kepala Sekolah"
                                 >
                                   <Pencil className="w-3.5 h-3.5" />
@@ -2053,7 +2077,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                                 <button
                                   type="button"
                                   onClick={() => handleDeleteSchoolKs(sc)}
-                                  className="p-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100"
+                                  className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100"
                                   title="Hapus Sekolah & Kepala Sekolah"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
@@ -2070,7 +2094,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
           )}
 
           {role === 'headmaster' && (
-            <div className="overflow-x-auto border border-slate-200 rounded-xl">
+            <div tabIndex={0} role="region" aria-label="Tabel data, geser ke samping untuk melihat kolom lain" className="overflow-x-auto border border-slate-200 rounded-xl">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
@@ -2092,7 +2116,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                       <tr key={tc.id} className="hover:bg-slate-50">
                         <td className="p-3">
                           <p className="font-mono font-bold text-indigo-700">{tc.login_id}</p>
-                          <p className="text-[11px] font-mono text-slate-500">PIN: {tc.pin_code}</p>
+                          <p className="text-xs font-mono text-slate-500">PIN: {tc.pin_code}</p>
                         </td>
                         <td className="p-3 font-semibold text-slate-800">{tc.nama_lengkap}</td>
                         <td className="p-3 text-slate-600">{tc.kelas_binaan || '-'}</td>
@@ -2101,7 +2125,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                             <button
                               type="button"
                               onClick={() => openTeacherModal(tc)}
-                              className="p-1.5 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100"
+                              className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100"
                               title="Edit Guru"
                             >
                               <Pencil className="w-3.5 h-3.5" />
@@ -2109,7 +2133,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                             <button
                               type="button"
                               onClick={() => handleDeleteTeacher(tc)}
-                              className="p-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100"
+                              className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100"
                               title="Hapus Guru"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -2125,7 +2149,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
           )}
 
           {role === 'teacher' && (
-            <div className="overflow-x-auto border border-slate-200 rounded-xl">
+            <div tabIndex={0} role="region" aria-label="Tabel data, geser ke samping untuk melihat kolom lain" className="overflow-x-auto border border-slate-200 rounded-xl">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
@@ -2153,7 +2177,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                         <tr key={st.id} className="hover:bg-slate-50">
                           <td className="p-3">
                             <p className="font-bold text-slate-800">{st.nama_siswa}</p>
-                            <p className="text-[11px] font-mono text-slate-500">
+                            <p className="text-xs font-mono text-slate-500">
                               NISN: {st.nisn} • Kls {st.kelas}
                             </p>
                           </td>
@@ -2162,29 +2186,29 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                             <button
                               type="button"
                               onClick={() => handleCopy(st.parent_access_code)}
-                              className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 font-mono font-bold text-[11px] hover:bg-purple-100"
+                              className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 font-mono font-bold text-xs hover:bg-purple-100"
                             >
                               <KeyRound className="w-3 h-3" />
                               <span>{st.parent_access_code}</span>
                               <Copy className="w-3 h-3 ml-0.5" />
                               {copiedCode === st.parent_access_code && (
-                                <span className="text-[10px] text-emerald-700 ml-1">Tersalin!</span>
+                                <span className="text-xs text-emerald-700 ml-1">Tersalin!</span>
                               )}
                             </button>
                           </td>
                           <td className="p-3">
-                            <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${bIndo.cls}`}>
+                            <span className={`px-2 py-0.5 rounded-full font-bold text-xs ${bIndo.cls}`}>
                               {bIndo.label}
                             </span>
                           </td>
                           <td className="p-3">
-                            <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${bMtk.cls}`}>
+                            <span className={`px-2 py-0.5 rounded-full font-bold text-xs ${bMtk.cls}`}>
                               {bMtk.label}
                             </span>
                           </td>
                           {!hideEnglishForStaffSchool && (
                             <td className="p-3">
-                              <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${bBing.cls}`}>
+                              <span className={`px-2 py-0.5 rounded-full font-bold text-xs ${bBing.cls}`}>
                                 {bBing.label}
                               </span>
                             </td>
@@ -2194,7 +2218,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                               <button
                                 type="button"
                                 onClick={() => openStudentModal(st)}
-                                className="p-1.5 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100"
+                                className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100"
                                 title="Edit Murid"
                               >
                                 <Pencil className="w-3.5 h-3.5" />
@@ -2202,7 +2226,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                               <button
                                 type="button"
                                 onClick={() => handleDeleteStudent(st)}
-                                className="p-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100"
+                                className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100"
                                 title="Hapus Murid"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
@@ -2220,7 +2244,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         </div>
       )}
 
-      {/* TAB KHUSUS ADMIN DINAS: PENGUMUMAN HERO BANNER BERANDA */}
+      {/* TAB KHUSUS ADMIN PANDU TKA: PENGUMUMAN HERO BANNER BERANDA */}
       {activeTab === 'pengumuman' && role === 'super_admin' && (
         <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
           <div className="pb-3 border-b border-slate-100">
@@ -2350,9 +2374,9 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                 value={annImageUrl}
                 onChange={(e) => setAnnImageUrl(e.target.value)}
                 placeholder="Atau tempel URL gambar banner (https://...)"
-                className="w-full border border-slate-300 rounded-xl px-3 py-1.5 text-[11px]"
+                className="w-full border border-slate-300 rounded-xl px-3 py-1.5 text-xs"
               />
-              {annImgErr && <p className="text-[11px] text-rose-600 font-semibold">{annImgErr}</p>}
+              {annImgErr && <p className="text-xs text-rose-600 font-semibold">{annImgErr}</p>}
               {isValidImageSrc(annImageUrl) && (
                 <img
                   src={annImageUrl}
@@ -2415,14 +2439,14 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                       )}
                       <div className="space-y-0.5 min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${th.previewPillCls}`}>
+                          <span className={`px-2 py-0.5 rounded-md text-xs font-bold ${th.previewPillCls}`}>
                             {th.label}
                           </span>
                           <p className="font-extrabold text-slate-900 truncate">{a.title}</p>
                         </div>
-                        <p className="text-[11px] text-slate-500">{a.subtitle || '-'}</p>
+                        <p className="text-xs text-slate-500">{a.subtitle || '-'}</p>
                         {a.cta_url && (
-                          <p className="text-[10px] text-[#1868DB] font-semibold truncate">
+                          <p className="text-xs text-[#1868DB] font-semibold truncate">
                             Link: {a.cta_url}
                           </p>
                         )}
@@ -2444,7 +2468,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                           setAnnCtaUrl(a.cta_url || '');
                           setAnnImgErr(null);
                         }}
-                        className="p-1.5 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100"
+                        className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100"
                         title="Edit Pengumuman"
                       >
                         <Pencil className="w-3.5 h-3.5" />
@@ -2452,7 +2476,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                       <button
                         type="button"
                         onClick={() => handleDeleteAnnouncement(a.id)}
-                        className="p-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100"
+                        className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100"
                         title="Hapus Pengumuman"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -2520,13 +2544,13 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             />
           </div>
 
-          <div className="overflow-x-auto border border-slate-200 rounded-xl">
+          <div tabIndex={0} role="region" aria-label="Tabel data, geser ke samping untuk melihat kolom lain" className="overflow-x-auto border border-slate-200 rounded-xl">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
                   <th className="p-3 font-bold">NPSN &amp; Satuan Pendidikan</th>
                   <th className="p-3 font-bold text-center">Jenjang</th>
-                  <th className="p-3 font-bold">Pengawas &amp; Kepsek</th>
+                  <th className="p-3 font-bold">Korwil &amp; Kepsek</th>
                   <th className="p-3 font-bold text-center">Status Sekolah</th>
                   <th className="p-3 font-bold text-center">Checkbox Aktif Kurator &amp; Latihan Mandiri</th>
                   <th className="p-3 font-bold text-right">Aksi</th>
@@ -2555,28 +2579,28 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                       <tr key={sc.id} className="hover:bg-slate-50">
                         <td className="p-3">
                           <p className="font-bold text-slate-900">{sc.nama_sekolah}</p>
-                          <p className="font-mono text-[11px] text-blue-700 font-bold">
+                          <p className="font-mono text-xs text-blue-700 font-bold">
                             NPSN: {sc.npsn}
                           </p>
-                          <p className="text-[10px] text-slate-500">
+                          <p className="text-xs text-slate-500">
                             Kec. {sc.kecamatan || '-'}, {sc.kabupaten || 'Pacitan'}
                           </p>
                         </td>
                         <td className="p-3 text-center">
-                          <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-800 font-bold text-[10px]">
+                          <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-800 font-bold text-xs">
                             {sc.jenjang || 'SD'}
                           </span>
                         </td>
                         <td className="p-3">
                           <p className="font-semibold text-slate-800">{sc.supervisor_nama || 'Belum ditautkan'}</p>
-                          <p className="text-[10px] text-slate-500">KS: {sc.nama_kepsek || '-'}</p>
+                          <p className="text-xs text-slate-500">KS: {sc.nama_kepsek || '-'}</p>
                         </td>
                         <td className="p-3 text-center">
                           <button
                             type="button"
                             disabled={submitting}
                             onClick={() => handleToggleSchoolActive(sc)}
-                            className={`px-2.5 py-1 rounded-full font-bold text-[10px] transition ${
+                            className={`px-2.5 py-1 rounded-full font-bold text-xs transition ${
                               isSchoolActive
                                 ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200'
                                 : 'bg-rose-100 text-rose-700 hover:bg-rose-200'
@@ -2595,7 +2619,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                               className="w-4 h-4 accent-[#1868DB]"
                             />
                             <span
-                              className={`text-[11px] font-extrabold ${
+                              className={`text-xs font-extrabold ${
                                 isCuratorActive ? 'text-emerald-700' : 'text-slate-500'
                               }`}
                             >
@@ -2608,7 +2632,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                             <button
                               type="button"
                               onClick={() => openAdminSchoolModal(sc)}
-                              className="p-1.5 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100"
+                              className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100"
                               title="Ubah Data Sekolah NPSN"
                             >
                               <Pencil className="w-3.5 h-3.5" />
@@ -2618,7 +2642,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                                 type="button"
                                 onClick={() => handleGenerateCuratorPin(sc)}
                                 disabled={submitting}
-                                className="px-2.5 py-1.5 rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-100 font-bold text-[10px] disabled:opacity-50"
+                                className="px-2.5 py-1.5 rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-100 font-bold text-xs disabled:opacity-50"
                                 title="Buat atau reset PIN login alternatif untuk sekolah tanpa NIP"
                               >
                                 Buat/Reset PIN
@@ -2628,7 +2652,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                               <button
                                 type="button"
                                 onClick={() => onOpenCuratorPortal(sc.npsn)}
-                                className="px-2.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 font-bold text-[10px]"
+                                className="px-2.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 font-bold text-xs"
                               >
                                 Buka Kurator
                               </button>
@@ -2652,7 +2676,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                   <button
                     type="button"
                     onClick={() => setAdminSchoolModalOpen(false)}
-                    className="p-1 rounded-lg text-slate-400 hover:text-slate-700"
+                    className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:text-slate-700"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -2703,13 +2727,13 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                       />
                     </div>
                     <div>
-                      <label className="block font-bold text-slate-700 mb-1">Pengawas Pembina</label>
+                      <label className="block font-bold text-slate-700 mb-1">Korwil Pembina</label>
                       <select
                         value={admSchoolSupId}
                         onChange={(e) => setAdmSchoolSupId(e.target.value)}
                         className="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white"
                       >
-                        <option value="">-- Pilih Pengawas --</option>
+                        <option value="">-- Pilih Korwil --</option>
                         {supervisorsList.map((sp) => (
                           <option key={sp.id} value={sp.id}>
                             {sp.nama_lengkap}
@@ -2749,8 +2773,9 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                   <label className="flex items-center gap-2 font-bold text-indigo-800 bg-indigo-50 p-2.5 rounded-xl border border-indigo-200">
                     <input
                       type="checkbox"
-                      checked={admSchoolCuratorActive}
-                      onChange={(e) => setAdmSchoolCuratorActive(e.target.checked)}
+                      checked={editingAdminSchoolId ? admSchoolCuratorActive : false}
+                      disabled
+                      aria-label="Status akses Kurator dan Jadwal Mandiri dikelola melalui Manage"
                     />
                     <span>Aktifkan Akses NPSN Kurator &amp; Jadwal Mandiri Tanpa Token</span>
                   </label>
@@ -2780,7 +2805,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
               <div className="w-full max-w-sm rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
                 <div className="px-5 py-4 bg-emerald-50 border-b border-emerald-100">
                   <h4 className="font-extrabold text-sm text-emerald-900">PIN Kurator Berhasil Dibuat</h4>
-                  <p className="text-[11px] text-emerald-800 mt-1">{generatedCuratorPin.schoolName} · NPSN {generatedCuratorPin.npsn}</p>
+                  <p className="text-xs text-emerald-800 mt-1">{generatedCuratorPin.schoolName} · NPSN {generatedCuratorPin.npsn}</p>
                 </div>
                 <div className="p-5 space-y-3">
                   <p className="text-xs text-slate-600">Sampaikan PIN ini kepada Kepala Sekolah. PIN hanya ditampilkan sekarang dan tidak dapat dilihat kembali. Pembuatan PIN baru akan membatalkan PIN dan sesi sebelumnya.</p>
@@ -2823,7 +2848,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
               <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
                 <div>
                   <h3 className="font-bold text-sm text-slate-900">
-                    Periode Siklus Pemetaan (Kendali Waktu Pengawas)
+                    Periode Siklus Pemetaan (Kendali Waktu Korwil)
                   </h3>
                   <p className="text-xs text-slate-500">
                     Tetapkan rentang waktu siklus (misal 1 minggu) sebagai acuan jadwal sekolah binaan
@@ -2857,7 +2882,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                             <div className="flex items-center gap-2">
                               <span className="font-bold text-sm text-slate-900">{cy.cycle_name}</span>
                               <span
-                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                                className={`px-2 py-0.5 rounded-full text-xs font-bold uppercase ${
                                   cy.status === 'active'
                                     ? 'bg-emerald-100 text-emerald-700'
                                     : 'bg-slate-200 text-slate-600'
@@ -2869,7 +2894,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                             <p className="text-xs text-slate-600 mt-0.5">
                               Periode: <strong>{cy.start_date}</strong> s.d. <strong>{cy.end_date}</strong>
                             </p>
-                            {cy.notes && <p className="text-[11px] text-slate-500 mt-1">{cy.notes}</p>}
+                            {cy.notes && <p className="text-xs text-slate-500 mt-1">{cy.notes}</p>}
                           </div>
 
                           <div className="flex flex-wrap items-center gap-1.5">
@@ -2889,7 +2914,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                             <button
                               type="button"
                               onClick={() => openCycleModal(cy)}
-                              className="p-1.5 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100"
+                              className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100"
                               title="Edit Siklus"
                             >
                               <Pencil className="w-3.5 h-3.5" />
@@ -2920,7 +2945,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                             <button
                               type="button"
                               onClick={() => handleDeleteCycle(cy)}
-                              className="p-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100"
+                              className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100"
                               title="Hapus Siklus Kosong"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -2931,6 +2956,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                         {isDetailOpen && (
                           <ScopedReportPanel
                             staffId={staff.id}
+                  sessionToken={staffSession?.session_token}
                             role="supervisor"
                             cycleId={cy.id}
                             title={`Detail Siklus: ${cy.cycle_name}`}
@@ -2955,8 +2981,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                   </h3>
                   <p className="text-xs text-slate-500">
                     {activeCycle
-                      ? `Rentang Tanggal Pengawas (${activeCycle.cycle_name}): ${activeCycle.start_date} s.d. ${activeCycle.end_date}`
-                      : 'Menunggu Pengawas membuka periode siklus aktif'}
+                      ? `Rentang Tanggal Korwil (${activeCycle.cycle_name}): ${activeCycle.start_date} s.d. ${activeCycle.end_date}`
+                      : 'Menunggu Korwil membuka periode siklus aktif'}
                   </p>
                 </div>
                 <button
@@ -2999,7 +3025,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                                 .map((m) => (
                                   <span
                                     key={m}
-                                    className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-800 border border-blue-100 font-bold text-[10px]"
+                                    className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-800 border border-blue-100 font-bold text-xs"
                                   >
                                     {m}
                                   </span>
@@ -3010,7 +3036,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                             <button
                               type="button"
                               onClick={() => setDetailScheduleId(isDetailOpen ? null : sc.id)}
-                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold text-[11px] transition ${
+                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold text-xs transition ${
                                 isDetailOpen
                                   ? 'bg-[#1868DB] text-white'
                                   : 'bg-blue-50 text-[#1868DB] hover:bg-blue-100'
@@ -3020,7 +3046,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                               <span>{isDetailOpen ? 'Tutup Detail' : 'Detail Jadwal'}</span>
                             </button>
                             <span
-                              className={`px-2.5 py-1 rounded-full font-bold text-[10px] ${
+                              className={`px-2.5 py-1 rounded-full font-bold text-xs ${
                                 isOutOfCycle
                                   ? 'bg-amber-100 text-amber-800'
                                   : isTodaySched
@@ -3037,7 +3063,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                             <button
                               type="button"
                               onClick={() => handleDeleteSchedule(sc)}
-                              className="p-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100"
+                              className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100"
                               title="Hapus Jadwal Sekolah"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -3048,6 +3074,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                         {isDetailOpen && (
                           <ScopedReportPanel
                             staffId={staff.id}
+                  sessionToken={staffSession?.session_token}
                             role="headmaster"
                             scheduleId={sc.id}
                             schoolJenjang={school?.jenjang}
@@ -3123,9 +3150,9 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                     }`}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-bold text-slate-600">{tk.token_label}</span>
+                      <span className="text-xs font-bold text-slate-600">{tk.token_label}</span>
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        className={`px-2 py-0.5 rounded-full text-xs font-bold ${
                           tk.is_open
                             ? 'bg-emerald-100 text-emerald-700'
                             : 'bg-slate-200 text-slate-600'
@@ -3142,17 +3169,17 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                       <button
                         type="button"
                         onClick={() => handleCopy(tk.token_code)}
-                        className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600"
+                        className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg hover:bg-slate-100 text-slate-600"
                         title="Salin Token"
                       >
                         <Copy className="w-4 h-4" />
                       </button>
                     </div>
 
-                    <div className="text-[11px] text-slate-600 space-y-0.5">
+                    <div className="text-xs text-slate-600 space-y-0.5">
                       <p>Mata Uji: <strong>{tk.mapel_scope}</strong></p>
                       <p>Terpakai: <strong>{tk.usage_count || 0} sesi murid</strong></p>
-                      <p className="text-[10px] text-slate-500">
+                      <p className="text-xs text-slate-500">
                         Batas Aktif: {new Date(tk.valid_until).toLocaleString('id-ID')}
                       </p>
                     </div>
@@ -3185,7 +3212,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       )}
 
       {/* TAB 4: BANK SOAL TERSTANDAR */}
-      {activeTab === 'bank_soal' && role !== 'super_admin' && (
+      {activeTab === 'bank_soal' && (
         <QuestionBankManager
           staffSession={staffSession}
           onOpenCuratorPortal={onOpenCuratorPortal}
@@ -3246,14 +3273,14 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                   {kelompokFokus.length} Murid
                 </span>
               </div>
-              <p className="text-[11px] text-slate-600 bg-rose-50/70 p-2.5 rounded-xl">
+              <p className="text-xs text-slate-600 bg-rose-50/70 p-2.5 rounded-xl">
                 Pendampingan intensif prasyarat dasar & konsep konkret (Intervensi & Level 0).
               </p>
               <div className="divide-y divide-slate-100">
                 {kelompokFokus.map((st) => (
                   <div key={st.id} className="py-2 flex items-center justify-between text-xs">
                     <span className="font-bold text-slate-800">{st.nama_siswa}</span>
-                    <span className="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 font-bold text-[10px]">
+                    <span className="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 font-bold text-xs">
                       {LEVEL_BADGE[st[levelKey] || 'level_0']?.label}
                     </span>
                   </div>
@@ -3268,14 +3295,14 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                   {kelompokTerbimbing.length} Murid
                 </span>
               </div>
-              <p className="text-[11px] text-slate-600 bg-amber-50/70 p-2.5 rounded-xl">
+              <p className="text-xs text-slate-600 bg-amber-50/70 p-2.5 rounded-xl">
                 Latihan terbimbing menghubungkan informasi & data sederhana (Level 1–2).
               </p>
               <div className="divide-y divide-slate-100">
                 {kelompokTerbimbing.map((st) => (
                   <div key={st.id} className="py-2 flex items-center justify-between text-xs">
                     <span className="font-bold text-slate-800">{st.nama_siswa}</span>
-                    <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 font-bold text-[10px]">
+                    <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 font-bold text-xs">
                       Level 1–2
                     </span>
                   </div>
@@ -3290,14 +3317,14 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                   {kelompokMandiri.length} Murid
                 </span>
               </div>
-              <p className="text-[11px] text-slate-600 bg-emerald-50/70 p-2.5 rounded-xl">
+              <p className="text-xs text-slate-600 bg-emerald-50/70 p-2.5 rounded-xl">
                 Pengayaan penalaran kompleks & soal HOTS multi-variabel (Cakap & Mahir).
               </p>
               <div className="divide-y divide-slate-100">
                 {kelompokMandiri.map((st) => (
                   <div key={st.id} className="py-2 flex items-center justify-between text-xs">
                     <span className="font-bold text-slate-800">{st.nama_siswa}</span>
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold text-[10px]">
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold text-xs">
                       {LEVEL_BADGE[st[levelKey]]?.label}
                     </span>
                   </div>
@@ -3308,9 +3335,9 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         </div>
       )}
 
-      {/* TAB BARU: MENU REPORT BERJENJANG (ADMIN DINAS, PENGAWAS, & KEPALA SEKOLAH) */}
+      {/* MENU REPORT BERJENJANG UNTUK ADMIN, KORWIL, KS, DAN GURU */}
       {activeTab === 'laporan' &&
-        (role === 'super_admin' || role === 'supervisor' || role === 'headmaster') && (
+        (role === 'super_admin' || role === 'supervisor' || role === 'headmaster' || role === 'teacher') && (
         <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-5">
           {role === 'headmaster' && (
             <div className="space-y-4">
@@ -3342,6 +3369,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
 
               <ScopedReportPanel
                 staffId={staff.id}
+                  sessionToken={staffSession?.session_token}
                 role="headmaster"
                 scheduleId={reportSelectedScheduleId || null}
                 schoolJenjang={school?.jenjang}
@@ -3350,16 +3378,59 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             </div>
           )}
 
+          {role === 'teacher' && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                <div>
+                  <h3 className="font-bold text-sm text-slate-900">Menu Report Guru</h3>
+                  <p className="text-xs text-slate-500">
+                    Unduh hasil diagnosis kompetensi murid yang berada dalam cakupan kelas binaan Anda.
+                  </p>
+                </div>
+                <select
+                  value={reportSelectedScheduleId}
+                  onChange={(e) => setReportSelectedScheduleId(e.target.value)}
+                  className="border border-slate-300 rounded-xl px-3.5 py-2 text-xs bg-white font-semibold text-slate-800"
+                >
+                  <option value="">Semua jadwal / riwayat V1.1</option>
+                  {schedulesList.map((sch) => (
+                    <option key={sch.id} value={sch.id}>
+                      {sch.session_label} ({sch.exam_date}){sch.is_active === false ? ' • Nonaktif' : ' • Aktif'}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <ScopedReportPanel
+                staffId={staff.id}
+                sessionToken={staffSession?.session_token}
+                role="teacher"
+                scheduleId={reportSelectedScheduleId || null}
+                schoolJenjang={school?.jenjang}
+                title="Laporan Per Murid dan Kompetensi V1.1"
+                subtitle="Hanya murid dalam cakupan guru; hasil diagnosis per mata pelajaran dan rekomendasi belajar"
+              />
+            </div>
+          )}
+
           {role === 'supervisor' && (
             <>
               <div>
                 <h3 className="font-bold text-sm text-slate-900">
-                  Kirim Laporan Pengawasan ke Admin Dinas
+                  Kirim Laporan Pengawasan ke Admin PANDU TKA
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Laporkan hasil pendampingan sekolah binaan, kendala asesmen, serta rencana tindak lanjut agar terbaca oleh Admin Dinas Pendidikan.
+                  Laporkan hasil pendampingan sekolah binaan, kendala asesmen, serta rencana tindak lanjut agar terbaca oleh Admin PANDU TKA.
                 </p>
               </div>
+
+              <ScopedReportPanel
+                staffId={staff.id}
+                sessionToken={staffSession?.session_token}
+                role="supervisor"
+                schoolId={reportSchoolId || null}
+                title="Laporan Diagnosis V1.1 Wilayah Binaan"
+                subtitle="Hasil diagnosis kompetensi per murid dan rekap seluruh sekolah binaan"
+              />
 
               <form
                 onSubmit={handleSubmitSupervisorReport}
@@ -3438,7 +3509,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                     className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#1868DB] hover:bg-blue-700 text-white font-bold"
                   >
                     <Send className="w-3.5 h-3.5" />
-                    <span>{submitting ? 'Mengirim...' : 'Kirim Laporan ke Dinas'}</span>
+                    <span>{submitting ? 'Mengirim...' : 'Kirim Laporan ke Admin PANDU TKA'}</span>
                   </button>
                 </div>
               </form>
@@ -3449,8 +3520,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
                 <div>
-                  <h3 className="font-bold text-sm text-slate-900">Report Pengawas</h3>
-                  <p className="text-xs text-slate-500">Ringkasan pemetaan dan laporan masuk dari seluruh pengawas.</p>
+                  <h3 className="font-bold text-sm text-slate-900">Report Korwil</h3>
+                  <p className="text-xs text-slate-500">Ringkasan pemetaan dan laporan masuk dari seluruh Korwil.</p>
                 </div>
                 <span className="px-3 py-1.5 rounded-lg bg-blue-50 text-[#1868DB] text-xs font-bold">
                   {filteredReports.length} laporan ditemukan
@@ -3464,18 +3535,19 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                 </button>
                 <button type="button" onClick={() => { setAdminReportTab('reports'); setReportPage(1); }}
                   className={`px-3.5 py-2 rounded-lg text-xs font-bold transition ${adminReportTab === 'reports' ? 'bg-[#1868DB] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>
-                  Laporan Pengawas
+                  Laporan Korwil
                 </button>
               </div>
 
               {adminReportTab === 'summary' && (
                 <ScopedReportPanel
                   staffId={staff.id}
+                  sessionToken={staffSession?.session_token}
                   role="super_admin"
                   cycleId={adminReportCycleId || null}
                   supervisorId={reportFilterSupervisor}
                   schoolId={adminReportSchoolId}
-                  title="Ringkasan Pemetaan"
+                  title="Ringkasan Hasil Diagnosis dan Kompetensi"
                 />
               )}
 
@@ -3487,15 +3559,15 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                       className="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white font-semibold text-slate-700">
                       <option value="">Semua / Siklus Aktif</option>
                       {cyclesList.filter((c) => reportFilterSupervisor === 'ALL' || c.supervisor_id === reportFilterSupervisor).map((c) => (
-                        <option key={c.id} value={c.id}>{c.cycle_name} ({c.supervisor_nama || 'Pengawas'})</option>
+                        <option key={c.id} value={c.id}>{c.cycle_name} ({c.supervisor_nama || 'Korwil'})</option>
                       ))}
                     </select>
                   </label>
                   <label className="space-y-1">
-                    <span className="font-bold text-slate-600">Pengawas</span>
+                    <span className="font-bold text-slate-600">Korwil</span>
                     <select value={reportFilterSupervisor} onChange={(e) => { setReportFilterSupervisor(e.target.value); setAdminReportSchoolId('ALL'); setReportPage(1); }}
                       className="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white font-semibold text-slate-700">
-                      <option value="ALL">Semua Pengawas</option>
+                      <option value="ALL">Semua Korwil</option>
                       {supervisorsList.map((sp) => <option key={sp.id} value={sp.id}>{sp.nama_lengkap}</option>)}
                     </select>
                   </label>
@@ -3519,8 +3591,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             {filteredReports.length === 0 ? (
               <p className="text-xs text-slate-400 py-8 text-center">
                 {role === 'supervisor'
-                  ? 'Anda belum mengirim laporan ke Admin Dinas.'
-                  : 'Belum ada laporan yang masuk dari Pengawas.'}
+                  ? 'Anda belum mengirim laporan ke Admin PANDU TKA.'
+                  : 'Belum ada laporan yang masuk dari Korwil.'}
               </p>
             ) : (
               paginatedReports.map((rp) => {
@@ -3538,14 +3610,14 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
                         <p className="font-extrabold text-sm text-slate-900">{rp.report_title}</p>
-                        <p className="text-[11px] text-slate-600">
-                          {rp.supervisor_nama ? `Pengawas: ${rp.supervisor_nama} • ` : ''}
+                        <p className="text-xs text-slate-600">
+                          {rp.supervisor_nama ? `Korwil: ${rp.supervisor_nama} • ` : ''}
                           Sekolah: <strong>{rp.nama_sekolah}</strong>
                           {rp.report_period ? ` • ${rp.report_period}` : ''} •{' '}
                           {new Date(rp.created_at).toLocaleDateString('id-ID')}
                         </p>
                       </div>
-                      <span className={`px-2.5 py-0.5 rounded-full font-bold text-[10px] uppercase ${statusBadge}`}>
+                      <span className={`px-2.5 py-0.5 rounded-full font-bold text-xs uppercase ${statusBadge}`}>
                         {rp.status}
                       </span>
                     </div>
@@ -3565,8 +3637,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
 
                     {rp.admin_feedback && (
                       <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-950">
-                        <span className="font-bold block text-[11px] text-blue-800">
-                          Tanggapan Admin Dinas:
+                        <span className="font-bold block text-xs text-blue-800">
+                          Tanggapan Admin PANDU TKA:
                         </span>
                         {rp.admin_feedback}
                       </div>
@@ -3591,7 +3663,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                           onChange={(e) =>
                             setAdminReplyDrafts((prev) => ({ ...prev, [rp.id]: e.target.value }))
                           }
-                          placeholder="Tulis arahan / tanggapan resmi Dinas untuk pengawas..."
+                          placeholder="Tulis arahan / tanggapan dari Admin PANDU TKA untuk Korwil..."
                           className="flex-1 min-w-[200px] border border-slate-300 rounded-xl px-3 py-1.5 bg-white"
                         />
                         <button
@@ -3754,12 +3826,12 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                         <p className="font-bold text-xs text-slate-900">
                           {ci.nama_siswa} (Kls {ci.kelas || '-'})
                         </p>
-                        <p className="text-[11px] text-slate-500">
+                        <p className="text-xs text-slate-500">
                           NISN: {ci.nisn} • Wali: {ci.nama_orang_tua || '-'} • {ci.checkin_date}
                         </p>
                       </div>
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                        className={`px-2 py-0.5 rounded-full text-xs font-bold shrink-0 ${
                           ci.teacher_reply
                             ? 'bg-emerald-100 text-emerald-700'
                             : 'bg-amber-100 text-amber-800'
@@ -3783,7 +3855,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                     {ci.teacher_reply && !isEditingThis ? (
                       <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-950 flex items-start justify-between gap-2">
                         <div>
-                          <span className="font-bold block text-[11px] text-blue-700">
+                          <span className="font-bold block text-xs text-blue-700">
                             Respon Guru{ci.teacher_nama ? ` (${ci.teacher_nama})` : ''}:
                           </span>
                           {ci.teacher_reply}
@@ -3847,7 +3919,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
               <h3 className="font-extrabold text-sm text-slate-900">
                 {modalType === 'supervisor' &&
-                  (editingSupervisorId ? 'Ubah Data Pengawas' : 'Tambah Pengawas Sekolah')}
+                  (editingSupervisorId ? 'Ubah Data Korwil' : 'Tambah Korwil')}
                 {modalType === 'school' &&
                   (editingSchoolId
                     ? 'Ubah Data Sekolah & Kepala Sekolah'
@@ -3865,7 +3937,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
               <button
                 type="button"
                 onClick={() => setModalType(null)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60"
+                className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:text-slate-700 hover:bg-slate-200/60"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -3874,7 +3946,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             {modalType === 'supervisor' && (
               <form onSubmit={handleSaveSupervisor} className="p-5 space-y-3 text-xs">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">NIP Pengawas *</label>
+                  <label className="block font-bold text-slate-700 mb-1">NIP Korwil *</label>
                   <input
                     type="text"
                     required
@@ -3928,7 +4000,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                     disabled={submitting}
                     className="px-4 py-2 rounded-xl bg-[#1868DB] text-white font-bold"
                   >
-                    {submitting ? 'Menyimpan...' : 'Simpan Pengawas'}
+                    {submitting ? 'Menyimpan...' : 'Simpan Korwil'}
                   </button>
                 </div>
               </form>
@@ -4206,7 +4278,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                     value={csvText}
                     onChange={(e) => setCsvText(e.target.value)}
                     placeholder="nisn,nama_siswa,kelas,nama_orang_tua,no_hp_ortu,kode_wali"
-                    className="w-full border border-slate-300 rounded-xl p-2.5 font-mono text-[11px]"
+                    className="w-full border border-slate-300 rounded-xl p-2.5 font-mono text-xs"
                   />
                 </div>
 
@@ -4264,7 +4336,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                   </div>
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Catatan Arahan Pengawas</label>
+                  <label className="block font-bold text-slate-700 mb-1">Catatan Arahan Korwil</label>
                   <input
                     type="text"
                     value={cycleNotes}
@@ -4298,8 +4370,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
 
             {modalType === 'schedule' && (
               <form onSubmit={handleCreateSchedule} className="p-5 space-y-3 text-xs">
-                <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-[11px]">
-                  <p className="font-bold">Batas Rentang Tanggal dari Pengawas:</p>
+                <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-xs">
+                  <p className="font-bold">Batas Rentang Tanggal dari Korwil:</p>
                   <p>
                     {activeCycle
                       ? `${activeCycle.cycle_name}: ${activeCycle.start_date} s.d. ${activeCycle.end_date}`
@@ -4318,7 +4390,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                 </div>
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">
-                    Tanggal Uji (Hanya dalam rentang Pengawas) *
+                    Tanggal Uji (Hanya dalam rentang Korwil) *
                   </label>
                   <input
                     type="date"
@@ -4384,7 +4456,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                       );
                     })}
                   </div>
-                  <p className="text-[11px] text-slate-500 mt-1">
+                  <p className="text-xs text-slate-500 mt-1">
                     Guru hanya dapat menerbitkan token untuk mata pelajaran yang dicentang Kepala Sekolah di atas.
                   </p>
                 </div>
@@ -4418,7 +4490,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                 rawTokenMapels.length > 0 ? rawTokenMapels : ['Bahasa Indonesia', 'Matematika'];
               return (
               <form onSubmit={handleGenerateToken} className="p-5 space-y-3 text-xs">
-                <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-[11px]">
+                <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-xs">
                   <p className="font-bold">Aturan Rilis &amp; Penghapusan Token Otomatis:</p>
                   <p>
                     Token hanya dapat diterbitkan sesuai tanggal, jam, dan mata uji yang ditetapkan Kepala Sekolah hari ini ({todayJakarta} WIB) dan akan otomatis terhapus ketika melewati jadwal tersebut.
@@ -4518,5 +4590,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         </div>
       )}
     </div>
+    </RoleSidebar>
   );
 };

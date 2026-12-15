@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   BarChart3,
   Filter,
@@ -16,6 +16,7 @@ import {
   Eye
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { toUserFacingError, withTimeout } from '../lib/userFacingErrors';
 import { buildCognitiveAnalysis, COGNITIVE_LEVELS } from '../lib/cognitiveAnalysis';
 import { findCuratedPreviewQuestion } from '../lib/questionPackage';
 import { isEnglishHiddenForJenjang } from '../lib/studentRank';
@@ -42,6 +43,8 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
   const [students, setStudents] = useState<any[]>([]);
   const [scopeInfo, setScopeInfo] = useState<any | null>(null);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const overviewRequestRef = useRef<Promise<void> | null>(null);
 
   // Filter Pengawas (Admin), Sekolah & Jenjang (Admin/Pengawas; KS & Guru terkunci ke sekolahnya)
   const [selectedSupervisorId, setSelectedSupervisorId] = useState<string>('ALL');
@@ -61,27 +64,34 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
   const [previewQuestionsMap, setPreviewQuestionsMap] = useState<Record<string, PreviewQuestionData>>({});
   const [loadingPreview, setLoadingPreview] = useState(false);
 
-  const fetchMonitoringData = async () => {
+  const fetchMonitoringData = async (force = false) => {
     if (!staff?.id || !sessionToken) return;
+    if (overviewRequestRef.current && !force) return overviewRequestRef.current;
     setLoading(true);
-    try {
-      const { data, error } = await supabase.rpc('staff_get_monitoring_overview', {
-        p_session_token: sessionToken,
-      });
-      if (error) throw error;
-      if (data?.success) {
+    setLoadError(null);
+    const request = (async () => {
+      try {
+        const { data, error } = await withTimeout(supabase.rpc('staff_get_monitoring_overview', {
+          p_session_token: sessionToken,
+        }), 15000);
+        if (error) throw error;
+        if (!data?.success) throw new Error(data?.message || 'Data pemantauan belum dapat dimuat.');
         setSchools(data.schools || []);
         setStudents(data.students || []);
         setScopeInfo(data.scope_info || null);
         if (role !== 'supervisor' && role !== 'super_admin' && data.schools?.length > 0) {
           setSelectedSchoolId(data.schools[0].id);
         }
+      } catch (err) {
+        console.error('Gagal memuat data monitoring:', err);
+        setLoadError(toUserFacingError(err, 'Data pemantauan belum dapat dimuat. Periksa koneksi atau hak akses, lalu coba lagi.'));
+      } finally {
+        setLoading(false);
+        overviewRequestRef.current = null;
       }
-    } catch (err) {
-      console.error('Gagal memuat data monitoring:', err);
-    } finally {
-      setLoading(false);
-    }
+    })();
+    overviewRequestRef.current = request;
+    return request;
   };
 
   useEffect(() => {
@@ -286,16 +296,136 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
     serverAnalysis: auditItems.length > 0 ? selectedSession?.cognitive_analysis : undefined,
   });
   const masteryBreakdown = cognitiveReport.levelBreakdown;
+
+  // One consolidated competency sheet per student: latest submitted session per subject.
+  const onePageSubjectReports = (() => {
+    const sessions = Array.isArray(reportData?.sessions) ? reportData.sessions : [];
+    const latestBySubject = new Map<string, any>();
+    for (const session of sessions) {
+      const subject = String(session?.mapel || '').trim();
+      if (!subject || !Array.isArray(session?.answers_detail) || session.answers_detail.length === 0) continue;
+      const previous = latestBySubject.get(subject);
+      const currentTime = new Date(session?.created_at || 0).getTime();
+      const previousTime = new Date(previous?.created_at || 0).getTime();
+      if (!previous || currentTime >= previousTime) latestBySubject.set(subject, session);
+    }
+    return Array.from(latestBySubject.entries()).map(([mapel, session]) => ({
+      mapel,
+      session,
+      analysis: buildCognitiveAnalysis({
+        mapel,
+        auditList: session.answers_detail,
+        finalLevel: session.determined_level,
+        scorePct: session.score_percentage,
+        serverAnalysis: session.cognitive_analysis,
+      }),
+    }));
+  })();
+
+  const exportCompetencyExcel = () => {
+    if (!reportData?.student) return;
+    const esc = (value: unknown) => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const rows = onePageSubjectReports.map(({ mapel, session, analysis }) => {
+      const priorities = analysis.weaknesses.slice(0, 2);
+      const action = mapel === 'Matematika'
+        ? 'Tuliskan informasi diketahui dan ditanyakan, pilih strategi hitung, lalu periksa hasil.'
+        : mapel === 'Bahasa Inggris'
+          ? 'Temukan kata kunci, makna kata dari konteks, gagasan utama, dan informasi rinci.'
+          : 'Tandai informasi penting, bedakan informasi tersurat dan simpulan, lalu ceritakan kembali.';
+      return `<tr><td>${esc(mapel)}</td><td>${session.answers_detail.length}</td><td>${analysis.correctCount}</td><td>${analysis.scorePct}%</td><td>${esc(analysis.levelLabel)}</td><td>${esc(analysis.strengths.slice(0,2).join('; ') || 'Bukti belum cukup')}</td><td>${esc(priorities.join('; ') || 'Belum ada prioritas terukur')}</td><td>${esc(action)} ${esc(priorities.join('; '))}</td></tr>`;
+    }).join('');
+    const analysisSections = onePageSubjectReports.map(({ mapel, session, analysis }) => {
+      const masteryRows = analysis.levelBreakdown.map((level: any) =>
+        `<tr><td>${esc(level.label)}</td><td>${esc(level.cognitiveDomain)}</td><td>${level.correct}/${level.total} (${level.pct}%)</td><td>${level.passed ? 'Terpenuhi' : 'Penguatan'}</td></tr>`
+      ).join('');
+      const elementRows = analysis.elementBreakdown.map((item: any) =>
+        `<tr><td>${esc(item.elemen)}</td><td>${item.correct}/${item.total} (${item.pct}%)</td></tr>`
+      ).join('');
+      const typeRows = analysis.questionTypeBreakdown.map((item: any) =>
+        `<tr><td>${esc(item.label)}</td><td>${item.correct}/${item.total} (${item.pct}%)</td></tr>`
+      ).join('');
+      const auditRows = session.answers_detail.map((item: any, index: number) =>
+        `<tr><td>${esc(mapel)}</td><td>${esc(item.no || index + 1)}</td><td>${esc(item.level_code || '-')}</td><td>${esc(item.competency || item.competency_indicator || '-')}</td><td>${item.is_correct ? 'Tepat' : 'Perlu Penguatan'}</td></tr>`
+      ).join('');
+      return `<h3>1. Analisis Kognitif &amp; Mastery Gate — ${esc(mapel)}</h3>
+        <p><b>Ringkasan:</b> ${analysis.correctCount}/${analysis.totalCount} butir • ${analysis.scorePct}% • ${esc(analysis.levelLabel)} • ${esc(analysis.learningGroup)}</p>
+        <table><thead><tr><th>Level PANDU TKA</th><th>Domain Kognitif</th><th>Capaian</th><th>Mastery Gate</th></tr></thead><tbody>${masteryRows}</tbody></table>
+        <p><b>Kekuatan teramati:</b> ${esc(analysis.strengths.join('; ') || 'Bukti kekuatan spesifik masih terbatas.')}</p>
+        <p><b>Prioritas penguatan:</b> ${esc(analysis.weaknesses.join('; ') || 'Belum ada indikator prioritas yang terukur.')}</p>
+        <table><thead><tr><th>Elemen / Domain Materi</th><th>Capaian</th></tr></thead><tbody>${elementRows}</tbody></table>
+        <table><thead><tr><th>Bentuk Soal TKA</th><th>Capaian</th></tr></thead><tbody>${typeRows}</tbody></table>
+        <h3>2. Audit Jawaban Butir per Butir (${analysis.scorePct}% Ketepatan) — ${esc(mapel)}</h3>
+        <table><thead><tr><th>Mata Uji</th><th>No</th><th>Level</th><th>Indikator Kompetensi</th><th>Status</th></tr></thead><tbody>${auditRows}</tbody></table>`;
+    }).join('');
+    const html = `<html><head><meta charset="utf-8"><style>
+      @page { size: A4 portrait; margin: 12mm; }
+      body { font-family: Arial, sans-serif; color: #172033; font-size: 10pt; }
+      h2 { font-size: 16pt; margin: 0 0 12px; }
+      table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+      th, td { border: 1px solid #94a3b8; padding: 7px; vertical-align: top; white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
+      th { background: #eaf1fb; font-weight: bold; text-align: left; }
+      .identity th { width: 13%; } .identity td { width: 37%; }
+      .competency th:nth-child(1) { width: 10%; } .competency th:nth-child(2), .competency th:nth-child(3), .competency th:nth-child(4), .competency th:nth-child(5) { width: 9%; }
+      .competency th:nth-child(6) { width: 15%; } .competency th:nth-child(7) { width: 15%; } .competency th:nth-child(8) { width: 24%; }
+      .competency tr, tr { page-break-inside: avoid; }
+      h3 { margin: 18px 0 7px; font-size: 12pt; page-break-after: avoid; }
+      p { margin: 7px 0; }
+      .note { margin-top: 12px; font-size: 9pt; }
+    </style></head><body>
+      <h2>Ringkasan Kompetensi Individu PANDU TKA</h2>
+      <table class="identity"><tr><th>Nama Murid</th><td>${esc(reportData.student.nama_siswa)}</td><th>NISN</th><td>${esc(reportData.student.nisn)}</td></tr><tr><th>Kelas</th><td>${esc(reportData.student.kelas)}</td><th>Sekolah</th><td>${esc(reportData.student.nama_sekolah || '-')}</td></tr></table><br/>
+      <table class="competency"><thead><tr><th>Mata Uji</th><th>Jumlah Soal</th><th>Jawaban Tepat</th><th>Ketepatan</th><th>Level</th><th>Kekuatan Teramati</th><th>Prioritas Penguatan</th><th>Panduan Belajar Berikutnya</th></tr></thead><tbody>${rows}</tbody></table>
+      ${analysisSections}
+      <p class="note">Catatan: hasil menunjukkan kecenderungan berdasarkan bukti sesi yang tersedia, bukan label kemampuan permanen. Mastery Gate dibaca berdasarkan bukti butir pada sesi yang ditampilkan.</p>
+    </body></html>`;
+    const blob = new Blob(['\\ufeff', html], { type: 'application/vnd.ms-excel;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `Kompetensi-${String(reportData.student.nama_siswa || 'Murid').replace(/[^a-z0-9_-]+/gi, '-')}.xls`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+  };
+
+  const roleReportAudience = role === 'supervisor'
+    ? 'Pengawas • sekolah binaan sesuai kewenangan'
+    : role === 'headmaster'
+      ? 'Kepala Sekolah • seluruh murid di satuan pendidikan'
+      : role === 'super_admin'
+        ? 'Admin • pemantauan lintas sekolah sesuai kewenangan'
+        : 'Guru • murid dalam kelas dan sekolah yang menjadi kewenangan';
   const activeLevelMeta =
     COGNITIVE_LEVELS.find((l) => l.key === cognitiveReport.finalLevel) || COGNITIVE_LEVELS[1];
 
   return (
     <div className="space-y-5">
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="text-[11px] font-extrabold uppercase tracking-wide text-blue-700">PANDU TKA • Monitoring & Analisis Kompetensi</p>
+            <h2 className="mt-1 text-lg font-extrabold text-slate-900">
+              {role === 'teacher' ? 'Pemantauan Murid oleh Guru' : role === 'headmaster' ? 'Pemantauan Kompetensi Sekolah' : role === 'supervisor' ? 'Pemantauan Sekolah Binaan' : 'Pemantauan Lintas Sekolah'}
+            </h2>
+            <p className="mt-1 text-sm text-slate-600">
+              {role === 'teacher' ? 'Tinjau perkembangan murid, temukan kompetensi yang perlu diperkuat, dan buka laporan individu untuk menentukan tindak lanjut pembelajaran.' : role === 'headmaster' ? 'Pantau kebutuhan belajar seluruh kelas, identifikasi prioritas pendampingan guru, dan tinjau laporan individu murid.' : role === 'supervisor' ? 'Bandingkan kebutuhan pendampingan antar sekolah binaan dan buka laporan murid sesuai wilayah kewenangan.' : 'Pantau cakupan diagnosis dan kebutuhan penguatan kompetensi lintas sekolah sesuai kewenangan admin.'}
+            </p>
+          </div>
+          <span className="rounded-full bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-800">{totalFiltered} murid dalam filter</span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <div className="rounded-xl bg-rose-50 p-3"><p className="text-xs font-bold text-rose-800">Prioritas pendampingan</p><p className="mt-1 text-xl font-extrabold text-rose-900">{fokusCount}</p><p className="text-xs text-rose-800">Intervensi dan Level 0</p></div>
+          <div className="rounded-xl bg-amber-50 p-3"><p className="text-xs font-bold text-amber-800">Perlu penguatan bertahap</p><p className="mt-1 text-xl font-extrabold text-amber-900">{terbimbingCount}</p><p className="text-xs text-amber-800">Level 1–2</p></div>
+          <div className="rounded-xl bg-emerald-50 p-3"><p className="text-xs font-bold text-emerald-800">Capaian cakap/mahir</p><p className="mt-1 text-xl font-extrabold text-emerald-900">{mandiriCount}</p><p className="text-xs text-emerald-800">Tetap perlu dipantau</p></div>
+        </div>
+      </div>
+
       {/* BANNER CAKUPAN MONITORING AKTIF */}
       {scopeInfo && (
         <div className="rounded-2xl border border-blue-200 bg-blue-50/70 p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
           <div>
-            <span className="inline-block px-2 py-0.5 rounded-full bg-blue-100 text-[#1D63DC] font-extrabold text-[10px] uppercase mb-1">
+            <span className="inline-block px-2 py-0.5 rounded-full bg-blue-100 text-[#1D63DC] font-extrabold text-xs uppercase mb-1">
               {scopeInfo.scope_mode === 'active_schedule'
                 ? 'Monitoring Jadwal Uji Aktif'
                 : 'Monitoring Siklus Aktif'}
@@ -304,13 +434,13 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
               {String(scopeInfo.scope_label || 'Pemantauan Aktif').replace(/\s*\(Fallback[^)]*\)/gi, '')}
             </p>
             {role === 'super_admin' && scopeInfo.active_cycle_names && (
-              <p className="text-[11px] text-slate-600 mt-0.5">
+              <p className="text-xs text-slate-600 mt-0.5">
                 Siklus aktif terpantau: <strong>{scopeInfo.active_cycle_names}</strong>
               </p>
             )}
           </div>
           <div className="px-3.5 py-2 rounded-xl bg-white border border-blue-200 text-right">
-            <span className="text-[10px] font-bold uppercase text-slate-500 block">
+            <span className="text-xs font-bold uppercase text-slate-500 block">
               Total Sesi Tes
             </span>
             <span className="text-base font-extrabold text-[#1D63DC]">
@@ -446,7 +576,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                 <BarChart3 className="w-4 h-4 text-[#1D63DC]" />
                 <span>Chart Sebaran Tingkat Kesiapan Murid ({totalFiltered} Murid)</span>
               </h3>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-xs text-slate-500">
                 Proporsi penguasaan kompetensi berjenjang hasil diagnosis terakhir
               </p>
             </div>
@@ -511,7 +641,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
               <Users className="w-4 h-4 text-[#1D63DC]" />
               <span>Rekap 3 Kelompok Belajar</span>
             </h3>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-xs text-slate-500">
               Dasar pembagian pendampingan kelas
             </p>
           </div>
@@ -520,7 +650,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
             <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-between">
               <div>
                 <p className="font-extrabold text-rose-800">Kelompok Fokus</p>
-                <p className="text-[10px] text-rose-700">Intervensi &amp; Level 0</p>
+                <p className="text-xs text-rose-700">Intervensi &amp; Level 0</p>
               </div>
               <span className="text-lg font-extrabold text-rose-800">{fokusCount}</span>
             </div>
@@ -528,7 +658,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
             <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between">
               <div>
                 <p className="font-extrabold text-amber-900">Kelompok Terbimbing</p>
-                <p className="text-[10px] text-amber-800">Level 1–2</p>
+                <p className="text-xs text-amber-800">Level 1–2</p>
               </div>
               <span className="text-lg font-extrabold text-amber-900">{terbimbingCount}</span>
             </div>
@@ -536,7 +666,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
             <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between">
               <div>
                 <p className="font-extrabold text-emerald-800">Kelompok Mandiri</p>
-                <p className="text-[10px] text-emerald-700">Cakap &amp; Mahir</p>
+                <p className="text-xs text-emerald-700">Cakap &amp; Mahir</p>
               </div>
               <span className="text-lg font-extrabold text-emerald-800">{mandiriCount}</span>
             </div>
@@ -552,16 +682,25 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
               Rincian Capaian &amp; Laporan Diagnostik Individu Murid ({filteredStudents.length})
             </h3>
             <p className="text-xs text-slate-500">
-              Klik "Laporan Detail" untuk melihat audit jawaban per butir, bukti mastery gate, dan rekomendasi
+              Pilih "Lihat detail" pada murid untuk membaca capaian per mata uji, bukti kompetensi, prioritas penguatan, dan langkah belajar berikutnya.
             </p>
           </div>
         </div>
 
         {loading ? (
-          <p className="text-xs text-slate-400 py-8 text-center">Memuat data pemantauan murid...</p>
+          <div role="status" aria-live="polite" className="py-8 space-y-3">
+            <div className="h-3 w-2/3 mx-auto rounded bg-slate-100 animate-pulse" />
+            <div className="h-3 w-1/2 mx-auto rounded bg-slate-100 animate-pulse" />
+            <p className="text-xs text-slate-500 text-center">Memuat data pemantauan murid...</p>
+          </div>
+        ) : loadError ? (
+          <div role="alert" aria-live="assertive" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-center space-y-3">
+            <p className="text-sm text-rose-800">{loadError}</p>
+            <button type="button" onClick={() => void fetchMonitoringData(true)} className="min-h-11 px-4 rounded-lg bg-[#1868DB] text-white text-sm font-bold">Coba lagi</button>
+          </div>
         ) : filteredStudents.length === 0 ? (
-          <p className="text-xs text-slate-400 py-8 text-center">
-            Belum ada data murid pada filter sekolah/kelas ini.
+          <p className="text-xs text-slate-500 py-8 text-center">
+            Belum ada data pemantauan untuk filter sekolah/kelas ini.
           </p>
         ) : (
           <div className="overflow-x-auto border border-slate-200 rounded-xl">
@@ -586,7 +725,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                     <tr key={st.id} className="hover:bg-slate-50">
                       <td className="p-3">
                         <p className="font-bold text-slate-900">{st.nama_siswa}</p>
-                        <p className="text-[11px] font-mono text-slate-500">
+                        <p className="text-xs font-mono text-slate-500">
                           NISN: {st.nisn} • Kelas {st.kelas}
                         </p>
                       </td>
@@ -594,31 +733,31 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                         <td className="p-3 text-slate-700 font-medium">
                           <span>{st.nama_sekolah}</span>
                           {st.jenjang && (
-                            <span className="ml-1.5 px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-bold text-slate-600">
+                            <span className="ml-1.5 px-1.5 py-0.5 rounded bg-slate-100 text-xs font-bold text-slate-600">
                               {st.jenjang}
                             </span>
                           )}
                         </td>
                       )}
                       <td className="p-3">
-                        <span className={`px-2.5 py-0.5 rounded-full font-bold text-[10px] ${bInfo.badgeCls}`}>
+                        <span className={`px-2.5 py-0.5 rounded-full font-bold text-xs ${bInfo.badgeCls}`}>
                           {bInfo.label}
                         </span>
                       </td>
                       <td className="p-3">
-                        <span className={`px-2.5 py-0.5 rounded-full font-bold text-[10px] ${mInfo.badgeCls}`}>
+                        <span className={`px-2.5 py-0.5 rounded-full font-bold text-xs ${mInfo.badgeCls}`}>
                           {mInfo.label}
                         </span>
                       </td>
                       {!hideEnglishInMonitoring && (
                         <td className="p-3">
-                          <span className={`px-2.5 py-0.5 rounded-full font-bold text-[10px] ${eInfo.badgeCls}`}>
+                          <span className={`px-2.5 py-0.5 rounded-full font-bold text-xs ${eInfo.badgeCls}`}>
                             {eInfo.label}
                           </span>
                         </td>
                       )}
                       <td className="p-3 text-center">
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-cyan-50 text-cyan-800 font-bold text-[10px]">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-cyan-50 text-cyan-800 font-bold text-xs">
                           <Sparkles className="w-3 h-3" /> {st.drill_count || 0}x
                         </span>
                       </td>
@@ -629,7 +768,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-[#1D63DC] text-[#1D63DC] hover:text-white font-bold text-xs transition"
                         >
                           <FileText className="w-3.5 h-3.5" />
-                          <span>Laporan Detail</span>
+                          <span>Lihat detail</span>
                         </button>
                       </td>
                     </tr>
@@ -646,10 +785,10 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
       {/* ===================================================================== */}
       {reportModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-2xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white w-full max-w-3xl rounded-2xl border border-slate-200 shadow-2xl overflow-hidden my-8">
-            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+          <div className="bg-white w-full max-w-5xl h-[92vh] max-h-[92vh] rounded-2xl border border-slate-200 shadow-2xl overflow-hidden my-4 flex flex-col">
+            <div className="sticky top-0 z-20 shrink-0 px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3 bg-white shadow-sm">
               <div>
-                <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#1D63DC]">
+                <span className="text-sm font-extrabold uppercase tracking-wider text-[#1D63DC]">
                   Laporan Diagnostik Individu PANDU TKA
                 </span>
                 <h3 className="font-extrabold text-sm text-slate-900">
@@ -660,60 +799,196 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
               <div className="flex items-center gap-2">
                 <button
                   type="button"
+                  onClick={exportCompetencyExcel}
+                  disabled={!onePageSubjectReports.length}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-sm font-bold text-emerald-800 disabled:opacity-40"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>Excel</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => window.print()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-xs font-bold text-slate-700"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-sm font-bold text-slate-700"
                 >
                   <Printer className="w-3.5 h-3.5" />
-                  <span>Cetak Laporan</span>
+                  <span>PDF / Cetak</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setReportModalOpen(false)}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700"
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-700 hover:bg-slate-100"
+                  aria-label="Tutup laporan"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="w-4 h-4" /><span>Tutup</span>
                 </button>
               </div>
             </div>
 
+            <style>{`
+              .v11-one-page-summary { display: block; }
+              @media print {
+                @page { size: A4 portrait; margin: 12mm; }
+                html, body, #root { height: auto !important; min-height: 0 !important; overflow: visible !important; }
+                body { margin: 0 !important; background: #fff !important; }
+                body * { visibility: hidden !important; }
+                .v11-print-report, .v11-print-report * { visibility: visible !important; }
+                /* Lepaskan modal, panel, dan scroll container dari batas layar saat dicetak. */
+                /* Mulai cetak dari awal dokumen, bukan setelah tinggi dashboard.
+                   Ini mencegah halaman kosong sebelum modal laporan. */
+                .fixed.inset-0:has(.v11-print-report) {
+                  position: absolute !important; top: 0 !important; left: 0 !important;
+                  right: auto !important; bottom: auto !important;
+                  display: block !important; inset: 0 auto auto 0 !important;
+                  width: 100% !important; height: auto !important; min-height: 0 !important;
+                  max-height: none !important; padding: 0 !important; margin: 0 !important;
+                  overflow: visible !important; background: #fff !important;
+                  backdrop-filter: none !important; transform: none !important;
+                }
+                .fixed.inset-0:has(.v11-print-report) > div {
+                  display: block !important; position: static !important; transform: none !important;
+                  width: 100% !important; max-width: none !important; min-height: 0 !important;
+                  height: auto !important; max-height: none !important;
+                  margin: 0 !important; padding: 0 !important; overflow: visible !important;
+                  border: 0 !important; border-radius: 0 !important; box-shadow: none !important;
+                }
+                .v11-print-report {
+                  display: block !important; position: static !important; inset: auto !important;
+                  width: 100% !important; height: auto !important; min-height: 0 !important;
+                  max-height: none !important; margin: 0 !important; padding: 0 !important;
+                  overflow: visible !important; transform: none !important;
+                  background: #fff !important; color: #172033 !important; font-size: 9pt !important;
+                }
+                .v11-print-report .flex-1.min-h-0.overflow-y-auto,
+                .v11-print-report .overflow-y-auto { display: block !important; height: auto !important; max-height: none !important; overflow: visible !important; }
+                .v11-one-page-summary {
+                  display: block !important; position: static !important; inset: auto !important;
+                  width: 100% !important; height: auto !important; max-height: none !important;
+                  overflow: visible !important; margin: 0 0 7mm !important; padding: 0 !important;
+                  page-break-after: auto !important; break-after: auto !important;
+                }
+                .v11-one-page-summary .subject-grid {
+                  display: grid !important; grid-template-columns: 1fr !important;
+                  align-items: start !important; gap: 4mm !important;
+                }
+                .v11-one-page-summary .subject-card {
+                  min-width: 0 !important; height: auto !important;
+                  break-inside: avoid !important; page-break-inside: avoid !important;
+                }
+                .v11-print-report h4 { font-size: 11pt !important; margin: 5mm 0 2mm !important; break-after: avoid-page !important; }
+                .v11-print-report table { width: 100% !important; border-collapse: collapse !important; table-layout: fixed !important; }
+                .v11-print-report thead { display: table-header-group !important; }
+                .v11-print-report tr { break-inside: avoid !important; page-break-inside: avoid !important; }
+                .v11-print-report th, .v11-print-report td { padding: 5px 6px !important; font-size: 8.5pt !important; line-height: 1.35 !important; white-space: normal !important; overflow-wrap: anywhere !important; vertical-align: top !important; }
+                .v11-print-report table th:nth-child(1) { width: 8% !important; }
+                .v11-print-report table th:nth-child(2) { width: 15% !important; }
+                .v11-print-report table th:nth-child(3) { width: 52% !important; }
+                .v11-print-report table th:nth-child(4) { width: 25% !important; }
+                .v11-print-report section, .v11-print-report .subject-card { break-inside: avoid-page; }
+                .v11-print-report button, .v11-print-hide { display: none !important; }
+                .v11-print-report .overflow-x-auto { overflow: visible !important; }
+                .v11-print-report .grid { grid-template-columns: 1fr !important; gap: 3mm !important; break-inside: auto !important; }
+                .v11-print-report * { print-color-adjust: exact !important; -webkit-print-color-adjust: exact !important; }
+              }
+            `}</style>
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
+            <div className="v11-print-report">
+            {reportData?.student && (
+              <section className="v11-one-page-summary shrink-0 p-2 space-y-3">
+                <header className="border-b-2 border-slate-800 pb-2">
+                  <p className="text-[9px] font-extrabold uppercase tracking-wide text-blue-700">PANDU TKA • Ringkasan Kompetensi Individu</p>
+                  <h2 className="font-extrabold text-slate-900">{reportData.student.nama_siswa}</h2>
+                  <p className="text-sm text-slate-700">NISN {reportData.student.nisn} • Kelas {reportData.student.kelas} • {reportData.student.nama_sekolah || school?.nama_sekolah || '-'}</p>
+                  <p className="text-[9px] text-slate-500">{roleReportAudience} • Hanya memuat mata uji dengan sesi diagnosis terkirim dan bukti jawaban tersedia.</p>
+                </header>
+                {onePageSubjectReports.length === 0 ? (
+                  <p className="rounded border border-amber-300 bg-amber-50 p-3 text-amber-900">Belum ada sesi diagnosis resmi yang terkirim dan dapat diringkas.</p>
+                ) : (
+                  <div className="subject-grid">
+                    {onePageSubjectReports.map(({mapel, session, analysis}) => {
+                      const subjectAction = mapel === 'Matematika'
+                        ? 'Latih murid menuliskan informasi yang diketahui dan ditanyakan, memilih operasi atau strategi, lalu memeriksa kembali hasil hitung.'
+                        : mapel === 'Bahasa Inggris'
+                          ? 'Latih murid menemukan kata kunci, memahami makna kata dari konteks kalimat, lalu menentukan gagasan utama dan informasi rinci.'
+                          : 'Latih murid menandai informasi penting dalam teks, membedakan informasi tersurat dan simpulan, lalu menceritakan kembali dengan kalimat sendiri.';
+                      const priorities = analysis.weaknesses.slice(0, 2);
+                      return (
+                        <article key={mapel} className="subject-card rounded-lg border border-slate-300 p-3 space-y-2">
+                          <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-1">
+                            <h3 className="font-extrabold text-slate-900">{mapel}</h3>
+                            <span className="font-bold text-blue-800">{analysis.scorePct}% tepat</span>
+                          </div>
+                          <p><strong>Capaian:</strong> {analysis.correctCount}/{analysis.totalCount} butir • {analysis.levelLabel} • {analysis.learningGroup}</p>
+                          <div>
+                            <strong>Kekuatan teramati</strong>
+                            {analysis.strengths.length ? <ul className="list-disc pl-4">{analysis.strengths.slice(0,2).map((x:string,i:number)=><li key={i}>{x}</li>)}</ul> : <p>Bukti kekuatan spesifik masih terbatas; perlu latihan tambahan.</p>}
+                          </div>
+                          <div>
+                            <strong>Prioritas penguatan</strong>
+                            {priorities.length ? <ul className="list-disc pl-4">{priorities.map((x:string,i:number)=><li key={i}>{x}</li>)}</ul> : <p>Belum ada indikator yang memenuhi ambang prioritas; pertahankan latihan dan pantau bukti berikutnya.</p>}
+                          </div>
+                          <div className="rounded bg-blue-50 p-2">
+                            <strong>Langkah belajar berikutnya</strong>
+                            <p>{subjectAction}</p>
+                            {priorities.length > 0 && <p className="mt-1"><strong>Target latihan:</strong> {priorities.join('; ')}.</p>}
+                          </div>
+                          <p className="text-[8px] text-slate-500">Bukti: {session.answers_detail.length} jawaban pada sesi diagnosis resmi.</p>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+                <footer className="border-t border-slate-300 pt-2">
+                  <p className="font-bold">Arahan tindak lanjut</p>
+                  <p>{role === 'supervisor'
+                    ? 'Gunakan prioritas pada lembar ini untuk mendampingi sekolah binaan, menyepakati tindak lanjut dengan kepala sekolah, dan meninjau perkembangan pada asesmen berikutnya.'
+                    : role === 'headmaster'
+                      ? 'Atur tindak lanjut bersama guru kelas/mapel, pastikan murid mendapat latihan terarah, dan pantau perkembangan tanpa membuat peringkat antarmurid.'
+                      : role === 'super_admin'
+                        ? 'Gunakan ringkasan sesuai sekolah dan siklus yang menjadi kewenangan untuk memantau kebutuhan dukungan; tindak lanjut pembelajaran tetap dilakukan oleh sekolah.'
+                        : 'Pilih satu atau dua indikator prioritas, berikan contoh bertahap, dampingi latihan singkat, lalu catat perubahan pemahaman murid.'}</p>
+                </footer>
+                <p className="text-sm text-slate-500">Catatan: hasil menunjukkan kecenderungan berdasarkan bukti pada sesi yang tersedia, bukan label kemampuan permanen.</p>
+              </section>
+            )}
             {loadingReport ? (
-              <div className="p-10 text-center text-xs text-slate-500">
+              <div className="p-10 text-center text-sm text-slate-500">
                 Menyusun bukti capaian dan audit jawaban murid...
               </div>
             ) : reportData?.student ? (
-              <div className="p-5 space-y-5 text-xs max-h-[80vh] overflow-y-auto">
+              <div className="p-5 space-y-5 text-sm">
                 {/* Identitas Murid & Ringkasan */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-200">
                   <div>
-                    <span className="text-[11px] text-slate-500 block">Identitas Peserta</span>
+                    <span className="text-sm text-slate-500 block">Identitas Peserta</span>
                     <strong className="text-slate-900 block">{reportData.student.nama_siswa}</strong>
-                    <span className="font-mono text-[11px] text-slate-600">
+                    <span className="font-mono text-sm text-slate-600">
                       NISN: {reportData.student.nisn} • Kelas {reportData.student.kelas}
                     </span>
                   </div>
                   <div>
-                    <span className="text-[11px] text-slate-500 block">Satuan Pendidikan</span>
+                    <span className="text-sm text-slate-500 block">Satuan Pendidikan</span>
                     <strong className="text-slate-900 block">
                       {reportData.student.nama_sekolah || '-'}
                     </strong>
-                    <span className="text-[11px] text-slate-600">
+                    <span className="text-sm text-slate-600">
                       Wali: {reportData.student.nama_orang_tua || '-'}
                     </span>
                   </div>
                   <div>
-                    <span className="text-[11px] text-slate-500 block">Aktivitas Drill Mandiri</span>
+                    <span className="text-sm text-slate-500 block">Aktivitas Drill Mandiri</span>
                     <strong className="text-cyan-800 block">
                       {reportData.drill_stats?.correct_attempts || 0} /{' '}
                       {reportData.drill_stats?.total_attempts || 0} Soal Tepat
                     </strong>
-                    <span className="text-[11px] text-amber-700 font-bold">
+                    <span className="text-sm text-amber-700 font-bold">
                       ★ {reportData.drill_stats?.total_stars || 0} Bintang Terkumpul
                     </span>
                   </div>
                 </div>
 
                 {/* Pemilih Mata Uji Laporan */}
-                <div className="flex flex-wrap bg-slate-100 p-1 rounded-xl font-bold gap-1">
+                <div className="v11-print-hide flex flex-wrap bg-slate-100 p-1 rounded-xl font-bold gap-1">
                   <button
                     type="button"
                     onClick={() => {
@@ -770,10 +1045,10 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                       1. Analisis Kognitif &amp; Mastery Gate (5 Level PANDU TKA)
                     </h4>
                     <div className="flex items-center gap-2">
-                      <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 font-bold text-[11px]">
+                      <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 font-bold text-sm">
                         {cognitiveReport.learningGroup}
                       </span>
-                      <span className="px-2.5 py-0.5 rounded-full bg-blue-100 text-[#1D63DC] font-extrabold text-[11px]">
+                      <span className="px-2.5 py-0.5 rounded-full bg-blue-100 text-[#1D63DC] font-extrabold text-sm">
                         Level Aktif: {activeLevelMeta.label}
                       </span>
                     </div>
@@ -786,7 +1061,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                   ) : (
                     <>
                       <div className="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200 text-slate-800 space-y-1.5">
-                        <p className="font-extrabold text-[#1D63DC] text-[11px]">
+                        <p className="font-extrabold text-[#1D63DC] text-sm">
                           Ringkasan Profil Kognitif Murid ({cognitiveReport.correctCount}/{cognitiveReport.totalCount} Butir • {cognitiveReport.scorePct}%)
                         </p>
                         <p className="leading-relaxed">{cognitiveReport.teacherDetail.summaryNarrative}</p>
@@ -798,15 +1073,15 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                             key={mb.key}
                             className="p-2.5 rounded-xl border border-slate-200 bg-slate-50 text-center space-y-1"
                           >
-                            <span className="text-[10px] font-bold text-slate-700 block">{mb.label}</span>
-                            <span className="text-[10px] text-slate-500 block leading-tight min-h-[26px]">
+                            <span className="text-sm font-bold text-slate-700 block">{mb.label}</span>
+                            <span className="text-sm text-slate-500 block leading-tight min-h-[26px]">
                               {mb.cognitiveDomain}
                             </span>
                             <strong className="text-sm text-slate-900 block">
                               {mb.correct}/{mb.total} ({mb.pct}%)
                             </strong>
                             <span
-                              className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              className={`inline-block px-2 py-0.5 rounded-full text-sm font-bold ${
                                 mb.passed
                                   ? 'bg-emerald-100 text-emerald-700'
                                   : 'bg-slate-200 text-slate-600'
@@ -821,12 +1096,12 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                       {/* Rincian Domain Elemen & Bentuk Soal */}
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/60 space-y-2">
-                          <span className="font-extrabold text-slate-800 block text-[11px]">
+                          <span className="font-extrabold text-slate-800 block text-sm">
                             Capaian per Elemen / Domain Materi
                           </span>
                           <div className="space-y-1.5">
                             {cognitiveReport.elementBreakdown.map((el) => (
-                              <div key={el.elemen} className="flex items-center justify-between text-[11px]">
+                              <div key={el.elemen} className="flex items-center justify-between text-sm">
                                 <span className="text-slate-700 font-medium">{el.elemen}</span>
                                 <span className="font-mono font-bold text-slate-900">
                                   {el.correct}/{el.total} ({el.pct}%)
@@ -837,12 +1112,12 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                         </div>
 
                         <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/60 space-y-2">
-                          <span className="font-extrabold text-slate-800 block text-[11px]">
+                          <span className="font-extrabold text-slate-800 block text-sm">
                             Capaian per Bentuk Soal TKA
                           </span>
                           <div className="space-y-1.5">
                             {cognitiveReport.questionTypeBreakdown.map((qt) => (
-                              <div key={qt.type} className="flex items-center justify-between text-[11px]">
+                              <div key={qt.type} className="flex items-center justify-between text-sm">
                                 <span className="text-slate-700 font-medium">{qt.label}</span>
                                 <span className="font-mono font-bold text-slate-900">
                                   {qt.correct}/{qt.total} ({qt.pct}%)
@@ -856,34 +1131,34 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                       {/* Kekuatan & Indikator Prioritas Penguatan */}
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div className="p-3 rounded-xl bg-emerald-50/80 border border-emerald-200 space-y-1.5">
-                          <span className="font-extrabold text-emerald-900 block text-[11px]">
+                          <span className="font-extrabold text-emerald-900 block text-sm">
                             Kekuatan Kognitif Teramati
                           </span>
                           {cognitiveReport.strengths.length > 0 ? (
-                            <ul className="list-disc pl-4 space-y-1 text-[11px] text-emerald-950">
+                            <ul className="list-disc pl-4 space-y-1 text-sm text-emerald-950">
                               {cognitiveReport.strengths.map((s, idx) => (
                                 <li key={idx}>{s}</li>
                               ))}
                             </ul>
                           ) : (
-                            <p className="text-[11px] text-emerald-900">
+                            <p className="text-sm text-emerald-900">
                               Mulai membangun penguasaan konsep dasar dari butir yang dikerjakan.
                             </p>
                           )}
                         </div>
 
                         <div className="p-3 rounded-xl bg-rose-50/80 border border-rose-200 space-y-1.5">
-                          <span className="font-extrabold text-rose-900 block text-[11px]">
+                          <span className="font-extrabold text-rose-900 block text-sm">
                             Indikator Prioritas Penguatan / Miskonsepsi
                           </span>
                           {cognitiveReport.teacherDetail.priorityIndicators.length > 0 ? (
-                            <ul className="list-disc pl-4 space-y-1 text-[11px] text-rose-950">
+                            <ul className="list-disc pl-4 space-y-1 text-sm text-rose-950">
                               {cognitiveReport.teacherDetail.priorityIndicators.map((w, idx) => (
                                 <li key={idx}>{w}</li>
                               ))}
                             </ul>
                           ) : (
-                            <p className="text-[11px] text-rose-900">
+                            <p className="text-sm text-rose-900">
                               Tidak ditemukan indikator bermasalah pada sesi ini.
                             </p>
                           )}
@@ -900,14 +1175,14 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                       2. Audit Jawaban Butir per Butir ({selectedSession?.score_percentage || 0}% Ketepatan)
                     </h4>
                     <div className="overflow-x-auto border border-slate-200 rounded-xl">
-                      <table className="w-full text-left border-collapse text-[11px]">
+                      <table className="w-full text-left border-collapse text-sm">
                         <thead>
                           <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
                             <th className="p-2.5 font-bold w-12">No</th>
                             <th className="p-2.5 font-bold">Level</th>
                             <th className="p-2.5 font-bold">Indikator Kompetensi</th>
                             <th className="p-2.5 font-bold text-center">Status</th>
-                            <th className="p-2.5 font-bold text-center w-24">Aksi</th>
+                            <th className="v11-print-hide p-2.5 font-bold text-center w-24">Aksi</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
@@ -927,11 +1202,11 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                                   </span>
                                 )}
                               </td>
-                              <td className="p-2.5 text-center">
+                              <td className="v11-print-hide p-2.5 text-center">
                                 <button
                                   type="button"
                                   onClick={() => handleOpenItemReview(idx, auditItems)}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-[#1D63DC] hover:bg-blue-100 font-bold text-[11px] transition"
+                                  className="v11-print-hide inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-[#1D63DC] hover:bg-blue-100 font-bold text-sm transition"
                                 >
                                   <Eye className="w-3.5 h-3.5" />
                                   <span>Tinjau</span>
@@ -966,7 +1241,15 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                 </div>
               </div>
             ) : null}
+            </div>
+            </div>
+          <div className="shrink-0 flex items-center justify-between gap-3 border-t border-slate-200 bg-white px-5 py-3">
+            <p className="hidden text-sm text-slate-500 sm:block">Laporan individu • sesuai kewenangan akun</p>
+            <button type="button" onClick={() => { setReportModalOpen(false); setReviewItemIndex(null); }} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-slate-800 px-5 py-2.5 text-sm font-bold text-white hover:bg-slate-700">
+              <X className="h-4 w-4" /> Tutup laporan
+            </button>
           </div>
+        </div>
         </div>
       )}
 
@@ -983,7 +1266,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                     {reportData?.student?.nama_siswa || 'Murid'} ({reportMapelTab})
                   </span>
                 </h4>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-xs text-slate-500">
                   Menampilkan stimulus &amp; soal versi murid, jawaban pilihan murid, kunci jawaban, dan pembahasan
                 </p>
               </div>

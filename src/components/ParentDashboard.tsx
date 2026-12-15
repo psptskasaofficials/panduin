@@ -12,12 +12,11 @@ import {
   Brain,
   Languages
 } from 'lucide-react';
-import { supabase } from '../lib/supabase';
+import { toUserFacingError, withTimeout } from '../lib/userFacingErrors';
 import { buildCognitiveAnalysis } from '../lib/cognitiveAnalysis';
 
 interface ParentDashboardProps {
   parentSession: any;
-  accessCredentials: { nisn: string; accessCode: string };
   onRefreshSession: (updatedData: any) => void;
 }
 
@@ -57,7 +56,6 @@ const DEFAULT_HOME_ACTIONS = [
 
 export const ParentDashboard: React.FC<ParentDashboardProps> = ({
   parentSession,
-  accessCredentials,
   onRefreshSession,
 }) => {
   const student = parentSession?.student || parentSession || {};
@@ -130,18 +128,25 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
   });
 
   const handleRefreshJournal = async () => {
-    const effNisn = (accessCredentials.nisn || student?.nisn || '').trim();
-    const effCode = (accessCredentials.accessCode || student?.parent_access_code || '').trim();
-    if (!effNisn || !effCode) return;
     setRefreshingJournal(true);
     try {
-      const { data: refreshed } = await supabase.rpc('parent_get_dashboard', {
-        p_nisn: effNisn,
-        p_access_code: effCode,
-      });
+      const refreshed = await withTimeout(
+        fetch('/api/parent-session', {
+          method: 'GET',
+          credentials: 'same-origin',
+          headers: { Accept: 'application/json' },
+        }).then(async (response) => {
+          const payload = await response.json().catch(() => null);
+          if (!response.ok || payload?.success !== true) throw new Error(payload?.message || 'Sesi wali tidak dapat diverifikasi.');
+          return payload.parentSession;
+        }),
+        15000,
+      );
       if (refreshed?.success) {
         onRefreshSession(refreshed);
       }
+    } catch (err) {
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Data pendampingan belum dapat diperbarui. Silakan coba lagi.') });
     } finally {
       setRefreshingJournal(false);
     }
@@ -158,29 +163,23 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
       });
       return;
     }
-    const effNisn = (accessCredentials.nisn || student?.nisn || '').trim();
-    const effCode = (accessCredentials.accessCode || student?.parent_access_code || '').trim();
-    if (!effNisn || !effCode) {
-      setFeedback({
-        type: 'err',
-        text: 'Kredensial wali belum lengkap. Silakan keluar dan masuk ulang dengan NISN + Kode Akses.',
-      });
-      return;
-    }
-
     setSubmitting(true);
     setFeedback(null);
     try {
-      const { data, error } = await supabase.rpc('parent_submit_checkin', {
-        p_nisn: effNisn,
-        p_access_code: effCode,
-        p_milestone_id: latestMilestone?.id || null,
-        p_completed_activity: activityText,
-        p_parent_note: parentNote,
+      const response = await fetch('/api/parent-session', {
+        method: 'PATCH',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          milestoneId: latestMilestone?.id || null,
+          completedActivity: activityText,
+          parentNote,
+        }),
       });
-      if (error) throw error;
+      const data = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(data?.message || 'Catatan pendampingan gagal disimpan.');
       if (!data?.success) {
-        setFeedback({ type: 'err', text: data?.message || 'Gagal menyimpan catatan pendampingan.' });
+        setFeedback({ type: 'err', text: toUserFacingError(data?.message, 'Catatan pendampingan belum berhasil disimpan.') });
       } else {
         setFeedback({ type: 'ok', text: data.message });
         setParentNote('');
@@ -188,16 +187,18 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
         setCustomActivity('');
 
         // Muat ulang data dasbor orang tua agar riwayat check-in langsung tersimpan & tampil
-        const { data: refreshed } = await supabase.rpc('parent_get_dashboard', {
-          p_nisn: effNisn,
-          p_access_code: effCode,
+        const refreshedResponse = await fetch('/api/parent-session', {
+          method: 'GET',
+          credentials: 'same-origin',
+          headers: { Accept: 'application/json' },
         });
-        if (refreshed?.success) {
-          onRefreshSession(refreshed);
+        const refreshedPayload = await refreshedResponse.json().catch(() => null);
+        if (refreshedResponse.ok && refreshedPayload?.success && refreshedPayload?.parentSession) {
+          onRefreshSession(refreshedPayload.parentSession);
         }
       }
     } catch (err: any) {
-      setFeedback({ type: 'err', text: err.message || 'Gagal mengirim catatan pendampingan.' });
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Catatan pendampingan belum berhasil dikirim. Silakan coba lagi.') });
     } finally {
       setSubmitting(false);
     }
@@ -208,7 +209,7 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
       {/* KARTU PROFIL ANANDA & STREAK BELAJAR */}
       <div className="bg-gradient-to-r from-emerald-600 to-teal-700 rounded-2xl p-5 text-white shadow-sm flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider bg-white/20 px-2.5 py-0.5 rounded-full">
+          <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider bg-white/20 px-2.5 py-0.5 rounded-full">
             <HeartHandshake className="w-3.5 h-3.5" /> Portal Pendampingan Keluarga
           </span>
           <h2 className="font-extrabold text-lg lg:text-xl">{student?.nama_siswa}</h2>
@@ -222,7 +223,7 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
           <Flame className="w-6 h-6 text-amber-300 fill-amber-300" />
           <div>
             <p className="text-lg font-extrabold leading-none">{student?.streak_count || 0} Hari</p>
-            <p className="text-[11px] text-emerald-100 mt-0.5">Konsistensi Belajar</p>
+            <p className="text-xs text-emerald-100 mt-0.5">Konsistensi Belajar</p>
           </div>
         </div>
       </div>
@@ -268,7 +269,7 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
               <h3 className="font-extrabold text-sm text-slate-900">
                 Laporan Analisis Kognitif Detail Ananda
               </h3>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-xs text-slate-500">
                 Penjabaran kemampuan berpikir Ananda berdasarkan pedoman pemetaan PANDU TKA
               </p>
             </div>
@@ -315,7 +316,7 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-extrabold text-[#1868DB]">{parentCognitive.parentDetail.stageLabel}</span>
             {parentAuditList.length > 0 && (
-              <span className="px-2.5 py-0.5 rounded-full bg-white border border-blue-200 font-bold text-[11px] text-slate-800">
+              <span className="px-2.5 py-0.5 rounded-full bg-white border border-blue-200 font-bold text-xs text-slate-800">
                 Ketepatan Tes: {parentCognitive.correctCount}/{parentCognitive.totalCount} ({parentCognitive.scorePct}%)
               </span>
             )}
@@ -335,15 +336,15 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
                     key={lv.key}
                     className="p-2.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1 text-center"
                   >
-                    <span className="text-[10px] font-extrabold text-slate-700 block">{lv.label}</span>
-                    <span className="text-[10px] text-slate-500 block leading-tight min-h-[28px]">
+                    <span className="text-xs font-extrabold text-slate-700 block">{lv.label}</span>
+                    <span className="text-xs text-slate-500 block leading-tight min-h-[28px]">
                       {lv.cognitiveDomain}
                     </span>
                     <strong className="text-xs text-slate-900 block">
                       {lv.correct}/{lv.total} ({lv.pct}%)
                     </strong>
                     <span
-                      className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                      className={`inline-block px-2 py-0.5 rounded-full text-xs font-bold ${
                         lv.passed
                           ? 'bg-emerald-100 text-emerald-700'
                           : 'bg-amber-100 text-amber-800'
@@ -362,13 +363,13 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
                   Hal yang Sudah Dikuasai Ananda:
                 </span>
                 {parentCognitive.parentDetail.strengthsList.length > 0 ? (
-                  <ul className="list-disc pl-4 space-y-1 text-[11px] text-emerald-950">
+                  <ul className="list-disc pl-4 space-y-1 text-xs text-emerald-950">
                     {parentCognitive.parentDetail.strengthsList.map((s, idx) => (
                       <li key={idx}>{s}</li>
                     ))}
                   </ul>
                 ) : (
-                  <p className="text-[11px] text-emerald-900">
+                  <p className="text-xs text-emerald-900">
                     Ananda terus menunjukkan semangat belajar dari soal dasar yang dikerjakan.
                   </p>
                 )}
@@ -379,18 +380,35 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
                   Bagian yang Perlu Didampingi di Rumah:
                 </span>
                 {parentCognitive.parentDetail.supportAreasList.length > 0 ? (
-                  <ul className="list-disc pl-4 space-y-1 text-[11px] text-amber-950">
+                  <ul className="list-disc pl-4 space-y-1 text-xs text-amber-950">
                     {parentCognitive.parentDetail.supportAreasList.map((w, idx) => (
                       <li key={idx}>{w}</li>
                     ))}
                   </ul>
                 ) : (
-                  <p className="text-[11px] text-amber-900">
-                    Tidak ada kendala menonjol; lanjutkan pendampingan rutin agar Ananda semakin percaya diri.
+                  <p className="text-xs text-amber-900">
+                    {parentCognitive.parentDetail.insufficientEvidenceList.length > 0
+                      ? 'Belum cukup bukti untuk menyimpulkan area kesulitan tertentu. Ananda perlu beberapa latihan tambahan sebelum ditetapkan fokus pendampingannya.'
+                      : 'Tidak ada kendala menonjol pada indikator yang sudah memiliki bukti memadai; lanjutkan pendampingan rutin agar Ananda semakin percaya diri.'}
                   </p>
                 )}
               </div>
             </div>
+            {parentCognitive.parentDetail.insufficientEvidenceList.length > 0 && (
+              <div className="mt-3 p-3.5 rounded-xl bg-sky-50 border border-sky-200 space-y-1.5 text-xs">
+                <span className="font-extrabold text-sky-900 block">
+                  Kompetensi yang Masih Memerlukan Bukti Tambahan:
+                </span>
+                <p className="text-xs text-sky-900">
+                  Bagian berikut belum dapat dinilai secara meyakinkan karena jumlah atau konsistensi jawaban belum mencukupi:
+                </p>
+                <ul className="list-disc pl-4 space-y-1 text-xs text-sky-950">
+                  {parentCognitive.parentDetail.insufficientEvidenceList.map((item, idx) => (
+                    <li key={idx}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </>
         ) : (
           <p className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-xl p-3">
@@ -420,7 +438,7 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
               <h3 className="font-bold text-sm text-slate-900">
                 Panduan Aksi 10 Menit di Rumah
               </h3>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-xs text-slate-500">
                 Pilih kegiatan yang sudah dilakukan bersama Ananda hari ini
               </p>
             </div>
@@ -428,6 +446,8 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
 
           {feedback && (
             <div
+              role={feedback.type === 'err' ? 'alert' : 'status'}
+              aria-live={feedback.type === 'err' ? 'assertive' : 'polite'}
               className={`p-3 rounded-xl border text-xs font-medium ${
                 feedback.type === 'ok'
                   ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
@@ -445,6 +465,7 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
                 <button
                   key={idx}
                   type="button"
+                  aria-pressed={isSelected}
                   onClick={() => setSelectedActivity(act)}
                   className={`w-full text-left p-3.5 rounded-xl border-2 flex items-start gap-3 transition ${
                     isSelected
@@ -466,6 +487,7 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
 
             <button
               type="button"
+              aria-pressed={selectedActivity === '__custom__'}
               onClick={() => setSelectedActivity('__custom__')}
               className={`w-full text-left p-3.5 rounded-xl border-2 flex items-start gap-3 transition ${
                 selectedActivity === '__custom__'
@@ -499,10 +521,11 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
+            <label htmlFor="parent-note" className="block text-xs font-bold text-slate-700 mb-1">
               Catatan Singkat untuk Guru (Opsional)
             </label>
             <textarea
+              id="parent-note"
               rows={2}
               value={parentNote}
               onChange={(e) => setParentNote(e.target.value)}
@@ -534,7 +557,7 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
               type="button"
               onClick={handleRefreshJournal}
               disabled={refreshingJournal}
-              className="text-[11px] font-bold text-[#1868DB] hover:underline disabled:opacity-50"
+              className="text-xs font-bold text-[#1868DB] hover:underline disabled:opacity-50"
             >
               {refreshingJournal ? 'Memuat...' : 'Segarkan'}
             </button>
@@ -557,7 +580,7 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
                         : 'bg-slate-50 border-slate-200'
                     }`}
                   >
-                    <div className="flex items-center justify-between text-[11px] text-slate-500">
+                    <div className="flex items-center justify-between text-xs text-slate-500">
                       <span
                         className={`inline-flex items-center gap-1 font-semibold ${
                           isFromTeacher ? 'text-blue-700' : 'text-emerald-700'
@@ -572,12 +595,12 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({
                     </div>
                     <p className="text-xs font-medium text-slate-800">{item.completed_activity}</p>
                     {item.parent_note && (
-                      <p className="text-[11px] text-slate-600 italic bg-white p-2 rounded-lg border border-slate-100">
+                      <p className="text-xs text-slate-600 italic bg-white p-2 rounded-lg border border-slate-100">
                         "Wali: {item.parent_note}"
                       </p>
                     )}
                     {item.teacher_reply && (
-                      <div className="text-[11px] text-blue-900 bg-blue-50 p-2.5 rounded-lg border border-blue-200">
+                      <div className="text-xs text-blue-900 bg-blue-50 p-2.5 rounded-lg border border-blue-200">
                         <span className="font-bold block mb-0.5">
                           {isFromTeacher ? 'Pesan / Saran Guru:' : 'Respon Guru:'}
                         </span>

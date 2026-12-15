@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+
+# Portal internal (login-only) tidak perlu diindeks mesin pencari.
+Disallow: /?portal=

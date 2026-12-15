@@ -41,6 +41,11 @@ interface V11StudentDiagnosticPortalProps {
   onClose: () => void;
 }
 
+/**
+ * All question eligibility, student identity, answer keys, scoring and result ownership are
+ * enforced by the V1.1 Edge Function/database path; this portal only renders safe question
+ * payloads and submits serialized responses using the authenticated assessment token.
+ */
 export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProps> = ({
   nisn,
   studentSessionToken,
@@ -287,7 +292,11 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
                 : 'Tes menggunakan token resmi. Sesi hanya dibuat setelah token terverifikasi.'}
             </p>
           </div>
-          {!assessment && (
+          {assessment && !result ? (
+            <button type="button" onClick={onClose} disabled={busy} className="min-h-11 rounded-lg border border-rose-200 bg-white px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-50">
+              Keluar Tes
+            </button>
+          ) : !assessment && (
             <button type="button" onClick={leaveBeforeStart} disabled={busy} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-50">
               Tutup
             </button>
@@ -510,11 +519,8 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
         <div className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-950/60 p-4" role="dialog" aria-modal="true" aria-labelledby="v11-start-confirm-title">
           <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl">
             <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-[11px] font-extrabold uppercase tracking-wide text-blue-700">Konfirmasi Ujian Resmi</p>
-                <h3 id="v11-start-confirm-title" className="mt-1 text-lg font-extrabold text-slate-900">Pastikan data ujian benar</h3>
-              </div>
-              <button type="button" onClick={() => setShowStartConfirm(false)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="Tutup konfirmasi"><span className="text-sm font-bold">Tutup</span></button>
+              <div><p className="text-[11px] font-extrabold uppercase tracking-wide text-blue-700">Konfirmasi Ujian Resmi</p><h3 id="v11-start-confirm-title" className="mt-1 text-lg font-extrabold text-slate-900">Pastikan data ujian benar</h3></div>
+              <button type="button" onClick={() => setShowStartConfirm(false)} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100">Tutup</button>
             </div>
             <dl className="mt-4 grid grid-cols-2 gap-2 text-sm">
               <div className="col-span-2 rounded-xl bg-slate-50 p-3"><dt className="text-xs text-slate-500">Nama murid</dt><dd className="font-bold text-slate-900">{studentName || 'Murid'}</dd></div>
