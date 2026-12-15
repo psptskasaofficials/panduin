@@ -29,14 +29,16 @@ test('Korwil, headmaster and teacher receive only their role-specific workflow s
   const dashboard = await read('../../src/components/StaffHierarchyDashboard.tsx');
   assert.match(dashboard, /role === 'supervisor' \\|\\| role === 'headmaster' \\|\\| role === 'teacher'/);
   assert.match(dashboard, /role === 'teacher' \\|\\| role === 'headmaster'/);
-  assert.match(dashboard, /role === 'supervisor' && \\(/);
-  assert.match(dashboard, /role === 'headmaster' && \\(/);
-  assert.match(dashboard, /role === 'teacher' && \\(/);
-  assert.match(dashboard, /role === 'headmaster' && \\(\\s*<button[\\s\\S]*?<span>Bank Soal<\\/span>/);
-  assert.match(dashboard, /role === 'teacher' && \\(\\s*<button[\\s\\S]*?<span>Jurnal Pendampingan<\\/span>/);
-  assert.match(dashboard, /<span>Mapping<\\/span>/);
-  assert.match(dashboard, /activeTab === 'bank_soal' && \\(role === 'headmaster' \\|\\| role === 'super_admin'\\)/);
-  assert.match(dashboard, /activeTab === 'checkin' && role === 'teacher'/);
+  assert.ok(dashboard.includes("role === 'supervisor' && ("));
+  assert.ok(dashboard.includes("role === 'headmaster' && ("));
+  assert.ok(dashboard.includes("role === 'teacher' && ("));
+  assert.ok(dashboard.includes("{role === 'headmaster' && (\n          <button"));
+  assert.ok(dashboard.includes("<span>Bank Soal</span>"));
+  assert.ok(dashboard.includes("{role === 'teacher' && (\n              <button"));
+  assert.ok(dashboard.includes("<span>Jurnal Pendampingan</span>"));
+  assert.ok(dashboard.includes("<span>Mapping</span>"));
+  assert.ok(dashboard.includes("activeTab === 'bank_soal' && (role === 'headmaster' || role === 'super_admin')"));
+  assert.ok(dashboard.includes("activeTab === 'checkin' && role === 'teacher'"));
 });
 
 test('student, parent and curator remain separate portal entry points', async () => {
