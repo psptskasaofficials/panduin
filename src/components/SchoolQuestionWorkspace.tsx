@@ -96,7 +96,6 @@ export const SchoolQuestionWorkspace: React.FC<Props> = ({ staffSessionToken, ro
           for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
           const result = await invoke({ action: "staff_import_school_docx", docxBase64: btoa(binary) });
           setMessage(result.message || "Impor DOCX selesai.");
-          if (role === "headmaster") await load();
         } catch (err: any) { setError(toUserFacingError(err, "Impor DOCX gagal.")); }
         finally { setUploadingDocx(false); }
       }} className="block w-full text-xs"/>
