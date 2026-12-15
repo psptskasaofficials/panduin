@@ -1649,7 +1649,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                 <div className="absolute right-0 top-full z-30 mt-1 min-w-44 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
                   <button type="button" onClick={() => setActiveTab('school_review')} className={`block w-full rounded-lg px-3 py-2.5 text-left text-xs font-semibold ${activeTab === 'school_review' ? 'bg-blue-50 text-blue-700' : 'text-slate-700 hover:bg-slate-50'}`}>Review Soal</button>
                   <button type="button" onClick={() => setActiveTab('school_practice')} className={`block w-full rounded-lg px-3 py-2.5 text-left text-xs font-semibold ${activeTab === 'school_practice' ? 'bg-blue-50 text-blue-700' : 'text-slate-700 hover:bg-slate-50'}`}>Soal Mandiri</button>
-                  <button type="button" onClick={() => setActiveTab('bank_soal')} className={`block w-full rounded-lg px-3 py-2.5 text-left text-xs font-semibold ${activeTab === 'bank_soal' ? 'bg-blue-50 text-blue-700' : 'text-slate-700 hover:bg-slate-50'}`}>Bank Soal Umum</button>
+                  <button type="button" onClick={() => setActiveTab('bank_soal')} className={`block w-full rounded-lg px-3 py-2.5 text-left text-xs font-semibold ${activeTab === 'bank_soal' ? 'bg-blue-50 text-blue-700' : 'text-slate-700 hover:bg-slate-50'}`}>Bank Soal</button>
                 </div>
               </details>
             </>
