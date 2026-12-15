@@ -22,6 +22,7 @@ interface RoleSidebarProps {
   groups: RoleSidebarGroup[];
   onNavigate: (key: string) => void;
   children: React.ReactNode;
+  hidden?: boolean;
 }
 
 export const RoleSidebar: React.FC<RoleSidebarProps> = ({
@@ -31,7 +32,9 @@ export const RoleSidebar: React.FC<RoleSidebarProps> = ({
   groups,
   onNavigate,
   children,
+  hidden = false,
 }) => {
+  if (hidden) return <>{children}</>;
   const storageKey = `pandu_tka_sidebar_collapsed_${roleTitle.toLowerCase().replace(/\s+/g, '_')}`;
   const [collapsed, setCollapsed] = useState(() => {
     try { return window.localStorage.getItem(storageKey) === 'true'; } catch { return false; }
