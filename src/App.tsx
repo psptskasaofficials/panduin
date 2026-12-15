@@ -1942,6 +1942,7 @@ export function App() {
                     ) : (
                       <StudentExamPortal
                         student={studentData.student}
+                        studentSessionToken={studentSessionToken}
                         mapel={activeOfficialExam.mapel}
                         tokenCode={activeOfficialExam.tokenCode}
                         schoolJenjang={studentData.school?.jenjang}
