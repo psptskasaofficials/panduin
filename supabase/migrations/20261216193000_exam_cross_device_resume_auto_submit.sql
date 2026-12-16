@@ -313,10 +313,11 @@ BEGIN
      OR jsonb_typeof(p_ragu_flags) IS DISTINCT FROM 'object'
      OR p_current_index IS NULL
      OR p_current_index NOT BETWEEN 0 AND 29
-     OR CASE
-          WHEN jsonb_typeof(p_answers_audit)='array' THEN jsonb_array_length(p_answers_audit)<>30
-          ELSE true
-        END THEN
+     OR jsonb_typeof(p_answers_audit) IS DISTINCT FROM 'array' THEN
+    RETURN jsonb_build_object('success',false,'message','Data otomatisasi pengumpulan tidak lengkap.');
+  END IF;
+
+  IF jsonb_array_length(p_answers_audit) <> 30 THEN
     RETURN jsonb_build_object('success',false,'message','Data otomatisasi pengumpulan tidak lengkap.');
   END IF;
 
