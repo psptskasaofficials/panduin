@@ -172,7 +172,7 @@ export const AdminPremiumPackageManager: React.FC<Props> = ({ adminSessionToken 
       if (!data?.success) throw new Error(data?.message || "Paket Premium gagal disimpan.");
       setMessage(data.message || "Masa aktif Premium berhasil diperbarui.");
       setInternalNote("");
-      if (currentState !== "Aktif") {
+      if (!selectedSchool.premium_subscription || selectedSchool.premium_subscription.status === "pending") {
         const pinCreated = await generateCuratorPin(false);
         if (!pinCreated) setMessage("Premium berhasil diaktifkan, tetapi PIN Studio Kurator belum berhasil dibuat. Gunakan tombol Buat / Reset PIN Studio.");
       }
@@ -288,7 +288,7 @@ export const AdminPremiumPackageManager: React.FC<Props> = ({ adminSessionToken 
                           {(state === "Belum Premium" || state === "Kedaluwarsa" || state === "Nonaktif") && <button type="button" onClick={() => { chooseSchool(school); setStartsAt(jakartaDateInput()); setEndsAt(""); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"><PlayCircle className="h-4 w-4" /> Aktifkan</button>}
                           {state === "Ditangguhkan" && <button type="button" onClick={() => chooseSchool(school)} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"><PlayCircle className="h-4 w-4" /> Aktifkan kembali</button>}
                           {state === "Aktif" && <button type="button" onClick={() => chooseSchool(school)} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-50"><RefreshCw className="h-4 w-4" /> Renew / Perpanjang</button>}
-                          <button type="button" onClick={() => void generateCuratorPin(true, school)} disabled={pinBusy || state !== "Aktif"} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50 disabled:opacity-40"><KeyRound className="h-4 w-4" /> Reset PIN Studio</button>
+                          <button type="button" onClick={() => { chooseSchool(school); void generateCuratorPin(true, school); }} disabled={pinBusy || state !== "Aktif"} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50 disabled:opacity-40"><KeyRound className="h-4 w-4" /> Reset PIN Studio</button>
                           {state === "Aktif" && <button type="button" onClick={() => void suspendPackage(school)} disabled={saving} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-50"><PauseCircle className="h-4 w-4" /> Suspend Premium</button>}
                         </div>
                       </details>
