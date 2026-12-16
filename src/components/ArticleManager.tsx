@@ -59,6 +59,9 @@ export function ArticleManager({ adminSessionToken }: Props) {
   const [uploading, setUploading] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [preview, setPreview] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
+  const [quickEditId, setQuickEditId] = useState<string | null>(null);
+  const [quickForm, setQuickForm] = useState({ title: '', excerpt: '', category: 'Berita', status: 'draft' as ArticleStatus, is_hero: false, hero_order: 1 });
   const editorRef = useRef<HTMLDivElement>(null);
   const coverInputRef = useRef<HTMLInputElement>(null);
   const bodyImageInputRef = useRef<HTMLInputElement>(null);
@@ -87,6 +90,8 @@ export function ArticleManager({ adminSessionToken }: Props) {
 
   const reset = () => {
     setEditingId(null);
+    setFormOpen(false);
+    setQuickEditId(null);
     setForm(blank);
     setFeedback(null);
     if (editorRef.current) editorRef.current.innerHTML = '';
@@ -94,6 +99,8 @@ export function ArticleManager({ adminSessionToken }: Props) {
 
   const edit = (article: Article) => {
     setEditingId(article.id);
+    setFormOpen(true);
+    setQuickEditId(null);
     setForm({
       title: article.title, slug: article.slug, excerpt: article.excerpt || '',
       content_html: article.content_html || '', category: article.category || 'Berita',
@@ -103,6 +110,29 @@ export function ArticleManager({ adminSessionToken }: Props) {
     setFeedback(null);
     setPreview(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+
+  const startQuickEdit = (article: Article) => {
+    setQuickEditId(article.id);
+    setQuickForm({ title: article.title, excerpt: article.excerpt || '', category: article.category || 'Berita', status: article.status, is_hero: Boolean(article.is_hero), hero_order: article.hero_order || 1 });
+    setFeedback(null);
+  };
+
+  const saveQuickEdit = async (article: Article) => {
+    if (!quickForm.title.trim()) { setFeedback({ type: 'err', text: 'Judul artikel wajib diisi.' }); return; }
+    setSaving(true);
+    setFeedback(null);
+    const { data, error } = await supabase.rpc('admin_upsert_news_article_secure', {
+      p_session_token: adminSessionToken, p_article_id: article.id, p_title: quickForm.title.trim(),
+      p_slug: article.slug, p_excerpt: quickForm.excerpt.trim(), p_content_html: article.content_html || '',
+      p_category: quickForm.category, p_featured_image_url: article.featured_image_url || null,
+      p_status: quickForm.status, p_is_hero: quickForm.is_hero,
+      p_hero_order: quickForm.is_hero ? Number(quickForm.hero_order) : null,
+    });
+    if (error || data?.success !== true) setFeedback({ type: 'err', text: toUserFacingError(error || data?.message, 'Quick Edit gagal disimpan.') });
+    else { setFeedback({ type: 'ok', text: 'Perubahan artikel berhasil disimpan.' }); setQuickEditId(null); await load(); }
+    setSaving(false);
   };
 
   const uploadImage = async (file?: File, inline = false) => {
@@ -211,7 +241,35 @@ export function ArticleManager({ adminSessionToken }: Props) {
 
       {feedback && <div role="status" className={`rounded-xl px-4 py-3 text-sm ${feedback.type === 'ok' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`}>{feedback.text}</div>}
 
-      <form onSubmit={save} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="font-bold text-slate-900">Daftar Artikel</h3><button type="button" onClick={() => { reset(); setFormOpen(true); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-blue-700 px-4 text-sm font-bold text-white shadow-sm hover:bg-blue-800">+ New Post</button></div>
+        {loading ? <p className="py-6 text-center text-sm text-slate-400">Memuat artikel…</p> : articles.length === 0 ? <p className="py-6 text-center text-sm text-slate-400">Belum ada artikel.</p> : (
+          <div className="divide-y divide-slate-100">
+            {articles.map((article) => <div key={article.id} className="flex flex-wrap items-center gap-3 py-3">
+              {article.featured_image_url ? <img src={article.featured_image_url} alt="" className="h-14 w-20 rounded-lg object-cover" /> : <div className="grid h-14 w-20 place-items-center rounded-lg bg-slate-100 text-slate-400"><ImagePlus className="h-5 w-5" /></div>}
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-bold text-slate-900">{article.title}</p>
+                <p className="mt-0.5 text-xs text-slate-500">/{article.slug} · {article.category}</p>
+                <div className="mt-1 flex flex-wrap gap-1.5"><span className={`rounded px-2 py-0.5 text-[10px] font-bold ${article.status === 'published' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>{article.status === 'published' ? 'Published' : 'Draft'}</span>{article.is_hero && <span className="rounded bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700">Hero #{article.hero_order}</span>}</div>
+              </div>
+              {quickEditId === article.id && <div className="w-full rounded-xl border border-blue-200 bg-blue-50/50 p-3">
+                <p className="mb-2 text-xs font-extrabold text-slate-800">Quick Edit</p>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <label className="text-[11px] font-bold text-slate-600">Judul<input value={quickForm.title} onChange={(e) => setQuickForm(v => ({ ...v, title: e.target.value }))} maxLength={180} className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm" /></label>
+                  <label className="text-[11px] font-bold text-slate-600">Kategori<select value={quickForm.category} onChange={(e) => setQuickForm(v => ({ ...v, category: e.target.value }))} className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm">{['Berita','Pengumuman','Kegiatan','Informasi'].map(x => <option key={x}>{x}</option>)}</select></label>
+                  <label className="text-[11px] font-bold text-slate-600 sm:col-span-2">Ringkasan<textarea rows={2} maxLength={320} value={quickForm.excerpt} onChange={(e) => setQuickForm(v => ({ ...v, excerpt: e.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" /></label>
+                  <label className="text-[11px] font-bold text-slate-600">Status<select value={quickForm.status} onChange={(e) => setQuickForm(v => ({ ...v, status: e.target.value as ArticleStatus }))} className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm"><option value="draft">Draft</option><option value="published">Terbitkan</option></select></label>
+                  <div className="flex flex-wrap items-center gap-3 pt-5"><label className="flex items-center gap-2 text-xs font-semibold text-slate-700"><input type="checkbox" checked={quickForm.is_hero} onChange={(e) => setQuickForm(v => ({ ...v, is_hero: e.target.checked }))} /> Hero</label>{quickForm.is_hero && <select aria-label="Urutan Hero" value={quickForm.hero_order} onChange={(e) => setQuickForm(v => ({ ...v, hero_order: Number(e.target.value) }))} className="min-h-9 rounded-lg border border-slate-300 bg-white px-2 text-xs">{[1,2,3].map(n => <option key={n} value={n}>Hero #{n}</option>)}</select>}</div>
+                </div>
+                <div className="mt-3 flex justify-end gap-2"><button type="button" onClick={() => setQuickEditId(null)} className="min-h-9 rounded-lg border border-slate-300 bg-white px-3 text-xs font-bold text-slate-600">Batal</button><button type="button" disabled={saving} onClick={() => void saveQuickEdit(article)} className="min-h-9 rounded-lg bg-blue-700 px-3 text-xs font-bold text-white disabled:opacity-50">{saving ? 'Menyimpan…' : 'Simpan Quick Edit'}</button></div>
+              </div>}
+              <div className="flex gap-1"><button type="button" onClick={() => startQuickEdit(article)} title="Quick Edit" className="grid h-10 w-10 place-items-center rounded-lg bg-blue-50 text-blue-700"><Pencil className="h-4 w-4" /></button><button type="button" onClick={() => edit(article)} title="Edit lengkap" className="rounded-lg border border-slate-200 px-3 text-xs font-bold text-slate-700 hover:bg-slate-50">Edit</button><button type="button" disabled={saving} onClick={() => void remove(article)} title="Hapus" className="grid h-10 w-10 place-items-center rounded-lg bg-rose-50 text-rose-700 disabled:opacity-50"><Trash2 className="h-4 w-4" /></button></div>
+            </div>)}
+          </div>
+        )}
+      </section>
+
+      {formOpen && <form onSubmit={save} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
         <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
           <h3 className="font-bold text-slate-900">{editingId ? 'Edit Artikel' : 'Tulis Artikel Baru'}</h3>
           <button type="button" onClick={() => setPreview((value) => !value)} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50"><Eye className="h-4 w-4" />{preview ? 'Kembali ke Editor' : 'Pratinjau'}</button>
@@ -293,24 +351,7 @@ export function ArticleManager({ adminSessionToken }: Props) {
           {editingId && <button type="button" onClick={reset} className="min-h-10 rounded-xl border border-slate-300 px-4 text-sm font-bold text-slate-600">Batal</button>}
           <button type="submit" disabled={saving || uploading} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-blue-700 px-5 text-sm font-bold text-white disabled:opacity-50"><Save className="h-4 w-4" />{saving ? 'Menyimpan…' : form.status === 'published' ? 'Simpan & Terbitkan' : 'Simpan Draft'}</button>
         </div>
-      </form>
-
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
-        <h3 className="mb-3 font-bold text-slate-900">Daftar Artikel</h3>
-        {loading ? <p className="py-6 text-center text-sm text-slate-400">Memuat artikel…</p> : articles.length === 0 ? <p className="py-6 text-center text-sm text-slate-400">Belum ada artikel.</p> : (
-          <div className="divide-y divide-slate-100">
-            {articles.map((article) => <div key={article.id} className="flex flex-wrap items-center gap-3 py-3">
-              {article.featured_image_url ? <img src={article.featured_image_url} alt="" className="h-14 w-20 rounded-lg object-cover" /> : <div className="grid h-14 w-20 place-items-center rounded-lg bg-slate-100 text-slate-400"><ImagePlus className="h-5 w-5" /></div>}
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-bold text-slate-900">{article.title}</p>
-                <p className="mt-0.5 text-xs text-slate-500">/{article.slug} · {article.category}</p>
-                <div className="mt-1 flex flex-wrap gap-1.5"><span className={`rounded px-2 py-0.5 text-[10px] font-bold ${article.status === 'published' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>{article.status === 'published' ? 'Published' : 'Draft'}</span>{article.is_hero && <span className="rounded bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700">Hero #{article.hero_order}</span>}</div>
-              </div>
-              <div className="flex gap-1"><button type="button" onClick={() => edit(article)} title="Edit" className="grid h-10 w-10 place-items-center rounded-lg bg-amber-50 text-amber-700"><Pencil className="h-4 w-4" /></button><button type="button" disabled={saving} onClick={() => void remove(article)} title="Hapus" className="grid h-10 w-10 place-items-center rounded-lg bg-rose-50 text-rose-700 disabled:opacity-50"><Trash2 className="h-4 w-4" /></button></div>
-            </div>)}
-          </div>
-        )}
-      </section>
+      </form>}
     </section>
   );
 }
