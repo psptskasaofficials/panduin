@@ -13,7 +13,8 @@ import {
   Image as ImageIcon,
   Upload,
   Brain,
-  Eye
+  Eye,
+  ChevronDown
 } from 'lucide-react';
 import { useConfirm } from './ConfirmDialog';
 import { supabase } from '../lib/supabase';
