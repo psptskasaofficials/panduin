@@ -625,7 +625,24 @@ export function App() {
         tokenCode: cleanToken,
       });
     } catch (err: any) {
-      setErrorMsg(toUserFacingError(err, 'Gagal memverifikasi token ujian. Silakan coba kembali.'));
+      // Supabase Edge Function HTTP errors carry the structured JSON response in context.
+      // Read it so a rejected token is not confused with a missing RPC or network failure.
+      let serverMessage: string | null = null;
+      const responseContext = err?.context;
+      if (responseContext && typeof responseContext.clone === 'function') {
+        try {
+          const payload = await responseContext.clone().json();
+          if (typeof payload?.message === 'string' && payload.message.trim()) {
+            serverMessage = payload.message.trim();
+          }
+        } catch {
+          // The response may not contain JSON; retain the safe generic error below.
+        }
+      }
+      setErrorMsg(
+        serverMessage ||
+        toUserFacingError(err, 'Layanan verifikasi token tidak dapat dihubungi. Periksa koneksi dan coba kembali.')
+      );
     } finally {
       setVerifyingToken(false);
     }
