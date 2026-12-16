@@ -124,8 +124,10 @@ BEGIN
   IF jsonb_typeof(p_answers)<>'object'
      OR jsonb_typeof(p_ragu_flags)<>'object'
      OR p_current_index NOT BETWEEN 0 AND 29
-     OR jsonb_typeof(p_answers_audit)<>'array'
-     OR jsonb_array_length(p_answers_audit)<>30 THEN
+     OR CASE
+          WHEN jsonb_typeof(p_answers_audit)='array' THEN jsonb_array_length(p_answers_audit)<>30
+          ELSE true
+        END THEN
     RETURN jsonb_build_object('success',false,'message','Data otomatisasi pengumpulan tidak lengkap.');
   END IF;
 
