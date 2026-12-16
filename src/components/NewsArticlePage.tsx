@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowLeft, CalendarDays, BookOpen, LoaderCircle } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
@@ -18,18 +18,22 @@ export function NewsArticlePage({ slug }: Props) {
 
   useEffect(() => {
     let active = true;
-    void supabase.rpc('public_get_news_article', { p_slug: slug }).then(({ data, error: rpcError }) => {
-      if (!active) return;
-      if (rpcError || data?.success !== true || !data?.article) {
-        setError('Artikel tidak ditemukan atau belum diterbitkan.');
-      } else {
-        setArticle(data.article);
+    const loadArticle = async () => {
+      try {
+        const { data, error: rpcError } = await supabase.rpc('public_get_news_article', { p_slug: slug });
+        if (!active) return;
+        if (rpcError || data?.success !== true || !data?.article) {
+          setError('Artikel tidak ditemukan atau belum diterbitkan.');
+        } else {
+          setArticle(data.article);
+        }
+      } catch {
+        if (active) setError('Artikel belum dapat dimuat. Periksa koneksi lalu coba kembali.');
+      } finally {
+        if (active) setLoading(false);
       }
-    }).catch(() => {
-      if (active) setError('Artikel belum dapat dimuat. Periksa koneksi lalu coba kembali.');
-    }).finally(() => {
-      if (active) setLoading(false);
-    });
+    };
+    void loadArticle();
     return () => { active = false; };
   }, [slug]);
 
@@ -53,7 +57,7 @@ export function NewsArticlePage({ slug }: Props) {
               <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-blue-700"><span className="rounded-full bg-blue-50 px-3 py-1">{article.category}</span>{article.published_at && <span className="inline-flex items-center gap-1 text-slate-500"><CalendarDays className="h-3.5 w-3.5" />{new Intl.DateTimeFormat('id-ID', { dateStyle: 'long' }).format(new Date(article.published_at))}</span>}</div>
               <h1 className="mt-4 text-2xl font-extrabold leading-tight text-slate-900 sm:text-4xl">{article.title}</h1>
               {article.excerpt && <p className="mt-4 border-l-4 border-blue-200 pl-4 text-base leading-relaxed text-slate-600">{article.excerpt}</p>}
-              <div className="article-content mt-8 text-[15px] leading-8 text-slate-700" dangerouslySetInnerHTML={{ __html: cleanArticleHtml(article.content_html || '') }} />
+              <div className="article-content mt-8 text-[15px] leading-8 text-slate-700 [&_h2]:mb-3 [&_h2]:mt-7 [&_h2]:text-2xl [&_h2]:font-extrabold [&_h3]:mb-2 [&_h3]:mt-5 [&_h3]:text-xl [&_h3]:font-bold [&_p]:mb-4 [&_ul]:mb-4 [&_ul]:ml-6 [&_ul]:list-disc [&_ol]:mb-4 [&_ol]:ml-6 [&_ol]:list-decimal [&_blockquote]:my-4 [&_blockquote]:border-l-4 [&_blockquote]:border-blue-300 [&_blockquote]:pl-4 [&_blockquote]:italic [&_img]:my-4 [&_img]:max-w-full [&_img]:rounded-xl [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:border-slate-200 [&_th]:border [&_th]:border-slate-200 [&_th]:bg-slate-50 [&_td]:p-2 [&_th]:p-2" dangerouslySetInnerHTML={{ __html: cleanArticleHtml(article.content_html || '') }} />
             </div>
           </article>
         ) : null}
