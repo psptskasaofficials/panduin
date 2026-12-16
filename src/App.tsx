@@ -24,7 +24,6 @@ import {
   ChevronDown,
   User,
   X,
-  Megaphone,
   Languages,
   Compass,
   FileCheck2
