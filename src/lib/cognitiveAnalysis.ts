@@ -297,7 +297,7 @@ export function buildCognitiveAnalysis(params: {
     .map(([indicator]) => indicator)
     .slice(0, 5);
   const priorityAreas = indicatorEntries
-    .filter(([, stats]) => stats.total >= 2 && stats.correct / stats.total < 0.6)
+    .filter(([, stats]) => stats.total >= 2 && (stats.total - stats.correct) >= 2 && stats.correct / stats.total < 0.6)
     .sort((a, b) => a[1].correct / a[1].total - b[1].correct / b[1].total)
     .map(([indicator]) => indicator)
     .slice(0, 6);
@@ -311,7 +311,7 @@ export function buildCognitiveAnalysis(params: {
   const highScoreWithFewErrors = totalCount > 0 && scorePct >= 80 &&
     incorrectCount <= Math.max(2, Math.ceil(totalCount * 0.2));
   const hasFocusedPriority = priorityAreas.length > 0;
-  const hasInsufficientCoverage = totalCount < 10 || indicatorEntries.length === 0;
+  const hasInsufficientCoverage = totalCount < 10 || indicatorEntries.length < 3;
   const errorsAreBroad = indicatorEntries.length >= 3 &&
     indicatorEntries.filter(([, stats]) => stats.total > 0 && stats.correct / stats.total < 0.6).length >=
       Math.ceil(indicatorEntries.length * 0.6);
