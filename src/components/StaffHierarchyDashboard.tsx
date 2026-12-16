@@ -1615,7 +1615,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                   className="inline-flex items-center gap-1.5 bg-[#1868DB] hover:bg-blue-700 text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow-2xs transition"
                 >
                   <Plus className="w-4 h-4" />
-                  Tambah Guru (NUPTK)
+                  Tambah Guru (NIP/NUPTK)
                 </button>
               )}
 
@@ -2000,7 +2000,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                   {teachersList.length === 0 ? (
                     <tr>
                       <td colSpan={4} className="p-6 text-center text-slate-400">
-                        Belum ada data Guru. Klik "Tambah Guru (NUPTK)".
+                        Belum ada data Guru. Klik "Tambah Guru (NIP/NUPTK)".
                       </td>
                     </tr>
                   ) : (
@@ -3576,7 +3576,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                     ? 'Ubah Data Sekolah & Kepala Sekolah'
                     : 'Daftarkan Sekolah & Kepala Sekolah')}
                 {modalType === 'teacher' &&
-                  (editingTeacherId ? 'Ubah Data Guru' : 'Tambah Guru (NUPTK)')}
+                  (editingTeacherId ? 'Ubah Data Guru' : 'Tambah Guru (NIP/NUPTK)')}
                 {modalType === 'student' &&
                   (editingStudentId ? 'Ubah Data Peserta TKA' : 'Tambah Peserta TKA')}
                 {modalType === 'csv_import' && 'Upload Massal Peserta TKA (CSV)'}
