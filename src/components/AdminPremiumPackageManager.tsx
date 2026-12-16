@@ -238,8 +238,6 @@ export const AdminPremiumPackageManager: React.FC<Props> = ({ adminSessionToken 
         <aside className="bg-[#1d2327] p-3 text-sm text-[#c3c4c7]">
           <p className="px-2 pb-2 text-[10px] font-bold uppercase tracking-widest text-[#8c8f94]">Administrasi</p>
           <div className="flex items-center gap-2 rounded px-3 py-2.5 font-semibold text-white md:bg-[#2271b1]"><Package className="h-4 w-4" /> Paket Premium</div>
-          <div className="mt-1 flex items-center gap-2 rounded px-3 py-2.5"><KeyRound className="h-4 w-4" /> PIN Studio Kurator</div>
-          <div className="mt-1 flex items-center gap-2 rounded px-3 py-2.5"><CalendarClock className="h-4 w-4" /> Riwayat Aktivasi</div>
           <div className="mt-4 border-t border-white/10 pt-3 text-[11px] leading-relaxed text-[#8c8f94]">Hak akses Premium mengatur Studio Kurator. PIN login sekolah tetap dikelola secara terpisah.</div>
         </aside>
         <main className="min-w-0 p-3 sm:p-5">
