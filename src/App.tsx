@@ -1034,16 +1034,18 @@ export function App() {
               <span>Studio Kurator NPSN</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => setNotificationsOpen(true)}
-              aria-haspopup="dialog"
-              aria-expanded={notificationsOpen}
-              className="hidden md:inline-flex items-center gap-1.5 text-white/95 hover:text-white px-2.5 py-1.5 rounded-lg hover:bg-white/10 transition"
-            >
-              <Bell className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Berita</span>
-            </button>
+            {!staffSession && (
+              <button
+                type="button"
+                onClick={() => setNotificationsOpen(true)}
+                aria-haspopup="dialog"
+                aria-expanded={notificationsOpen}
+                className="hidden md:inline-flex items-center gap-1.5 text-white/95 hover:text-white px-2.5 py-1.5 rounded-lg hover:bg-white/10 transition"
+              >
+                <Bell className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Berita</span>
+              </button>
+            )}
 
               </>
             )}
@@ -2160,15 +2162,17 @@ export function App() {
               <Home className="w-5 h-5" aria-hidden="true" />
               <span>Dasbor</span>
             </button>
-            <button
-              type="button"
-              onClick={() => setNotificationsOpen(true)}
-              aria-haspopup="dialog"
-              className="flex flex-col items-center justify-center gap-1 text-slate-600"
-            >
-              <Bell className="w-5 h-5" aria-hidden="true" />
-              <span>Berita</span>
-            </button>
+            {!staffSession && (
+              <button
+                type="button"
+                onClick={() => setNotificationsOpen(true)}
+                aria-haspopup="dialog"
+                className="flex flex-col items-center justify-center gap-1 text-slate-600"
+              >
+                <Bell className="w-5 h-5" aria-hidden="true" />
+                <span>Berita</span>
+              </button>
+            )}
             {staffSession && (
               <button
                 type="button"
@@ -2552,7 +2556,8 @@ export function App() {
               </div>
             </div>
       </Dialog>
-      {/* PANEL PEMBERITAHUAN */}
+      {/* PANEL BERITA PUBLIK — TIDAK DITAMPILKAN PADA SESI ADMIN/STAFF */}
+      {!staffSession && (
       <Dialog
         open={notificationsOpen}
         onClose={() => setNotificationsOpen(false)}
@@ -2598,6 +2603,7 @@ export function App() {
           )}
         </div>
       </Dialog>
+      )}
 
       <Toaster />
     </div>
