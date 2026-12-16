@@ -311,9 +311,7 @@ export function buildCognitiveAnalysis(params: {
   const highScoreWithFewErrors = totalCount > 0 && scorePct >= 80 &&
     incorrectCount <= Math.max(2, Math.ceil(totalCount * 0.2));
   const hasFocusedPriority = priorityAreas.length > 0;
-  const hasInsufficientCoverage = totalCount < 10 ||
-    indicatorEntries.length === 0 ||
-    indicatorEntries.some(([, stats]) => stats.total < 2);
+  const hasInsufficientCoverage = totalCount < 10 || indicatorEntries.length === 0;
   const errorsAreBroad = indicatorEntries.length >= 3 &&
     indicatorEntries.filter(([, stats]) => stats.total > 0 && stats.correct / stats.total < 0.6).length >=
       Math.ceil(indicatorEntries.length * 0.6);
