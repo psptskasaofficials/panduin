@@ -45,7 +45,7 @@ BEGIN
   v_html := regexp_replace(v_html, '<(script|style|iframe|object|embed|form)[^>]*>.*?</\1\s*>', '', 'gi');
   v_html := regexp_replace(v_html, '<(script|style|iframe|object|embed|form)[^>]*/?>', '', 'gi');
   v_html := regexp_replace(v_html, '\s+on[a-z]+\s*=\s*("[^"]*"|''[^'']*''|[^\s>]+)', '', 'gi');
-  v_html := regexp_replace(v_html, '(href|src)\s*=\s*(''|")\s*(javascript:|vbscript:)[^''"]*(''|")', '', 'gi');
+  v_html := regexp_replace(v_html, '(href|src)\s*=\s*(''|")\s*(javascript:|vbscript:|data:)[^''"]*(''|")', '', 'gi');
   v_html := regexp_replace(v_html, 'javascript\s*:', '', 'gi');
   RETURN v_html;
 END;
@@ -213,7 +213,7 @@ AS $$
         'category', a.category, 'featured_image_url', a.featured_image_url,
         'published_at', a.published_at
       ) ORDER BY a.published_at DESC NULLS LAST)
-      FROM public.news_articles a WHERE a.status = 'published'
+      FROM (SELECT * FROM public.news_articles WHERE status = 'published' ORDER BY published_at DESC NULLS LAST LIMIT 50) a
     ), '[]'::jsonb)
   );
 $$;
