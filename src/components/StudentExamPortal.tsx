@@ -982,7 +982,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
           <button
             type="button"
             disabled={submitting}
-            onClick={handleSubmitExam}
+            onClick={() => void handleSubmitExam(false)}
             className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-2xs transition"
           >
             <Send className="w-3.5 h-3.5" />
