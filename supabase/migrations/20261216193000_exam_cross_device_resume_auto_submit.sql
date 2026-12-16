@@ -4,6 +4,13 @@
 ALTER TABLE public.student_exam_monitoring_sessions
   ADD COLUMN IF NOT EXISTS submission_locked_at timestamptz;
 
+ALTER TABLE public.student_exam_monitoring_sessions
+  ADD COLUMN IF NOT EXISTS session_version integer NOT NULL DEFAULT 1
+  CHECK (session_version > 0);
+
+ALTER TABLE public.student_exam_monitoring_sessions
+  ADD COLUMN IF NOT EXISTS submission_result jsonb;
+
 CREATE OR REPLACE FUNCTION public.student_start_exam_monitoring_session_secure(
   p_nisn character varying,
   p_token_code character varying,
@@ -16,6 +23,8 @@ DECLARE
   v_student_id uuid;
   v_existing record;
   v_session_token text;
+  v_session_version integer;
+  v_legacy_result jsonb;
 BEGIN
   v_student_id := public.student_session_student_id(p_student_session_token);
   IF v_student_id IS NULL OR NOT EXISTS (
@@ -32,7 +41,8 @@ BEGIN
   );
 
   -- Transfer the active exam to this device by rotating the one-time session token.
-  SELECT ms.id, ms.token_id, ms.expires_at, ms.submission_locked_at
+  SELECT ms.id, ms.token_id, ms.expires_at, ms.submission_locked_at,
+         ms.session_version, ms.submission_result
   INTO v_existing
   FROM public.student_exam_monitoring_sessions ms
   JOIN public.exam_tokens t ON t.id=ms.token_id
@@ -40,7 +50,6 @@ BEGIN
     AND lower(trim(ms.mapel))=lower(trim(p_mapel))
     AND upper(trim(t.token_code))=upper(trim(p_token_code))
     AND ms.revoked_at IS NULL
-    AND ms.expires_at>now()
   ORDER BY ms.created_at DESC
   LIMIT 1
   FOR UPDATE OF ms;
@@ -48,25 +57,33 @@ BEGIN
   IF FOUND THEN
     -- A timeout submission may be in progress. Do not rotate its token or
     -- allow a second device to take over until that transaction completes.
-    IF v_existing.submission_locked_at IS NOT NULL THEN
-      RETURN jsonb_build_object('success',false,'message','Jawaban sedang dikumpulkan otomatis. Tunggu sebentar lalu periksa hasil ujian.');
+    IF v_existing.submission_locked_at IS NOT NULL OR v_existing.submission_result IS NOT NULL THEN
+      RETURN jsonb_build_object('success',false,'code','EXAM_SUBMISSION_LOCKED','message','Jawaban sedang atau sudah dikumpulkan. Periksa hasil ujian; sesi tidak dapat dipindahkan.');
+    END IF;
+
+    IF v_existing.expires_at <= now() THEN
+      RETURN jsonb_build_object('success',false,'code','EXAM_DEADLINE_REACHED','message','Waktu ujian telah habis. Sesi lama tidak dapat dimulai ulang; sistem perlu menyelesaikan pengumpulan.');
     END IF;
 
     v_session_token := encode(extensions.gen_random_bytes(32),'hex');
     UPDATE public.student_exam_monitoring_sessions
-    SET token_hash=extensions.digest(convert_to(v_session_token,'UTF8'),'sha256')
-    WHERE id=v_existing.id;
+    SET token_hash=extensions.digest(convert_to(v_session_token,'UTF8'),'sha256'),
+        session_version=coalesce(v_existing.session_version,1)+1
+    WHERE id=v_existing.id
+    RETURNING session_version INTO v_session_version;
 
     RETURN jsonb_build_object(
       'success',true,
       'token_id',v_existing.token_id,
       'exam_session_token',v_session_token,
       'session_expires_at',v_existing.expires_at,
+      'session_version',v_session_version,
       'resumed',true
     );
   END IF;
 
-  RETURN public.student_start_exam_monitoring_session_legacy(p_nisn,p_token_code,p_mapel);
+  v_legacy_result := public.student_start_exam_monitoring_session_legacy(p_nisn,p_token_code,p_mapel);
+  RETURN coalesce(v_legacy_result,'{}'::jsonb) || jsonb_build_object('session_version',1);
 END;
 $function$;
 
@@ -281,6 +298,147 @@ end;
 $function$;
 
 
+
+-- Version-aware progress RPCs make a transferred session explicit to the old device.
+-- current_index is retained as the canonical stored last-question index.
+CREATE OR REPLACE FUNCTION public.student_get_exam_progress_versioned_secure(
+  p_nisn varchar,
+  p_student_session_token text,
+  p_exam_session_token text,
+  p_mapel varchar,
+  p_session_version integer
+) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO ''
+AS $function$
+DECLARE
+  v_student_id uuid;
+  v_session public.student_exam_monitoring_sessions%rowtype;
+  v_progress jsonb;
+BEGIN
+  v_student_id := public.student_session_student_id(p_student_session_token);
+  IF v_student_id IS NULL OR NOT EXISTS (
+    SELECT 1 FROM public.students s WHERE s.id=v_student_id AND trim(s.nisn)=trim(p_nisn)
+  ) THEN
+    RETURN jsonb_build_object('success',false,'code','STUDENT_SESSION_INVALID','message','Sesi login murid tidak valid.');
+  END IF;
+
+  SELECT * INTO v_session
+  FROM public.student_exam_monitoring_sessions s
+  WHERE s.student_id=v_student_id
+    AND lower(trim(s.mapel))=lower(trim(p_mapel))
+    AND s.revoked_at IS NULL
+  ORDER BY s.created_at DESC
+  LIMIT 1
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('success',false,'code','EXAM_SESSION_NOT_FOUND','message','Sesi ujian aktif tidak ditemukan.');
+  END IF;
+
+  IF v_session.token_hash IS DISTINCT FROM extensions.digest(convert_to(coalesce(p_exam_session_token,''),'UTF8'),'sha256')
+     OR v_session.session_version IS DISTINCT FROM p_session_version THEN
+    RETURN jsonb_build_object('success',false,'code','SESSION_MOVED','message','Sesi ujian telah dipindahkan ke perangkat lain. Lanjutkan dari perangkat terbaru.');
+  END IF;
+
+  IF v_session.submission_result IS NOT NULL THEN
+    RETURN jsonb_build_object('success',false,'code','EXAM_ALREADY_SUBMITTED','message','Ujian ini sudah dikumpulkan. Silakan periksa riwayat hasil ujian.');
+  END IF;
+
+  SELECT jsonb_build_object(
+    'answers',p.answers,
+    'ragu_flags',p.ragu_flags,
+    'current_index',p.current_index,
+    'last_question_index',p.current_index,
+    'updated_at',p.updated_at
+  )
+  INTO v_progress
+  FROM public.student_exam_progress p
+  WHERE p.session_id=v_session.id;
+
+  RETURN jsonb_build_object(
+    'success',true,
+    'progress',coalesce(v_progress,jsonb_build_object('answers','{}'::jsonb,'ragu_flags','{}'::jsonb,'current_index',0,'last_question_index',0)),
+    'started_at',v_session.created_at,
+    'expires_at',v_session.expires_at,
+    'session_version',v_session.session_version,
+    'deadline_reached',v_session.expires_at<=now()
+  );
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.student_save_exam_progress_versioned_secure(
+  p_nisn varchar,
+  p_student_session_token text,
+  p_exam_session_token text,
+  p_mapel varchar,
+  p_session_version integer,
+  p_answers jsonb,
+  p_ragu_flags jsonb,
+  p_current_index integer
+) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO ''
+AS $function$
+DECLARE
+  v_student_id uuid;
+  v_session public.student_exam_monitoring_sessions%rowtype;
+BEGIN
+  v_student_id := public.student_session_student_id(p_student_session_token);
+  IF v_student_id IS NULL OR NOT EXISTS (
+    SELECT 1 FROM public.students s WHERE s.id=v_student_id AND trim(s.nisn)=trim(p_nisn)
+  ) THEN
+    RETURN jsonb_build_object('success',false,'code','STUDENT_SESSION_INVALID','message','Sesi login murid tidak valid.');
+  END IF;
+
+  SELECT * INTO v_session
+  FROM public.student_exam_monitoring_sessions s
+  WHERE s.student_id=v_student_id
+    AND lower(trim(s.mapel))=lower(trim(p_mapel))
+    AND s.revoked_at IS NULL
+  ORDER BY s.created_at DESC
+  LIMIT 1
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('success',false,'code','EXAM_SESSION_NOT_FOUND','message','Sesi ujian aktif tidak ditemukan.');
+  END IF;
+
+  IF v_session.token_hash IS DISTINCT FROM extensions.digest(convert_to(coalesce(p_exam_session_token,''),'UTF8'),'sha256')
+     OR v_session.session_version IS DISTINCT FROM p_session_version THEN
+    RETURN jsonb_build_object('success',false,'code','SESSION_MOVED','message','Sesi ujian telah dipindahkan ke perangkat lain. Jawaban pada perangkat ini dikunci.');
+  END IF;
+
+  IF v_session.submission_result IS NOT NULL OR v_session.submission_locked_at IS NOT NULL THEN
+    RETURN jsonb_build_object('success',false,'code','EXAM_SUBMISSION_LOCKED','message','Jawaban telah dikunci untuk pengumpulan.');
+  END IF;
+
+  IF v_session.expires_at<=now() THEN
+    RETURN jsonb_build_object('success',false,'code','EXAM_DEADLINE_REACHED','message','Waktu ujian telah habis. Jawaban baru tidak dapat disimpan.');
+  END IF;
+
+  IF jsonb_typeof(p_answers) IS DISTINCT FROM 'object'
+     OR jsonb_typeof(p_ragu_flags) IS DISTINCT FROM 'object'
+     OR p_current_index IS NULL
+     OR p_current_index NOT BETWEEN 0 AND 29 THEN
+    RETURN jsonb_build_object('success',false,'code','INVALID_PROGRESS','message','Format progres ujian tidak valid.');
+  END IF;
+
+  INSERT INTO public.student_exam_progress(session_id,answers,ragu_flags,current_index,updated_at)
+  VALUES(v_session.id,p_answers,p_ragu_flags,p_current_index,now())
+  ON CONFLICT(session_id) DO UPDATE SET
+    answers=excluded.answers,
+    ragu_flags=excluded.ragu_flags,
+    current_index=excluded.current_index,
+    updated_at=now();
+
+  RETURN jsonb_build_object('success',true,'saved_at',now(),'session_version',v_session.session_version,'last_question_index',p_current_index);
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.student_get_exam_progress_versioned_secure(varchar,text,text,varchar,integer) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.student_save_exam_progress_versioned_secure(varchar,text,text,varchar,integer,jsonb,jsonb,integer) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.student_get_exam_progress_versioned_secure(varchar,text,text,varchar,integer) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.student_save_exam_progress_versioned_secure(varchar,text,text,varchar,integer,jsonb,jsonb,integer) TO anon, authenticated;
+
 CREATE OR REPLACE FUNCTION public.student_auto_complete_official_exam_secure(
   p_nisn character varying,
   p_mapel character varying,
@@ -338,21 +496,24 @@ BEGIN
   WHERE student_id=v_student_id
     AND lower(trim(mapel))=lower(trim(p_mapel))
     AND token_hash=extensions.digest(convert_to(coalesce(p_exam_session_token,''),'UTF8'),'sha256')
-    AND revoked_at IS NULL
   ORDER BY created_at DESC
   LIMIT 1
   FOR UPDATE;
 
-  IF NOT FOUND OR v_session.submission_locked_at IS NOT NULL THEN
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('success',false,'message','Sesi ujian tidak ditemukan.');
+  END IF;
+
+  IF v_session.submission_result IS NOT NULL THEN
+    RETURN v_session.submission_result;
+  END IF;
+
+  IF v_session.revoked_at IS NOT NULL OR v_session.submission_locked_at IS NOT NULL THEN
     RETURN jsonb_build_object('success',false,'message','Sesi ujian tidak aktif atau sudah dikunci.');
   END IF;
 
   IF v_session.expires_at > now()+interval '5 seconds' THEN
     RETURN jsonb_build_object('success',false,'message','Waktu ujian belum habis.');
-  END IF;
-
-  IF v_session.expires_at < now()-interval '2 minutes' THEN
-    RETURN jsonb_build_object('success',false,'message','Batas waktu pengumpulan otomatis telah terlewati. Hubungi pengawas.');
   END IF;
 
   -- Lock first, then persist the final client snapshot. Ordinary autosaves are rejected
@@ -381,7 +542,11 @@ BEGIN
     RETURN v_result;
   END IF;
 
-  RETURN v_result || jsonb_build_object('auto_submitted',true);
+  v_result := v_result || jsonb_build_object('auto_submitted',true);
+  UPDATE public.student_exam_monitoring_sessions
+  SET submission_result=v_result
+  WHERE id=v_session.id;
+  RETURN v_result;
 END;
 $function$;
 
