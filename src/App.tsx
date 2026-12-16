@@ -1317,8 +1317,8 @@ export function App() {
         </section>
       )}
 
-      {/* BERITA & ARTIKEL TERBARU DI BAWAH CAROUSEL */}
-      {!isAuthenticated && newsArticles.length > 0 && (
+      {/* BERITA & ARTIKEL TERBARU DI BAWAH CAROUSEL — PUBLIK, TANPA LOGIN */}
+      {newsArticles.length > 0 && (
         <section aria-labelledby="latest-news-title" className="w-full bg-white">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-7">
             <div className="mb-4 flex items-end justify-between gap-3">
