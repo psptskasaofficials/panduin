@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { CalendarClock, CheckCircle2, KeyRound, MoreHorizontal, Package, PauseCircle, PlayCircle, Pencil, RefreshCw, Search, ShieldAlert } from "lucide-react";
+import { CheckCircle2, KeyRound, MoreHorizontal, Package, PauseCircle, PlayCircle, Pencil, RefreshCw, Search, ShieldAlert } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
 type PremiumSubscription = {
@@ -243,7 +243,7 @@ export const AdminPremiumPackageManager: React.FC<Props> = ({ adminSessionToken 
         <main className="min-w-0 p-3 sm:p-5">
           <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
             <div><p className="text-xs font-semibold uppercase tracking-wide text-[#646970]">Manajemen layanan sekolah</p><h2 className="mt-1 text-2xl font-semibold tracking-tight text-[#1d2327]">Paket Premium</h2><p className="mt-1 text-sm text-[#646970]">Kelola aktivasi, perpanjangan, penangguhan, dan PIN Studio per sekolah.</p></div>
-            <div className="flex flex-wrap gap-2"><span className="rounded border border-[#c3c4c7] bg-white px-3 py-2 text-xs text-[#50575e]">Total: <strong>{schools.length}</strong></span><span className="rounded border border-[#b8e6c7] bg-[#edfaef] px-3 py-2 text-xs text-[#116329]">Aktif: <strong>{activeCount}</strong></span><span className="rounded border border-[#f0d58c] bg-[#fcf9e8] px-3 py-2 text-xs text-[#8a6116]">Suspend: <strong>{suspendedCount}</strong></span></div>
+            <div className="flex flex-wrap gap-2"><span className="rounded border border-[#c3c4c7] bg-white px-3 py-2 text-xs text-[#50575e]">Total: <strong>{schools.length}</strong></span><span className="rounded border border-[#b8e6c7] bg-[#edfaef] px-3 py-2 text-xs text-[#116329]">Aktif: <strong>{activeCount}</strong></span><span className="rounded border border-[#f0d58c] bg-[#fcf9e8] px-3 py-2 text-xs text-[#8a6116]">Suspend: <strong>{suspendedCount}</strong></span><span className="rounded border border-[#c6d9ed] bg-[#eef6fc] px-3 py-2 text-xs text-[#135e96]">Terjadwal: <strong>{scheduledCount}</strong></span></div>
           </div>
           {(error || message) && <div role={error ? "alert" : "status"} className={"mb-4 flex items-start gap-2 rounded border p-3 text-sm " + (error ? "border-[#d63638] bg-[#fcf0f1] text-[#8a2424]" : "border-[#00a32a] bg-[#edfaef] text-[#116329]")}>{error ? <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" /> : <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />}<span>{error || message}</span></div>}
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#c3c4c7]">
