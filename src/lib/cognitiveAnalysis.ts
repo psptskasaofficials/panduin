@@ -62,7 +62,7 @@ export interface CognitiveAnalysisResult {
   elementBreakdown: ElementBreakdownItem[];
   questionTypeBreakdown: QuestionTypeBreakdownItem[];
   strengths: string[];
-  weaknesses: string[];
+  priorityAreas: string[];
   insufficientEvidence: string[];
   studentSimple: {
     headline: string;
@@ -286,7 +286,9 @@ export function buildCognitiveAnalysis(params: {
     }
   }
 
-  // One response is not enough to label a competency as a strength or weakness.
+  // A competency is only considered a priority when at least two answers
+  // provide evidence. Keep labels neutral: these are practice priorities, not
+  // fixed judgments about a student's ability.
   const indicatorEntries = Array.from(indicatorStats.entries()).sort(
     (a, b) => b[1].total - a[1].total || a[0].localeCompare(b[0])
   );
@@ -294,7 +296,7 @@ export function buildCognitiveAnalysis(params: {
     .filter(([, stats]) => stats.total >= 2 && stats.correct / stats.total >= 0.8)
     .map(([indicator]) => indicator)
     .slice(0, 5);
-  const weaknesses = indicatorEntries
+  const priorityAreas = indicatorEntries
     .filter(([, stats]) => stats.total >= 2 && stats.correct / stats.total < 0.6)
     .sort((a, b) => a[1].correct / a[1].total - b[1].correct / b[1].total)
     .map(([indicator]) => indicator)
@@ -305,6 +307,17 @@ export function buildCognitiveAnalysis(params: {
         .filter(([, stats]) => stats.total < 2 || (stats.correct / stats.total >= 0.6 && stats.correct / stats.total < 0.8))
         .map(([indicator]) => indicator);
   const fallbackStrengths = strengths;
+  const incorrectCount = Math.max(0, totalCount - correctCount);
+  const highScoreWithFewErrors = totalCount > 0 && scorePct >= 80 &&
+    incorrectCount <= Math.max(2, Math.ceil(totalCount * 0.2));
+  const hasFocusedPriority = priorityAreas.length > 0;
+  const hasInsufficientCoverage = totalCount < 10 ||
+    indicatorEntries.length === 0 ||
+    indicatorEntries.some(([, stats]) => stats.total < 2);
+  const errorsAreBroad = indicatorEntries.length >= 3 &&
+    indicatorEntries.filter(([, stats]) => stats.total > 0 && stats.correct / stats.total < 0.6).length >=
+      Math.ceil(indicatorEntries.length * 0.6);
+  const lowScoreWithBroadErrors = totalCount >= 10 && scorePct <= 50 && errorsAreBroad;
 
   const elementBreakdown: ElementBreakdownItem[] = Array.from(elementStats.entries()).map(
     ([elemen, st]) => ({
@@ -338,13 +351,17 @@ export function buildCognitiveAnalysis(params: {
       : 'Kamu sudah berani menyelesaikan seluruh rangkaian latihan dengan baik.';
 
   const nextFocusText =
-    weaknesses.length > 0
-      ? `Yuk latihan lagi di Menu Drill untuk materi: ${weaknesses.slice(0, 2).join('; ')}.`
-      : insufficientEvidence.length > 0
-      ? 'Belum cukup bukti untuk menetapkan kelemahan kompetensi tertentu. Lanjutkan latihan agar hasil pemetaan lebih akurat.'
+    hasInsufficientCoverage
+      ? `Data latihan yang tersedia baru mencakup ${totalCount} jawaban dan belum memberikan cukup bukti pada setiap kompetensi. Kerjakan lebih banyak soal dari berbagai kompetensi agar pemetaan belajar semakin lengkap.`
+      : highScoreWithFewErrors && !hasFocusedPriority
+      ? 'Sebagian besar soal berhasil kamu jawab dengan benar. Kesalahan masih sedikit dan belum terkumpul pada kompetensi tertentu, sehingga belum terlihat prioritas penguatan. Cobalah latihan yang lebih beragam dan menantang.'
+      : lowScoreWithBroadErrors
+      ? 'Jawaban yang belum tepat masih tersebar pada berbagai kompetensi. Mulailah dengan mengulang konsep-konsep dasar, lalu kerjakan latihan bertahap sebelum mencoba soal yang lebih menantang.'
+      : hasFocusedPriority
+      ? `Area yang dapat menjadi prioritas penguatan: ${priorityAreas.slice(0, 2).join('; ')}. Pelajari kembali materi terkait dan kerjakan latihan tambahan dengan variasi soal.`
       : firstPendingLevel
-      ? `Fokus latihan berikutnya: tantangan tingkat ${firstPendingLevel.label}.`
-      : 'Pertahankan ketelitianmu dengan rutin mengerjakan Menu Drill!';
+      ? `Belum terlihat satu kompetensi yang perlu menjadi prioritas utama. Lanjutkan latihan pada variasi soal tingkat ${firstPendingLevel.label} untuk melengkapi pemetaan.`
+      : 'Pertahankan ketelitianmu dengan rutin mengerjakan latihan yang bervariasi!';
 
   const serverSimpleMsg =
     typeof serverAnalysis?.student_simple === 'string' && serverAnalysis.student_simple.trim()
@@ -370,9 +387,15 @@ export function buildCognitiveAnalysis(params: {
         (passedLabels.length > 0
           ? `Mastery gate terpenuhi pada: ${passedLabels.join(', ')}. `
           : 'Belum ada mastery gate level yang terpenuhi (>=50%). ') +
-        (pendingLabels.length > 0
-          ? `Penguatan prioritas diperlukan pada: ${pendingLabels.join(', ')}.`
-          : 'Seluruh jenjang level yang diujikan telah terpenuhi.');
+        (highScoreWithFewErrors && !hasFocusedPriority
+          ? 'Kesalahan masih sedikit dan tersebar; belum terlihat kompetensi yang perlu menjadi prioritas penguatan. Disarankan latihan yang lebih bervariasi dan menantang.'
+          : lowScoreWithBroadErrors
+          ? 'Jawaban belum tepat tersebar pada berbagai kompetensi; penguatan konsep dasar secara bertahap disarankan.'
+          : hasFocusedPriority
+          ? `Kompetensi prioritas penguatan berdasarkan jawaban: ${priorityAreas.slice(0, 4).join(', ')}.`
+          : hasInsufficientCoverage
+          ? 'Cakupan jawaban atau bukti per kompetensi belum memadai untuk pemetaan menyeluruh.'
+          : 'Belum terlihat pola prioritas penguatan yang konsisten dari jawaban yang tersedia.');
 
   const parentSummaryNarrative =
     typeof serverAnalysis?.parent_detail === 'string' && serverAnalysis.parent_detail.trim()
@@ -380,11 +403,15 @@ export function buildCognitiveAnalysis(params: {
       : totalCount === 0
       ? `Pada mata uji ${mapel}, Ananda saat ini berada di ${meta.parentStageLabel} (${meta.cognitiveDomain}). ${meta.parentRecommendation}`
       : `Pada mata uji ${mapel}, Ananda saat ini berada di ${meta.parentStageLabel} (${meta.cognitiveDomain}) dengan ketepatan ${scorePct}% (${correctCount} dari ${totalCount} soal). ` +
-        (weaknesses.length > 0
-          ? `Ananda sudah menunjukkan kemajuan yang baik, namun masih perlu latihan terarah pada beberapa bagian seperti ${weaknesses.slice(0, 2).join(' dan ')}.`
-          : insufficientEvidence.length > 0
-          ? 'Bukti jawaban yang tersedia belum cukup untuk menyimpulkan seluruh kekuatan dan area yang perlu ditingkatkan. Latihan tambahan diperlukan agar pemetaan kemampuan lebih akurat.'
-          : 'Ananda menunjukkan pemahaman yang konsisten pada seluruh indikator yang memiliki bukti memadai.');
+        (hasInsufficientCoverage
+          ? `Data saat ini mencakup ${totalCount} jawaban dan belum memberikan bukti yang cukup pada setiap kompetensi. Latihan dari berbagai kompetensi akan membantu melengkapi pemetaan.`
+          : highScoreWithFewErrors && !hasFocusedPriority
+          ? 'Sebagian besar soal berhasil dijawab dengan benar. Kesalahan masih sedikit dan tersebar, sehingga belum terlihat kompetensi yang perlu menjadi prioritas penguatan. Latihan yang lebih beragam dan menantang dapat membantu melengkapi gambaran kemampuan Ananda.'
+          : lowScoreWithBroadErrors
+          ? 'Jawaban yang belum tepat masih tersebar pada berbagai kompetensi. Ananda dapat mulai menguatkan konsep dasar melalui latihan bertahap.'
+          : priorityAreas.length > 0
+          ? `Beberapa jawaban yang belum tepat terkumpul pada ${priorityAreas.slice(0, 2).join(' dan ')}. Bagian ini dapat menjadi prioritas latihan berikutnya.`
+          : 'Belum terlihat pola prioritas penguatan yang konsisten dari jawaban yang tersedia.');
 
   return {
     finalLevel: computedLevel,
@@ -397,7 +424,7 @@ export function buildCognitiveAnalysis(params: {
     elementBreakdown,
     questionTypeBreakdown,
     strengths: fallbackStrengths,
-    weaknesses,
+    priorityAreas,
     insufficientEvidence,
     studentSimple: {
       headline: `Kesiapan ${mapel}: ${meta.label}`,
@@ -409,13 +436,13 @@ export function buildCognitiveAnalysis(params: {
       summaryNarrative: teacherSummaryNarrative,
       learningGroup: meta.learningGroup,
       recommendation: meta.teacherRecommendation,
-      priorityIndicators: weaknesses,
+      priorityIndicators: priorityAreas,
     },
     parentDetail: {
       stageLabel: meta.parentStageLabel,
       summaryNarrative: parentSummaryNarrative,
       strengthsList: fallbackStrengths,
-      supportAreasList: weaknesses,
+      supportAreasList: priorityAreas,
       insufficientEvidenceList: insufficientEvidence,
       homeActionText: meta.parentRecommendation,
     },
