@@ -377,9 +377,7 @@ export function buildCognitiveAnalysis(params: {
     .map((l) => `${l.label} (${l.correct}/${l.total})`);
 
   const teacherSummaryNarrative =
-    typeof serverAnalysis?.teacher_detail === 'string' && serverAnalysis.teacher_detail.trim()
-      ? serverAnalysis.teacher_detail.trim()
-      : totalCount === 0
+    totalCount === 0
       ? `Pada mata uji ${mapel}, murid saat ini berada pada level aktif ${meta.label} (${meta.cognitiveDomain}) dan masuk dalam ${meta.learningGroup}. Rincian audit butir akan tampil setelah murid menyelesaikan sesi tes resmi.`
       : `Pada mata uji ${mapel}, murid berada pada capaian ${meta.label} (${meta.cognitiveDomain}) dengan ketepatan ${scorePct}% (${correctCount}/${totalCount} butir) dan masuk dalam ${meta.learningGroup}. ` +
         (passedLabels.length > 0
@@ -396,9 +394,7 @@ export function buildCognitiveAnalysis(params: {
           : 'Belum terlihat pola prioritas penguatan yang konsisten dari jawaban yang tersedia.');
 
   const parentSummaryNarrative =
-    typeof serverAnalysis?.parent_detail === 'string' && serverAnalysis.parent_detail.trim()
-      ? serverAnalysis.parent_detail.trim()
-      : totalCount === 0
+    totalCount === 0
       ? `Pada mata uji ${mapel}, Ananda saat ini berada di ${meta.parentStageLabel} (${meta.cognitiveDomain}). ${meta.parentRecommendation}`
       : `Pada mata uji ${mapel}, Ananda saat ini berada di ${meta.parentStageLabel} (${meta.cognitiveDomain}) dengan ketepatan ${scorePct}% (${correctCount} dari ${totalCount} soal). ` +
         (hasInsufficientCoverage
