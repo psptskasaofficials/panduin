@@ -960,7 +960,7 @@ export function App() {
     openLoginWithRole(targetRole);
   };
 
-  const isManagePath = window.location.pathname.replace(/\\/+$/, '') === '/manage';
+  const isManagePath = window.location.pathname.replace(/\/+$/, '') === '/manage';
 
   if (isManagePath) {
     if (staffSessionRestoring) {
