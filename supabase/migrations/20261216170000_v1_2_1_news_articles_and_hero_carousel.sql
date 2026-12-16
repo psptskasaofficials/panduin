@@ -279,7 +279,7 @@ AS $$
         'cta_label', 'Baca Selengkapnya', 'target_role', 'student',
         'theme_style', 'light_blue', 'is_active', true,
         'sort_order', a.hero_order, 'image_url', a.featured_image_url,
-        'cta_url', '/berita/' || a.slug, 'slug', a.slug
+        'cta_url', '/?berita=' || a.slug, 'slug', a.slug
       ) ORDER BY a.hero_order ASC, a.published_at DESC)
       FROM public.news_articles a
       WHERE a.status = 'published' AND a.is_hero = true
