@@ -1199,7 +1199,7 @@ export function App() {
       </header>
 
       {/* CAROUSEL HERO BANNER PENGUMUMAN (BERANDA) */}
-      {!isAuthenticated && (
+      {!isAuthenticated && announcements.length > 0 && (
         <section className="relative min-h-[188px] sm:min-h-[210px]">
           <div className="bg-[#1868DB] h-36 sm:h-44 w-full absolute top-0 left-0 z-0" />
 
