@@ -53,6 +53,7 @@ import { ParentDashboard } from './components/ParentDashboard';
 import { StudentIndependentPractice } from './components/StudentIndependentPractice';
 import { StudentExamHistory } from './components/StudentExamHistory';
 import { AdminPremiumPackageManager } from './components/AdminPremiumPackageManager';
+import { NewsArticlePage } from './components/NewsArticlePage';
 import { RoleSidebar, type RoleSidebarGroup } from './components/RoleSidebar';
 
 const StaffHierarchyDashboard = React.lazy(() =>
@@ -170,6 +171,7 @@ function clearStoredStudentSession() {
 
 export function App() {
   const [announcements, setAnnouncements] = useState<any[]>([]);
+  const [newsArticles, setNewsArticles] = useState<any[]>([]);
   const [slideIndex, setSlideIndex] = useState(0);
   const [serviceSearch, setServiceSearch] = useState('');
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -289,48 +291,23 @@ export function App() {
 
   const loadAnnouncements = async () => {
     try {
-      const { data } = await supabase.rpc('public_get_hero_announcements');
-      if (data?.success && Array.isArray(data.announcements) && data.announcements.length > 0) {
-        setAnnouncements(data.announcements);
-      } else {
-        setAnnouncements([
-          {
-            id: 'default-1',
-            title: 'Pemetaan Kesiapan TKA 2026 Telah Dimulai!',
-            subtitle: 'Ikuti asesmen diagnostik bertoken atau latihan drill mandiri sesuai levelmu.',
-            cta_label: 'Mulai Sekarang',
-            target_role: 'student',
-            theme_style: 'light_blue',
-          },
-          {
-            id: 'default-2',
-            title: 'Sinergi Pendampingan Belajar Terpadu Kab. Pacitan',
-            subtitle: 'Dasbor Admin, Korwil, Kepala Sekolah, Guru, dan Buku Penghubung Orang Tua.',
-            cta_label: 'Cek selengkapnya',
-            target_role: 'staff',
-            theme_style: 'deep_blue',
-          },
-        ]);
-      }
-    } catch {
-      setAnnouncements([
-        {
-          id: 'default-1',
-          title: 'Pemetaan Kesiapan TKA 2026 Telah Dimulai!',
-          subtitle: 'Ikuti asesmen diagnostik bertoken atau latihan drill mandiri sesuai levelmu.',
-          cta_label: 'Mulai Sekarang',
-          target_role: 'student',
-          theme_style: 'light_blue',
-        },
-        {
-          id: 'default-2',
-          title: 'Sinergi Pendampingan Belajar Terpadu Kab. Pacitan',
-          subtitle: 'Dasbor Admin, Korwil, Kepala Sekolah, Guru, dan Buku Penghubung Orang Tua.',
-          cta_label: 'Cek selengkapnya',
-          target_role: 'staff',
-          theme_style: 'deep_blue',
-        },
+      const [heroResult, articleResult] = await Promise.all([
+        supabase.rpc('public_get_hero_announcements'),
+        supabase.rpc('public_get_news_articles'),
       ]);
+      setAnnouncements(
+        heroResult.data?.success && Array.isArray(heroResult.data.announcements)
+          ? heroResult.data.announcements.slice(0, 3)
+          : []
+      );
+      setNewsArticles(
+        articleResult.data?.success && Array.isArray(articleResult.data.articles)
+          ? articleResult.data.articles
+          : []
+      );
+    } catch {
+      setAnnouncements([]);
+      setNewsArticles([]);
     }
   };
 
@@ -929,16 +906,15 @@ export function App() {
   const visibleSlides =
     announcements.length === 0
       ? []
-      : announcements.length === 1
-      ? [announcements[0]]
-      : [
-          announcements[slideIndex % announcements.length],
-          announcements[(slideIndex + 1) % announcements.length],
-        ];
+      : [announcements[slideIndex % announcements.length]];
 
   const handleAnnouncementAction = (ann: any) => {
     const rawUrl = typeof ann?.cta_url === 'string' ? ann.cta_url.trim() : '';
     if (rawUrl) {
+      if (rawUrl.startsWith('/berita/')) {
+        window.location.href = rawUrl;
+        return;
+      }
       if (rawUrl.startsWith('http://') || rawUrl.startsWith('https://')) {
         window.open(rawUrl, '_blank', 'noopener,noreferrer');
         return;
@@ -960,7 +936,11 @@ export function App() {
     openLoginWithRole(targetRole);
   };
 
-  const isManagePath = window.location.pathname.replace(/\/+$/, '') === '/manage';
+  const currentPath = window.location.pathname.replace(/\/+$/, '');
+  const articlePrefix = '/berita/';
+  const articleSlug = currentPath.startsWith(articlePrefix) ? currentPath.slice(articlePrefix.length) : '';
+  if (articleSlug && /^[a-z0-9-]+$/i.test(articleSlug)) return <NewsArticlePage slug={articleSlug} />;
+  const isManagePath = currentPath === '/manage';
 
   if (isManagePath) {
     if (staffSessionRestoring) {
@@ -1066,7 +1046,7 @@ export function App() {
               className="hidden md:inline-flex items-center gap-1.5 text-white/95 hover:text-white px-2.5 py-1.5 rounded-lg hover:bg-white/10 transition"
             >
               <Bell className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Pemberitahuan</span>
+              <span>Berita</span>
             </button>
 
               </>
@@ -1238,7 +1218,7 @@ export function App() {
                 </button>
               )}
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 w-full">
+              <div className="mx-auto grid w-full max-w-4xl grid-cols-1 gap-4">
                 {visibleSlides.length === 0 && (
                   <>
                     <div className="rounded-2xl p-5 sm:p-6 min-h-[184px] bg-[#DCEBFF] border border-[#1868DB]/20 shadow-sm animate-pulse" />
@@ -1253,7 +1233,7 @@ export function App() {
                     <div
                       key={`${ann.id || idx}-${slideIndex}`}
                       className={`rounded-2xl p-5 sm:p-6 min-h-[210px] flex flex-col justify-between shadow-sm border transition ${
-                        idx === 1 ? 'hidden md:flex' : 'flex'
+                        'flex'
                       } ${theme.cardCls}`}
                     >
                       <div className="flex items-start justify-between gap-4">
@@ -2599,7 +2579,7 @@ export function App() {
             className="font-extrabold text-sm text-slate-900 flex items-center gap-2"
           >
             <Bell className="w-4 h-4 text-[#1868DB]" aria-hidden="true" />
-            Pemberitahuan &amp; Pengumuman
+            Berita &amp; Artikel
           </h3>
           <button
             type="button"
@@ -2612,31 +2592,21 @@ export function App() {
         </div>
 
         <div className="p-4 sm:p-5 space-y-3">
-          {announcements.length === 0 ? (
-            <p className="text-xs text-slate-500 text-center py-6">
-              Belum ada pemberitahuan baru.
-            </p>
+          {newsArticles.length === 0 ? (
+            <p className="py-6 text-center text-xs text-slate-500">Belum ada artikel yang diterbitkan.</p>
           ) : (
-            announcements.map((ann) => (
-              <article
-                key={ann.id}
-                className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs"
-              >
-                <p className="font-extrabold text-sm text-slate-900">{ann.title}</p>
-                {ann.subtitle && (
-                  <p className="text-xs text-slate-600 mt-1 leading-relaxed">{ann.subtitle}</p>
-                )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setNotificationsOpen(false);
-                    handleAnnouncementAction(ann);
-                  }}
-                  className="mt-3 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-50 text-[#1868DB] hover:bg-blue-100 text-xs font-bold"
-                >
-                  <span>{ann.cta_label || 'Cek selengkapnya'}</span>
-                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
+            newsArticles.map((article) => (
+              <article key={article.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
+                {article.featured_image_url && <img src={article.featured_image_url} alt="" className="h-36 w-full object-cover" />}
+                <div className="p-4">
+                  <span className="text-[10px] font-bold uppercase tracking-wide text-blue-700">{article.category}</span>
+                  <p className="mt-1 text-sm font-extrabold text-slate-900">{article.title}</p>
+                  {article.excerpt && <p className="mt-1 text-xs leading-relaxed text-slate-600">{article.excerpt}</p>}
+                  <button type="button" onClick={() => { setNotificationsOpen(false); window.location.href = '/berita/' + article.slug; }}
+                    className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-blue-50 px-3 py-2 text-xs font-bold text-[#1868DB] hover:bg-blue-100">
+                    <span>Baca Selengkapnya</span><ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
               </article>
             ))
           )}
