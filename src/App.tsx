@@ -2181,7 +2181,7 @@ export function App() {
               className="flex flex-col items-center justify-center gap-1 text-slate-600"
             >
               <Bell className="w-5 h-5" aria-hidden="true" />
-              <span>Pemberitahuan</span>
+              <span>Berita</span>
             </button>
             {staffSession && (
               <button
