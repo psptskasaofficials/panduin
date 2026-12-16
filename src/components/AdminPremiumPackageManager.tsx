@@ -186,6 +186,10 @@ export const AdminPremiumPackageManager: React.FC<Props> = ({ adminSessionToken 
         </button>
       </header>
 
+      <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900">
+        Daftar sekolah dan status Premium tersedia untuk diperiksa. Aktivasi, perpanjangan, dan penonaktifan masih dikunci pada layanan backend, sehingga perubahan masa aktif belum dapat disimpan.
+      </div>
+
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">Sekolah terdaftar</p><p className="mt-1 text-2xl font-extrabold text-slate-900">{schools.length}</p></div>
         <div className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">Premium aktif</p><p className="mt-1 text-2xl font-extrabold text-emerald-700">{activeCount}</p></div>
@@ -194,9 +198,9 @@ export const AdminPremiumPackageManager: React.FC<Props> = ({ adminSessionToken 
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(280px,0.85fr)_minmax(0,1.4fr)]">
         <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5">
-          <div><h4 className="font-bold text-sm text-slate-900">Daftarkan / Perbarui Paket</h4><p className="mt-1 text-xs text-slate-500">NPSN harus sudah terdaftar di menu Data Sekolah NPSN dan sekolah berstatus aktif.</p></div>
+          <div><h4 className="font-bold text-sm text-slate-900">Panel perubahan (belum aktif)</h4><p className="mt-1 text-xs text-slate-500">Fitur perubahan masa aktif akan dibuka setelah endpoint aktivasi manual diaktifkan dan diaudit.</p></div>
           <label className="block space-y-1"><span className="text-xs font-semibold text-slate-700">Sekolah (NPSN)</span>
-            <select value={selectedNpsn} onChange={(e) => { const found = schools.find((school) => school.npsn === e.target.value); if (found) chooseSchool(found); }} className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm" disabled={!schools.length}>
+            <select value={selectedNpsn} onChange={(e) => { const found = schools.find((school) => school.npsn === e.target.value); if (found) chooseSchool(found); }} className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm" disabled={!schools.length || true}>
               {schools.map((school) => <option key={school.id} value={school.npsn}>{school.nama_sekolah} • {school.npsn}</option>)}
             </select>
           </label>
@@ -207,8 +211,8 @@ export const AdminPremiumPackageManager: React.FC<Props> = ({ adminSessionToken 
           </div>
           <label className="block space-y-1"><span className="text-xs font-semibold text-slate-700">Catatan Admin (opsional)</span><textarea value={internalNote} onChange={(e) => setInternalNote(e.target.value)} rows={2} maxLength={1000} placeholder="Contoh: aktivasi setelah verifikasi pembayaran" className="w-full rounded-lg border border-slate-300 p-3 text-sm" /></label>
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => void savePackage()} disabled={saving || loading || !selectedSchool || !startsAt || !endsAt} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 py-2 text-sm font-bold text-white hover:bg-blue-800 disabled:opacity-50"><CheckCircle2 className="h-4 w-4" />{saving ? "Menyimpan..." : "Simpan Paket Premium"}</button>
-            <button type="button" onClick={() => void deactivatePackage()} disabled={saving || !selectedSchool?.premium_subscription} className="min-h-11 rounded-xl border border-rose-200 px-4 py-2 text-sm font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-40">Nonaktifkan</button>
+            <button type="button" onClick={() => void savePackage()} disabled={true} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 py-2 text-sm font-bold text-white hover:bg-blue-800 disabled:opacity-50"><CheckCircle2 className="h-4 w-4" />{saving ? "Menyimpan..." : "Simpan Paket Premium"}</button>
+            <button type="button" onClick={() => void deactivatePackage()} disabled={true} className="min-h-11 rounded-xl border border-rose-200 px-4 py-2 text-sm font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-40">Nonaktifkan</button>
           </div>
           {selectedSchool?.premium_subscription && <p className="text-xs text-slate-500">Masa aktif saat ini: {formatDate(selectedSchool.premium_subscription.starts_at)} – {formatDate(selectedSchool.premium_subscription.ends_at)}.</p>}
         </div>
