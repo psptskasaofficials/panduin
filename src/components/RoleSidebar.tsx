@@ -38,10 +38,10 @@ export const RoleSidebar: React.FC<RoleSidebarProps> = ({
 }) => {
   const storageKey = `pandu_tka_sidebar_collapsed_${roleTitle.toLowerCase().replace(/\s+/g, '_')}`;
   const studentTheme = roleTitle === 'Murid';
-  const sidebarBg = studentTheme ? 'bg-slate-900' : '${sidebarBg}';
-  const sidebarBorder = studentTheme ? 'border-slate-700/70' : '${sidebarBorder}';
-  const sidebarHover = studentTheme ? 'hover:bg-slate-700' : '${sidebarHover}';
-  const sidebarActive = studentTheme ? 'bg-blue-600' : '${sidebarActive}';
+  const sidebarBg = studentTheme ? 'bg-slate-900' : 'bg-[#1d2327]';
+  const sidebarBorder = studentTheme ? 'border-slate-700/70' : 'border-white/10';
+  const sidebarHover = studentTheme ? 'hover:bg-slate-700' : 'hover:bg-[#2c3338]';
+  const sidebarActive = studentTheme ? 'bg-blue-600' : 'bg-[#2271b1]';
   const sidebarBadge = studentTheme ? 'bg-slate-700' : 'bg-[#2c3338]';
   const [collapsed, setCollapsed] = useState(() => {
     try { return window.localStorage.getItem(storageKey) === 'true'; } catch { return false; }
