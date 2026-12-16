@@ -59,6 +59,8 @@ export const AdminPremiumPackageManager: React.FC<Props> = ({ adminSessionToken 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [curatorPin, setCuratorPin] = useState<string | null>(null);
+  const [pinBusy, setPinBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -102,6 +104,29 @@ export const AdminPremiumPackageManager: React.FC<Props> = ({ adminSessionToken 
       : "");
     setMessage(null);
     setError(null);
+    setCuratorPin(null);
+  };
+
+  const generateCuratorPin = async (showError = true) => {
+    if (!selectedSchool) return false;
+    setPinBusy(true);
+    setError(null);
+    setCuratorPin(null);
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke("panduin-api", {
+        body: { action: "admin_generate_curator_pin", adminSessionToken, schoolId: selectedSchool.id },
+      });
+      if (invokeError) throw invokeError;
+      if (!data?.success || !data?.pin) throw new Error(data?.message || "PIN Studio Kurator gagal dibuat.");
+      setCuratorPin(String(data.pin));
+      setMessage(data.message || "PIN Studio Kurator berhasil dibuat.");
+      return true;
+    } catch (e: any) {
+      if (showError) setError(e?.message || "PIN Studio Kurator gagal dibuat.");
+      return false;
+    } finally {
+      setPinBusy(false);
+    }
   };
 
   const savePackage = async () => {
@@ -112,6 +137,19 @@ export const AdminPremiumPackageManager: React.FC<Props> = ({ adminSessionToken 
     if (!startsAt || !endsAt || startsAt > endsAt) {
       setError("Tanggal mulai dan akhir wajib diisi. Tanggal akhir tidak boleh sebelum tanggal mulai.");
       return;
+    }
+    const currentState = subscriptionState(selectedSchool.premium_subscription);
+    if (currentState === "Aktif" && selectedSchool.premium_subscription) {
+      const currentStart = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(selectedSchool.premium_subscription.starts_at!));
+      const currentEnd = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(selectedSchool.premium_subscription.ends_at!));
+      if (startsAt !== currentStart) {
+        setError("Tanggal mulai Premium yang sedang aktif tidak dapat diubah. Pertahankan tanggal mulai saat ini.");
+        return;
+      }
+      if (endsAt <= currentEnd) {
+        setError("Premium masih aktif sampai " + formatDate(selectedSchool.premium_subscription.ends_at) + ". Untuk memperpanjang, pilih tanggal akhir setelah tanggal tersebut.");
+        return;
+      }
     }
     setSaving(true);
     setError(null);
@@ -132,6 +170,10 @@ export const AdminPremiumPackageManager: React.FC<Props> = ({ adminSessionToken 
       if (!data?.success) throw new Error(data?.message || "Paket Premium gagal disimpan.");
       setMessage(data.message || "Masa aktif Premium berhasil diperbarui.");
       setInternalNote("");
+      if (currentState !== "Aktif") {
+        const pinCreated = await generateCuratorPin(false);
+        if (!pinCreated) setMessage("Premium berhasil diaktifkan, tetapi PIN Studio Kurator belum berhasil dibuat. Gunakan tombol Buat / Reset PIN Studio.");
+      }
       await load();
     } catch (e: any) {
       setError(e?.message || "Paket Premium gagal disimpan.");
@@ -211,6 +253,11 @@ export const AdminPremiumPackageManager: React.FC<Props> = ({ adminSessionToken 
             <button type="button" onClick={() => void deactivatePackage()} disabled={saving || !selectedSchool?.premium_subscription} className="min-h-11 rounded-xl border border-rose-200 px-4 py-2 text-sm font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-40">Nonaktifkan</button>
           </div>
           {selectedSchool?.premium_subscription && <p className="text-xs text-slate-500">Masa aktif saat ini: {formatDate(selectedSchool.premium_subscription.starts_at)} – {formatDate(selectedSchool.premium_subscription.ends_at)}.</p>}
+          {selectedSchool && <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-3 space-y-2">
+            <div><p className="text-sm font-bold text-indigo-950">PIN Studio Kurator</p><p className="text-xs text-indigo-800">PIN ini terpisah dari PIN login sekolah. Reset PIN Studio tidak mengubah PIN login sekolah.</p></div>
+            <button type="button" onClick={() => void generateCuratorPin()} disabled={pinBusy || saving || subscriptionState(selectedSchool.premium_subscription) !== "Aktif"} className="min-h-10 rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">{pinBusy ? "Memproses..." : "Buat / Reset PIN Studio"}</button>
+            {curatorPin && <div className="rounded-lg border border-indigo-200 bg-white p-3"><p className="text-xs text-slate-600">PIN baru (ditampilkan satu kali):</p><p className="mt-1 font-mono text-2xl font-extrabold tracking-[0.2em] text-slate-900">{curatorPin}</p><button type="button" onClick={() => { void navigator.clipboard?.writeText(curatorPin); }} className="mt-2 text-xs font-bold text-indigo-700 underline">Salin PIN</button></div>}
+          </div>}
         </div>
 
         <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5">
