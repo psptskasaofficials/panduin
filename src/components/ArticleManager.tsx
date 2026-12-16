@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase';
 import { uploadQuestionAssetToGitHub } from '../lib/githubQuestionAssets';
 import { toUserFacingError } from '../lib/userFacingErrors';
 import { BookOpen, ImagePlus, Link2, List, ListOrdered, Bold, Italic, Underline, Heading2, Heading3, Quote, Undo2, Redo2, Save, Trash2, Pencil, Eye, AlignLeft, AlignCenter, AlignRight, Table2 } from 'lucide-react';
+import { BANNER_THEMES } from '../lib/bannerThemes';
 
 type ArticleStatus = 'draft' | 'published';
 interface Article {
@@ -16,6 +17,7 @@ interface Article {
   status: ArticleStatus;
   is_hero: boolean;
   hero_order: number | null;
+  theme_style?: string | null;
   published_at: string | null;
   updated_at: string;
 }
@@ -24,7 +26,7 @@ interface Props { adminSessionToken: string; }
 
 const blank = {
   title: '', slug: '', excerpt: '', content_html: '', category: 'Berita',
-  featured_image_url: '', status: 'draft' as ArticleStatus, is_hero: false, hero_order: 1,
+  featured_image_url: '', status: 'draft' as ArticleStatus, is_hero: false, hero_order: 1, theme_style: 'light_blue',
 };
 
 function makeSlug(value: string) {
@@ -99,6 +101,7 @@ export function ArticleManager({ adminSessionToken }: Props) {
       content_html: article.content_html || '', category: article.category || 'Berita',
       featured_image_url: article.featured_image_url || '', status: article.status,
       is_hero: Boolean(article.is_hero), hero_order: article.hero_order || 1,
+      theme_style: article.theme_style || 'light_blue',
     });
     setFeedback(null);
     setPreview(false);
@@ -163,6 +166,7 @@ export function ArticleManager({ adminSessionToken }: Props) {
       p_status: form.status,
       p_is_hero: form.is_hero,
       p_hero_order: form.is_hero ? Number(form.hero_order) : null,
+      p_theme_style: form.is_hero ? form.theme_style : 'light_blue',
     });
     if (error || data?.success !== true) {
       setFeedback({ type: 'err', text: toUserFacingError(error || data?.message, 'Artikel gagal disimpan.') });
@@ -281,7 +285,21 @@ export function ArticleManager({ adminSessionToken }: Props) {
 
         <div className="grid grid-cols-1 gap-3 rounded-xl bg-slate-50 p-3 sm:grid-cols-2">
           <label className="flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" checked={form.is_hero} onChange={(e) => update('is_hero', e.target.checked)} /> Tampilkan di Hero Announcement</label>
-          {form.is_hero && <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">Urutan Hero <select value={form.hero_order} onChange={(e) => update('hero_order', Number(e.target.value))} className="rounded-lg border border-slate-300 bg-white px-2 py-1.5">{[1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}</select></label>}
+          {form.is_hero && <>
+            <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">Urutan Hero <select value={form.hero_order} onChange={(e) => update('hero_order', Number(e.target.value))} className="rounded-lg border border-slate-300 bg-white px-2 py-1.5">{[1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}</select></label>
+            <div className="sm:col-span-2 space-y-2">
+              <label className="block text-xs font-bold text-slate-700">Warna Kartu Hero</label>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {BANNER_THEMES.map((theme) => (
+                  <button key={theme.key} type="button" onClick={() => update('theme_style', theme.key)} aria-pressed={form.theme_style === theme.key}
+                    className={`min-h-11 rounded-xl border-2 px-3 py-2 text-left text-xs font-bold transition ${theme.previewPillCls} ${form.theme_style === theme.key ? 'border-slate-900 ring-2 ring-slate-300' : 'border-transparent'}`}>
+                    {form.theme_style === theme.key ? '✓ ' : ''}{theme.label}
+                  </button>
+                ))}
+              </div>
+              <p className="text-[11px] text-slate-500">Warna diterapkan pada kartu pengumuman di halaman depan setelah disimpan dan diterbitkan.</p>
+            </div>
+          </>}
           <label className="text-xs font-bold text-slate-700">Status Publikasi
             <select value={form.status} onChange={(e) => update('status', e.target.value)} className="mt-1 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm">
               <option value="draft">Draft</option><option value="published">Terbitkan</option>
