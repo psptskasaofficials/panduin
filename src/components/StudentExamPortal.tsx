@@ -353,7 +353,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
         p_nisn: student.nisn,
         p_student_session_token: studentSessionToken,
         p_exam_session_token: examSessionToken,
-        p_answers: autoSubmitAnswers,
+        p_answers: answersMap,
         p_ragu_flags: raguMap,
         p_current_index: currentIndex,
       });
@@ -424,7 +424,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
             p_token_code: tokenCode,
             p_student_session_token: studentSessionToken,
             p_exam_session_token: examSessionToken,
-            p_answers: answersMap,
+            p_answers: autoSubmitAnswers,
             p_ragu_flags: raguMap,
             p_current_index: currentIndex,
             p_final_level: 'cakap',
