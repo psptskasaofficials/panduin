@@ -1013,8 +1013,8 @@ export function App() {
         Lewati ke konten utama
       </a>
       {/* TOP BAR BIRU SOLID KHAS RUANG GTK (#1868DB) */}
-      <header className={`${studentData && studentTestActive ? "hidden" : "bg-[#1868DB] text-white sticky top-0 z-40 shadow-xs"}`}>
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-4">
+      <header className={`${studentData && studentTestActive ? "hidden" : staffSession ? "bg-[#1d2327] text-white sticky top-0 z-40 shadow-xs" : "bg-[#1868DB] text-white sticky top-0 z-40 shadow-xs"}`}>
+        <div className={`${staffSession ? "w-full px-4 sm:px-6 lg:px-8" : "max-w-6xl mx-auto px-4 sm:px-6"} h-14 sm:h-16 flex items-center justify-between gap-4`}>
           <div
             onClick={() => {
               if (!isAuthenticated) {
@@ -2069,7 +2069,7 @@ export function App() {
       </main>
 
       {/* MOBILE BOTTOM NAVIGATION BAR */}
-      <nav className={studentData ? (studentTestActive ? "hidden" : "md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 shadow-[0_-2px_10px_rgba(0,0,0,0.05)] pb-[env(safe-area-inset-bottom)]") : "md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 shadow-[0_-2px_10px_rgba(0,0,0,0.05)] pb-[env(safe-area-inset-bottom)]"}>
+      <nav className={staffSession ? "hidden" : studentData ? (studentTestActive ? "hidden" : "md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 shadow-[0_-2px_10px_rgba(0,0,0,0.05)] pb-[env(safe-area-inset-bottom)]") : "md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 shadow-[0_-2px_10px_rgba(0,0,0,0.05)] pb-[env(safe-area-inset-bottom)]"}>
         {!isAuthenticated ? (
           <div className="grid grid-cols-4 h-16 text-xs font-bold">
             <button
