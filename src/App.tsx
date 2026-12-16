@@ -1317,6 +1317,49 @@ export function App() {
         </section>
       )}
 
+      {/* BERITA & ARTIKEL TERBARU DI BAWAH CAROUSEL */}
+      {!isAuthenticated && newsArticles.length > 0 && (
+        <section aria-labelledby="latest-news-title" className="w-full bg-white">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-7">
+            <div className="mb-4 flex items-end justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-blue-700">Informasi Terkini</p>
+                <h2 id="latest-news-title" className="mt-1 text-lg sm:text-xl font-extrabold text-slate-900">Berita &amp; Artikel</h2>
+                <p className="mt-1 text-xs sm:text-sm text-slate-500">Informasi terbaru seputar TKA dan pendampingan belajar.</p>
+              </div>
+              <button type="button" onClick={() => setNotificationsOpen(true)} className="shrink-0 inline-flex min-h-9 items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-3 text-xs font-extrabold text-blue-700 hover:bg-blue-100">
+                Semua Artikel <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {newsArticles.slice(0, 5).map((article: any) => (
+                <article key={article.id} className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs transition hover:border-blue-200 hover:shadow-sm">
+                  {article.featured_image_url ? (
+                    <img src={article.featured_image_url} alt="" loading="lazy" className="h-36 w-full object-cover" />
+                  ) : (
+                    <div className="flex h-24 items-center gap-3 bg-gradient-to-br from-blue-50 to-slate-100 px-4 text-blue-700">
+                      <BookOpen className="h-7 w-7 shrink-0" aria-hidden="true" />
+                      <span className="text-xs font-bold">PANDU TKA · Informasi</span>
+                    </div>
+                  )}
+                  <div className="flex flex-1 flex-col p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-extrabold uppercase tracking-wide text-blue-700">{article.category || 'Artikel'}</span>
+                      {article.published_at && <time className="text-[10px] text-slate-400" dateTime={article.published_at}>{new Date(article.published_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}</time>}
+                    </div>
+                    <h3 className="mt-2 line-clamp-2 text-sm font-extrabold leading-snug text-slate-900">{article.title}</h3>
+                    <p className="mt-2 line-clamp-3 flex-1 text-xs leading-relaxed text-slate-600">{article.excerpt || 'Baca informasi dan pembaruan terbaru dari PANDU TKA.'}</p>
+                    <button type="button" onClick={() => { window.location.href = '/?berita=' + encodeURIComponent(article.slug); }} className="mt-4 inline-flex min-h-9 items-center self-start gap-1.5 rounded-lg bg-blue-50 px-3 text-xs font-extrabold text-[#1868DB] hover:bg-blue-100">
+                      Selengkapnya <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* KONTEN UTAMA */}
       <main
         id="layanan"
