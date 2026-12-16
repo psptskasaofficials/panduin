@@ -229,18 +229,18 @@ export const AdminPremiumPackageManager: React.FC<Props> = ({ adminSessionToken 
   const scheduledCount = schools.filter((school) => subscriptionState(school.premium_subscription) === "Terjadwal").length;
 
   return (
-    <section className="overflow-hidden rounded-md border border-[#c3c4c7] bg-[#f0f0f1] text-[#1d2327] shadow-sm">
-      <div className="flex min-h-12 items-center justify-between gap-3 bg-[#1d2327] px-4 py-2 text-white">
+    <section className="min-h-screen w-full overflow-visible bg-[#f0f0f1] text-[#1d2327]">
+      <div className="sticky top-0 z-40 flex min-h-12 items-center justify-between gap-3 bg-[#1d2327] px-4 py-2 text-white shadow-sm">
         <div className="flex items-center gap-2 text-sm font-semibold"><Package className="h-4 w-4" /> PANDU TKA <span className="text-white/50">/</span> Manajemen Premium</div>
         <button type="button" onClick={() => void load()} disabled={loading} className="inline-flex min-h-8 items-center gap-2 rounded border border-white/25 px-3 text-xs font-semibold hover:bg-white/10 disabled:opacity-50"><RefreshCw className={"h-3.5 w-3.5 " + (loading ? "animate-spin" : "")} /> Muat ulang</button>
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-[190px_minmax(0,1fr)]">
-        <aside className="bg-[#1d2327] p-3 text-sm text-[#c3c4c7]">
+      <div className="grid min-h-[calc(100vh-3rem)] grid-cols-1 md:grid-cols-[220px_minmax(0,1fr)]">
+        <aside className="bg-[#1d2327] p-3 text-sm text-[#c3c4c7] md:min-h-full md:p-4">
           <p className="px-2 pb-2 text-[10px] font-bold uppercase tracking-widest text-[#8c8f94]">Administrasi</p>
           <div className="flex items-center gap-2 rounded px-3 py-2.5 font-semibold text-white md:bg-[#2271b1]"><Package className="h-4 w-4" /> Paket Premium</div>
           <div className="mt-4 border-t border-white/10 pt-3 text-[11px] leading-relaxed text-[#8c8f94]">Hak akses Premium mengatur Studio Kurator. PIN login sekolah tetap dikelola secara terpisah.</div>
         </aside>
-        <main className="min-w-0 p-3 sm:p-5">
+        <main className="min-w-0 p-4 sm:p-6 lg:p-8 2xl:p-10">
           <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
             <div><p className="text-xs font-semibold uppercase tracking-wide text-[#646970]">Manajemen layanan sekolah</p><h2 className="mt-1 text-2xl font-semibold tracking-tight text-[#1d2327]">Paket Premium</h2><p className="mt-1 text-sm text-[#646970]">Kelola aktivasi, perpanjangan, penangguhan, dan PIN Studio per sekolah.</p></div>
             <div className="flex flex-wrap gap-2"><span className="rounded border border-[#c3c4c7] bg-white px-3 py-2 text-xs text-[#50575e]">Total: <strong>{schools.length}</strong></span><span className="rounded border border-[#b8e6c7] bg-[#edfaef] px-3 py-2 text-xs text-[#116329]">Aktif: <strong>{activeCount}</strong></span><span className="rounded border border-[#f0d58c] bg-[#fcf9e8] px-3 py-2 text-xs text-[#8a6116]">Suspend: <strong>{suspendedCount}</strong></span><span className="rounded border border-[#c6d9ed] bg-[#eef6fc] px-3 py-2 text-xs text-[#135e96]">Terjadwal: <strong>{scheduledCount}</strong></span></div>
