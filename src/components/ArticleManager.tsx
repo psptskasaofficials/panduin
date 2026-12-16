@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { uploadQuestionAssetToGitHub } from '../lib/githubQuestionAssets';
 import { toUserFacingError } from '../lib/userFacingErrors';
-import { BookOpen, ImagePlus, Link2, List, ListOrdered, Bold, Italic, Underline, Heading2, Heading3, Quote, Undo2, Redo2, Save, Trash2, Pencil, Eye, X, LoaderCircle } from 'lucide-react';
+import { BookOpen, ImagePlus, Link2, List, ListOrdered, Bold, Italic, Underline, Heading2, Heading3, Quote, Undo2, Redo2, Save, Trash2, Pencil, Eye } from 'lucide-react';
 
 type ArticleStatus = 'draft' | 'published';
 interface Article {
@@ -111,17 +111,18 @@ export function ArticleManager({ adminSessionToken }: Props) {
     setFeedback(null);
     try {
       const result = await uploadQuestionAssetToGitHub(file);
-      if (!result.path || !/^(https:\/\/|\/)/i.test(result.path)) {
+      if (!result.path || !result.path.startsWith('/assets/')) {
         throw new Error('Alamat gambar dari penyimpanan tidak valid.');
       }
+      const assetUrl = 'https://raw.githubusercontent.com/psptskasaofficials/panduin/feat/pandu-tka-v1-1/public' + result.path;
       if (inline) {
         const editor = editorRef.current;
         if (!editor) return;
         editor.focus();
-        document.execCommand('insertImage', false, result.path);
+        document.execCommand('insertImage', false, assetUrl);
         update('content_html', safeHtml(editor.innerHTML));
       } else {
-        update('featured_image_url', result.path);
+        update('featured_image_url', assetUrl);
       }
       setFeedback({ type: 'ok', text: 'Gambar berhasil diunggah dan dioptimalkan.' });
     } catch (error) {
