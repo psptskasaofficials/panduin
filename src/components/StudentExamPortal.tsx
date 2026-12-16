@@ -831,8 +831,10 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
                           type={currentQ.question_type === 'pgk_mcma' ? 'checkbox' : 'radio'}
                           name={currentQ.question_type === 'pg_tunggal' ? `answer-${currentQ.id}` : undefined}
                           checked={currentQ.question_type === 'pg_tunggal' ? isSingleSelected : isMcmaSelected}
+                          disabled={secondsLeft <= 0 || autoSubmitTriggered}
                           onClick={(event) => event.stopPropagation()}
                           onChange={() => {
+                            if (secondsLeft <= 0 || autoSubmitTriggered) return;
                             if (currentQ.question_type === 'pg_tunggal') {
                               setAnswersMap((prev) => ({ ...prev, [currentQ.id]: idx }));
                             } else if (currentQ.question_type === 'pgk_mcma') {
