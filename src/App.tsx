@@ -423,12 +423,6 @@ export function App() {
   }, [studentData, parentSession, staffSession, curatorPortalOpen]);
 
 
-  useEffect(() => {
-    if (isManagePath && !staffSessionRestoring && !staffSession && !loginModalOpen) {
-      openLoginWithRole('staff');
-    }
-  }, [isManagePath, staffSessionRestoring, staffSession, loginModalOpen]);
-
   const openLoginWithRole = (role: ActiveRoleTab, preferredStudentTab?: StudentMenuTab) => {
     setErrorMsg(null);
     setLoginTab(role);
@@ -961,6 +955,47 @@ export function App() {
           onBackToMain={() => setCuratorPortalOpen(false)}
         />
       </React.Suspense>
+    );
+  }
+
+  if (isManagePath) {
+    return (
+      <div className="min-h-screen bg-[#F5F7FA] px-4 py-6 text-slate-900">
+        <main className="mx-auto w-full max-w-7xl">
+          <header className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wide text-blue-700">Admin PANDU TKA</p>
+              <h1 className="mt-1 text-2xl font-extrabold">Manajemen Sekolah</h1>
+              <p className="mt-1 text-sm text-slate-500">Pengelolaan masa aktif Premium berdasarkan NPSN.</p>
+            </div>
+            <a href="/" className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-bold text-slate-700">Kembali ke portal</a>
+          </header>
+          {staffSessionRestoring ? (
+            <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">Memeriksa sesi Admin…</div>
+          ) : staffSession?.staff?.role === 'super_admin' ? (
+            <AdminPremiumPackageManager adminSessionToken={staffSession.session_token} />
+          ) : staffSession ? (
+            <section className="mx-auto max-w-xl rounded-2xl border border-rose-200 bg-white p-6 text-center shadow-sm">
+              <h2 className="text-xl font-extrabold">Akses khusus Admin</h2>
+              <p className="mt-2 text-sm leading-6 text-slate-600">Akun ini tidak memiliki izin untuk membuka Manajemen Sekolah.</p>
+              <button type="button" onClick={requestLogout} className="mt-4 min-h-11 rounded-xl bg-slate-900 px-4 py-2 text-sm font-bold text-white">Keluar</button>
+            </section>
+          ) : (
+            <form onSubmit={handleStaffLogin} className="mx-auto max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+              <h2 className="text-xl font-extrabold">Masuk sebagai Admin</h2>
+              <p className="mt-2 text-sm leading-6 text-slate-600">Gunakan ID Login dan PIN Admin PANDU TKA.</p>
+              <label className="mt-5 block text-sm font-semibold text-slate-700">ID Login
+                <input value={staffLoginId} onChange={(event) => setStaffLoginId(event.target.value)} autoComplete="username" className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 px-3 text-base" required />
+              </label>
+              <label className="mt-4 block text-sm font-semibold text-slate-700">PIN
+                <input type="password" value={staffPin} onChange={(event) => setStaffPin(event.target.value)} autoComplete="current-password" inputMode="numeric" className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 px-3 text-base" required />
+              </label>
+              {errorMsg && <p role="alert" className="mt-3 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{errorMsg}</p>}
+              <button type="submit" disabled={loading} className="mt-5 min-h-12 w-full rounded-xl bg-slate-900 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">{loading ? 'Memverifikasi…' : 'Masuk'}</button>
+            </form>
+          )}
+        </main>
+      </div>
     );
   }
 
@@ -1984,31 +2019,7 @@ export function App() {
         )}
 
         {/* DASBOR PENDIDIK BERJENJANG */}
-        {isManagePath && staffSession && staffSession.staff?.role === 'super_admin' ? (
-          <div className="mx-auto w-full max-w-7xl px-4 py-5 sm:px-6">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wide text-blue-700">Admin PANDU TKA</p>
-                <h1 className="mt-1 text-2xl font-extrabold text-slate-900">Manajemen Sekolah</h1>
-                <p className="mt-1 text-sm text-slate-500">Kelola masa aktif Premium sekolah berdasarkan NPSN.</p>
-              </div>
-              <button type="button" onClick={() => window.location.assign('/')} className="min-h-10 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700">Kembali ke portal</button>
-            </div>
-            <AdminPremiumPackageManager adminSessionToken={staffSession.session_token} />
-          </div>
-        ) : isManagePath && staffSession ? (
-          <section className="mx-auto my-10 max-w-xl rounded-2xl border border-rose-200 bg-white p-6 text-center shadow-sm">
-            <h1 className="text-xl font-extrabold text-slate-900">Akses khusus Admin</h1>
-            <p className="mt-2 text-sm leading-6 text-slate-600">Halaman Manajemen Sekolah hanya dapat dibuka oleh akun super admin.</p>
-            <button type="button" onClick={requestLogout} className="mt-4 rounded-xl bg-slate-900 px-4 py-3 text-sm font-bold text-white">Keluar</button>
-          </section>
-        ) : isManagePath ? (
-          <section className="mx-auto my-10 max-w-xl rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
-            <h1 className="text-xl font-extrabold text-slate-900">Manajemen Sekolah</h1>
-            <p className="mt-2 text-sm leading-6 text-slate-600">Silakan masuk menggunakan akun Admin untuk melanjutkan.</p>
-            <button type="button" onClick={() => openLoginWithRole('staff')} className="mt-4 rounded-xl bg-slate-900 px-4 py-3 text-sm font-bold text-white">Masuk sebagai Admin</button>
-          </section>
-        ) : staffSession && (
+        {staffSession && (
           <React.Suspense
             fallback={
               <div className="p-10 text-center text-sm text-slate-500">Memuat ruang pendidik…</div>
