@@ -296,7 +296,7 @@ export function App() {
       ]);
       setAnnouncements(
         heroResult.data?.success && Array.isArray(heroResult.data.announcements)
-          ? heroResult.data.announcements.slice(0, 3)
+          ? heroResult.data.announcements.slice(0, 2)
           : []
       );
       setNewsArticles(
@@ -902,10 +902,7 @@ export function App() {
       s.desc.toLowerCase().includes(serviceSearch.toLowerCase())
   );
 
-  const visibleSlides =
-    announcements.length === 0
-      ? []
-      : [announcements[slideIndex % announcements.length]];
+  const visibleSlides = announcements.slice(0, 2);
 
   const handleAnnouncementAction = (ann: any) => {
     const rawUrl = typeof ann?.cta_url === 'string' ? ann.cta_url.trim() : '';
@@ -1206,20 +1203,7 @@ export function App() {
 
           <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-2 pb-4 relative z-10">
             <div className="relative flex items-center gap-1.5 sm:gap-0">
-              {announcements.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setSlideIndex((prev) => (prev - 1 + announcements.length) % announcements.length)
-                  }
-                  className="flex -ml-1 sm:-ml-4 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white text-slate-700 shadow-md border border-slate-200 items-center justify-center hover:bg-slate-50 z-20 shrink-0"
-                  aria-label="Sebelumnya"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-              )}
-
-              <div className="mx-auto grid w-full max-w-4xl grid-cols-1 gap-4">
+              <div className="mx-auto grid w-full max-w-5xl grid-cols-1 gap-3 sm:grid-cols-2">
                 {visibleSlides.length === 0 && (
                   <>
                     <div className="rounded-2xl p-5 sm:p-6 min-h-[184px] bg-[#DCEBFF] border border-[#1868DB]/20 shadow-sm animate-pulse" />
@@ -1277,42 +1261,8 @@ export function App() {
                 })}
               </div>
 
-              {announcements.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => setSlideIndex((prev) => (prev + 1) % announcements.length)}
-                  className="flex -mr-1 sm:-mr-4 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white text-slate-700 shadow-md border border-slate-200 items-center justify-center hover:bg-slate-50 z-20 shrink-0"
-                  aria-label="Berikutnya"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              )}
             </div>
 
-            {announcements.length > 1 && (
-              <div className="flex items-center justify-center gap-1 mt-2">
-                {announcements.map((_, i) => {
-                  const active = slideIndex % announcements.length === i;
-                  return (
-                    <button
-                      key={i}
-                      type="button"
-                      onClick={() => setSlideIndex(i)}
-                      className="w-11 h-11 flex items-center justify-center"
-                      aria-label={`Tampilkan pengumuman ${i + 1} dari ${announcements.length}`}
-                      aria-current={active ? 'true' : undefined}
-                    >
-                      <span
-                        aria-hidden="true"
-                        className={`h-2 rounded-full transition-all ${
-                          active ? 'w-5 bg-[#1868DB]' : 'w-2 bg-slate-300'
-                        }`}
-                      />
-                    </button>
-                  );
-                })}
-              </div>
-            )}
           </div>
         </section>
       )}
