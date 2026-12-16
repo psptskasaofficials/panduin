@@ -1268,7 +1268,7 @@ export function App() {
       )}
 
       {/* BERITA & ARTIKEL TERBARU — PUBLIK, TANPA LOGIN */}
-      {newsArticles.length > 0 && (
+      {!isAuthenticated && newsArticles.length > 0 && (
         <section aria-labelledby="latest-news-title" className="w-full bg-white">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4">
             <div className="mb-3 flex items-center justify-between gap-3">
