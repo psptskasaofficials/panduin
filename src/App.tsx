@@ -910,7 +910,7 @@ export function App() {
   const handleAnnouncementAction = (ann: any) => {
     const rawUrl = typeof ann?.cta_url === 'string' ? ann.cta_url.trim() : '';
     if (rawUrl) {
-      if (rawUrl.startsWith('/berita/')) {
+      if (rawUrl.startsWith('/berita/') || rawUrl.startsWith('/?berita=')) {
         window.location.href = rawUrl;
         return;
       }
@@ -937,7 +937,9 @@ export function App() {
 
   const currentPath = window.location.pathname.replace(/\/+$/, '');
   const articlePrefix = '/berita/';
-  const articleSlug = currentPath.startsWith(articlePrefix) ? currentPath.slice(articlePrefix.length) : '';
+  const pathArticleSlug = currentPath.startsWith(articlePrefix) ? currentPath.slice(articlePrefix.length) : '';
+  const queryArticleSlug = new URLSearchParams(window.location.search).get('berita') || '';
+  const articleSlug = pathArticleSlug || queryArticleSlug;
   if (articleSlug && /^[a-z0-9-]+$/i.test(articleSlug)) return <NewsArticlePage slug={articleSlug} />;
   const isManagePath = currentPath === '/manage';
 
@@ -2601,7 +2603,7 @@ export function App() {
                   <span className="text-[10px] font-bold uppercase tracking-wide text-blue-700">{article.category}</span>
                   <p className="mt-1 text-sm font-extrabold text-slate-900">{article.title}</p>
                   {article.excerpt && <p className="mt-1 text-xs leading-relaxed text-slate-600">{article.excerpt}</p>}
-                  <button type="button" onClick={() => { setNotificationsOpen(false); window.location.href = '/berita/' + article.slug; }}
+                  <button type="button" onClick={() => { setNotificationsOpen(false); window.location.href = '/?berita=' + encodeURIComponent(article.slug); }}
                     className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-blue-50 px-3 py-2 text-xs font-bold text-[#1868DB] hover:bg-blue-100">
                     <span>Baca Selengkapnya</span><ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
