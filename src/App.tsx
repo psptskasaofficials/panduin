@@ -52,6 +52,7 @@ import { FocusMaterialView } from './components/FocusMaterialView';
 import { ParentDashboard } from './components/ParentDashboard';
 import { StudentIndependentPractice } from './components/StudentIndependentPractice';
 import { StudentExamHistory } from './components/StudentExamHistory';
+import { AdminPremiumPackageManager } from './components/AdminPremiumPackageManager';
 import { RoleSidebar, type RoleSidebarGroup } from './components/RoleSidebar';
 
 const StaffHierarchyDashboard = React.lazy(() =>
@@ -958,6 +959,32 @@ export function App() {
         : 'student';
     openLoginWithRole(targetRole);
   };
+
+  const isManagePath = window.location.pathname.replace(/\\/+$/, '') === '/manage';
+
+  if (isManagePath) {
+    if (staffSessionRestoring) {
+      return <div className="min-h-screen grid place-items-center bg-slate-50 p-5 text-sm text-slate-600">Memeriksa sesi administrator…</div>;
+    }
+    if (!staffSession) {
+      return (
+        <main className="min-h-screen bg-slate-50 px-4 py-10 flex items-center justify-center">
+          <form onSubmit={handleStaffLogin} className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
+            <div><p className="text-xs font-bold uppercase tracking-wider text-blue-700">PANDU TKA</p><h1 className="mt-1 text-2xl font-extrabold text-slate-900">Manajemen Premium</h1><p className="mt-2 text-sm text-slate-600">Masuk menggunakan ID Login dan PIN administrator.</p></div>
+            <label className="block space-y-1"><span className="text-sm font-semibold text-slate-700">ID Login</span><input value={staffLoginId} onChange={(e) => setStaffLoginId(e.target.value)} autoComplete="username" required className="min-h-11 w-full rounded-xl border border-slate-300 px-3 text-sm" /></label>
+            <label className="block space-y-1"><span className="text-sm font-semibold text-slate-700">PIN</span><input type="password" value={staffPin} onChange={(e) => setStaffPin(e.target.value)} autoComplete="current-password" required className="min-h-11 w-full rounded-xl border border-slate-300 px-3 text-sm" /></label>
+            {errorMsg && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{errorMsg}</p>}
+            <button type="submit" disabled={loading} className="min-h-11 w-full rounded-xl bg-blue-700 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">{loading ? 'Memeriksa…' : 'Masuk'}</button>
+            <a href="/" className="block text-center text-sm font-semibold text-slate-500 underline">Kembali ke portal</a>
+          </form>
+        </main>
+      );
+    }
+    if (staffSession.staff?.role !== 'super_admin') {
+      return <main className="min-h-screen bg-slate-50 p-5"><section className="mx-auto mt-16 max-w-lg rounded-2xl border border-rose-200 bg-white p-6 text-center"><h1 className="text-xl font-extrabold text-slate-900">Akses ditolak</h1><p className="mt-2 text-sm text-slate-600">Halaman ini hanya dapat diakses oleh Super Admin.</p><button type="button" onClick={() => void handleLogout()} className="mt-5 rounded-xl bg-slate-900 px-5 py-3 text-sm font-bold text-white">Keluar</button></section></main>;
+    }
+    return <main className="min-h-screen bg-slate-50 px-3 py-5 sm:px-6"><div className="mx-auto max-w-7xl"><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wider text-blue-700">PANDU TKA • Admin</p><h1 className="text-2xl font-extrabold text-slate-900">Manajemen Sekolah & Premium</h1><p className="text-sm text-slate-500">Masuk sebagai {staffSession.staff?.nama_lengkap || staffSession.staff?.login_id}</p></div><button type="button" onClick={() => void handleLogout()} className="min-h-10 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700">Keluar</button></div><AdminPremiumPackageManager adminSessionToken={staffSession.session_token} /></div></main>;
+  }
 
   if (curatorPortalOpen) {
     return (
