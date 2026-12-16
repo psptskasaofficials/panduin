@@ -90,7 +90,7 @@ begin
     ragu_flags=excluded.ragu_flags,current_index=excluded.current_index,updated_at=now();
   return jsonb_build_object('success',true,'saved_at',now());
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.student_complete_official_exam_secure(p_nisn character varying, p_mapel character varying, p_token_code character varying, p_final_level character varying, p_score_pct integer, p_answers_audit jsonb, p_exam_session_token text)
@@ -268,7 +268,7 @@ begin
   end if;
   return v_result;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.student_auto_complete_official_exam_secure(
