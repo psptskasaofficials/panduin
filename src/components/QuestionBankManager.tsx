@@ -185,6 +185,7 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [showAuditScope, setShowAuditScope] = useState(false);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -669,9 +670,22 @@ export const QuestionBankManager: React.FC<QuestionBankManagerProps> = ({
               <span className="rounded-full bg-blue-100 text-blue-800 px-2 py-1">{bankAuditIssues.filter((item) => item.severity === 'review').length} telaah</span>
             </div>
           </div>
-          <p className="text-xs leading-relaxed text-slate-600">
-            Audit mencakup pemetaan, jenjang, level, kunci, opsi duplikat, stimulus yang dirujuk, URL gambar pada stimulus maupun opsi, placeholder, notasi matematika, dan pembahasan. Kemiripan kalimat umum tidak otomatis dianggap duplikat; saran pemetaan tidak mengubah soal otomatis.
-          </p>
+          <div className="flex justify-end">
+            <button
+              type="button"
+              aria-expanded={showAuditScope}
+              onClick={() => setShowAuditScope((current) => !current)}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-amber-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-amber-50"
+            >
+              {showAuditScope ? 'Sembunyikan cakupan audit' : 'Lihat cakupan audit'}
+              <ChevronDown className={`h-3.5 w-3.5 transition-transform ${showAuditScope ? 'rotate-180' : ''}`} />
+            </button>
+          </div>
+          {showAuditScope && (
+            <p className="rounded-xl border border-amber-100 bg-white/80 p-3 text-xs leading-relaxed text-slate-600">
+              Audit mencakup pemetaan, jenjang, level, kunci, opsi duplikat, stimulus yang dirujuk, URL gambar pada stimulus maupun opsi, placeholder, notasi matematika, dan pembahasan. Kemiripan kalimat umum tidak otomatis dianggap duplikat; saran pemetaan tidak mengubah soal otomatis.
+            </p>
+          )}
           {bankAuditIssues.length === 0 ? (
             <p className="rounded-xl bg-white p-3 text-emerald-800 font-semibold">Tidak ditemukan masalah metadata dasar pada butir yang sedang dimuat.</p>
           ) : (
