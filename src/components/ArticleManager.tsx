@@ -36,7 +36,7 @@ function safeHtml(value: string) {
   return value
     .replace(/<\s*(script|style|iframe|object|embed|form)[^>]*>[\s\S]*?<\/\s*\1\s*>/gi, '')
     .replace(/\s+on[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(/(href|src)\s*=\s*(['"])\s*(javascript:|vbscript:)[\s\S]*?\2/gi, '');
+    .replace(/(href|src)\s*=\s*(['"])\s*(javascript:|vbscript:|data:)[\s\S]*?\2/gi, '');
 }
 
 const toolbar = [
