@@ -307,6 +307,8 @@ export function buildCognitiveAnalysis(params: {
         .filter(([, stats]) => stats.total < 2 || (stats.correct / stats.total >= 0.6 && stats.correct / stats.total < 0.8))
         .map(([indicator]) => indicator);
   const fallbackStrengths = strengths;
+  // High-score results should not be assigned a priority from isolated misses:
+  // require a small overall error rate and repeated misses within the same indicator.
   const incorrectCount = Math.max(0, totalCount - correctCount);
   const highScoreWithFewErrors = totalCount > 0 && scorePct >= 80 &&
     incorrectCount <= Math.max(2, Math.ceil(totalCount * 0.2));
