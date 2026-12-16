@@ -209,6 +209,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
   const [questions, setQuestions] = useState<NormalizedQuestion[]>([]);
   const [examSessionToken, setExamSessionToken] = useState<string | null>(null);
   const [examExpiresAt, setExamExpiresAt] = useState<string | null>(null);
+  const [sessionVersion, setSessionVersion] = useState(1);
   const [progressReady, setProgressReady] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -242,19 +243,39 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
         }
 
         const storageKey = `pandu_exam_session:${student.nisn}:${tokenCode}:${mapel}`;
+        const versionStorageKey = `${storageKey}:version`;
         let activeExamSessionToken = window.localStorage.getItem(storageKey);
+        let activeSessionVersion = Number(window.localStorage.getItem(versionStorageKey)) || 1;
         let progressData: any = null;
         if (activeExamSessionToken) {
-          const resumed = await supabase.rpc('student_get_exam_progress_secure', {
+          const resumed = await supabase.rpc('student_get_exam_progress_versioned_secure', {
             p_nisn: student.nisn,
             p_student_session_token: studentSessionToken,
             p_exam_session_token: activeExamSessionToken,
+            p_mapel: mapel,
+            p_session_version: activeSessionVersion,
           });
-          if (!resumed.error && resumed.data?.success) {
-            progressData = resumed.data;
+          if (resumed.error) {
+            const rpcCode = String((resumed.error as { code?: unknown }).code || '');
+            if (rpcCode !== 'PGRST202' && rpcCode !== '42883') throw resumed.error;
+            // Legacy progress reads are used only when the version-aware RPC is absent.
+            const legacyProgress = await supabase.rpc('student_get_exam_progress_secure', {
+              p_nisn: student.nisn,
+              p_student_session_token: studentSessionToken,
+              p_exam_session_token: activeExamSessionToken,
+            });
+            if (legacyProgress.error) throw legacyProgress.error;
+            if (!legacyProgress.data?.success) throw new Error(legacyProgress.data?.message || 'Progres ujian belum dapat dipulihkan.');
+            progressData = legacyProgress.data;
+          } else if (resumed.data?.code === 'SESSION_MOVED') {
+            setErrorMsg(resumed.data.message || 'Sesi ujian telah dipindahkan ke perangkat lain. Lanjutkan dari perangkat terbaru.');
+            return;
+          } else if (!resumed.data?.success) {
+            throw new Error(resumed.data?.message || 'Sesi ujian tidak dapat dipulihkan.');
           } else {
-            window.localStorage.removeItem(storageKey);
-            activeExamSessionToken = null;
+            progressData = resumed.data;
+            activeSessionVersion = Number(resumed.data.session_version) || activeSessionVersion;
+            window.localStorage.setItem(versionStorageKey, String(activeSessionVersion));
           }
         }
         if (!activeExamSessionToken) {
@@ -290,13 +311,37 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
             );
           }
           activeExamSessionToken = sessionData.exam_session_token;
+          activeSessionVersion = Number(sessionData.session_version) || 1;
           window.localStorage.setItem(storageKey, sessionData.exam_session_token);
-          const initialProgress = await supabase.rpc('student_get_exam_progress_secure', {
+          window.localStorage.setItem(versionStorageKey, String(activeSessionVersion));
+          const initialProgress = await supabase.rpc('student_get_exam_progress_versioned_secure', {
             p_nisn: student.nisn,
             p_student_session_token: studentSessionToken,
             p_exam_session_token: activeExamSessionToken,
+            p_mapel: mapel,
+            p_session_version: activeSessionVersion,
           });
-          if (!initialProgress.error && initialProgress.data?.success) progressData = initialProgress.data;
+          if (initialProgress.error) {
+            const rpcCode = String((initialProgress.error as { code?: unknown }).code || '');
+            if (rpcCode !== 'PGRST202' && rpcCode !== '42883') throw initialProgress.error;
+            const legacyProgress = await supabase.rpc('student_get_exam_progress_secure', {
+              p_nisn: student.nisn,
+              p_student_session_token: studentSessionToken,
+              p_exam_session_token: activeExamSessionToken,
+            });
+            if (legacyProgress.error) throw legacyProgress.error;
+            if (!legacyProgress.data?.success) throw new Error(legacyProgress.data?.message || 'Progres ujian belum dapat dipulihkan.');
+            progressData = legacyProgress.data;
+          } else if (initialProgress.data?.code === 'SESSION_MOVED') {
+            setErrorMsg(initialProgress.data.message || 'Sesi ujian telah dipindahkan ke perangkat lain. Lanjutkan dari perangkat terbaru.');
+            return;
+          } else if (!initialProgress.data?.success) {
+            throw new Error(initialProgress.data?.message || 'Progres ujian belum dapat dipulihkan.');
+          } else {
+            progressData = initialProgress.data;
+            activeSessionVersion = Number(initialProgress.data.session_version) || activeSessionVersion;
+            window.localStorage.setItem(versionStorageKey, String(activeSessionVersion));
+          }
         }
         if (cancelled) return;
 
@@ -335,6 +380,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
         }
         if (cancelled) return;
         setExamSessionToken(activeExamSessionToken);
+        setSessionVersion(activeSessionVersion);
         setQuestions(packaged);
         const saved = progressData?.progress;
         setAnswersMap(saved?.answers && typeof saved.answers === 'object' ? saved.answers : {});
@@ -365,20 +411,46 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
   }, [loading, resultSummary, questions.length, examExpiresAt]);
 
   useEffect(() => {
-    if (!progressReady || loading || !examSessionToken || !studentSessionToken || resultSummary) return;
+    if (!progressReady || loading || !examSessionToken || !studentSessionToken || resultSummary || errorMsg) return;
     const timer = window.setTimeout(async () => {
-      const { error } = await supabase.rpc('student_save_exam_progress_secure', {
+      const payload = {
         p_nisn: student.nisn,
         p_student_session_token: studentSessionToken,
         p_exam_session_token: examSessionToken,
+        p_mapel: mapel,
+        p_session_version: sessionVersion,
         p_answers: answersMap,
         p_ragu_flags: raguMap,
         p_current_index: currentIndex,
-      });
-      if (error) console.error('Gagal menyimpan progres ujian:', error);
+      };
+      const saved = await supabase.rpc('student_save_exam_progress_versioned_secure', payload);
+      if (saved.error) {
+        const rpcCode = String((saved.error as { code?: unknown }).code || '');
+        if (rpcCode === 'PGRST202' || rpcCode === '42883') {
+          const legacy = await supabase.rpc('student_save_exam_progress_secure', {
+            p_nisn: student.nisn,
+            p_student_session_token: studentSessionToken,
+            p_exam_session_token: examSessionToken,
+            p_answers: answersMap,
+            p_ragu_flags: raguMap,
+            p_current_index: currentIndex,
+          });
+          if (legacy.error) console.error('Gagal menyimpan progres ujian:', legacy.error);
+        } else {
+          console.error('Gagal menyimpan progres ujian:', saved.error);
+        }
+        return;
+      }
+      if (saved.data?.code === 'SESSION_MOVED') {
+        setErrorMsg(saved.data.message || 'Sesi ujian telah dipindahkan ke perangkat lain. Jawaban pada perangkat ini dikunci.');
+      } else if (saved.data?.code === 'EXAM_DEADLINE_REACHED') {
+        setSecondsLeft(0);
+      } else if (!saved.data?.success) {
+        console.error('Gagal menyimpan progres ujian:', saved.data?.message || 'Respons penyimpanan tidak valid.');
+      }
     }, 500);
     return () => window.clearTimeout(timer);
-  }, [answersMap, raguMap, currentIndex, progressReady, loading, examSessionToken, studentSessionToken, student?.nisn, resultSummary]);
+  }, [answersMap, raguMap, currentIndex, progressReady, loading, examSessionToken, studentSessionToken, student?.nisn, resultSummary, errorMsg, mapel, sessionVersion]);
 
   const formatTimer = (totalSec: number) => {
     const mins = Math.floor(totalSec / 60);
