@@ -167,7 +167,7 @@ function clearStoredStudentSession() {
 }
 
 export function App() {
-  const isManagePath = window.location.pathname.replace(/\\/+$/, '') === '/manage';
+  const isManagePath = (window.location.pathname === '/manage' || window.location.pathname === '/manage/');
   const [announcements, setAnnouncements] = useState<any[]>([]);
   const [slideIndex, setSlideIndex] = useState(0);
   const [serviceSearch, setServiceSearch] = useState('');
