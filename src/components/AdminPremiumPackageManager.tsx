@@ -31,7 +31,7 @@ function dateAtJakartaEnd(value: string) {
 }
 function subscriptionState(sub: PremiumSubscription | null) {
   if (!sub) return "Belum Premium";
-  if (sub.status === "suspended") return "Ditangguhkan";
+  if (sub.status === "suspended") return sub.ends_at && Date.parse(sub.ends_at) <= Date.now() ? "Kedaluwarsa" : "Ditangguhkan";
   if (sub.status === "cancelled") return "Nonaktif";
   if (sub.status !== "active") return sub.status;
   const now = Date.now();
