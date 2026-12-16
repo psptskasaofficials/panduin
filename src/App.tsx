@@ -20,7 +20,6 @@ import {
   Bell,
   Home,
   ChevronRight,
-  ChevronLeft,
   ChevronDown,
   User,
   X,
@@ -171,7 +170,6 @@ function clearStoredStudentSession() {
 export function App() {
   const [announcements, setAnnouncements] = useState<any[]>([]);
   const [newsArticles, setNewsArticles] = useState<any[]>([]);
-  const [slideIndex, setSlideIndex] = useState(0);
   const [serviceSearch, setServiceSearch] = useState('');
   const [notificationsOpen, setNotificationsOpen] = useState(false);
 
