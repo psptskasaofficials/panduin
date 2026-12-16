@@ -82,7 +82,7 @@ begin
   where student_id=v_student_id
     and token_hash=extensions.digest(convert_to(coalesce(p_exam_session_token,''),'UTF8'),'sha256')
     and revoked_at is null and expires_at>now() and submission_locked_at is null
-  order by created_at desc limit 1;
+  order by created_at desc limit 1 for update;
   if v_session_id is null then return jsonb_build_object('success',false,'message','Sesi ujian tidak valid atau kedaluwarsa.'); end if;
   insert into public.student_exam_progress(session_id,answers,ragu_flags,current_index,updated_at)
   values(v_session_id,p_answers,p_ragu_flags,p_current_index,now())
