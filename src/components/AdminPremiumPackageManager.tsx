@@ -199,13 +199,13 @@ export const AdminPremiumPackageManager: React.FC<Props> = ({ adminSessionToken 
         body: {
           action: "admin_set_school_premium_subscription",
           adminSessionToken,
-          npsn: selectedNpsn,
+          npsn: targetSchool.npsn,
           status: "suspended",
           internalNote: "Premium disuspend oleh Admin. Login sekolah tetap aktif.",
         },
       });
       if (invokeError) throw invokeError;
-      if (!data?.success) throw new Error(data?.message || "Paket Premium gagal dinonaktifkan.");
+      if (!data?.success) throw new Error(data?.message || "Premium gagal disuspend.");
       setMessage(data.message || "Premium disuspend. Login sekolah tetap aktif.");
       await load();
     } catch (e: any) {
