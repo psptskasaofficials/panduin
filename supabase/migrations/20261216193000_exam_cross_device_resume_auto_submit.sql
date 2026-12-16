@@ -121,14 +121,24 @@ BEGIN
     RETURN jsonb_build_object('success',false,'message','Sesi murid tidak valid atau tidak cocok.');
   END IF;
 
-  IF jsonb_typeof(p_answers)<>'object'
-     OR jsonb_typeof(p_ragu_flags)<>'object'
+  IF jsonb_typeof(p_answers) IS DISTINCT FROM 'object'
+     OR jsonb_typeof(p_ragu_flags) IS DISTINCT FROM 'object'
+     OR p_current_index IS NULL
      OR p_current_index NOT BETWEEN 0 AND 29
      OR CASE
           WHEN jsonb_typeof(p_answers_audit)='array' THEN jsonb_array_length(p_answers_audit)<>30
           ELSE true
         END THEN
     RETURN jsonb_build_object('success',false,'message','Data otomatisasi pengumpulan tidak lengkap.');
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM jsonb_array_elements(p_answers_audit) item
+    WHERE coalesce(p_answers -> (item.value->>'question_id'),'null'::jsonb)
+      IS DISTINCT FROM coalesce(item.value->'user_answer','null'::jsonb)
+  ) THEN
+    RETURN jsonb_build_object('success',false,'message','Snapshot jawaban tidak konsisten.');
   END IF;
 
   SELECT * INTO v_session
