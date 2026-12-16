@@ -1574,7 +1574,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       groups={sidebarGroups}
       onNavigate={(key) => setActiveTab(key as StaffTab)}
     >
-    <div className="space-y-5 pb-16 md:pb-0">
+    <div className="min-h-[calc(100vh-4rem)] space-y-5 bg-[#f0f0f1] p-4 pb-20 sm:p-6 sm:pb-6 lg:p-8">
       {confirmNode}
       {/* KARTU IDENTITAS PERAN AKTIF */}
       <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs flex flex-wrap items-center justify-between gap-4">
