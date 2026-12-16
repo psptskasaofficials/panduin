@@ -25,8 +25,10 @@ BEGIN
     RETURN jsonb_build_object('success',false,'message','Sesi murid tidak valid atau tidak cocok.');
   END IF;
 
+  -- Use the same per-student/per-subject lock order as completion so
+  -- resume and submit cannot deadlock while competing for the session row.
   PERFORM pg_advisory_xact_lock(
-    hashtextextended(v_student_id::text || ':' || lower(trim(p_mapel)) || ':' || upper(trim(p_token_code)),0)
+    hashtextextended(v_student_id::text || ':' || lower(trim(p_mapel)),0)
   );
 
   -- Transfer the active exam to this device by rotating the one-time session token.
@@ -128,6 +130,10 @@ begin
     return jsonb_build_object('success',false,'message','Data murid tidak ditemukan.');
   end if;
 
+  -- Acquire the subject lock before the session row, matching resume and
+  -- automatic submission. This prevents lock-order inversion under concurrency.
+  perform pg_advisory_xact_lock(hashtextextended(v_student_id::text || ':' || lower(trim(p_mapel)), 0));
+
   select * into v_session
   from public.student_exam_monitoring_sessions s
   where s.student_id=v_student_id
@@ -139,8 +145,6 @@ begin
   if not found then
     return jsonb_build_object('success',false,'message','Sesi ujian tidak valid, kedaluwarsa, atau sudah digunakan.');
   end if;
-
-  perform pg_advisory_xact_lock(hashtextextended(v_student_id::text || ':' || lower(trim(p_mapel)), 0));
 
   if v_session.submission_locked_at is not null then
     -- The session was locked by the server-side timeout RPC. Revalidate the exact
@@ -324,6 +328,9 @@ BEGIN
   ) THEN
     RETURN jsonb_build_object('success',false,'message','Snapshot jawaban tidak konsisten.');
   END IF;
+
+  -- Keep the same lock order as resume and manual completion.
+  PERFORM pg_advisory_xact_lock(hashtextextended(v_student_id::text || ':' || lower(trim(p_mapel)),0));
 
   SELECT * INTO v_session
   FROM public.student_exam_monitoring_sessions
