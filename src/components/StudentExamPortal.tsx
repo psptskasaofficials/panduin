@@ -353,7 +353,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
         p_nisn: student.nisn,
         p_student_session_token: studentSessionToken,
         p_exam_session_token: examSessionToken,
-        p_answers: answersMap,
+        p_answers: autoSubmitAnswers,
         p_ragu_flags: raguMap,
         p_current_index: currentIndex,
       });
@@ -411,6 +411,9 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
         competency: q.competency_indicator,
         user_answer: answersMap[q.id] ?? null,
       }));
+      const autoSubmitAnswers = Object.fromEntries(
+        questions.map((q) => [q.db_question_id || q.id, answersMap[q.id] ?? null])
+      );
 
       // The secure database function recalculates correctness and mastery from the
       // original question bank. Client-side score/key calculations are intentionally omitted.
