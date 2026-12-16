@@ -1331,7 +1331,7 @@ export function App() {
                 Semua Artikel <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="flex flex-col gap-3">
               {newsArticles.slice(0, 5).map((article: any) => (
                 <article key={article.id} className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs transition hover:border-blue-200 hover:shadow-sm">
                   {article.featured_image_url ? (
