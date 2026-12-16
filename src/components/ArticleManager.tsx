@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { uploadQuestionAssetToGitHub } from '../lib/githubQuestionAssets';
 import { toUserFacingError } from '../lib/userFacingErrors';
-import { BookOpen, ImagePlus, Link2, List, ListOrdered, Bold, Italic, Underline, Heading2, Heading3, Quote, Undo2, Redo2, Save, Trash2, Pencil, Eye } from 'lucide-react';
+import { BookOpen, ImagePlus, Link2, List, ListOrdered, Bold, Italic, Underline, Heading2, Heading3, Quote, Undo2, Redo2, Save, Trash2, Pencil, Eye, AlignLeft, AlignCenter, AlignRight, Table2 } from 'lucide-react';
 
 type ArticleStatus = 'draft' | 'published';
 interface Article {
@@ -265,7 +265,11 @@ export function ArticleManager({ adminSessionToken }: Props) {
                 <span className="mx-1 h-6 border-l border-slate-300" />
                 <button type="button" title="Undo" onMouseDown={(e) => e.preventDefault()} onClick={() => runCommand('undo')} className="h-9 w-9 rounded-lg border border-slate-200 bg-white text-slate-600"><Undo2 className="mx-auto h-4 w-4" /></button>
                 <button type="button" title="Redo" onMouseDown={(e) => e.preventDefault()} onClick={() => runCommand('redo')} className="h-9 w-9 rounded-lg border border-slate-200 bg-white text-slate-600"><Redo2 className="mx-auto h-4 w-4" /></button>
+                <button type="button" title="Rata kiri" onMouseDown={(e) => e.preventDefault()} onClick={() => runCommand('justifyLeft')} className="h-9 w-9 rounded-lg border border-slate-200 bg-white text-slate-600"><AlignLeft className="mx-auto h-4 w-4" /></button>
+                <button type="button" title="Rata tengah" onMouseDown={(e) => e.preventDefault()} onClick={() => runCommand('justifyCenter')} className="h-9 w-9 rounded-lg border border-slate-200 bg-white text-slate-600"><AlignCenter className="mx-auto h-4 w-4" /></button>
+                <button type="button" title="Rata kanan" onMouseDown={(e) => e.preventDefault()} onClick={() => runCommand('justifyRight')} className="h-9 w-9 rounded-lg border border-slate-200 bg-white text-slate-600"><AlignRight className="mx-auto h-4 w-4" /></button>
                 <button type="button" title="Sisipkan tautan" onClick={() => { const url = window.prompt('Masukkan URL tautan (https://)'); if (url && /^https:\/\//i.test(url)) runCommand('createLink', url); }} className="h-9 w-9 rounded-lg border border-slate-200 bg-white text-slate-600"><Link2 className="mx-auto h-4 w-4" /></button>
+                <button type="button" title="Sisipkan tabel sederhana" onMouseDown={(e) => e.preventDefault()} onClick={() => { const rows = Math.min(5, Math.max(1, Number(window.prompt('Jumlah baris (1–5)', '2')) || 2)); const cols = Math.min(5, Math.max(1, Number(window.prompt('Jumlah kolom (1–5)', '2')) || 2)); const html = '<table><tbody>' + Array.from({length: rows}, () => '<tr>' + Array.from({length: cols}, () => '<td>Isi sel</td>').join('') + '</tr>').join('') + '</tbody></table>'; runCommand('insertHTML', html); }} className="h-9 w-9 rounded-lg border border-slate-200 bg-white text-slate-600"><Table2 className="mx-auto h-4 w-4" /></button>
                 <button type="button" title="Sisipkan gambar" onClick={() => bodyImageInputRef.current?.click()} disabled={uploading} className="h-9 w-9 rounded-lg border border-slate-200 bg-white text-slate-600 disabled:opacity-50"><ImagePlus className="mx-auto h-4 w-4" /></button>
                 <input ref={bodyImageInputRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => { void uploadImage(e.target.files?.[0], true); e.target.value = ''; }} />
               </div>
