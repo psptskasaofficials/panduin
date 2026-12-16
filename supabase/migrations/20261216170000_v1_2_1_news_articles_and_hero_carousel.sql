@@ -30,6 +30,33 @@ CREATE UNIQUE INDEX IF NOT EXISTS news_articles_hero_order_uidx
   ON public.news_articles (hero_order)
   WHERE status = 'published' AND is_hero = true AND hero_order IS NOT NULL;
 
+-- Preserve current active hero announcements as published articles during the transition.
+INSERT INTO public.news_articles (
+  title, slug, excerpt, content_html, category, featured_image_url,
+  status, is_hero, hero_order, published_at, created_by
+)
+SELECT
+  legacy.title,
+  COALESCE(
+    NULLIF(trim(both '-' from regexp_replace(lower(legacy.title), '[^a-z0-9]+', '-', 'g')), ''),
+    'pengumuman'
+  ) || '-' || substr(replace(legacy.id::text, '-', ''), 1, 8),
+  left(trim(COALESCE(legacy.subtitle, '')), 320),
+  '',
+  'Pengumuman',
+  legacy.image_url,
+  'published',
+  legacy.position <= 3,
+  CASE WHEN legacy.position <= 3 THEN legacy.position::smallint ELSE NULL END,
+  legacy.updated_at,
+  legacy.created_by
+FROM (
+  SELECT h.*, row_number() OVER (ORDER BY h.sort_order ASC, h.updated_at DESC, h.id) AS position
+  FROM public.hero_announcements h
+  WHERE h.is_active = true
+) legacy
+ON CONFLICT (slug) DO NOTHING;
+
 ALTER TABLE public.news_articles ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.news_articles FROM PUBLIC, anon, authenticated;
 
