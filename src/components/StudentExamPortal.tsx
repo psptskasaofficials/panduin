@@ -258,7 +258,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
           }
         }
         if (!activeExamSessionToken) {
-          const { data: sessionData, error: sessionError } = await supabase.rpc(
+          let { data: sessionData, error: sessionError } = await supabase.rpc(
             'student_start_exam_monitoring_session_secure',
             {
               p_nisn: student.nisn,
@@ -267,9 +267,27 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
               p_student_session_token: studentSessionToken,
             }
           );
-          if (sessionError) throw sessionError;
+          if (sessionError) {
+            const rpcCode = String((sessionError as { code?: unknown }).code || '');
+            const secureRpcMissing = rpcCode === 'PGRST202' || rpcCode === '42883';
+            if (!secureRpcMissing) throw sessionError;
+
+            // Backward compatibility is intentionally limited to an absent RPC.
+            // Invalid tokens, expired sessions, and permission errors must not fall back.
+            const legacySession = await supabase.rpc('student_start_exam_monitoring_session_legacy', {
+              p_nisn: student.nisn,
+              p_token_code: tokenCode,
+              p_mapel: mapel,
+            });
+            if (legacySession.error) throw legacySession.error;
+            sessionData = legacySession.data;
+            sessionError = null;
+          }
           if (!sessionData?.success || typeof sessionData.exam_session_token !== 'string') {
-            throw new Error(sessionData?.message || 'Sesi ujian belum dapat disiapkan. Silakan masukkan kembali token.');
+            throw new Error(
+              sessionData?.message ||
+              'Sesi ujian aman belum tersedia. Fallback lama tidak menghasilkan token sesi yang aman; ujian tidak dimulai.'
+            );
           }
           activeExamSessionToken = sessionData.exam_session_token;
           window.localStorage.setItem(storageKey, sessionData.exam_session_token);
