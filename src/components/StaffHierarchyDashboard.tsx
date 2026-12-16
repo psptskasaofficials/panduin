@@ -143,7 +143,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [schedulesList, setSchedulesList] = useState<any[]>([]);
   const [tokensList, setTokensList] = useState<any[]>([]);
   const [cleanedTokensCount, setCleanedTokensCount] = useState(0);
-  const [announcementsList, setAnnouncementsList] = useState<any[]>([]);
 
   const [modalType, setModalType] = useState<
     null | 'supervisor' | 'school' | 'teacher' | 'student' | 'csv_import' | 'cycle' | 'schedule' | 'token'
