@@ -372,10 +372,6 @@ export function buildCognitiveAnalysis(params: {
     .filter((l) => l.total > 0 && l.passed)
     .map((l) => `${l.label} (${l.correct}/${l.total})`);
 
-  const pendingLabels = levelBreakdown
-    .filter((l) => l.total > 0 && !l.passed)
-    .map((l) => `${l.label} (${l.correct}/${l.total})`);
-
   const teacherSummaryNarrative =
     totalCount === 0
       ? `Pada mata uji ${mapel}, murid saat ini berada pada level aktif ${meta.label} (${meta.cognitiveDomain}) dan masuk dalam ${meta.learningGroup}. Rincian audit butir akan tampil setelah murid menyelesaikan sesi tes resmi.`
