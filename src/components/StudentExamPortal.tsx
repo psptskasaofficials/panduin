@@ -212,6 +212,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
   const [progressReady, setProgressReady] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [autoSubmitTriggered, setAutoSubmitTriggered] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
 
@@ -368,11 +369,11 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
 
   const { confirm, node: confirmNode } = useConfirm();
 
-  const handleSubmitExam = async () => {
+  const handleSubmitExam = async (autoSubmit = false) => {
     if (questions.length === 0 || submitting || resultSummary) return;
 
     const raguCount = questions.filter((q) => raguMap[q.id]).length;
-    if (raguCount > 0) {
+    if (!autoSubmit && raguCount > 0) {
       const proceedRagu = await confirm({
         title: 'Kumpulkan Hasil Tes?',
         message: `Masih ada ${raguCount} soal yang ditandai RAGU-RAGU (berwarna kuning). Tetap kumpulkan dan kunci hasil tes?`,
@@ -382,7 +383,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
     }
 
     const unanswered = questions.filter((q) => answersMap[q.id] === undefined).length;
-    if (unanswered > 0) {
+    if (!autoSubmit && unanswered > 0) {
       const proceedSubmit = await confirm({
         title: 'Kunci Hasil Tes?',
         message: `Masih ada ${unanswered} soal yang belum dijawab. Tetap kumpulkan dan kunci hasil ujian resmi?`,
@@ -411,15 +412,29 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
 
       // The secure database function recalculates correctness and mastery from the
       // original question bank. Client-side score/key calculations are intentionally omitted.
-      const { data, error } = await supabase.rpc('student_complete_official_exam_secure', {
-        p_nisn: student.nisn,
-        p_mapel: mapel,
-        p_token_code: tokenCode,
-        p_final_level: 'cakap',
-        p_score_pct: 0,
-        p_answers_audit: submittedAnswers,
-        p_exam_session_token: examSessionToken,
-      });
+      const { data, error } = autoSubmit
+        ? await supabase.rpc('student_auto_complete_official_exam_secure', {
+            p_nisn: student.nisn,
+            p_mapel: mapel,
+            p_token_code: tokenCode,
+            p_student_session_token: studentSessionToken,
+            p_exam_session_token: examSessionToken,
+            p_answers: answersMap,
+            p_ragu_flags: raguMap,
+            p_current_index: currentIndex,
+            p_final_level: 'cakap',
+            p_score_pct: 0,
+            p_answers_audit: submittedAnswers,
+          })
+        : await supabase.rpc('student_complete_official_exam_secure', {
+            p_nisn: student.nisn,
+            p_mapel: mapel,
+            p_token_code: tokenCode,
+            p_final_level: 'cakap',
+            p_score_pct: 0,
+            p_answers_audit: submittedAnswers,
+            p_exam_session_token: examSessionToken,
+          });
 
       if (error) throw error;
       if (!data?.success) {
@@ -449,6 +464,19 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
       setSubmitting(false);
     }
   };
+
+  useEffect(() => {
+    if (
+      secondsLeft !== 0 ||
+      !progressReady ||
+      questions.length !== 30 ||
+      submitting ||
+      resultSummary ||
+      autoSubmitTriggered
+    ) return;
+    setAutoSubmitTriggered(true);
+    void handleSubmitExam(true);
+  }, [secondsLeft, progressReady, questions.length, submitting, resultSummary, autoSubmitTriggered]);
 
   if (loading) {
     return (
@@ -575,6 +603,22 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
   return (
     <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden flex flex-col">
       {confirmNode}
+      {secondsLeft === 0 && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4" role="alertdialog" aria-modal="true" aria-labelledby="exam-timeout-title">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-2xl border border-rose-200 space-y-3">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-100 text-rose-700">
+              <Clock className="h-6 w-6" />
+            </div>
+            <h2 id="exam-timeout-title" className="text-base font-extrabold text-slate-900">Waktu Ujian Habis</h2>
+            <p className="text-sm leading-relaxed text-slate-600">
+              Jawaban telah dikunci. Sistem sedang mengumpulkan jawaban secara otomatis.
+            </p>
+            <p className="text-xs font-bold text-rose-700">
+              {submitting ? 'Menyimpan hasil ujian…' : 'Menyiapkan pengumpulan otomatis…'}
+            </p>
+          </div>
+        </div>
+      )}
       <div className="bg-slate-50 border-b border-slate-200 px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#1868DB] text-white font-extrabold text-xs">
@@ -761,6 +805,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
                 <div
                   key={idx}
                   onClick={() => {
+                    if (secondsLeft <= 0 || autoSubmitTriggered) return;
                     if (currentQ.question_type === 'pg_tunggal') {
                       setAnswersMap((prev) => ({ ...prev, [currentQ.id]: idx }));
                     } else if (currentQ.question_type === 'pgk_mcma') {
@@ -842,8 +887,10 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
                           <button
                             key={String(val)}
                             type="button"
+                            disabled={secondsLeft <= 0 || autoSubmitTriggered}
                             onClick={(e) => {
                               e.stopPropagation();
+                              if (secondsLeft <= 0 || autoSubmitTriggered) return;
                               setAnswersMap((prev) => ({
                                 ...prev,
                                 [currentQ.id]: { ...(prev[currentQ.id] || {}), [idx]: val },
@@ -882,6 +929,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
 
         <button
           type="button"
+          disabled={secondsLeft <= 0 || autoSubmitTriggered}
           onClick={toggleRaguCurrent}
           className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border text-xs font-extrabold transition shadow-2xs ${
             isCurrentRagu
