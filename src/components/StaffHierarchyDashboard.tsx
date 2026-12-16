@@ -21,8 +21,6 @@ import {
   BookOpen,
   BarChart3,
   Megaphone,
-  Image as ImageIcon,
-  Link2,
   FileText,
   Eye,
   School,
@@ -30,8 +28,6 @@ import {
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { toUserFacingError } from '../lib/userFacingErrors';
-import { BANNER_THEMES, getBannerTheme } from '../lib/bannerThemes';
-import { compressImageFileToDataUrl, isValidImageSrc } from '../lib/imageUpload';
 import { isEnglishHiddenForJenjang, isEnglishMapel } from '../lib/studentRank';
 import { useConfirm } from './ConfirmDialog';
 import { QuestionBankManager } from './QuestionBankManager';
@@ -177,18 +173,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [supJabatan, setSupJabatan] = useState('Korwil');
   const [supPin, setSupPin] = useState('123456');
 
-  // Form Pengumuman Hero Banner Admin
-  const [editingAnnId, setEditingAnnId] = useState<string | null>(null);
-  const [annTitle, setAnnTitle] = useState('');
-  const [annSubtitle, setAnnSubtitle] = useState('');
-  const [annCta, setAnnCta] = useState('Mulai Sekarang');
-  const [annTargetRole, setAnnTargetRole] = useState('student');
-  const [annTheme, setAnnTheme] = useState('light_blue');
-  const [annOrder, setAnnOrder] = useState(1);
-  const [annImageUrl, setAnnImageUrl] = useState('');
-  const [annCtaUrl, setAnnCtaUrl] = useState('');
-  const [annImgErr, setAnnImgErr] = useState<string | null>(null);
-
   // Form Modal Korwil -> Sekolah & KS (Tambah & Edit)
   const [editingSchoolId, setEditingSchoolId] = useState<string | null>(null);
   const [npsn, setNpsn] = useState('');
@@ -273,10 +257,9 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     if (!staff?.id || !staffSession?.session_token) return;
     setLoadingList(true);
     try {
-      const [hierRes, govRes, annRes, repRes] = await Promise.all([
+      const [hierRes, govRes, repRes] = await Promise.all([
         supabase.rpc('staff_get_hierarchy_data', { p_session_token: staffSession?.session_token }),
         supabase.rpc('staff_get_governance_data', { p_session_token: staffSession?.session_token }),
-        supabase.rpc('public_get_hero_announcements'),
         role === 'super_admin' || role === 'supervisor'
           ? supabase.rpc('staff_get_supervisor_reports', { p_session_token: staffSession?.session_token })
           : Promise.resolve({ data: null }),
@@ -323,10 +306,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
           const activeSch = sch.find((s: any) => s.is_active !== false);
           setReportSelectedScheduleId(activeSch?.id || sch[0].id);
         }
-      }
-
-      if (annRes.data?.success) {
-        setAnnouncementsList(annRes.data.announcements || []);
       }
 
       if (repRes?.data?.success) {
@@ -583,94 +562,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     }
   };
 
-  const handleAnnImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setAnnImgErr(null);
-    try {
-      const dataUrl = await compressImageFileToDataUrl(file, {
-        maxWidth: 800,
-        maxHeight: 500,
-        quality: 0.82,
-      });
-      setAnnImageUrl(dataUrl);
-    } catch (err: any) {
-      setAnnImgErr(toUserFacingError(err, 'Gagal mengunggah gambar banner.'));
-    } finally {
-      e.target.value = '';
-    }
-  };
 
-  const handleSaveAnnouncement = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSubmitting(true);
-    setFeedback(null);
-    try {
-      const { data, error } = await supabase.rpc('admin_upsert_announcement_v2_secure', {
-        p_session_token: staffSession?.session_token,
-        p_announcement_id: editingAnnId,
-        p_title: annTitle,
-        p_subtitle: annSubtitle,
-        p_cta_label: annCta,
-        p_target_role: annTargetRole,
-        p_theme_style: annTheme,
-        p_sort_order: annOrder,
-        p_image_url: annImageUrl.trim() || null,
-        p_cta_url: annCtaUrl.trim() || null,
-      });
-      if (error) throw error;
-      if (!data.success) {
-        setFeedback({ type: 'err', text: data.message });
-      } else {
-        setFeedback({ type: 'ok', text: data.message });
-        setEditingAnnId(null);
-        setAnnTitle('');
-        setAnnSubtitle('');
-        setAnnCta('Mulai Sekarang');
-        setAnnTargetRole('student');
-        setAnnTheme('light_blue');
-        setAnnOrder(announcementsList.length + 1);
-        setAnnImageUrl('');
-        setAnnCtaUrl('');
-        setAnnImgErr(null);
-        fetchAllData();
-      }
-    } catch (err: any) {
-      setFeedback({ type: 'err', text: toUserFacingError(err, 'Gagal menyimpan pengumuman banner.') });
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleDeleteAnnouncement = async (annId: string) => {
-    const proceedDeleteAnn = await confirm({
-      title: 'Hapus Pengumuman',
-      message: 'Hapus pengumuman banner ini dari halaman beranda?',
-      confirmText: 'Ya, Hapus',
-      danger: true,
-    });
-    if (!proceedDeleteAnn) return;
-    setSubmitting(true);
-    try {
-      const { data, error } = await supabase.rpc('admin_delete_announcement_secure', {
-        p_session_token: staffSession?.session_token,
-        p_announcement_id: annId,
-      });
-      if (error) throw error;
-      if (data?.success) {
-        setFeedback({ type: 'ok', text: data.message });
-        fetchAllData();
-      }
-    } catch (err: any) {
-      setFeedback({ type: 'err', text: toUserFacingError(err, 'Terjadi kendala. Coba lagi.') });
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  // =========================================================================
-  // HANDLER KORWIL -> SEKOLAH BINAAN & KEPALA SEKOLAH
-  // =========================================================================
   const openSchoolModal = (sc?: any) => {
     setFeedback(null);
     if (sc) {
