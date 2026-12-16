@@ -326,7 +326,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
     if (!reportData?.student) return;
     const esc = (value: unknown) => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     const rows = onePageSubjectReports.map(({ mapel, session, analysis }) => {
-      const priorities = analysis.weaknesses.slice(0, 2);
+      const priorities = analysis.priorityAreas.slice(0, 2);
       const action = mapel === 'Matematika'
         ? 'Tuliskan informasi diketahui dan ditanyakan, pilih strategi hitung, lalu periksa hasil.'
         : mapel === 'Bahasa Inggris'
@@ -351,7 +351,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
         <p><b>Ringkasan:</b> ${analysis.correctCount}/${analysis.totalCount} butir • ${analysis.scorePct}% • ${esc(analysis.levelLabel)} • ${esc(analysis.learningGroup)}</p>
         <table><thead><tr><th>Level PANDU TKA</th><th>Domain Kognitif</th><th>Capaian</th><th>Mastery Gate</th></tr></thead><tbody>${masteryRows}</tbody></table>
         <p><b>Kekuatan teramati:</b> ${esc(analysis.strengths.join('; ') || 'Bukti kekuatan spesifik masih terbatas.')}</p>
-        <p><b>Prioritas penguatan:</b> ${esc(analysis.weaknesses.join('; ') || 'Belum ada indikator prioritas yang terukur.')}</p>
+        <p><b>Prioritas penguatan:</b> ${esc(analysis.priorityAreas.join('; ') || 'Belum ada indikator prioritas yang terukur.')}</p>
         <table><thead><tr><th>Elemen / Domain Materi</th><th>Capaian</th></tr></thead><tbody>${elementRows}</tbody></table>
         <table><thead><tr><th>Bentuk Soal TKA</th><th>Capaian</th></tr></thead><tbody>${typeRows}</tbody></table>
         <h3>2. Audit Jawaban Butir per Butir (${analysis.scorePct}% Ketepatan) — ${esc(mapel)}</h3>
@@ -911,7 +911,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                         : mapel === 'Bahasa Inggris'
                           ? 'Latih murid menemukan kata kunci, memahami makna kata dari konteks kalimat, lalu menentukan gagasan utama dan informasi rinci.'
                           : 'Latih murid menandai informasi penting dalam teks, membedakan informasi tersurat dan simpulan, lalu menceritakan kembali dengan kalimat sendiri.';
-                      const priorities = analysis.weaknesses.slice(0, 2);
+                      const priorities = analysis.priorityAreas.slice(0, 2);
                       return (
                         <article key={mapel} className="subject-card rounded-lg border border-slate-300 p-3 space-y-2">
                           <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-1">
