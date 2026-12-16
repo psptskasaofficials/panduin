@@ -73,6 +73,7 @@ BEGIN
   v_html := regexp_replace(v_html, '<(script|style|iframe|object|embed|form)[^>]*/?>', '', 'gi');
   v_html := regexp_replace(v_html, '\s+on[a-z]+\s*=\s*("[^"]*"|''[^'']*''|[^\s>]+)', '', 'gi');
   v_html := regexp_replace(v_html, '(href|src)\s*=\s*(''|")\s*(javascript:|vbscript:|data:)[^''"]*(''|")', '', 'gi');
+  v_html := regexp_replace(v_html, '(href|src)\s*=\s*(javascript:|vbscript:|data:)[^\s>]*', '', 'gi');
   v_html := regexp_replace(v_html, 'javascript\s*:', '', 'gi');
   RETURN v_html;
 END;
