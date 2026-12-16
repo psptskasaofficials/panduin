@@ -213,6 +213,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [autoSubmitTriggered, setAutoSubmitTriggered] = useState(false);
+  const [autoSubmitError, setAutoSubmitError] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
 
@@ -395,6 +396,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
 
     setSubmitting(true);
     setErrorMsg(null);
+    if (autoSubmit) setAutoSubmitError(null);
     try {
       if (!examSessionToken) {
         throw new Error('Sesi ujian tidak ditemukan. Silakan masukkan kembali token ujian.');
@@ -438,7 +440,9 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
 
       if (error) throw error;
       if (!data?.success) {
-        setErrorMsg(data?.message || 'Gagal menyimpan hasil ujian.');
+        const message = data?.message || 'Gagal menyimpan hasil ujian.';
+        if (autoSubmit) setAutoSubmitError(message);
+        else setErrorMsg(message);
         return;
       }
 
@@ -459,7 +463,9 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
       window.localStorage.removeItem(`pandu_exam_session:${student.nisn}:${tokenCode}:${mapel}`);
       setResultSummary({ analysis });
     } catch (err: any) {
-      setErrorMsg(friendlyError(err, 'Gagal menyelesaikan ujian resmi.'));
+      const message = friendlyError(err, 'Gagal menyelesaikan ujian resmi.');
+      if (autoSubmit) setAutoSubmitError(message);
+      else setErrorMsg(message);
     } finally {
       setSubmitting(false);
     }
@@ -613,9 +619,23 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
             <p className="text-sm leading-relaxed text-slate-600">
               Jawaban telah dikunci. Sistem sedang mengumpulkan jawaban secara otomatis.
             </p>
-            <p className="text-xs font-bold text-rose-700">
-              {submitting ? 'Menyimpan hasil ujian…' : 'Menyiapkan pengumpulan otomatis…'}
-            </p>
+            {autoSubmitError ? (
+              <>
+                <p className="text-xs leading-relaxed text-rose-700">{autoSubmitError}</p>
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => void handleSubmitExam(true)}
+                  className="w-full rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-extrabold text-white disabled:opacity-50"
+                >
+                  {submitting ? 'Mencoba kembali…' : 'Coba Kirim Ulang'}
+                </button>
+              </>
+            ) : (
+              <p className="text-xs font-bold text-rose-700">
+                {submitting ? 'Menyimpan hasil ujian…' : 'Menyiapkan pengumpulan otomatis…'}
+              </p>
+            )}
           </div>
         </div>
       )}
