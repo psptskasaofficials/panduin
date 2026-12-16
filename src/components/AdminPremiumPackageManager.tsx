@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { CalendarClock, CheckCircle2, Package, RefreshCw, Search, ShieldAlert } from "lucide-react";
+import { CalendarClock, CheckCircle2, KeyRound, MoreHorizontal, Package, PauseCircle, PlayCircle, Pencil, RefreshCw, Search, ShieldAlert } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
 type PremiumSubscription = {
@@ -31,6 +31,7 @@ function dateAtJakartaEnd(value: string) {
 }
 function subscriptionState(sub: PremiumSubscription | null) {
   if (!sub) return "Belum Premium";
+  if (sub.status === "suspended") return "Ditangguhkan";
   if (sub.status === "cancelled") return "Nonaktif";
   if (sub.status !== "active") return sub.status;
   const now = Date.now();
@@ -107,14 +108,15 @@ export const AdminPremiumPackageManager: React.FC<Props> = ({ adminSessionToken 
     setCuratorPin(null);
   };
 
-  const generateCuratorPin = async (showError = true) => {
-    if (!selectedSchool) return false;
+  const generateCuratorPin = async (showError = true, schoolOverride?: PremiumSchool) => {
+    const targetSchool = schoolOverride || selectedSchool;
+    if (!targetSchool) return false;
     setPinBusy(true);
     setError(null);
     setCuratorPin(null);
     try {
       const { data, error: invokeError } = await supabase.functions.invoke("panduin-api", {
-        body: { action: "admin_generate_curator_pin", adminSessionToken, schoolId: selectedSchool.id },
+        body: { action: "admin_generate_curator_pin", adminSessionToken, schoolId: targetSchool.id },
       });
       if (invokeError) throw invokeError;
       if (!data?.success || !data?.pin) throw new Error(data?.message || "PIN Studio Kurator gagal dibuat.");
@@ -182,12 +184,13 @@ export const AdminPremiumPackageManager: React.FC<Props> = ({ adminSessionToken 
     }
   };
 
-  const deactivatePackage = async () => {
-    if (!selectedSchool?.premium_subscription) {
-      setError("Sekolah ini belum memiliki paket Premium.");
+  const suspendPackage = async (schoolOverride?: PremiumSchool) => {
+    const targetSchool = schoolOverride || selectedSchool;
+    if (!targetSchool?.premium_subscription || subscriptionState(targetSchool.premium_subscription) !== "Aktif") {
+      setError("Hanya Premium yang sedang aktif yang dapat disuspend.");
       return;
     }
-    if (!window.confirm("Nonaktifkan paket Premium untuk " + selectedSchool.nama_sekolah + "?")) return;
+    if (!window.confirm("Suspend Premium untuk " + targetSchool.nama_sekolah + "? Sekolah tetap dapat login ke PANDU TKA, tetapi akses Studio Kurator akan ditutup.")) return;
     setSaving(true);
     setError(null);
     setMessage(null);
@@ -197,13 +200,13 @@ export const AdminPremiumPackageManager: React.FC<Props> = ({ adminSessionToken 
           action: "admin_set_school_premium_subscription",
           adminSessionToken,
           npsn: selectedNpsn,
-          status: "cancelled",
-          internalNote: "Dinonaktifkan manual oleh Admin.",
+          status: "suspended",
+          internalNote: "Premium disuspend oleh Admin. Login sekolah tetap aktif.",
         },
       });
       if (invokeError) throw invokeError;
       if (!data?.success) throw new Error(data?.message || "Paket Premium gagal dinonaktifkan.");
-      setMessage(data.message || "Paket Premium dinonaktifkan.");
+      setMessage(data.message || "Premium disuspend. Login sekolah tetap aktif.");
       await load();
     } catch (e: any) {
       setError(e?.message || "Paket Premium gagal dinonaktifkan.");
@@ -213,6 +216,7 @@ export const AdminPremiumPackageManager: React.FC<Props> = ({ adminSessionToken 
   };
 
   const activeCount = schools.filter((school) => subscriptionState(school.premium_subscription) === "Aktif").length;
+  const suspendedCount = schools.filter((school) => subscriptionState(school.premium_subscription) === "Ditangguhkan").length;
   const scheduledCount = schools.filter((school) => subscriptionState(school.premium_subscription) === "Terjadwal").length;
 
   return (
@@ -221,28 +225,29 @@ export const AdminPremiumPackageManager: React.FC<Props> = ({ adminSessionToken 
         <div>
           <div className="flex items-center gap-2 text-blue-700"><Package className="h-5 w-5" /><span className="text-xs font-bold uppercase tracking-wide">Manajemen Layanan</span></div>
           <h3 className="mt-1 text-lg font-extrabold text-slate-900">Manage Paket Premium</h3>
-          <p className="mt-1 max-w-2xl text-sm text-slate-600">Daftarkan sekolah berdasarkan NPSN, atur tanggal mulai dan akhir, serta pantau masa aktif akses Studio Kurator.</p>
+          <p className="mt-1 max-w-2xl text-sm text-slate-600">Kelola masa Premium per sekolah. Hak akses Studio Kurator terpisah dari login PANDU TKA.</p>
         </div>
         <button type="button" onClick={() => void load()} disabled={loading} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
           <RefreshCw className={"h-4 w-4 " + (loading ? "animate-spin" : "")} /> Muat ulang
         </button>
       </header>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">Sekolah terdaftar</p><p className="mt-1 text-2xl font-extrabold text-slate-900">{schools.length}</p></div>
         <div className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">Premium aktif</p><p className="mt-1 text-2xl font-extrabold text-emerald-700">{activeCount}</p></div>
         <div className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">Mulai mendatang</p><p className="mt-1 text-2xl font-extrabold text-blue-700">{scheduledCount}</p></div>
+        <div className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">Premium disuspend</p><p className="mt-1 text-2xl font-extrabold text-amber-700">{suspendedCount}</p></div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(280px,0.85fr)_minmax(0,1.4fr)]">
         <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5">
-          <div><h4 className="font-bold text-sm text-slate-900">Daftarkan / Perbarui Paket</h4><p className="mt-1 text-xs text-slate-500">NPSN harus sudah terdaftar di menu Data Sekolah NPSN dan sekolah berstatus aktif.</p></div>
+          <div><h4 className="font-bold text-sm text-slate-900">Detail & Masa Premium</h4><p className="mt-1 text-xs text-slate-500">Pilih tindakan dari menu Kelola pada baris sekolah.</p></div>
           <label className="block space-y-1"><span className="text-xs font-semibold text-slate-700">Sekolah (NPSN)</span>
             <select value={selectedNpsn} onChange={(e) => { const found = schools.find((school) => school.npsn === e.target.value); if (found) chooseSchool(found); }} className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm" disabled={!schools.length}>
               {schools.map((school) => <option key={school.id} value={school.npsn}>{school.nama_sekolah} • {school.npsn}</option>)}
             </select>
           </label>
-          {selectedSchool && <div className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600"><p className="font-bold text-slate-800">{selectedSchool.nama_sekolah}</p><p>NPSN {selectedSchool.npsn} • {selectedSchool.jenjang}</p><p>Status sekolah: {selectedSchool.is_active ? "Aktif" : "Nonaktif"}</p></div>}
+          {selectedSchool && <div className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600"><p className="font-bold text-slate-800">{selectedSchool.nama_sekolah}</p><p>NPSN {selectedSchool.npsn} • {selectedSchool.jenjang}</p><p>Status sekolah: {selectedSchool.is_active ? "Aktif" : "Nonaktif"}</p><p>Status Premium: {subscriptionState(selectedSchool.premium_subscription)}</p></div>}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="block space-y-1"><span className="text-xs font-semibold text-slate-700">Mulai berlaku</span><input type="date" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} className="min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm" /></label>
             <label className="block space-y-1"><span className="text-xs font-semibold text-slate-700">Berakhir</span><input type="date" value={endsAt} min={startsAt} onChange={(e) => setEndsAt(e.target.value)} className="min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm" /></label>
@@ -250,7 +255,7 @@ export const AdminPremiumPackageManager: React.FC<Props> = ({ adminSessionToken 
           <label className="block space-y-1"><span className="text-xs font-semibold text-slate-700">Catatan Admin (opsional)</span><textarea value={internalNote} onChange={(e) => setInternalNote(e.target.value)} rows={2} maxLength={1000} placeholder="Contoh: aktivasi setelah verifikasi pembayaran" className="w-full rounded-lg border border-slate-300 p-3 text-sm" /></label>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => void savePackage()} disabled={saving || loading || !selectedSchool || !startsAt || !endsAt} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 py-2 text-sm font-bold text-white hover:bg-blue-800 disabled:opacity-50"><CheckCircle2 className="h-4 w-4" />{saving ? "Menyimpan..." : "Simpan Paket Premium"}</button>
-            <button type="button" onClick={() => void deactivatePackage()} disabled={saving || !selectedSchool?.premium_subscription} className="min-h-11 rounded-xl border border-rose-200 px-4 py-2 text-sm font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-40">Nonaktifkan</button>
+            <button type="button" onClick={() => void suspendPackage()} disabled={saving || subscriptionState(selectedSchool?.premium_subscription || null) !== "Aktif"} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-amber-300 px-4 py-2 text-sm font-bold text-amber-800 hover:bg-amber-50 disabled:opacity-40"><PauseCircle className="h-4 w-4" /> Suspend Premium</button>
           </div>
           {selectedSchool?.premium_subscription && <p className="text-xs text-slate-500">Masa aktif saat ini: {formatDate(selectedSchool.premium_subscription.starts_at)} – {formatDate(selectedSchool.premium_subscription.ends_at)}.</p>}
           {selectedSchool && <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-3 space-y-2">
@@ -270,12 +275,24 @@ export const AdminPremiumPackageManager: React.FC<Props> = ({ adminSessionToken 
                 {filteredSchools.map((school) => {
                   const state = subscriptionState(school.premium_subscription);
                   const selected = school.npsn === selectedNpsn;
-                  const badge = state === "Aktif" ? "bg-emerald-50 text-emerald-700" : state === "Terjadwal" ? "bg-blue-50 text-blue-700" : state === "Kedaluwarsa" ? "bg-amber-50 text-amber-700" : "bg-slate-100 text-slate-600";
+                  const badge = state === "Aktif" ? "bg-emerald-50 text-emerald-700" : state === "Terjadwal" ? "bg-blue-50 text-blue-700" : state === "Ditangguhkan" ? "bg-amber-50 text-amber-800" : state === "Kedaluwarsa" ? "bg-orange-50 text-orange-700" : "bg-slate-100 text-slate-600";
                   return <tr key={school.id} className={selected ? "bg-blue-50/50" : "hover:bg-slate-50"}>
                     <td className="p-3"><p className="font-bold text-slate-800">{school.nama_sekolah}</p><p className="font-mono text-slate-500">{school.npsn} • {school.jenjang}</p></td>
                     <td className="p-3 text-slate-600">{school.premium_subscription ? <>{formatDate(school.premium_subscription.starts_at)} – {formatDate(school.premium_subscription.ends_at)}</> : "Belum ada paket"}</td>
                     <td className="p-3"><span className={"inline-flex rounded-full px-2 py-1 font-bold " + badge}>{state}</span></td>
-                    <td className="p-3 text-right"><button type="button" onClick={() => chooseSchool(school)} className="min-h-9 rounded-lg border border-slate-200 px-3 font-bold text-blue-700 hover:bg-blue-50">Kelola</button></td>
+                    <td className="p-3 text-right">
+                      <details className="relative inline-block text-left">
+                        <summary className="inline-flex min-h-9 cursor-pointer list-none items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 font-bold text-slate-700 hover:border-blue-400 hover:text-blue-700">Kelola <MoreHorizontal className="h-4 w-4" /></summary>
+                        <div className="absolute right-0 z-20 mt-1 w-52 rounded-xl border border-slate-200 bg-white p-1 shadow-xl">
+                          <button type="button" onClick={() => chooseSchool(school)} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"><Pencil className="h-4 w-4" /> Ubah masa Premium</button>
+                          {(state === "Belum Premium" || state === "Kedaluwarsa" || state === "Nonaktif") && <button type="button" onClick={() => { chooseSchool(school); setStartsAt(jakartaDateInput()); setEndsAt(""); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"><PlayCircle className="h-4 w-4" /> Aktifkan</button>}
+                          {state === "Ditangguhkan" && <button type="button" onClick={() => chooseSchool(school)} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"><PlayCircle className="h-4 w-4" /> Aktifkan kembali</button>}
+                          {state === "Aktif" && <button type="button" onClick={() => chooseSchool(school)} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-50"><RefreshCw className="h-4 w-4" /> Renew / Perpanjang</button>}
+                          <button type="button" onClick={() => void generateCuratorPin(true, school)} disabled={pinBusy || state !== "Aktif"} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50 disabled:opacity-40"><KeyRound className="h-4 w-4" /> Reset PIN Studio</button>
+                          {state === "Aktif" && <button type="button" onClick={() => void suspendPackage(school)} disabled={saving} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-50"><PauseCircle className="h-4 w-4" /> Suspend Premium</button>}
+                        </div>
+                      </details>
+                    </td>
                   </tr>;
                 })}
                 {!filteredSchools.length && <tr><td colSpan={4} className="p-6 text-center text-slate-500">Sekolah tidak ditemukan.</td></tr>}
