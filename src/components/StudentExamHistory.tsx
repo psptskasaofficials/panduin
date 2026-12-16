@@ -42,6 +42,8 @@ export function StudentExamHistory({ studentSessionToken }: { studentSessionToke
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
 
   const loadHistory = async (isRefresh = false) => {
     if (!studentSessionToken) {
@@ -59,6 +61,8 @@ export function StudentExamHistory({ studentSessionToken }: { studentSessionToke
       if (rpcError) throw rpcError;
       if (!data?.success) throw new Error(data?.message || 'Riwayat ujian belum dapat dimuat.');
       setPayload(data as HistoryPayload);
+      setPage(1);
+      setSelectedKey(null);
     } catch (err: any) {
       setError(err?.message || 'Terjadi kendala saat memuat riwayat ujian.');
     } finally {
@@ -80,6 +84,10 @@ export function StudentExamHistory({ studentSessionToken }: { studentSessionToke
     const bDate = new Date(b.completed_at || b.submitted_at || b.started_at || 0).getTime();
     return bDate - aDate;
   }), [payload]);
+
+  const totalPages = Math.max(1, Math.ceil(entries.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const pageEntries = entries.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   return (
     <section className="space-y-4">
@@ -120,7 +128,8 @@ export function StudentExamHistory({ studentSessionToken }: { studentSessionToke
         </div>
       ) : (
         <div className="space-y-3">
-          {entries.map((entry) => {
+          <div className="flex items-center justify-between gap-2 px-1 text-xs text-slate-500"><span>Menampilkan {Math.min((safePage - 1) * pageSize + 1, entries.length)}–{Math.min(safePage * pageSize, entries.length)} dari {entries.length} riwayat</span><span>Terbaru lebih dahulu</span></div>
+          {pageEntries.map((entry) => {
             const key = `${entry.origin}:${entry.id}`;
             const open = selectedKey === key;
             const answers = Array.isArray(entry.answers_detail) ? entry.answers_detail : [];
@@ -174,6 +183,13 @@ export function StudentExamHistory({ studentSessionToken }: { studentSessionToke
               </article>
             );
           })}
+          {totalPages > 1 && (
+            <nav aria-label="Navigasi halaman riwayat ujian" className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3">
+              <button type="button" onClick={() => { setPage((current) => Math.max(1, current - 1)); setSelectedKey(null); }} disabled={safePage <= 1} className="min-h-[42px] rounded-xl border border-slate-200 px-4 text-xs font-bold text-slate-700 disabled:opacity-40">Sebelumnya</button>
+              <span className="text-xs font-semibold text-slate-600 tabular-nums">Halaman {safePage} dari {totalPages}</span>
+              <button type="button" onClick={() => { setPage((current) => Math.min(totalPages, current + 1)); setSelectedKey(null); }} disabled={safePage >= totalPages} className="min-h-[42px] rounded-xl border border-slate-200 px-4 text-xs font-bold text-slate-700 disabled:opacity-40">Berikutnya</button>
+            </nav>
+          )}
         </div>
       )}
     </section>
