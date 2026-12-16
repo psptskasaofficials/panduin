@@ -30,7 +30,7 @@ BEGIN
   );
 
   -- Transfer the active exam to this device by rotating the one-time session token.
-  SELECT ms.id, ms.token_id, ms.expires_at
+  SELECT ms.id, ms.token_id, ms.expires_at, ms.submission_locked_at
   INTO v_existing
   FROM public.student_exam_monitoring_sessions ms
   JOIN public.exam_tokens t ON t.id=ms.token_id
@@ -44,6 +44,12 @@ BEGIN
   FOR UPDATE OF ms;
 
   IF FOUND THEN
+    -- A timeout submission may be in progress. Do not rotate its token or
+    -- allow a second device to take over until that transaction completes.
+    IF v_existing.submission_locked_at IS NOT NULL THEN
+      RETURN jsonb_build_object('success',false,'message','Jawaban sedang dikumpulkan otomatis. Tunggu sebentar lalu periksa hasil ujian.');
+    END IF;
+
     v_session_token := encode(extensions.gen_random_bytes(32),'hex');
     UPDATE public.student_exam_monitoring_sessions
     SET token_hash=extensions.digest(convert_to(v_session_token,'UTF8'),'sha256')
