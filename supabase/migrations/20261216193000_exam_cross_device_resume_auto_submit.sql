@@ -61,9 +61,8 @@ BEGIN
       RETURN jsonb_build_object('success',false,'code','EXAM_SUBMISSION_LOCKED','message','Jawaban sedang atau sudah dikumpulkan. Periksa hasil ujian; sesi tidak dapat dipindahkan.');
     END IF;
 
-    IF v_existing.expires_at <= now() THEN
-      RETURN jsonb_build_object('success',false,'code','EXAM_DEADLINE_REACHED','message','Waktu ujian telah habis. Sesi lama tidak dapat dimulai ulang; sistem perlu menyelesaikan pengumpulan.');
-    END IF;
+    -- A late resume may obtain a fresh session token only to finalize the expired exam.
+    -- The versioned save RPC rejects all answer edits after expires_at.
 
     v_session_token := encode(extensions.gen_random_bytes(32),'hex');
     UPDATE public.student_exam_monitoring_sessions
