@@ -1241,7 +1241,7 @@ export function App() {
                           <span
                             className={`inline-flex items-center gap-1 text-xs font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full ${theme.badgeCls}`}
                           >
-                            <Megaphone className="w-3 h-3" /> Pengumuman
+                            <BookOpen className="w-3 h-3" /> Berita
                           </span>
                           <h2 className="text-lg sm:text-xl font-extrabold leading-snug">
                             {ann.title}
