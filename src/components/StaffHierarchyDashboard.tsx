@@ -2916,8 +2916,9 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                     <div className="text-xs text-slate-600 space-y-0.5">
                       <p>Mata Uji: <strong>{tk.mapel_scope}</strong></p>
                       <p>Terpakai: <strong>{tk.usage_count || 0} sesi murid</strong></p>
+                      <p>Durasi Pengerjaan: <strong>{tk.exam_duration_minutes || 90} menit</strong></p>
                       <p className="text-xs text-slate-500">
-                        Batas Aktif: {new Date(tk.valid_until).toLocaleString('id-ID')}
+                        Masa Aktif Token berakhir: {new Date(tk.valid_until).toLocaleString('id-ID')}
                       </p>
                     </div>
 
@@ -3836,6 +3837,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                       onChange={(e) => setSupPin(e.target.value)}
                       className="w-full border border-slate-300 rounded-xl px-3 py-2 font-mono"
                     />
+                    <p className="mt-1 text-xs text-slate-500">Waktu ini dikunci saat murid mulai. Masa Aktif Token mengikuti jendela jadwal dan dapat diperpanjang terpisah.</p>
                   </div>
                 </div>
                 <div className="pt-2 flex justify-end gap-2">
@@ -4406,7 +4408,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                     </select>
                   </div>
                   <div>
-                    <label className="block font-bold text-slate-700 mb-1">Masa Aktif (Menit) *</label>
+                    <label className="block font-bold text-slate-700 mb-1">Durasi Pengerjaan Ujian (Menit) *</label>
                     <input
                       type="number"
                       min={30}
