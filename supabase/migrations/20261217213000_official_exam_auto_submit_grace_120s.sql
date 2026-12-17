@@ -64,6 +64,8 @@ begin
              where sch.id = t.schedule_id
                and coalesce(sch.is_active,true) = true
                and (sch.exam_date is null or sch.exam_date = (now() at time zone 'Asia/Jakarta')::date)
+               and (sch.start_time is null or (now() at time zone 'Asia/Jakarta')::time >= sch.start_time)
+               and (sch.end_time is null or (now() at time zone 'Asia/Jakarta')::time <= sch.end_time + interval '120 seconds')
                and lower(trim(p_mapel)) in (
                  select lower(trim(mapels.mapel)) from jsonb_array_elements_text(
                    coalesce(sch.mapel_list, '["Bahasa Indonesia","Matematika"]'::jsonb)
