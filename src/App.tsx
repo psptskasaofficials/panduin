@@ -602,9 +602,13 @@ export function App() {
         // Supabase FunctionsHttpError may carry the Edge Function response in
         // error.context while the top-level data value is null.
         let responseData: any = data;
-        if (!responseData && error.context instanceof Response) {
+        const errorContext = (error as any)?.context;
+        if (!responseData && errorContext && typeof errorContext.json === 'function') {
           try {
-            responseData = await error.context.clone().json();
+            const readableContext = typeof errorContext.clone === 'function'
+              ? errorContext.clone()
+              : errorContext;
+            responseData = await readableContext.json();
           } catch {
             responseData = null;
           }
