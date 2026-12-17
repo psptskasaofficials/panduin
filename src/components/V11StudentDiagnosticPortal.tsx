@@ -626,7 +626,7 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
                       className="rounded-xl border border-slate-300 bg-white px-4 py-3 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
                       Kembali periksa
                     </button>
-                    <button type="button" onClick={submitAssessment} disabled={busy || !sureToSubmit || flaggedCount > 0 || timeExpired}
+                    <button type="button" onClick={() => { void submitAssessment(false, false); }} disabled={busy || !sureToSubmit || flaggedCount > 0 || timeExpired}
                       className="rounded-xl bg-blue-700 px-4 py-3 text-xs font-extrabold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-40">
                       {busy ? 'Mengirim jawaban...' : 'Kirim dan akhiri tes'}
                     </button>
