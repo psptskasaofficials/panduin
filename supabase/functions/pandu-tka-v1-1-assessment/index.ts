@@ -405,6 +405,7 @@ export function createAssessmentHandler(deps: {
   let examTokenId: string | null = null;
   let scheduleId: string | null = null;
   let cycleId: string | null = null;
+  let expiresAt: string;
 
   if (action === "validate_student_session") {
     const nisn = typeof body.nisn === "string" ? body.nisn.trim() : "";
@@ -685,7 +686,7 @@ export function createAssessmentHandler(deps: {
     if (scheduleEndMs == null) {
       return json({ success: false, code: "EXAM_SCHEDULE_UNAVAILABLE", message: "Batas akhir jadwal ujian belum valid." }, 503);
     }
-    const expiresAt = calculateAssessmentDeadline(
+    expiresAt = calculateAssessmentDeadline(
       Date.now(), durationMinutes, examTokenRow.valid_until, scheduleEndMs,
     );
     if (!expiresAt) {
