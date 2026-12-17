@@ -8,8 +8,9 @@ DECLARE
   v_scope_search regprocedure := to_regprocedure('public.staff_search_exam_recovery_secure(text,text,uuid,uuid,integer)');
   v_scope_reset regprocedure := to_regprocedure('public.staff_reset_exam_session_secure(text,uuid,uuid,text)');
   v_reopen regprocedure := to_regprocedure('public.teacher_reopen_exam_token_secure(text,uuid,integer)');
+  v_generate_windows regprocedure := to_regprocedure('public.teacher_generate_exam_token_with_windows_secure(text,uuid,character varying,character varying,integer,integer)');
 BEGIN
-  IF v_search IS NULL OR v_reset IS NULL OR v_start IS NULL OR v_verify IS NULL OR v_scope_search IS NULL OR v_scope_reset IS NULL OR v_reopen IS NULL THEN
+  IF v_search IS NULL OR v_reset IS NULL OR v_start IS NULL OR v_verify IS NULL OR v_scope_search IS NULL OR v_scope_reset IS NULL OR v_reopen IS NULL OR v_generate_windows IS NULL THEN
     RAISE EXCEPTION 'Teacher/Admin/Korwil recovery RPC or updated official exam start function is missing';
   END IF;
 
@@ -48,6 +49,23 @@ BEGIN
      OR NOT has_function_privilege('anon', v_reopen, 'EXECUTE')
      OR NOT has_function_privilege('authenticated', v_reopen, 'EXECUTE') THEN
     RAISE EXCEPTION 'Token reopening RPC must be security-definer and validate the staff session internally';
+  END IF;
+
+  IF NOT (SELECT prosecdef FROM pg_proc WHERE oid = v_generate_windows)
+     OR NOT has_function_privilege('anon', v_generate_windows, 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', v_generate_windows, 'EXECUTE') THEN
+    RAISE EXCEPTION 'Token issuance with separate validity and exam duration must use a secured RPC';
+  END IF;
+
+  IF position('p_token_validity_minutes' in pg_get_functiondef(v_generate_windows)) = 0
+     OR position('exam_duration_minutes' in pg_get_functiondef(v_generate_windows)) = 0
+     OR position('valid_until' in pg_get_functiondef(v_generate_windows)) = 0 THEN
+    RAISE EXCEPTION 'Token issuance must persist the independent start window and exam duration';
+  END IF;
+
+  IF position('v_existing_deadline' in pg_get_functiondef(v_start)) = 0
+     OR position('v_deadline := least(v_existing_deadline' in pg_get_functiondef(v_start)) = 0 THEN
+    RAISE EXCEPTION 'Resuming or reopening a token must preserve an already-started exam deadline';
   END IF;
 
   IF NOT (SELECT prosecdef FROM pg_proc WHERE oid = v_scope_search)
