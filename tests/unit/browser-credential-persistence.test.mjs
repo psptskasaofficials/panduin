@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 const app = await readFile(new URL('../../src/App.tsx', import.meta.url), 'utf8');
 const curator = await readFile(new URL('../../src/components/CuratorPortal.tsx', import.meta.url), 'utf8');
 const staffDashboard = await readFile(new URL('../../src/components/StaffHierarchyDashboard.tsx', import.meta.url), 'utf8');
+const articleManager = await readFile(new URL('../../src/components/ArticleManager.tsx', import.meta.url), 'utf8');
 const questionBank = await readFile(new URL('../../src/components/QuestionBankManager.tsx', import.meta.url), 'utf8');
 const scopedReport = await readFile(new URL('../../src/components/ScopedReportPanel.tsx', import.meta.url), 'utf8');
 
@@ -64,8 +65,6 @@ test('staff dashboard privileged writes use token-bound RPCs instead of browser 
   const legacyNames = [
     'admin_upsert_supervisor',
     'admin_delete_supervisor',
-    'admin_upsert_announcement_v2',
-    'admin_delete_announcement',
     'supervisor_upsert_school_ks',
     'supervisor_delete_school_ks',
     'ks_upsert_teacher',
@@ -98,6 +97,18 @@ test('staff dashboard privileged writes use token-bound RPCs instead of browser 
     staffDashboard,
     /p_(?:admin_id|supervisor_id|ks_id|teacher_id):\s*staff\.id/,
   );
+});
+
+test('news article management uses session-bound admin RPCs', () => {
+  for (const name of [
+    'admin_list_news_articles_secure',
+    'admin_upsert_news_article_secure',
+    'admin_delete_news_article_secure',
+  ]) {
+    assert.ok(articleManager.includes(`supabase.rpc('${name}'`), `session-bound news RPC must be used: ${name}`);
+  }
+  assert.match(articleManager, /p_session_token:\s*adminSessionToken/);
+  assert.doesNotMatch(articleManager, /supabase\.rpc\('admin_(?:upsert_announcement_v2|delete_announcement)'/);
 });
 
 test('question bank privileged writes and reads use token-bound RPCs', () => {

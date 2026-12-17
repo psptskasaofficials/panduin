@@ -457,8 +457,23 @@ export function createAssessmentHandler(deps: {
       p_token_code: examToken,
       p_mapel: requestedMapel,
     });
-    if (verifyError || !verified?.success) {
-      return json({ success: false, message: verified?.message || "Token tidak valid, belum memasuki masa berlaku, atau tidak sesuai jadwal." }, 403);
+    if (verifyError) {
+      const rpcCode = String((verifyError as { code?: unknown }).code || "");
+      const rpcMissing = rpcCode === "PGRST202" || rpcCode === "42883";
+      return json({
+        success: false,
+        code: rpcMissing ? "TOKEN_VERIFY_RPC_MISSING" : "TOKEN_VERIFY_RPC_ERROR",
+        message: rpcMissing
+          ? "Fungsi verifikasi token belum tersedia pada database yang terhubung. Token belum dinyatakan salah; administrator perlu memeriksa versi RPC."
+          : "Layanan verifikasi token sedang mengalami gangguan database. Silakan coba kembali beberapa saat lagi.",
+      }, 503);
+    }
+    if (!verified?.success) {
+      return json({
+        success: false,
+        code: "EXAM_TOKEN_REJECTED",
+        message: verified?.message || "Token tidak valid, belum memasuki masa berlaku, atau tidak sesuai jadwal.",
+      }, 403);
     }
 
     const { data: foundStudent, error: studentError } = await db.from("students")

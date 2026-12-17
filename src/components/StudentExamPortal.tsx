@@ -209,9 +209,12 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
   const [questions, setQuestions] = useState<NormalizedQuestion[]>([]);
   const [examSessionToken, setExamSessionToken] = useState<string | null>(null);
   const [examExpiresAt, setExamExpiresAt] = useState<string | null>(null);
+  const [sessionVersion, setSessionVersion] = useState(1);
   const [progressReady, setProgressReady] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [autoSubmitTriggered, setAutoSubmitTriggered] = useState(false);
+  const [autoSubmitError, setAutoSubmitError] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
 
@@ -240,23 +243,43 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
         }
 
         const storageKey = `pandu_exam_session:${student.nisn}:${tokenCode}:${mapel}`;
+        const versionStorageKey = `${storageKey}:version`;
         let activeExamSessionToken = window.localStorage.getItem(storageKey);
+        let activeSessionVersion = Number(window.localStorage.getItem(versionStorageKey)) || 1;
         let progressData: any = null;
         if (activeExamSessionToken) {
-          const resumed = await supabase.rpc('student_get_exam_progress_secure', {
+          const resumed = await supabase.rpc('student_get_exam_progress_versioned_secure', {
             p_nisn: student.nisn,
             p_student_session_token: studentSessionToken,
             p_exam_session_token: activeExamSessionToken,
+            p_mapel: mapel,
+            p_session_version: activeSessionVersion,
           });
-          if (!resumed.error && resumed.data?.success) {
-            progressData = resumed.data;
+          if (resumed.error) {
+            const rpcCode = String((resumed.error as { code?: unknown }).code || '');
+            if (rpcCode !== 'PGRST202' && rpcCode !== '42883') throw resumed.error;
+            // Legacy progress reads are used only when the version-aware RPC is absent.
+            const legacyProgress = await supabase.rpc('student_get_exam_progress_secure', {
+              p_nisn: student.nisn,
+              p_student_session_token: studentSessionToken,
+              p_exam_session_token: activeExamSessionToken,
+            });
+            if (legacyProgress.error) throw legacyProgress.error;
+            if (!legacyProgress.data?.success) throw new Error(legacyProgress.data?.message || 'Progres ujian belum dapat dipulihkan.');
+            progressData = legacyProgress.data;
+          } else if (resumed.data?.code === 'SESSION_MOVED') {
+            setErrorMsg(resumed.data.message || 'Sesi ujian telah dipindahkan ke perangkat lain. Lanjutkan dari perangkat terbaru.');
+            return;
+          } else if (!resumed.data?.success) {
+            throw new Error(resumed.data?.message || 'Sesi ujian tidak dapat dipulihkan.');
           } else {
-            window.localStorage.removeItem(storageKey);
-            activeExamSessionToken = null;
+            progressData = resumed.data;
+            activeSessionVersion = Number(resumed.data.session_version) || activeSessionVersion;
+            window.localStorage.setItem(versionStorageKey, String(activeSessionVersion));
           }
         }
         if (!activeExamSessionToken) {
-          const { data: sessionData, error: sessionError } = await supabase.rpc(
+          let { data: sessionData, error: sessionError } = await supabase.rpc(
             'student_start_exam_monitoring_session_secure',
             {
               p_nisn: student.nisn,
@@ -265,18 +288,60 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
               p_student_session_token: studentSessionToken,
             }
           );
-          if (sessionError) throw sessionError;
+          if (sessionError) {
+            const rpcCode = String((sessionError as { code?: unknown }).code || '');
+            const secureRpcMissing = rpcCode === 'PGRST202' || rpcCode === '42883';
+            if (!secureRpcMissing) throw sessionError;
+
+            // Backward compatibility is intentionally limited to an absent RPC.
+            // Invalid tokens, expired sessions, and permission errors must not fall back.
+            const legacySession = await supabase.rpc('student_start_exam_monitoring_session_legacy', {
+              p_nisn: student.nisn,
+              p_token_code: tokenCode,
+              p_mapel: mapel,
+            });
+            if (legacySession.error) throw legacySession.error;
+            sessionData = legacySession.data;
+            sessionError = null;
+          }
           if (!sessionData?.success || typeof sessionData.exam_session_token !== 'string') {
-            throw new Error(sessionData?.message || 'Sesi ujian belum dapat disiapkan. Silakan masukkan kembali token.');
+            throw new Error(
+              sessionData?.message ||
+              'Sesi ujian aman belum tersedia. Fallback lama tidak menghasilkan token sesi yang aman; ujian tidak dimulai.'
+            );
           }
           activeExamSessionToken = sessionData.exam_session_token;
+          activeSessionVersion = Number(sessionData.session_version) || 1;
           window.localStorage.setItem(storageKey, sessionData.exam_session_token);
-          const initialProgress = await supabase.rpc('student_get_exam_progress_secure', {
+          window.localStorage.setItem(versionStorageKey, String(activeSessionVersion));
+          const initialProgress = await supabase.rpc('student_get_exam_progress_versioned_secure', {
             p_nisn: student.nisn,
             p_student_session_token: studentSessionToken,
             p_exam_session_token: activeExamSessionToken,
+            p_mapel: mapel,
+            p_session_version: activeSessionVersion,
           });
-          if (!initialProgress.error && initialProgress.data?.success) progressData = initialProgress.data;
+          if (initialProgress.error) {
+            const rpcCode = String((initialProgress.error as { code?: unknown }).code || '');
+            if (rpcCode !== 'PGRST202' && rpcCode !== '42883') throw initialProgress.error;
+            const legacyProgress = await supabase.rpc('student_get_exam_progress_secure', {
+              p_nisn: student.nisn,
+              p_student_session_token: studentSessionToken,
+              p_exam_session_token: activeExamSessionToken,
+            });
+            if (legacyProgress.error) throw legacyProgress.error;
+            if (!legacyProgress.data?.success) throw new Error(legacyProgress.data?.message || 'Progres ujian belum dapat dipulihkan.');
+            progressData = legacyProgress.data;
+          } else if (initialProgress.data?.code === 'SESSION_MOVED') {
+            setErrorMsg(initialProgress.data.message || 'Sesi ujian telah dipindahkan ke perangkat lain. Lanjutkan dari perangkat terbaru.');
+            return;
+          } else if (!initialProgress.data?.success) {
+            throw new Error(initialProgress.data?.message || 'Progres ujian belum dapat dipulihkan.');
+          } else {
+            progressData = initialProgress.data;
+            activeSessionVersion = Number(initialProgress.data.session_version) || activeSessionVersion;
+            window.localStorage.setItem(versionStorageKey, String(activeSessionVersion));
+          }
         }
         if (cancelled) return;
 
@@ -315,6 +380,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
         }
         if (cancelled) return;
         setExamSessionToken(activeExamSessionToken);
+        setSessionVersion(activeSessionVersion);
         setQuestions(packaged);
         const saved = progressData?.progress;
         setAnswersMap(saved?.answers && typeof saved.answers === 'object' ? saved.answers : {});
@@ -345,20 +411,87 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
   }, [loading, resultSummary, questions.length, examExpiresAt]);
 
   useEffect(() => {
-    if (!progressReady || loading || !examSessionToken || !studentSessionToken || resultSummary) return;
+    if (!progressReady || loading || !examSessionToken || !studentSessionToken || resultSummary || errorMsg) return;
     const timer = window.setTimeout(async () => {
-      const { error } = await supabase.rpc('student_save_exam_progress_secure', {
+      const payload = {
         p_nisn: student.nisn,
         p_student_session_token: studentSessionToken,
         p_exam_session_token: examSessionToken,
+        p_mapel: mapel,
+        p_session_version: sessionVersion,
         p_answers: answersMap,
         p_ragu_flags: raguMap,
         p_current_index: currentIndex,
-      });
-      if (error) console.error('Gagal menyimpan progres ujian:', error);
+      };
+      const saved = await supabase.rpc('student_save_exam_progress_versioned_secure', payload);
+      if (saved.error) {
+        const rpcCode = String((saved.error as { code?: unknown }).code || '');
+        if (rpcCode === 'PGRST202' || rpcCode === '42883') {
+          const legacy = await supabase.rpc('student_save_exam_progress_secure', {
+            p_nisn: student.nisn,
+            p_student_session_token: studentSessionToken,
+            p_exam_session_token: examSessionToken,
+            p_answers: answersMap,
+            p_ragu_flags: raguMap,
+            p_current_index: currentIndex,
+          });
+          if (legacy.error) console.error('Gagal menyimpan progres ujian:', legacy.error);
+        } else {
+          console.error('Gagal menyimpan progres ujian:', saved.error);
+        }
+        return;
+      }
+      if (saved.data?.code === 'SESSION_MOVED') {
+        setErrorMsg(saved.data.message || 'Sesi ujian telah dipindahkan ke perangkat lain. Jawaban pada perangkat ini dikunci.');
+      } else if (saved.data?.code === 'EXAM_DEADLINE_REACHED') {
+        setSecondsLeft(0);
+      } else if (!saved.data?.success) {
+        console.error('Gagal menyimpan progres ujian:', saved.data?.message || 'Respons penyimpanan tidak valid.');
+      }
     }, 500);
     return () => window.clearTimeout(timer);
-  }, [answersMap, raguMap, currentIndex, progressReady, loading, examSessionToken, studentSessionToken, student?.nisn, resultSummary]);
+  }, [answersMap, raguMap, currentIndex, progressReady, loading, examSessionToken, studentSessionToken, student?.nisn, resultSummary, errorMsg, mapel, sessionVersion]);
+
+  // Poll the authoritative session version so a device that was displaced
+  // receives a visible lock notice even when the student has not changed an answer.
+  // This also covers a resume from another browser/device where localStorage events
+  // cannot notify this tab.
+  useEffect(() => {
+    if (!progressReady || loading || !examSessionToken || !studentSessionToken ||
+        resultSummary || errorMsg || !questions.length) return;
+
+    let stopped = false;
+    const checkSessionOwnership = async () => {
+      const { data, error } = await supabase.rpc('student_get_exam_progress_versioned_secure', {
+        p_nisn: student.nisn,
+        p_student_session_token: studentSessionToken,
+        p_exam_session_token: examSessionToken,
+        p_mapel: mapel,
+        p_session_version: sessionVersion,
+      });
+      if (stopped || error) return;
+
+      if (data?.code === 'SESSION_MOVED') {
+        setErrorMsg(data.message || 'Sesi ujian telah dipindahkan ke perangkat lain. Jawaban pada perangkat ini dikunci. Silakan lanjutkan dari perangkat terbaru.');
+        return;
+      }
+      if (data?.code === 'EXAM_ALREADY_SUBMITTED' || data?.code === 'EXAM_SUBMISSION_LOCKED') {
+        setErrorMsg(data.message || 'Sesi ujian telah dikunci atau dikumpulkan dari perangkat lain.');
+        return;
+      }
+      if (data?.success && data?.deadline_reached === true) {
+        setSecondsLeft(0);
+      }
+    };
+
+    void checkSessionOwnership();
+    const ownershipTimer = window.setInterval(() => { void checkSessionOwnership(); }, 10000);
+    return () => {
+      stopped = true;
+      window.clearInterval(ownershipTimer);
+    };
+  }, [progressReady, loading, examSessionToken, studentSessionToken, resultSummary, errorMsg,
+      questions.length, student?.nisn, mapel, sessionVersion]);
 
   const formatTimer = (totalSec: number) => {
     const mins = Math.floor(totalSec / 60);
@@ -368,11 +501,11 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
 
   const { confirm, node: confirmNode } = useConfirm();
 
-  const handleSubmitExam = async () => {
+  const handleSubmitExam = async (autoSubmit = false) => {
     if (questions.length === 0 || submitting || resultSummary) return;
 
     const raguCount = questions.filter((q) => raguMap[q.id]).length;
-    if (raguCount > 0) {
+    if (!autoSubmit && raguCount > 0) {
       const proceedRagu = await confirm({
         title: 'Kumpulkan Hasil Tes?',
         message: `Masih ada ${raguCount} soal yang ditandai RAGU-RAGU (berwarna kuning). Tetap kumpulkan dan kunci hasil tes?`,
@@ -382,7 +515,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
     }
 
     const unanswered = questions.filter((q) => answersMap[q.id] === undefined).length;
-    if (unanswered > 0) {
+    if (!autoSubmit && unanswered > 0) {
       const proceedSubmit = await confirm({
         title: 'Kunci Hasil Tes?',
         message: `Masih ada ${unanswered} soal yang belum dijawab. Tetap kumpulkan dan kunci hasil ujian resmi?`,
@@ -394,6 +527,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
 
     setSubmitting(true);
     setErrorMsg(null);
+    if (autoSubmit) setAutoSubmitError(null);
     try {
       if (!examSessionToken) {
         throw new Error('Sesi ujian tidak ditemukan. Silakan masukkan kembali token ujian.');
@@ -408,22 +542,41 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
         competency: q.competency_indicator,
         user_answer: answersMap[q.id] ?? null,
       }));
+      const autoSubmitAnswers = Object.fromEntries(
+        questions.map((q) => [q.db_question_id || q.id, answersMap[q.id] ?? null])
+      );
 
       // The secure database function recalculates correctness and mastery from the
       // original question bank. Client-side score/key calculations are intentionally omitted.
-      const { data, error } = await supabase.rpc('student_complete_official_exam_secure', {
-        p_nisn: student.nisn,
-        p_mapel: mapel,
-        p_token_code: tokenCode,
-        p_final_level: 'cakap',
-        p_score_pct: 0,
-        p_answers_audit: submittedAnswers,
-        p_exam_session_token: examSessionToken,
-      });
+      const { data, error } = autoSubmit
+        ? await supabase.rpc('student_auto_complete_official_exam_secure', {
+            p_nisn: student.nisn,
+            p_mapel: mapel,
+            p_token_code: tokenCode,
+            p_student_session_token: studentSessionToken,
+            p_exam_session_token: examSessionToken,
+            p_answers: autoSubmitAnswers,
+            p_ragu_flags: raguMap,
+            p_current_index: currentIndex,
+            p_final_level: 'cakap',
+            p_score_pct: 0,
+            p_answers_audit: submittedAnswers,
+          })
+        : await supabase.rpc('student_complete_official_exam_secure', {
+            p_nisn: student.nisn,
+            p_mapel: mapel,
+            p_token_code: tokenCode,
+            p_final_level: 'cakap',
+            p_score_pct: 0,
+            p_answers_audit: submittedAnswers,
+            p_exam_session_token: examSessionToken,
+          });
 
       if (error) throw error;
       if (!data?.success) {
-        setErrorMsg(data?.message || 'Gagal menyimpan hasil ujian.');
+        const message = data?.message || 'Gagal menyimpan hasil ujian.';
+        if (autoSubmit) setAutoSubmitError(message);
+        else setErrorMsg(message);
         return;
       }
 
@@ -444,11 +597,26 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
       window.localStorage.removeItem(`pandu_exam_session:${student.nisn}:${tokenCode}:${mapel}`);
       setResultSummary({ analysis });
     } catch (err: any) {
-      setErrorMsg(friendlyError(err, 'Gagal menyelesaikan ujian resmi.'));
+      const message = friendlyError(err, 'Gagal menyelesaikan ujian resmi.');
+      if (autoSubmit) setAutoSubmitError(message);
+      else setErrorMsg(message);
     } finally {
       setSubmitting(false);
     }
   };
+
+  useEffect(() => {
+    if (
+      secondsLeft !== 0 ||
+      !progressReady ||
+      questions.length !== 30 ||
+      submitting ||
+      resultSummary ||
+      autoSubmitTriggered
+    ) return;
+    setAutoSubmitTriggered(true);
+    void handleSubmitExam(true);
+  }, [secondsLeft, progressReady, questions.length, submitting, resultSummary, autoSubmitTriggered]);
 
   if (loading) {
     return (
@@ -575,6 +743,36 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
   return (
     <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden flex flex-col">
       {confirmNode}
+      {secondsLeft === 0 && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4" role="alertdialog" aria-modal="true" aria-labelledby="exam-timeout-title">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-2xl border border-rose-200 space-y-3">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-100 text-rose-700">
+              <Clock className="h-6 w-6" />
+            </div>
+            <h2 id="exam-timeout-title" className="text-base font-extrabold text-slate-900">Waktu Ujian Habis</h2>
+            <p className="text-sm leading-relaxed text-slate-600">
+              Jawaban telah dikunci. Sistem sedang mengumpulkan jawaban secara otomatis.
+            </p>
+            {autoSubmitError ? (
+              <>
+                <p className="text-xs leading-relaxed text-rose-700">{autoSubmitError}</p>
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => void handleSubmitExam(true)}
+                  className="w-full rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-extrabold text-white disabled:opacity-50"
+                >
+                  {submitting ? 'Mencoba kembali…' : 'Coba Kirim Ulang'}
+                </button>
+              </>
+            ) : (
+              <p className="text-xs font-bold text-rose-700">
+                {submitting ? 'Menyimpan hasil ujian…' : 'Menyiapkan pengumpulan otomatis…'}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
       <div className="bg-slate-50 border-b border-slate-200 px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#1868DB] text-white font-extrabold text-xs">
@@ -761,6 +959,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
                 <div
                   key={idx}
                   onClick={() => {
+                    if (secondsLeft <= 0 || autoSubmitTriggered) return;
                     if (currentQ.question_type === 'pg_tunggal') {
                       setAnswersMap((prev) => ({ ...prev, [currentQ.id]: idx }));
                     } else if (currentQ.question_type === 'pgk_mcma') {
@@ -786,8 +985,10 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
                           type={currentQ.question_type === 'pgk_mcma' ? 'checkbox' : 'radio'}
                           name={currentQ.question_type === 'pg_tunggal' ? `answer-${currentQ.id}` : undefined}
                           checked={currentQ.question_type === 'pg_tunggal' ? isSingleSelected : isMcmaSelected}
+                          disabled={secondsLeft <= 0 || autoSubmitTriggered}
                           onClick={(event) => event.stopPropagation()}
                           onChange={() => {
+                            if (secondsLeft <= 0 || autoSubmitTriggered) return;
                             if (currentQ.question_type === 'pg_tunggal') {
                               setAnswersMap((prev) => ({ ...prev, [currentQ.id]: idx }));
                             } else if (currentQ.question_type === 'pgk_mcma') {
@@ -842,8 +1043,10 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
                           <button
                             key={String(val)}
                             type="button"
+                            disabled={secondsLeft <= 0 || autoSubmitTriggered}
                             onClick={(e) => {
                               e.stopPropagation();
+                              if (secondsLeft <= 0 || autoSubmitTriggered) return;
                               setAnswersMap((prev) => ({
                                 ...prev,
                                 [currentQ.id]: { ...(prev[currentQ.id] || {}), [idx]: val },
@@ -882,6 +1085,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
 
         <button
           type="button"
+          disabled={secondsLeft <= 0 || autoSubmitTriggered}
           onClick={toggleRaguCurrent}
           className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border text-xs font-extrabold transition shadow-2xs ${
             isCurrentRagu
@@ -912,7 +1116,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
           <button
             type="button"
             disabled={submitting}
-            onClick={handleSubmitExam}
+            onClick={() => void handleSubmitExam(false)}
             className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-2xs transition"
           >
             <Send className="w-3.5 h-3.5" />

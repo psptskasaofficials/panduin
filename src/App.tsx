@@ -600,10 +600,12 @@ export function App() {
       });
       if (error) throw error;
       if (!data?.success) {
-        setErrorMsg(
-          data?.message ||
-            'Token tidak valid, belum memasuki masa berlaku, atau tidak sesuai jadwal KS/Guru.'
-        );
+        const verificationCode = typeof data?.code === 'string' ? data.code.trim() : '';
+        const verificationMessage =
+          typeof data?.message === 'string' && data.message.trim()
+            ? data.message.trim()
+            : 'Token tidak valid, belum memasuki masa berlaku, atau tidak sesuai jadwal KS/Guru.';
+        setErrorMsg(verificationCode ? `[${verificationCode}] ${verificationMessage}` : verificationMessage);
         return;
       }
 
@@ -625,7 +627,33 @@ export function App() {
         tokenCode: cleanToken,
       });
     } catch (err: any) {
-      setErrorMsg(toUserFacingError(err, 'Gagal memverifikasi token ujian. Silakan coba kembali.'));
+      // Supabase Edge Function HTTP errors carry the structured JSON response in context.
+      // Read it so a rejected token is not confused with a missing RPC or network failure.
+      let serverMessage: string | null = null;
+      let serverCode: string | null = null;
+      const responseContext = err?.context;
+      if (responseContext && typeof responseContext.clone === 'function') {
+        try {
+          const payload = await responseContext.clone().json();
+          if (typeof payload?.message === 'string' && payload.message.trim()) {
+            serverMessage = payload.message.trim();
+          }
+          if (typeof payload?.code === 'string' && payload.code.trim()) {
+            serverCode = payload.code.trim();
+          }
+        } catch {
+          // The response may not contain JSON; retain the safe generic error below.
+        }
+      }
+      const fallbackMessage = toUserFacingError(
+        err,
+        'Layanan verifikasi token tidak dapat dihubungi. Periksa koneksi dan coba kembali.'
+      );
+      setErrorMsg(
+        serverCode
+          ? `[${serverCode}] ${serverMessage || fallbackMessage}`
+          : serverMessage || fallbackMessage
+      );
     } finally {
       setVerifyingToken(false);
     }

@@ -27,7 +27,28 @@ BEGIN
   SELECT count(*) INTO v_count
   FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
   WHERE n.nspname='public' AND c.relkind='r' AND c.relrowsecurity;
-  IF v_count <> 58 THEN RAISE EXCEPTION 'All 58 public tables must have RLS enabled, found %',v_count; END IF;
+  -- V1.2.1 adds public.news_articles; its migration explicitly enables RLS.
+  IF v_count <> 59 THEN RAISE EXCEPTION 'Expected 59 public tables with RLS enabled, found %',v_count; END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema='public' AND table_name='student_exam_monitoring_sessions' AND column_name='session_version'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema='public' AND table_name='student_exam_monitoring_sessions' AND column_name='submission_result'
+  ) THEN
+    RAISE EXCEPTION 'V1.2.1 session version and idempotent submission columns must exist.';
+  END IF;
+
+  IF to_regprocedure('public.student_get_exam_progress_versioned_secure(character varying,text,text,character varying,integer)') IS NULL
+     OR to_regprocedure('public.student_save_exam_progress_versioned_secure(character varying,text,text,character varying,integer,jsonb,jsonb,integer)') IS NULL THEN
+    RAISE EXCEPTION 'Version-aware exam progress RPCs must exist.';
+  END IF;
+
+  IF position('SESSION_MOVED' in pg_get_functiondef(to_regprocedure('public.student_get_exam_progress_versioned_secure(character varying,text,text,character varying,integer)'))) = 0
+     OR position('submission_result' in pg_get_functiondef(to_regprocedure('public.student_auto_complete_official_exam_secure(character varying,character varying,character varying,text,text,jsonb,jsonb,integer,character varying,integer,jsonb)'))) = 0 THEN
+    RAISE EXCEPTION 'Session transfer and idempotent auto-submit guards must be present.';
+  END IF;
 
   IF NOT EXISTS (
     SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
