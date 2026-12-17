@@ -229,6 +229,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [tokenLabel, setTokenLabel] = useState('Token Sesi Utama');
   const [tokenMapelScope, setTokenMapelScope] = useState('Bahasa Indonesia');
   const [tokenDuration, setTokenDuration] = useState(90);
+  const [tokenValidityDuration, setTokenValidityDuration] = useState(60);
   const [tokenExtendDuration, setTokenExtendDuration] = useState(15);
 
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
@@ -1151,12 +1152,13 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     }
     setSubmitting(true);
     try {
-      const { data, error } = await supabase.rpc('teacher_generate_exam_token_secure', {
+      const { data, error } = await supabase.rpc('teacher_generate_exam_token_with_windows_secure', {
         p_session_token: staffSession?.session_token,
         p_schedule_id: chosenSchedule.id,
         p_token_label: tokenLabel,
         p_mapel_scope: tokenMapelScope,
-        p_duration_minutes: tokenDuration,
+        p_exam_duration_minutes: tokenDuration,
+        p_token_validity_minutes: tokenValidityDuration,
       });
       if (error) throw error;
       setFeedback({ type: data.success ? 'ok' : 'err', text: data.message });
@@ -2933,7 +2935,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                       </button>
                     ) : (
                       <div className="space-y-2">
-                        <label className="block text-[11px] font-bold text-slate-600">Perpanjang masa token</label>
+                        <label className="block text-[11px] font-bold text-slate-600">Tambahan masa aktif untuk mulai ujian</label>
                         <select
                           value={tokenExtendDuration}
                           onChange={(event) => setTokenExtendDuration(Number(event.target.value))}
@@ -4345,7 +4347,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                 <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-xs">
                   <p className="font-bold">Aturan Rilis &amp; Penghapusan Token Otomatis:</p>
                   <p>
-                    Token hanya dapat diterbitkan sesuai tanggal, jam, dan mata uji yang ditetapkan Kepala Sekolah hari ini ({todayJakarta} WIB) dan akan otomatis terhapus ketika melewati jadwal tersebut.
+                    Token hanya dapat diterbitkan sesuai tanggal, jam, dan mata uji yang ditetapkan Kepala Sekolah hari ini ({todayJakarta} WIB). Murid harus mulai sebelum Masa Aktif Token berakhir; ujian yang sudah dimulai mengikuti Durasi Pengerjaan Ujian.
                   </p>
                 </div>
                 <div>
@@ -4385,40 +4387,55 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                     className="w-full border border-slate-300 rounded-xl px-3 py-2"
                   />
                 </div>
-                <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Mata Uji (Sesuai Jadwal KS) *
+                  </label>
+                  <select
+                    value={
+                      availableTokenMapels.includes(tokenMapelScope)
+                        ? tokenMapelScope
+                        : availableTokenMapels[0] || 'Bahasa Indonesia'
+                    }
+                    onChange={(e) => setTokenMapelScope(e.target.value)}
+                    className="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white"
+                  >
+                    {availableTokenMapels.map((mp) => (
+                      <option key={mp} value={mp}>
+                        {mp}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block font-bold text-slate-700 mb-1">
-                      Mata Uji (Sesuai Jadwal KS) *
-                    </label>
+                    <label className="block font-bold text-slate-700 mb-1">Durasi Pengerjaan Ujian *</label>
                     <select
-                      value={
-                        availableTokenMapels.includes(tokenMapelScope)
-                          ? tokenMapelScope
-                          : availableTokenMapels[0] || 'Bahasa Indonesia'
-                      }
-                      onChange={(e) => setTokenMapelScope(e.target.value)}
-                      className="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white"
-                    >
-                      {availableTokenMapels.map((mp) => (
-                        <option key={mp} value={mp}>
-                          {mp}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block font-bold text-slate-700 mb-1">Durasi Pengerjaan Ujian (Menit) *</label>
-                    <input
-                      type="number"
-                      min={30}
-                      max={240}
-                      required
                       value={tokenDuration}
                       onChange={(e) => setTokenDuration(Number(e.target.value))}
-                      className="w-full border border-slate-300 rounded-xl px-3 py-2"
-                    />
+                      className="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white"
+                    >
+                      {[30, 45, 60, 75, 90, 120, 150, 180, 240].map((minutes) => (
+                        <option key={minutes} value={minutes}>{minutes} menit</option>
+                      ))}
+                    </select>
                     <p className="mt-1 text-xs text-slate-500">
-                      Dikunci saat murid mulai. Masa Aktif Token mengikuti jendela jadwal dan dapat diperpanjang terpisah.
+                      Mulai dihitung ketika murid memulai ujian. Tidak bertambah saat token diperpanjang.
+                    </p>
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Masa Aktif Token *</label>
+                    <select
+                      value={tokenValidityDuration}
+                      onChange={(e) => setTokenValidityDuration(Number(e.target.value))}
+                      className="w-full border border-slate-300 rounded-xl px-3 py-2 bg-white"
+                    >
+                      {[15, 30, 60, 90, 120, 180, 240].map((minutes) => (
+                        <option key={minutes} value={minutes}>{minutes} menit sejak diterbitkan</option>
+                      ))}
+                    </select>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Batas waktu murid untuk mulai ujian. Otomatis dibatasi akhir jadwal sekolah; bisa diperpanjang tanpa mengubah ujian yang sudah berjalan.
                     </p>
                   </div>
                 </div>
