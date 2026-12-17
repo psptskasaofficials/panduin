@@ -598,7 +598,13 @@ export function App() {
           mapel: effectiveSelectedMapel,
         },
       });
-      if (error) throw error;
+      if (error) {
+        if (data?.message) {
+          setErrorMsg(data.message);
+          return;
+        }
+        throw error;
+      }
       if (!data?.success) {
         setErrorMsg(
           data?.message ||
