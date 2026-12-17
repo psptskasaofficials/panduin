@@ -57,6 +57,8 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
   onClose,
 }) => {
   const [assessmentToken, setAssessmentToken] = useState<string | null>(null);
+  const [sessionMoved, setSessionMoved] = useState(false);
+  const tabInstanceIdRef = useRef(typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
   const [assessment, setAssessment] = useState<ActiveAssessment | null>(null);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [result, setResult] = useState<any>(null);
@@ -148,6 +150,11 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
       if (!token || !/^[a-f0-9]{64}$/i.test(token) || !assessmentId) {
         throw new Error('Sesi tes belum dapat disiapkan oleh server.');
       }
+      const ownershipKey = `pandu-v11-assessment-owner:${nisn}:${examToken.trim().toUpperCase()}:${mapel}`;
+      const ownershipMarker = JSON.stringify({ owner: tabInstanceIdRef.current, changedAt: Date.now() });
+      try { window.localStorage.setItem(ownershipKey, ownershipMarker); } catch { /* server validation remains authoritative */ }
+      try { const channel = new BroadcastChannel(ownershipKey); channel.postMessage({ type: 'takeover', owner: tabInstanceIdRef.current }); channel.close(); } catch { /* storage event fallback */ }
+      setSessionMoved(false);
       setAssessmentToken(token);
       if (data.alreadySubmitted) {
         const resultData = await invoke({ action: 'get_result', assessmentToken: token, assessmentId });
@@ -175,6 +182,39 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
     return () => window.clearInterval(timer);
   }, [assessment, result]);
 
+  // Cross-tab notification plus server-side polling fences sessions across tabs and devices.
+  useEffect(() => {
+    if (!assessment || !assessmentToken || result || sessionMoved) return;
+    const ownershipKey = `pandu-v11-assessment-owner:${nisn}:${examToken.trim().toUpperCase()}:${mapel}`;
+    const markMoved = (owner: unknown) => {
+      if (typeof owner === 'string' && owner && owner !== tabInstanceIdRef.current) {
+        setSessionMoved(true);
+        dirtyAnswerIds.current.clear();
+      }
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== ownershipKey || !event.newValue) return;
+      try { markMoved(JSON.parse(event.newValue)?.owner); } catch { /* ignore malformed marker */ }
+    };
+    let channel: BroadcastChannel | null = null;
+    try { channel = new BroadcastChannel(ownershipKey); channel.onmessage = (event) => { if (event.data?.type === 'takeover') markMoved(event.data.owner); }; } catch { /* storage event fallback */ }
+    window.addEventListener('storage', onStorage);
+    const validate = async () => {
+      if (document.visibilityState === 'hidden') return;
+      try { await invoke({ action: 'validate_assessment_session', assessmentToken, assessmentId: assessment.id }); }
+      catch (err) {
+        const code = (err as Error & { payload?: any }).payload?.code;
+        if (code === 'ASSESSMENT_SESSION_REPLACED' || code === 'ASSESSMENT_SESSION_ENDED') {
+          setSessionMoved(true);
+          dirtyAnswerIds.current.clear();
+        }
+      }
+    };
+    const timer = window.setInterval(() => { void validate(); }, 5000);
+    void validate();
+    return () => { window.clearInterval(timer); window.removeEventListener('storage', onStorage); channel?.close(); };
+  }, [assessment, assessmentToken, result, sessionMoved, nisn, examToken, mapel, invoke]);
+
   // Native browser confirmation protects an active test from accidental tab close/navigation.
   useEffect(() => {
     if (!assessment || result) return;
@@ -187,11 +227,12 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
   }, [assessment, result]);
 
   useEffect(() => {
-    if (!assessment || !assessmentToken || busy || dirtyAnswerIds.current.size === 0) return;
+    if (!assessment || !assessmentToken || busy || sessionMoved || dirtyAnswerIds.current.size === 0) return;
     const timer = window.setTimeout(() => {
       autosaveQueue.current = autosaveQueue.current
         .catch(() => undefined)
         .then(async () => {
+          if (sessionMoved) return;
           const pendingIds = Array.from(dirtyAnswerIds.current);
           const sentValues = new Map<string, string | undefined>();
           const snapshot = pendingIds.flatMap((itemId) => {
@@ -208,6 +249,7 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
           });
           if (snapshot.length === 0) return;
           setNotice('Menyimpan perubahan jawaban...');
+          if (sessionMoved) return;
           await invoke({ action: 'save_responses', assessmentToken, assessmentId: assessment.id, answers: snapshot });
           for (const [itemId, sentValue] of sentValues) {
             if (latestAnswers.current[itemId] === sentValue) dirtyAnswerIds.current.delete(itemId);
@@ -215,19 +257,26 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
           setNotice('Jawaban tersimpan otomatis.');
         })
         .catch((err) => {
+          const code = (err as Error & { payload?: any }).payload?.code;
+          if (code === 'ASSESSMENT_SESSION_REPLACED' || code === 'ASSESSMENT_SESSION_ENDED') {
+            setSessionMoved(true);
+            dirtyAnswerIds.current.clear();
+            return;
+          }
           setNotice('Penyimpanan otomatis tertunda: ' + friendlyError(err, 'gangguan koneksi') + '. Sistem akan mencoba kembali.');
         });
     }, 1200);
     return () => window.clearTimeout(timer);
-  }, [assessment, answers, flaggedItems, assessmentToken, busy, invoke]);
+  }, [assessment, answers, flaggedItems, assessmentToken, busy, invoke, sessionMoved]);
 
   const updateAnswer = (itemId: string, value: unknown) => {
+    if (sessionMoved) return;
     dirtyAnswerIds.current.add(itemId);
     setAnswers((current) => ({ ...current, [itemId]: JSON.stringify(value) }));
   };
 
   const submitAssessment = async () => {
-    if (!assessment || !assessmentToken || busy || !sureToSubmit) return;
+    if (!assessment || !assessmentToken || busy || sessionMoved || !sureToSubmit) return;
     if (flaggedCount > 0) {
       setError('Masih ada jawaban yang ragu, periksa kembali.');
       setShowQuestionNav(true);
@@ -534,6 +583,15 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
               <button type="button" onClick={() => setShowStartConfirm(false)} className="rounded-xl border border-slate-300 px-4 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50">Periksa kembali</button>
               <button type="button" disabled={busy} onClick={() => { setShowStartConfirm(false); void startAssessment(); }} className="rounded-xl bg-blue-700 px-4 py-3 text-sm font-extrabold text-white hover:bg-blue-800 disabled:opacity-50">{busy ? 'Menyiapkan...' : 'Ya, mulai ujian'}</button>
             </div>
+          </div>
+        </div>
+      )}
+      {sessionMoved && (
+        <div className="fixed inset-0 z-[300] flex items-center justify-center bg-slate-950/80 p-4" role="alertdialog" aria-modal="true" aria-labelledby="session-moved-title">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 text-center shadow-2xl">
+            <h2 id="session-moved-title" className="text-lg font-extrabold text-slate-900">Sesi ujian berpindah</h2>
+            <p className="mt-2 text-sm leading-relaxed text-slate-600">Sesi ujian telah dibuka di tab atau perangkat lain. Gunakan tab terbaru untuk melanjutkan. Tab ini dikunci dan tidak dapat menyimpan atau mengirim jawaban.</p>
+            <button type="button" onClick={onClose} className="mt-5 min-h-11 w-full rounded-xl bg-blue-700 px-4 py-3 text-sm font-bold text-white">Tutup tab ujian ini</button>
           </div>
         </div>
       )}
