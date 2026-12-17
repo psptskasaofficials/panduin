@@ -85,6 +85,11 @@ BEGIN
     RAISE EXCEPTION 'Recovery RPCs must run with their secured definer context';
   END IF;
 
+  IF position('resume_existing_session' in pg_get_functiondef(v_verify))=0
+     OR position('deadline_at' in pg_get_functiondef(v_verify))=0 THEN
+    RAISE EXCEPTION 'A started exam must remain resumable until its original deadline after token expiry/closure';
+  END IF;
+
   IF position('if coalesce(v_token.is_open, false) = false' in pg_get_functiondef(v_verify))
        = 0
      OR position('if v_token.valid_until is not null and now() > v_token.valid_until' in pg_get_functiondef(v_verify))
@@ -160,6 +165,9 @@ DECLARE
   v_reopen jsonb;
   v_old_valid_until timestamptz;
   v_new_valid_until timestamptz;
+  v_verify_result jsonb;
+  v_deadline_before_resume timestamptz;
+  v_new_student_id uuid;
   v_deadline_before_extension timestamptz;
   v_deadline_after_extension timestamptz;
 BEGIN
@@ -270,6 +278,45 @@ BEGIN
   ORDER BY created_at DESC
   LIMIT 1;
 
+  SELECT deadline_at INTO v_deadline_before_resume
+  FROM public.student_exam_monitoring_sessions WHERE id=v_new_session_id;
+
+  -- Existing unfinished work may resume after the admission token closes/expires.
+  UPDATE public.exam_tokens
+  SET is_open=false,valid_until=now()-interval '1 minute'
+  WHERE id=v_token_id;
+
+  v_verify_result := public.student_verify_exam_token('9900000001','RECOV123','Matematika');
+  IF coalesce((v_verify_result->>'success')::boolean,false) IS NOT TRUE
+     OR coalesce((v_verify_result->>'resume_existing_session')::boolean,false) IS NOT TRUE THEN
+    RAISE EXCEPTION 'Existing unfinished session could not verify after token closure/expiry: %',v_verify_result;
+  END IF;
+
+  INSERT INTO public.students(school_id,nisn,nama_siswa,parent_access_code)
+  VALUES(v_school_id,'9900000002','Murid Baru Recovery Test','RECOV02')
+  RETURNING id INTO v_new_student_id;
+
+  v_verify_result := public.student_verify_exam_token('9900000002','RECOV123','Matematika');
+  IF coalesce((v_verify_result->>'success')::boolean,false) IS NOT FALSE
+     OR v_verify_result->>'code'<>'EXAM_TOKEN_CLOSED' THEN
+    RAISE EXCEPTION 'A new student must still be rejected by a closed token: %',v_verify_result;
+  END IF;
+
+  v_start := public.student_start_exam_monitoring_session_legacy('9900000001','RECOV123','Matematika');
+  IF coalesce((v_start->>'success')::boolean,false) IS NOT TRUE
+     OR (v_start->>'deadline_at')::timestamptz IS DISTINCT FROM v_deadline_before_resume THEN
+    RAISE EXCEPTION 'Resuming after token expiry changed or lost the original exam deadline: %',v_start;
+  END IF;
+
+  v_student_exam_token := v_start->>'exam_session_token';
+  SELECT id INTO v_new_session_id
+  FROM public.student_exam_monitoring_sessions
+  WHERE student_id=v_student_id
+    AND token_id=v_token_id
+    AND token_hash=extensions.digest(convert_to(v_student_exam_token,'UTF8'),'sha256')
+  ORDER BY created_at DESC
+  LIMIT 1;
+
   SELECT jsonb_build_object(
     'answers', p.answers,
     'ragu_flags', p.ragu_flags,
@@ -311,6 +358,7 @@ BEGIN
     SELECT id FROM public.student_exam_monitoring_sessions WHERE student_id = v_student_id AND token_id = v_token_id
   );
   DELETE FROM public.student_exam_monitoring_sessions WHERE student_id = v_student_id AND token_id = v_token_id;
+  DELETE FROM public.students WHERE id = v_new_student_id;
   DELETE FROM public.students WHERE id = v_student_id;
   DELETE FROM public.exam_tokens WHERE id = v_token_id;
   DELETE FROM public.school_exam_schedules WHERE id = v_schedule_id;
