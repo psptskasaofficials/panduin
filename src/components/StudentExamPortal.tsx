@@ -434,13 +434,16 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
       if (sessionMovedRef.current) return;
       if (error) {
         const message = String(error.message || '').toLowerCase();
-        if (/session[_ ]moved|session[_ ]revoked|exam session.*(invalid|expired|revoked)|sesi ujian.*(berpindah|dicabut|tidak valid)/i.test(message)) {
+        if (/session[_ ]moved|session[_ ]revoked|exam session.*(invalid|expired|revoked)|student session.*(invalid|expired|revoked)|sesi (ujian|login murid).*(berpindah|dicabut|tidak valid|berakhir)/i.test(message)) {
           lockMovedSession();
         }
         return;
       }
-      if (data?.code === 'SESSION_MOVED') {
-        lockMovedSession(data.message || undefined);
+      // A second login in another tab may revoke the previous student-login
+      // credential before the exam-session RPC can report SESSION_MOVED.
+      // During an active exam this also means this tab is stale and must lock.
+      if (['SESSION_MOVED', 'SESSION_INVALID', 'STUDENT_SESSION_INVALID', 'STUDENT_LOGIN_REQUIRED'].includes(String(data?.code || ''))) {
+        lockMovedSession(data?.message || undefined);
       } else if (data?.code === 'SESSION_EXPIRED') {
         lockMovedSession(data.message || 'Masa pengerjaan ujian pada sesi ini telah berakhir.');
       }
