@@ -451,12 +451,25 @@ grant execute on function public.teacher_search_exam_recovery_secure(text,text,i
 revoke all on function public.staff_search_exam_recovery_secure(text,text,uuid,uuid,integer) from public;
 grant execute on function public.staff_search_exam_recovery_secure(text,text,uuid,uuid,integer) to anon,authenticated;
 
-create extension if not exists pg_cron with schema pg_catalog;
-grant usage on schema cron to postgres;
-grant all privileges on all tables in schema cron to postgres;
-
-select cron.schedule(
-  'pandu-tka-auto-finalize-expired-exams',
-  '* * * * *',
-  $$select public.student_finalize_expired_official_exam_sessions();$$
-);
+-- pg_cron is bundled with Supabase but is not present in a stock PostgreSQL
+-- test container. Install and schedule it when the target database provides it.
+do $cron$
+begin
+  if exists (
+    select 1 from pg_available_extensions where name='pg_cron'
+  ) then
+    execute 'create extension if not exists pg_cron with schema pg_catalog';
+    execute 'grant usage on schema cron to postgres';
+    execute 'grant all privileges on all tables in schema cron to postgres';
+    execute $schedule$
+      select cron.schedule(
+        'pandu-tka-auto-finalize-expired-exams',
+        '* * * * *',
+        'select public.student_finalize_expired_official_exam_sessions();'
+      )
+    $schedule$;
+  else
+    raise notice 'pg_cron is unavailable; the finalization RPC is installed but no automatic schedule was registered.';
+  end if;
+end;
+$cron$;
