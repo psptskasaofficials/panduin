@@ -96,3 +96,13 @@ Belum dijalankan:
 - Uji UI melalui Cloudflare Preview.
 
 Tidak ada migration yang diterapkan ke Supabase produksi, tidak ada DNS yang diubah, dan tidak ada merge ke `main`.
+
+
+## Tambahan cakupan Admin dan Korwil — 2026-12-17
+
+- Admin PANDU TKA (super_admin) dapat mencari lintas sekolah, dengan filter opsional Korwil dan sekolah.
+- Pengawas/Korwil (supervisor) hanya dapat mencari sekolah yang memiliki relasi schools.supervisor_id = staff.id; pilihan sekolah di UI juga dibatasi ke sekolah binaannya.
+- Guru dan Kepala Sekolah tetap memakai pencarian sekolah sendiri melalui RPC Guru yang sudah dibatasi sekolah.
+- Pemulihan Admin/Korwil memakai RPC khusus yang memvalidasi sesi dan cakupan peran di server, bukan mempercayai filter UI.
+- Reset lintas sekolah tetap menolak hasil final dan mempertahankan progres; setiap tindakan dicatat pada tabel audit pemulihan.
+- UI Admin/Korwil tersedia sebagai menu Pemulihan Sesi, terpisah dari pengelolaan token sekolah.
