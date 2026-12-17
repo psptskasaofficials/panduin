@@ -229,6 +229,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [tokenLabel, setTokenLabel] = useState('Token Sesi Utama');
   const [tokenMapelScope, setTokenMapelScope] = useState('Bahasa Indonesia');
   const [tokenDuration, setTokenDuration] = useState(90);
+  const [tokenExtendDuration, setTokenExtendDuration] = useState(15);
 
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
   const [editingReplyId, setEditingReplyId] = useState<string | null>(null);
@@ -1171,17 +1172,35 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   };
 
   const handleToggleToken = async (tokenId: string, nextOpen: boolean) => {
-    setSubmitting(true);
-    try {
-      const { data } = await supabase.rpc('teacher_toggle_exam_token_secure', {
-        p_session_token: staffSession?.session_token,
-        p_token_id: tokenId,
-        p_is_open: nextOpen,
+    if (!nextOpen) {
+      const proceed = await confirm({
+        title: 'Tutup Token Ujian?',
+        message: 'Token tidak dapat digunakan oleh murid baru setelah ditutup. Murid yang sudah memiliki sesi aktif tetap dapat menyimpan progres dan menyelesaikan ujian.',
+        confirmText: 'Ya, Tutup Token',
+        danger: true,
       });
-      if (data?.success) {
-        setFeedback({ type: 'ok', text: data.message });
-        fetchAllData();
-      }
+      if (!proceed) return;
+    }
+    setSubmitting(true);
+    setFeedback(null);
+    try {
+      const { data, error } = nextOpen
+        ? await supabase.rpc('teacher_reopen_exam_token_secure', {
+            p_session_token: staffSession?.session_token,
+            p_token_id: tokenId,
+            p_duration_minutes: tokenExtendDuration,
+          })
+        : await supabase.rpc('teacher_toggle_exam_token_secure', {
+            p_session_token: staffSession?.session_token,
+            p_token_id: tokenId,
+            p_is_open: false,
+          });
+      if (error) throw error;
+      if (!data?.success) throw new Error(data?.message || 'Status token tidak berhasil diperbarui.');
+      setFeedback({ type: 'ok', text: data.message });
+      await fetchAllData();
+    } catch (err: any) {
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Gagal memperbarui status token.') });
     } finally {
       setSubmitting(false);
     }
@@ -2902,25 +2921,38 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                       </p>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => handleToggleToken(tk.id, !tk.is_open)}
-                      className={`w-full py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition ${
-                        tk.is_open
-                          ? 'bg-rose-50 text-rose-700 hover:bg-rose-100'
-                          : 'bg-emerald-600 text-white hover:bg-emerald-700'
-                      }`}
-                    >
-                      {tk.is_open ? (
-                        <>
-                          <Lock className="w-3.5 h-3.5" /> Tutup Token
-                        </>
-                      ) : (
-                        <>
-                          <Unlock className="w-3.5 h-3.5" /> Buka Kembali Token
-                        </>
-                      )}
-                    </button>
+                    {tk.is_open ? (
+                      <button
+                        type="button"
+                        disabled={submitting}
+                        onClick={() => void handleToggleToken(tk.id, false)}
+                        className="w-full py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 bg-rose-50 text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+                      >
+                        <Lock className="w-3.5 h-3.5" /> Tutup Token
+                      </button>
+                    ) : (
+                      <div className="space-y-2">
+                        <label className="block text-[11px] font-bold text-slate-600">Perpanjang masa token</label>
+                        <select
+                          value={tokenExtendDuration}
+                          onChange={(event) => setTokenExtendDuration(Number(event.target.value))}
+                          className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
+                          aria-label="Durasi perpanjangan token"
+                        >
+                          {[5, 15, 30, 60, 90, 120].map((minutes) => (
+                            <option key={minutes} value={minutes}>{minutes} menit</option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          disabled={submitting}
+                          onClick={() => void handleToggleToken(tk.id, true)}
+                          className="w-full py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50"
+                        >
+                          <Unlock className="w-3.5 h-3.5" /> Buka &amp; Perpanjang
+                        </button>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
