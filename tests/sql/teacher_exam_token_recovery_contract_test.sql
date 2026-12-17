@@ -6,8 +6,9 @@ DECLARE
   v_start regprocedure := to_regprocedure('public.student_start_exam_monitoring_session_legacy(character varying,character varying,character varying)');
   v_scope_search regprocedure := to_regprocedure('public.staff_search_exam_recovery_secure(text,text,uuid,uuid,integer)');
   v_scope_reset regprocedure := to_regprocedure('public.staff_reset_exam_session_secure(text,uuid,uuid,text)');
+  v_reopen regprocedure := to_regprocedure('public.teacher_reopen_exam_token_secure(text,uuid,integer)');
 BEGIN
-  IF v_search IS NULL OR v_reset IS NULL OR v_start IS NULL OR v_scope_search IS NULL OR v_scope_reset IS NULL THEN
+  IF v_search IS NULL OR v_reset IS NULL OR v_start IS NULL OR v_scope_search IS NULL OR v_scope_reset IS NULL OR v_reopen IS NULL THEN
     RAISE EXCEPTION 'Teacher/Admin/Korwil recovery RPC or updated official exam start function is missing';
   END IF;
 
@@ -31,6 +32,12 @@ BEGIN
   IF NOT (SELECT prosecdef FROM pg_proc WHERE oid = v_search)
      OR NOT (SELECT prosecdef FROM pg_proc WHERE oid = v_reset) THEN
     RAISE EXCEPTION 'Recovery RPCs must run with their secured definer context';
+  END IF;
+
+  IF NOT (SELECT prosecdef FROM pg_proc WHERE oid = v_reopen)
+     OR NOT has_function_privilege('anon', v_reopen, 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', v_reopen, 'EXECUTE') THEN
+    RAISE EXCEPTION 'Token reopening RPC must be security-definer and validate the staff session internally';
   END IF;
 
   IF NOT (SELECT prosecdef FROM pg_proc WHERE oid = v_scope_search)
@@ -73,6 +80,9 @@ DECLARE
   v_new_session_id uuid;
   v_saved_answers jsonb := '{"q1":1,"q2":2}'::jsonb;
   v_progress jsonb;
+  v_reopen jsonb;
+  v_old_valid_until timestamptz;
+  v_new_valid_until timestamptz;
 BEGIN
   INSERT INTO public.schools(npsn, nama_sekolah, jenjang)
   VALUES ('99000001', 'Sekolah Recovery Test', 'SD')
@@ -194,6 +204,18 @@ BEGIN
      OR v_progress->'ragu_flags' <> '{"q2":true}'::jsonb
      OR (v_progress->>'current_index')::integer <> 2 THEN
     RAISE EXCEPTION 'Server progress was not carried into the new session: %', v_progress;
+  END IF;
+
+  SELECT valid_until INTO v_old_valid_until FROM public.exam_tokens WHERE id = v_token_id;
+  UPDATE public.exam_tokens SET is_open = false WHERE id = v_token_id;
+  v_reopen := public.teacher_reopen_exam_token_secure(v_staff_token, v_token_id, 15);
+  IF coalesce((v_reopen->>'success')::boolean, false) IS NOT TRUE THEN
+    RAISE EXCEPTION 'Token could not be reopened with a 15-minute extension: %', v_reopen;
+  END IF;
+  SELECT valid_until INTO v_new_valid_until FROM public.exam_tokens WHERE id = v_token_id;
+  IF NOT (SELECT is_open FROM public.exam_tokens WHERE id = v_token_id)
+     OR v_new_valid_until < greatest(v_old_valid_until, now()) + interval '14 minutes' THEN
+    RAISE EXCEPTION 'Reopening token did not extend valid_until or set is_open';
   END IF;
 
   -- Keep the disposable fixture isolated so later clean-schema assertions stay valid.
