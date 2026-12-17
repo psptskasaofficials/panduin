@@ -353,11 +353,7 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
                 : 'Tes menggunakan token resmi. Sesi hanya dibuat setelah token terverifikasi.'}
             </p>
           </div>
-          {assessment && !result ? (
-            <button type="button" onClick={onClose} disabled={busy} className="min-h-11 rounded-lg border border-rose-200 bg-white px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-50">
-              Keluar Tes
-            </button>
-          ) : !assessment && (
+          {!assessment && !result && (
             <button type="button" onClick={leaveBeforeStart} disabled={busy} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-50">
               Tutup
             </button>
@@ -588,7 +584,7 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
               <div className="rounded-xl bg-slate-50 p-3"><dt className="text-xs text-slate-500">Kelas</dt><dd className="font-bold text-slate-900">{studentClass || '-'}</dd></div>
               <div className="rounded-xl bg-slate-50 p-3"><dt className="text-xs text-slate-500">Mata ujian</dt><dd className="font-bold text-slate-900">{mapel}</dd></div>
               <div className="rounded-xl bg-slate-50 p-3"><dt className="text-xs text-slate-500">Jumlah soal</dt><dd className="font-bold text-slate-900">30 soal</dd></div>
-              <div className="rounded-xl bg-slate-50 p-3"><dt className="text-xs text-slate-500">Waktu pengerjaan</dt><dd className="font-bold text-slate-900">60 menit</dd></div>
+              <div className="rounded-xl bg-slate-50 p-3"><dt className="text-xs text-slate-500">Waktu pengerjaan</dt><dd className="font-bold text-slate-900">Sesuai durasi token</dd></div>
             </dl>
             <p className="mt-3 text-xs leading-relaxed text-slate-600">Waktu mulai dihitung setelah sesi ujian berhasil dibuat. Setelah dimulai, jawaban tersimpan otomatis dan waktu tidak berhenti saat halaman ditutup.</p>
             <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
