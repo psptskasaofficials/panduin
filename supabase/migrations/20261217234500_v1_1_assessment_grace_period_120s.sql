@@ -72,7 +72,7 @@ DECLARE
   v_session public.tka_v1_1_student_assessment_sessions%ROWTYPE;
   v_answers jsonb;
   v_result jsonb;
-  v_now timestamptz := clock_timestamp();
+  v_now timestamptz;
 BEGIN
   IF p_session_id IS NULL OR p_student_id IS NULL THEN
     RAISE EXCEPTION USING errcode = '22023', message = 'invalid_assessment_identity';
@@ -86,6 +86,10 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION USING errcode = 'P0002', message = 'assessment_not_found';
   END IF;
+
+  -- Read the clock after acquiring the row lock so lock wait time cannot
+  -- extend the student's submission window.
+  v_now := clock_timestamp();
 
   IF v_session.status = 'submitted' THEN
     SELECT result_payload INTO v_result
