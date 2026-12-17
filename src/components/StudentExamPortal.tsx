@@ -210,6 +210,16 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
   const [examSessionToken, setExamSessionToken] = useState<string | null>(null);
   const [examExpiresAt, setExamExpiresAt] = useState<string | null>(null);
   const [progressReady, setProgressReady] = useState(false);
+  const [sessionMoved, setSessionMoved] = useState(false);
+  const sessionMovedRef = useRef(false);
+  const lockMovedSession = (message = 'Sesi ujian telah dibuka di tab atau perangkat lain. Gunakan tab terbaru untuk melanjutkan ujian.') => {
+    if (sessionMovedRef.current) return;
+    sessionMovedRef.current = true;
+    setProgressReady(false);
+    setShowNavDrawer(false);
+    setSessionMoved(true);
+    setErrorMsg(message);
+  };
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const autoSubmitStartedRef = useRef(false);
@@ -327,6 +337,41 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
   }, [student?.nisn, studentSessionToken, mapel, tokenCode, schoolJenjang, student?.jenjang]);
 
   useEffect(() => {
+    if (!examSessionToken || !studentSessionToken || !progressReady || sessionMoved) return;
+    const storageKey = `pandu_exam_session:${student.nisn}:${tokenCode}:${mapel}`;
+    const checkSession = async () => {
+      if (sessionMovedRef.current) return;
+      const { data, error } = await supabase.rpc('student_get_exam_progress_secure', {
+        p_nisn: student.nisn,
+        p_student_session_token: studentSessionToken,
+        p_exam_session_token: examSessionToken,
+      });
+      if (sessionMovedRef.current || error || data?.success) return;
+      if (data?.code === 'SESSION_MOVED') {
+        lockMovedSession(data.message || undefined);
+      } else if (data?.code === 'SESSION_EXPIRED') {
+        lockMovedSession(data.message || 'Masa pengerjaan ujian pada sesi ini telah berakhir.');
+      }
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === storageKey && event.newValue && event.newValue !== examSessionToken) {
+        lockMovedSession();
+      }
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') void checkSession();
+    };
+    const interval = window.setInterval(() => void checkSession(), 4000);
+    window.addEventListener('storage', onStorage);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('storage', onStorage);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [examSessionToken, studentSessionToken, progressReady, sessionMoved, student?.nisn, tokenCode, mapel]);
+
+  useEffect(() => {
     if (loading || resultSummary || questions.length === 0 || !examExpiresAt) return;
     const updateTimer = () => setSecondsLeft(Math.max(0, Math.ceil((new Date(examExpiresAt).getTime() - Date.now()) / 1000)));
     updateTimer();
@@ -349,8 +394,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
         console.error('Gagal menyimpan progres ujian:', error);
       } else if (!data?.success) {
         if (data?.code === 'SESSION_MOVED') {
-          setProgressReady(false);
-          setErrorMsg(data.message || 'Sesi ujian telah dibuka di tab/perangkat lain. Gunakan tab terbaru.');
+          lockMovedSession(data.message || undefined);
         } else {
           console.warn('Progres ujian belum tersimpan:', data?.message);
         }
@@ -413,8 +457,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
         if (saveError) throw saveError;
         if (!savedProgress?.success) {
           if (savedProgress?.code === 'SESSION_MOVED') {
-            setProgressReady(false);
-            setErrorMsg(savedProgress.message || 'Sesi ujian telah dibuka di tab/perangkat lain. Tab ini tidak dapat mengumpulkan jawaban.');
+            lockMovedSession(savedProgress.message || undefined);
             return;
           }
           throw new Error(savedProgress?.message || 'Progres terakhir belum berhasil disimpan. Silakan coba kumpulkan kembali.');
@@ -488,6 +531,22 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
     autoSubmitStartedRef.current = true;
     void handleSubmitExam(true);
   }, [secondsLeft, loading, questions.length, examExpiresAt, resultSummary, submitting]);
+
+  if (sessionMoved) {
+    return (
+      <div role="alert" aria-live="assertive" className="min-h-[60vh] flex items-center justify-center p-5">
+        <div className="w-full max-w-md rounded-2xl border border-amber-300 bg-amber-50 p-6 text-center shadow-sm space-y-3">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-amber-100 text-amber-700">
+            <ShieldAlert className="h-6 w-6" />
+          </div>
+          <h2 className="text-base font-extrabold text-slate-900">Sesi ujian berpindah</h2>
+          <p className="text-sm leading-relaxed text-slate-700">{errorMsg || 'Sesi ujian telah dibuka di tab atau perangkat lain. Gunakan tab terbaru untuk melanjutkan ujian.'}</p>
+          <p className="text-xs text-slate-500">Halaman ini dikunci. Jawaban dari tab ini tidak dapat diubah atau dikirim.</p>
+          <button type="button" onClick={onCancel} className="w-full rounded-xl bg-[#1868DB] px-4 py-3 text-sm font-bold text-white">Kembali ke Beranda Murid</button>
+        </div>
+      </div>
+    );
+  }
 
   if (loading) {
     return (
