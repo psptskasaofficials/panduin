@@ -894,7 +894,7 @@ export function createAssessmentHandler(deps: {
         return json({ success: false, code: "ASSESSMENT_GRACE_ACTIVE", message: "Masa toleransi pengiriman masih berlangsung." }, 409);
       }
       if (message.includes("assessment_not_in_grace_window")) {
-        return json({ success: false, code: "ASSESSMENT_GRACE_EXPIRED", message: "Masa toleransi pengiriman telah berakhir." }, 409);
+        return json({ success: false, code: "ASSESSMENT_NOT_EXPIRED", message: "Batas waktu utama belum tercapai pada server. Coba kembali sesaat lagi." }, 409);
       }
       if (message.includes("assessment_item_package_incomplete")) {
         return json({ success: false, message: "Paket asesmen tidak lengkap; hubungi Guru." }, 409);
