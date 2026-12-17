@@ -71,6 +71,15 @@ BEGIN
               upper(trim(a.token_code)) = upper(trim(t.token_code))
               OR (t.cycle_id IS NOT NULL AND a.cycle_id = t.cycle_id)
             )
+        ) OR EXISTS (
+          SELECT 1 FROM public.exam_token_usages u
+          LEFT JOIN public.exam_tokens used_token ON used_token.id = u.token_id
+          WHERE u.student_id = st.id
+            AND lower(trim(u.mapel)) = lower(trim(t.mapel_scope))
+            AND (
+              u.token_id = t.id
+              OR (t.cycle_id IS NOT NULL AND used_token.cycle_id = t.cycle_id)
+            )
         ) THEN 'submitted'
         WHEN sess.session_id IS NOT NULL AND sess.session_state = 'in_progress' THEN 'in_progress'
         WHEN sess.session_id IS NOT NULL THEN 'interrupted'
@@ -162,6 +171,15 @@ BEGIN
       AND (
         upper(trim(a.token_code)) = upper(trim(v_token.token_code))
         OR (v_token.cycle_id IS NOT NULL AND a.cycle_id = v_token.cycle_id)
+      )
+  ) OR EXISTS (
+    SELECT 1 FROM public.exam_token_usages u
+    LEFT JOIN public.exam_tokens used_token ON used_token.id = u.token_id
+    WHERE u.student_id = p_student_id
+      AND lower(trim(u.mapel)) = lower(trim(v_mapel))
+      AND (
+        u.token_id = v_token.id
+        OR (v_token.cycle_id IS NOT NULL AND used_token.cycle_id = v_token.cycle_id)
       )
   ) THEN
     RETURN jsonb_build_object('success', false, 'code', 'SESSION_FINALIZED', 'message', 'Hasil ujian sudah final. Reset tidak diizinkan.');
