@@ -1,26 +1,24 @@
--- Include the immutable exam duration in the staff governance token payload.
--- The base function predates this column and builds token JSON explicitly.
-do $rename$
-begin
-  if to_regprocedure('public.staff_get_governance_data_impl(uuid)') is null
-     and to_regprocedure('public.staff_get_governance_data(uuid)') is not null then
-    alter function public.staff_get_governance_data(uuid)
-      rename to staff_get_governance_data_impl;
-  end if;
-end;
-$rename$;
-
-create or replace function public.staff_get_governance_data(p_staff_id uuid)
+-- Include immutable exam duration in the session-bound staff governance payload.
+-- Keep the UUID implementation private to the secured text/session-token wrapper.
+create or replace function public.staff_get_governance_data(p_session_token text)
 returns jsonb
 language plpgsql
 security definer
 set search_path = 'public','pg_temp'
 as $function$
 declare
+  v_auth jsonb;
+  v_staff_id uuid;
   v_result jsonb;
   v_tokens jsonb;
 begin
-  v_result := public.staff_get_governance_data_impl(p_staff_id);
+  v_auth := public.staff_validate_monitoring_session(p_session_token);
+  if coalesce((v_auth->>'success')::boolean,false) is not true then
+    return jsonb_build_object('success',false,'message','Sesi staf tidak valid atau telah berakhir.');
+  end if;
+
+  v_staff_id := (v_auth->'staff'->>'id')::uuid;
+  v_result := public.staff_get_governance_data(v_staff_id);
   if coalesce((v_result->>'success')::boolean,false) is not true then
     return v_result;
   end if;
@@ -41,4 +39,5 @@ begin
 end;
 $function$;
 
-grant execute on function public.staff_get_governance_data(uuid) to anon, authenticated;
+revoke all on function public.staff_get_governance_data(text) from public;
+grant execute on function public.staff_get_governance_data(text) to anon, authenticated;
