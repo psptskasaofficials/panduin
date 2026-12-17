@@ -81,6 +81,7 @@ DECLARE
   v_saved_answers jsonb := '{"q1":1,"q2":2}'::jsonb;
   v_progress jsonb;
   v_reopen jsonb;
+  v_verify jsonb;
   v_old_valid_until timestamptz;
   v_new_valid_until timestamptz;
 BEGIN
@@ -216,6 +217,26 @@ BEGIN
   IF NOT (SELECT is_open FROM public.exam_tokens WHERE id = v_token_id)
      OR v_new_valid_until < greatest(v_old_valid_until, now()) + interval '14 minutes' THEN
     RAISE EXCEPTION 'Reopening token did not extend valid_until or set is_open';
+  END IF;
+
+  -- Explicit teacher closure must win even when the validity timestamp has passed.
+  UPDATE public.exam_tokens
+  SET is_open = false, valid_until = now() - interval '1 minute'
+  WHERE id = v_token_id;
+  v_verify := public.student_verify_exam_token('9900000001', 'RECOV123', 'Matematika');
+  IF coalesce((v_verify->>'success')::boolean, true) IS NOT FALSE
+     OR v_verify->>'message' <> 'Token sesi ujian telah ditutup oleh Guru.' THEN
+    RAISE EXCEPTION 'Teacher-closed token must retain the Ditutup reason after valid_until: %', v_verify;
+  END IF;
+
+  -- An open token whose validity timestamp has passed must remain an expiry case.
+  UPDATE public.exam_tokens
+  SET is_open = true, valid_until = now() - interval '1 minute'
+  WHERE id = v_token_id;
+  v_verify := public.student_verify_exam_token('9900000001', 'RECOV123', 'Matematika');
+  IF coalesce((v_verify->>'success')::boolean, true) IS NOT FALSE
+     OR v_verify->>'message' <> 'Masa aktif token sudah berakhir. Hubungi Guru untuk token sesi berikutnya.' THEN
+    RAISE EXCEPTION 'Open expired token must return the expiry reason: %', v_verify;
   END IF;
 
   -- Keep the disposable fixture isolated so later clean-schema assertions stay valid.
