@@ -626,11 +626,17 @@ export function createAssessmentHandler(deps: {
       return json({ success: true, alreadySubmitted: true, resumed: true, assessmentId: existing.id, assessmentToken });
     }
     if (existing && existing.status === "in_progress" &&
-        existing.expires_at && new Date(existing.expires_at).getTime() <= Date.now()) {
-      await db.from("tka_v1_1_student_assessment_sessions")
-        .update({ status: "expired", updated_at: new Date().toISOString() })
-        .eq("id", existing.id).eq("student_id", studentId).eq("status", "in_progress");
-      return json({ success: false, code: "ASSESSMENT_EXPIRED", message: "Waktu tes sebelumnya telah berakhir." }, 409);
+        existing.expires_at &&
+        new Date(existing.expires_at).getTime() + 120_000 <= Date.now()) {
+      const { error: finalizeError } = await db.rpc("tka_v1_1_submit_saved_assessment", {
+        p_session_id: existing.id,
+        p_student_id: studentId,
+        p_after_grace: true,
+      });
+      if (finalizeError) {
+        return json({ success: false, message: "Penyelesaian otomatis tes sebelumnya sedang diproses. Coba kembali sesaat lagi." }, 503);
+      }
+      return json({ success: true, alreadySubmitted: true, resumed: true, assessmentId: existing.id, assessmentToken });
     }
     if (existing && existing.status === "in_progress") {
       let rotateQuery = db.from("tka_v1_1_student_assessment_sessions")
@@ -654,11 +660,13 @@ export function createAssessmentHandler(deps: {
       .maybeSingle();
     if (otherOpenError) return json({ success: false, message: "Status tes aktif belum dapat diperiksa." }, 503);
     if (otherOpenSession && otherOpenSession.expires_at &&
-        new Date(otherOpenSession.expires_at).getTime() <= Date.now()) {
-      const { error: expireError } = await db.from("tka_v1_1_student_assessment_sessions")
-        .update({ status: "expired", updated_at: new Date().toISOString() })
-        .eq("id", otherOpenSession.id).eq("student_id", studentId).eq("status", "in_progress");
-      if (expireError) return json({ success: false, message: "Sesi tes sebelumnya belum dapat ditutup." }, 503);
+        new Date(otherOpenSession.expires_at).getTime() + 120_000 <= Date.now()) {
+      const { error: finalizeError } = await db.rpc("tka_v1_1_submit_saved_assessment", {
+        p_session_id: otherOpenSession.id,
+        p_student_id: studentId,
+        p_after_grace: true,
+      });
+      if (finalizeError) return json({ success: false, message: "Penyelesaian otomatis tes sebelumnya sedang diproses." }, 503);
     } else if (otherOpenSession) {
       return json({ success: false, code: "OTHER_OPEN_ASSESSMENT", message: "Masih ada tes yang sedang berlangsung untuk mata pelajaran ini. Gunakan token ujian yang sama seperti sebelumnya agar jawaban tersimpan dapat dilanjutkan." }, 409);
     }
