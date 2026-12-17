@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Copy,
   RefreshCw,
+  Search,
   ShieldAlert,
   KeyRound,
   Pencil,
@@ -37,6 +38,7 @@ import { V11MappingApprovalPanel } from './V11MappingApprovalPanel';
 import { V11ContentReviewPanel } from './V11ContentReviewPanel';
 import { AdminPremiumQuestionQueue } from './AdminPremiumQuestionQueue';
 import { ArticleManager } from './ArticleManager';
+import { ExamRecoveryAdminPanel } from './ExamRecoveryAdminPanel';
 import { RoleSidebar, type RoleSidebarGroup } from './RoleSidebar';
 
 interface StaffHierarchyDashboardProps {
@@ -119,7 +121,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     | 'checkin'
     | 'mapping_v1_1'
     | 'content_review_v1_1'
-    | 'premium_school_questions';
+    | 'premium_school_questions'
+    | 'pemulihan';
   const staffTabStorageKey = `pandu_tka_staff_tab_${staff?.id || 'default'}`;
   const [contentReviewQuestionId, setContentReviewQuestionId] = useState<string | null>(null);
   const [activeTab, setActiveTabState] = useState<StaffTab>('dashboard');
@@ -142,6 +145,10 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [cyclesList, setCyclesList] = useState<any[]>([]);
   const [schedulesList, setSchedulesList] = useState<any[]>([]);
   const [tokensList, setTokensList] = useState<any[]>([]);
+  const [recoveryQuery, setRecoveryQuery] = useState('');
+  const [recoveryResults, setRecoveryResults] = useState<any[]>([]);
+  const [recoverySearched, setRecoverySearched] = useState(false);
+  const [recoveryLoading, setRecoveryLoading] = useState(false);
   const [cleanedTokensCount, setCleanedTokensCount] = useState(0);
 
   const [modalType, setModalType] = useState<
@@ -222,6 +229,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [tokenLabel, setTokenLabel] = useState('Token Sesi Utama');
   const [tokenMapelScope, setTokenMapelScope] = useState('Bahasa Indonesia');
   const [tokenDuration, setTokenDuration] = useState(90);
+  const [tokenExtendDuration, setTokenExtendDuration] = useState(15);
 
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
   const [editingReplyId, setEditingReplyId] = useState<string | null>(null);
@@ -1164,17 +1172,91 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   };
 
   const handleToggleToken = async (tokenId: string, nextOpen: boolean) => {
-    setSubmitting(true);
-    try {
-      const { data } = await supabase.rpc('teacher_toggle_exam_token_secure', {
-        p_session_token: staffSession?.session_token,
-        p_token_id: tokenId,
-        p_is_open: nextOpen,
+    if (!nextOpen) {
+      const proceed = await confirm({
+        title: 'Tutup Token Ujian?',
+        message: 'Token tidak dapat digunakan oleh murid baru setelah ditutup. Murid yang sudah memiliki sesi aktif tetap dapat menyimpan progres dan menyelesaikan ujian.',
+        confirmText: 'Ya, Tutup Token',
+        danger: true,
       });
-      if (data?.success) {
-        setFeedback({ type: 'ok', text: data.message });
-        fetchAllData();
-      }
+      if (!proceed) return;
+    }
+    setSubmitting(true);
+    setFeedback(null);
+    try {
+      const { data, error } = nextOpen
+        ? await supabase.rpc('teacher_reopen_exam_token_secure', {
+            p_session_token: staffSession?.session_token,
+            p_token_id: tokenId,
+            p_duration_minutes: tokenExtendDuration,
+          })
+        : await supabase.rpc('teacher_toggle_exam_token_secure', {
+            p_session_token: staffSession?.session_token,
+            p_token_id: tokenId,
+            p_is_open: false,
+          });
+      if (error) throw error;
+      if (!data?.success) throw new Error(data?.message || 'Status token tidak berhasil diperbarui.');
+      setFeedback({ type: 'ok', text: data.message });
+      await fetchAllData();
+    } catch (err: any) {
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Gagal memperbarui status token.') });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSearchExamRecovery = async () => {
+    const query = recoveryQuery.trim();
+    if (query.length < 3) {
+      setRecoverySearched(false);
+      setRecoveryResults([]);
+      setFeedback({ type: 'err', text: 'Masukkan minimal 3 karakter nama atau NISN murid.' });
+      return;
+    }
+    setRecoveryLoading(true);
+    setRecoverySearched(true);
+    setFeedback(null);
+    try {
+      const { data, error } = await supabase.rpc('teacher_search_exam_recovery_secure', {
+        p_session_token: staffSession?.session_token,
+        p_query: query,
+        p_limit: 30,
+      });
+      if (error) throw error;
+      if (!data?.success) throw new Error(data?.message || 'Pencarian pemulihan gagal.');
+      setRecoveryResults(data.results || []);
+    } catch (err: any) {
+      setRecoveryResults([]);
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Tidak dapat mencari status pengerjaan murid.') });
+    } finally {
+      setRecoveryLoading(false);
+    }
+  };
+
+  const handleResetExamSession = async (item: any) => {
+    const proceed = await confirm({
+      title: 'Reset Sesi Ujian Murid',
+      message: `Reset sesi ${item.nama_siswa} (NISN ${item.nisn}) untuk ${item.mapel}? Sesi lama akan dinonaktifkan. Progres yang tersimpan di server tidak dihapus dan akan dipulihkan saat murid memasukkan token kembali. Hasil final tidak dapat direset.`,
+      confirmText: 'Ya, Reset Sesi',
+      danger: true,
+    });
+    if (!proceed) return;
+    setSubmitting(true);
+    setFeedback(null);
+    try {
+      const { data, error } = await supabase.rpc('teacher_reset_exam_session_secure', {
+        p_session_token: staffSession?.session_token,
+        p_student_id: item.student_id,
+        p_token_id: item.token_id,
+        p_reason: 'Pemulihan oleh Guru dari halaman Token',
+      });
+      if (error) throw error;
+      if (!data?.success) throw new Error(data?.message || 'Reset sesi tidak berhasil.');
+      setFeedback({ type: 'ok', text: data.message });
+      await handleSearchExamRecovery();
+    } catch (err: any) {
+      setFeedback({ type: 'err', text: toUserFacingError(err, 'Gagal mereset sesi ujian.') });
     } finally {
       setSubmitting(false);
     }
@@ -1369,6 +1451,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         ] },
         { title: 'Monitoring & Laporan', icon: BarChart3, items: [
           { key: 'monitoring', label: 'Monitoring', icon: Eye },
+          { key: 'pemulihan', label: 'Pemulihan Sesi', icon: RefreshCw },
           { key: 'laporan', label: 'Laporan', icon: FileText, badge: reportsList.length },
         ] },
         { title: 'Bank Soal', icon: BookOpen, items: [
@@ -1386,6 +1469,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         { title: 'Wilayah', icon: School, items: [{ key: 'master', label: 'Sekolah Binaan', icon: School, badge: schoolsList.length }] },
         { title: 'Pemantauan', icon: BarChart3, items: [
           { key: 'monitoring', label: 'Monitoring', icon: Eye },
+          { key: 'pemulihan', label: 'Pemulihan Sesi', icon: RefreshCw },
           { key: 'jadwal_token', label: 'Siklus Wilayah', icon: CalendarClock },
           { key: 'laporan', label: 'Laporan Wilayah', icon: FileText, badge: reportsList.length },
         ] },
@@ -1397,6 +1481,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         { title: 'Operasional', icon: CalendarClock, items: [
           { key: 'monitoring', label: 'Monitoring', icon: Eye },
           { key: 'jadwal_token', label: 'Jadwal Uji', icon: CalendarClock },
+          { key: 'pemulihan', label: 'Cari Murid & Pulihkan Sesi', icon: RefreshCw },
           { key: 'laporan', label: 'Laporan', icon: FileText },
         ] },
         { title: 'Pembelajaran', icon: BookOpen, items: [
@@ -1411,6 +1496,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         { title: 'Pembelajaran', icon: BookOpen, items: [
           { key: 'monitoring', label: 'Monitoring', icon: Eye },
           { key: 'jadwal_token', label: 'Token Ujian', icon: KeyRound, badge: tokensList.length },
+          { key: 'pemulihan', label: 'Cari Murid & Pulihkan Sesi', icon: RefreshCw },
           { key: 'kelompok', label: 'Kelompok Belajar', icon: Layers },
           { key: 'checkin', label: 'Jurnal Pendampingan', icon: MessageSquareHeart, badge: unansweredCheckinsCount },
           { key: 'laporan', label: 'Laporan', icon: FileText },
@@ -2835,31 +2921,145 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                       </p>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => handleToggleToken(tk.id, !tk.is_open)}
-                      className={`w-full py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition ${
-                        tk.is_open
-                          ? 'bg-rose-50 text-rose-700 hover:bg-rose-100'
-                          : 'bg-emerald-600 text-white hover:bg-emerald-700'
-                      }`}
-                    >
-                      {tk.is_open ? (
-                        <>
-                          <Lock className="w-3.5 h-3.5" /> Tutup Token
-                        </>
-                      ) : (
-                        <>
-                          <Unlock className="w-3.5 h-3.5" /> Buka Kembali Token
-                        </>
-                      )}
-                    </button>
+                    {tk.is_open ? (
+                      <button
+                        type="button"
+                        disabled={submitting}
+                        onClick={() => void handleToggleToken(tk.id, false)}
+                        className="w-full py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 bg-rose-50 text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+                      >
+                        <Lock className="w-3.5 h-3.5" /> Tutup Token
+                      </button>
+                    ) : (
+                      <div className="space-y-2">
+                        <label className="block text-[11px] font-bold text-slate-600">Perpanjang masa token</label>
+                        <select
+                          value={tokenExtendDuration}
+                          onChange={(event) => setTokenExtendDuration(Number(event.target.value))}
+                          className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
+                          aria-label="Durasi perpanjangan token"
+                        >
+                          {[5, 15, 30, 60, 90, 120].map((minutes) => (
+                            <option key={minutes} value={minutes}>{minutes} menit</option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          disabled={submitting}
+                          onClick={() => void handleToggleToken(tk.id, true)}
+                          className="w-full py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50"
+                        >
+                          <Unlock className="w-3.5 h-3.5" /> Buka &amp; Perpanjang
+                        </button>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
+
+
             </>
           )}
         </div>
+      )}
+
+      {activeTab === 'pemulihan' && (role === 'teacher' || role === 'headmaster') && (
+        <div className="space-y-3">
+              <section className="rounded-2xl border border-amber-200 bg-amber-50/50 p-4 space-y-3">
+                <div>
+                  <h4 className="text-sm font-extrabold text-slate-900">Cari Murid &amp; Pulihkan Sesi</h4>
+                  <p className="mt-1 text-xs text-slate-600">
+                    Gunakan saat murid mengalami kendala. Cari berdasarkan nama atau NISN; daftar seluruh murid tidak ditampilkan.
+                  </p>
+                </div>
+                <form
+                  className="flex flex-col sm:flex-row gap-2"
+                  onSubmit={(event) => { event.preventDefault(); void handleSearchExamRecovery(); }}
+                >
+                  <input
+                    type="search"
+                    value={recoveryQuery}
+                    onChange={(event) => { setRecoveryQuery(event.target.value); setRecoverySearched(false); setRecoveryResults([]); }}
+                    placeholder="Ketik nama murid atau NISN (min. 3 karakter)"
+                    className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm"
+                    aria-label="Cari nama atau NISN murid"
+                  />
+                  <button
+                    type="submit"
+                    disabled={recoveryLoading || recoveryQuery.trim().length < 3}
+                    className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50"
+                  >
+                    <Search className="h-4 w-4" />
+                    {recoveryLoading ? 'Mencari…' : 'Cari Murid'}
+                  </button>
+                </form>
+                {recoverySearched && !recoveryLoading && (
+                  recoveryResults.length === 0 ? (
+                    <p className="rounded-xl bg-white p-3 text-xs text-slate-600">Tidak ada data sesi yang cocok dengan pencarian ini.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {recoveryResults.map((item) => {
+                        const status = item.work_status || 'not_started';
+                        const statusLabel = status === 'submitted' ? 'Selesai'
+                          : status === 'in_progress' ? 'Sedang mengerjakan'
+                          : status === 'interrupted' ? 'Perlu pemulihan' : 'Belum mulai';
+                        const resetAlreadyApplied = Boolean(item.last_reset_at && item.session_created_at && new Date(item.last_reset_at).getTime() >= new Date(item.session_created_at).getTime());
+                        const canReset = (status === 'in_progress' || status === 'interrupted') && !resetAlreadyApplied;
+                        return (
+                          <article key={item.token_id + ':' + item.student_id} className="rounded-xl border border-slate-200 bg-white p-3">
+                            <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                              <div className="min-w-0">
+                                <p className="text-sm font-bold text-slate-900">{item.nama_siswa}</p>
+                                <p className="text-xs text-slate-500">NISN {item.nisn} · Kelas {item.kelas || '-'}</p>
+                                <p className="mt-1 text-xs text-slate-700">{item.mapel} · {item.session_label || item.token_label || 'Sesi ujian'}</p>
+                                <p className="text-[11px] text-slate-500">
+                                  {item.exam_date ? new Date(item.exam_date + 'T00:00:00').toLocaleDateString('id-ID') : 'Tanggal tidak tersedia'}
+                                  {' · '}Token {item.token_code}
+                                </p>
+                              </div>
+                              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                                <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                                  status === 'submitted' ? 'bg-emerald-100 text-emerald-700'
+                                  : status === 'in_progress' ? 'bg-blue-100 text-blue-700'
+                                  : status === 'interrupted' ? 'bg-amber-100 text-amber-800'
+                                  : 'bg-slate-100 text-slate-600'
+                                }`}>{statusLabel}</span>
+                                {canReset && (
+                                  <button
+                                    type="button"
+                                    disabled={submitting}
+                                    onClick={() => void handleResetExamSession(item)}
+                                    className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800 hover:bg-amber-100 disabled:opacity-50"
+                                  >
+                                    <RefreshCw className="h-3.5 w-3.5" /> Reset Sesi
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                            {status !== 'submitted' && (
+                              <p className="mt-2 text-[11px] text-slate-500">
+                                Progres tersimpan: {item.answered_count || 0} jawaban
+                                {item.progress_updated_at ? ` · terakhir ${new Date(item.progress_updated_at).toLocaleString('id-ID')}` : ''}
+                              </p>
+                            )}
+                            {status === 'submitted' && <p className="mt-2 text-[11px] text-emerald-700">Hasil sudah final. Reset dinonaktifkan.</p>}
+                          </article>
+                        );
+                      })}
+                    </div>
+                  )
+                )}
+              </section>
+        </div>
+      )}
+
+      {activeTab === 'pemulihan' && (role === 'super_admin' || role === 'supervisor') && (
+        <ExamRecoveryAdminPanel
+          staffSession={staffSession}
+          role={role}
+          schools={schoolsList}
+          supervisors={supervisorsList}
+        />
       )}
 
       {/* TAB 4: BANK SOAL TERSTANDAR */}

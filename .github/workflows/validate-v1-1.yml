@@ -64,6 +64,21 @@ jobs:
           deno check supabase/functions/panduin-api/index.ts
           deno check supabase/functions/pandu-tka-v1-1-assessment/index.ts
 
+      - name: Validate teacher token recovery migration on disposable PostgreSQL
+        env:
+          PGPASSWORD: postgres
+        run: |
+          set -euo pipefail
+          db=teacher_token_recovery_test
+          createdb -h localhost -U postgres "$db"
+          trap 'dropdb -h localhost -U postgres --if-exists "$db"' EXIT
+          psql -h localhost -U postgres -d "$db" -v ON_ERROR_STOP=1 -f tests/sql/v1_1_clean_chain_setup.sql
+          for migration in supabase/migrations/*.sql; do
+            echo "Applying $migration"
+            psql -h localhost -U postgres -d "$db" -v ON_ERROR_STOP=1 -f "$migration"
+          done
+          psql -h localhost -U postgres -d "$db" -v ON_ERROR_STOP=1 -f tests/sql/teacher_exam_token_recovery_contract_test.sql
+
       - name: Test V1.1 scope and generator feature flags
         run: deno test tests/deno/v1_1_flags_test.ts
 
@@ -204,6 +219,7 @@ jobs:
               echo "Applying $migration to $db"
               psql -h localhost -U postgres -d "$db" -v ON_ERROR_STOP=1 -f "$migration"
             done
+            psql -h localhost -U postgres -d "$db" -v ON_ERROR_STOP=1 -f tests/sql/teacher_exam_token_recovery_contract_test.sql
             psql -h localhost -U postgres -d "$db" -v ON_ERROR_STOP=1 -f tests/sql/v1_1_full_chain_assertions.sql
             dropdb -h localhost -U postgres "$db"
           done

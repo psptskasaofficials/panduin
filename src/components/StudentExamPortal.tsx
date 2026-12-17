@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -212,6 +212,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
   const [progressReady, setProgressReady] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const autoSubmitStartedRef = useRef(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
 
@@ -345,7 +346,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
   }, [loading, resultSummary, questions.length, examExpiresAt]);
 
   useEffect(() => {
-    if (!progressReady || loading || !examSessionToken || !studentSessionToken || resultSummary) return;
+    if (!progressReady || loading || submitting || !examSessionToken || !studentSessionToken || resultSummary) return;
     const timer = window.setTimeout(async () => {
       const { error } = await supabase.rpc('student_save_exam_progress_secure', {
         p_nisn: student.nisn,
@@ -358,7 +359,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
       if (error) console.error('Gagal menyimpan progres ujian:', error);
     }, 500);
     return () => window.clearTimeout(timer);
-  }, [answersMap, raguMap, currentIndex, progressReady, loading, examSessionToken, studentSessionToken, student?.nisn, resultSummary]);
+  }, [answersMap, raguMap, currentIndex, progressReady, loading, examSessionToken, studentSessionToken, student?.nisn, resultSummary, submitting]);
 
   const formatTimer = (totalSec: number) => {
     const mins = Math.floor(totalSec / 60);
@@ -368,11 +369,11 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
 
   const { confirm, node: confirmNode } = useConfirm();
 
-  const handleSubmitExam = async () => {
+  const handleSubmitExam = async (automatic = false) => {
     if (questions.length === 0 || submitting || resultSummary) return;
 
     const raguCount = questions.filter((q) => raguMap[q.id]).length;
-    if (raguCount > 0) {
+    if (!automatic && raguCount > 0) {
       const proceedRagu = await confirm({
         title: 'Kumpulkan Hasil Tes?',
         message: `Masih ada ${raguCount} soal yang ditandai RAGU-RAGU (berwarna kuning). Tetap kumpulkan dan kunci hasil tes?`,
@@ -382,7 +383,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
     }
 
     const unanswered = questions.filter((q) => answersMap[q.id] === undefined).length;
-    if (unanswered > 0) {
+    if (!automatic && unanswered > 0) {
       const proceedSubmit = await confirm({
         title: 'Kunci Hasil Tes?',
         message: `Masih ada ${unanswered} soal yang belum dijawab. Tetap kumpulkan dan kunci hasil ujian resmi?`,
@@ -398,6 +399,25 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
       if (!examSessionToken) {
         throw new Error('Sesi ujian tidak ditemukan. Silakan masukkan kembali token ujian.');
       }
+
+      // Manual submission flushes the latest state before finalization.
+      // Automatic submission at the deadline sends its in-memory answer audit
+      // directly because the ordinary autosave RPC correctly rejects expired sessions.
+      if (!automatic) {
+        const { data: savedProgress, error: saveError } = await supabase.rpc('student_save_exam_progress_secure', {
+          p_nisn: student.nisn,
+          p_student_session_token: studentSessionToken,
+          p_exam_session_token: examSessionToken,
+          p_answers: answersMap,
+          p_ragu_flags: raguMap,
+          p_current_index: currentIndex,
+        });
+        if (saveError) throw saveError;
+        if (!savedProgress?.success) {
+          throw new Error(savedProgress?.message || 'Progres terakhir belum berhasil disimpan. Silakan coba kumpulkan kembali.');
+        }
+      }
+
       const submittedAnswers = questions.map((q, i) => ({
         no: i + 1,
         question_id: q.db_question_id || q.id,
@@ -411,7 +431,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
 
       // The secure database function recalculates correctness and mastery from the
       // original question bank. Client-side score/key calculations are intentionally omitted.
-      const { data, error } = await supabase.rpc('student_complete_official_exam_secure', {
+      const submitArgs = {
         p_nisn: student.nisn,
         p_mapel: mapel,
         p_token_code: tokenCode,
@@ -419,8 +439,17 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
         p_score_pct: 0,
         p_answers_audit: submittedAnswers,
         p_exam_session_token: examSessionToken,
-      });
+      };
+      let { data, error } = await supabase.rpc('student_complete_official_exam_secure', submitArgs);
 
+      // One bounded retry for transient network/response loss. The SQL function
+      // returns the existing stored result if the first request already committed.
+      if (error && automatic) {
+        await new Promise((resolve) => window.setTimeout(resolve, 1000));
+        const retry = await supabase.rpc('student_complete_official_exam_secure', submitArgs);
+        data = retry.data;
+        error = retry.error;
+      }
       if (error) throw error;
       if (!data?.success) {
         setErrorMsg(data?.message || 'Gagal menyimpan hasil ujian.');
@@ -449,6 +478,13 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
       setSubmitting(false);
     }
   };
+
+  useEffect(() => {
+    if (loading || questions.length !== 30 || !examExpiresAt || resultSummary || submitting) return;
+    if (secondsLeft > 0 || autoSubmitStartedRef.current) return;
+    autoSubmitStartedRef.current = true;
+    void handleSubmitExam(true);
+  }, [secondsLeft, loading, questions.length, examExpiresAt, resultSummary, submitting]);
 
   if (loading) {
     return (
@@ -573,7 +609,21 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
   };
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden flex flex-col">
+    <div className="relative bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden flex flex-col">
+      {(submitting || secondsLeft <= 0) && (
+        <div className="absolute inset-0 z-40 flex items-center justify-center bg-white/85 p-6 text-center">
+          <div className="max-w-sm space-y-2">
+            <div className="text-sm font-extrabold text-slate-900">
+              {secondsLeft <= 0 ? 'Waktu ujian telah berakhir' : 'Menyimpan hasil ujian'}
+            </div>
+            <p className="text-xs leading-relaxed text-slate-600">
+              {secondsLeft <= 0
+                ? 'Jawaban sedang dikumpulkan otomatis. Mohon jangan tutup halaman ini.'
+                : 'Jawaban sedang disimpan dan dikirim ke server. Mohon tunggu.'}
+            </p>
+          </div>
+        </div>
+      )}
       {confirmNode}
       <div className="bg-slate-50 border-b border-slate-200 px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
@@ -912,7 +962,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
           <button
             type="button"
             disabled={submitting}
-            onClick={handleSubmitExam}
+            onClick={() => handleSubmitExam()}
             className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-2xs transition"
           >
             <Send className="w-3.5 h-3.5" />
