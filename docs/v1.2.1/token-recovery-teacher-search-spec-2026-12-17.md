@@ -79,3 +79,20 @@ Jangan memberi akses langsung anon/authenticated ke tabel progres atau tabel ses
 4. Integrasi pemulihan localStorage/server saat token dimasukkan kembali.
 5. Uji skenario gagal, sesi aktif, sesi final, retry, dan lintas perangkat.
 6. Build Preview, verifikasi commit, lalu PR ke `main`.
+
+
+## Checkpoint implementasi — 2026-12-17
+
+Implementasi awal sudah ditambahkan pada branch:
+- Migration `20261217190000_teacher_exam_token_recovery.sql`: RPC pencarian murid/status yang dibatasi sesi Guru dan sekolah, RPC reset sesi tertentu, tabel audit reset dengan RLS, serta pemindahan snapshot progres server dari sesi lama ke sesi baru saat token dimasukkan kembali.
+- `src/components/StaffHierarchyDashboard.tsx`: kolom pencarian nama/NISN minimal 3 karakter pada tab Token Ujian, hasil hanya muncul setelah pencarian, status dan jumlah jawaban tersimpan, konfirmasi reset, dan reset tidak tersedia untuk hasil final.
+- `tests/sql/teacher_exam_token_recovery_contract_test.sql`: pemeriksaan kontrak RPC, RLS audit, privilege, dan guard hasil final.
+- Workflow validasi PR menjalankan pemeriksaan kontrak tersebut setelah replay migration pada PostgreSQL disposable.
+
+Belum dijalankan:
+- Build TypeScript/Vite dan lint pada runner.
+- Replay migration pada PostgreSQL disposable.
+- Uji integrasi RPC dengan data murid/sesi contoh.
+- Uji UI melalui Cloudflare Preview.
+
+Tidak ada migration yang diterapkan ke Supabase produksi, tidak ada DNS yang diubah, dan tidak ada merge ke `main`.
