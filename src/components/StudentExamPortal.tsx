@@ -455,7 +455,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
       // unavailable or delayed. Check it on focus and on every heartbeat.
       try {
         const currentSessionToken = window.localStorage.getItem(storageKey);
-        if (currentSessionToken && currentSessionToken !== examSessionToken) {
+        if (currentSessionToken !== examSessionToken) {
           lockMovedSession();
           return;
         }
@@ -500,7 +500,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
       }
     };
     const onStorage = (event: StorageEvent) => {
-      if (event.key === storageKey && event.newValue && event.newValue !== examSessionToken) {
+      if (event.key === storageKey && event.newValue !== examSessionToken) {
         lockMovedSession();
       }
     };
