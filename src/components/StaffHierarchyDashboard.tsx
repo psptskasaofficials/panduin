@@ -1331,6 +1331,9 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     return matchStatus && matchQuery;
   });
 
+  const getHeadmasterStudentTeacherName = (student: any) =>
+    teachersList.find((teacher) => teacher.id === student.teacher_id)?.nama_lengkap || 'Belum ditetapkan';
+
   const effectiveGroupMapel: 'bindo' | 'mtk' | 'bing' =
     hideEnglishForStaffSchool && groupMapel === 'bing' ? 'bindo' : groupMapel;
   const levelKey =
@@ -2177,20 +2180,21 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             />
           </div>
           <div tabIndex={0} role="region" aria-label="Daftar murid, geser ke samping untuk melihat kolom lain" className="overflow-x-auto rounded-xl border border-slate-200">
-            <table className="w-full min-w-[520px] text-left text-sm">
+            <table className="w-full min-w-[680px] text-left text-sm">
               <thead className="bg-slate-50 text-xs text-slate-600">
                 <tr>
                   <th className="px-3 py-3 font-bold">No.</th>
                   <th className="px-3 py-3 font-bold">Nama Murid</th>
                   <th className="px-3 py-3 font-bold">NISN</th>
                   <th className="px-3 py-3 font-bold">Kelas</th>
+                  <th className="px-3 py-3 font-bold">Nama Guru Kelas</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {studentsList
                   .filter((student) => {
                     const q = headmasterStudentSearch.trim().toLowerCase();
-                    return !q || [student.nama_siswa, student.nisn, student.kelas]
+                    return !q || [student.nama_siswa, student.nisn, student.kelas, getHeadmasterStudentTeacherName(student)]
                       .some((value) => String(value ?? '').toLowerCase().includes(q));
                   })
                   .map((student, index) => (
@@ -2199,6 +2203,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                       <td className="px-3 py-3 font-semibold text-slate-800">{student.nama_siswa || '-'}</td>
                       <td className="px-3 py-3 font-mono text-slate-600">{student.nisn || '-'}</td>
                       <td className="px-3 py-3 text-slate-700">{student.kelas || '-'}</td>
+                      <td className="px-3 py-3 text-slate-700">{getHeadmasterStudentTeacherName(student)}</td>
                     </tr>
                   ))}
                 {studentsList.filter((student) => {
@@ -2207,7 +2212,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                     .some((value) => String(value ?? '').toLowerCase().includes(q));
                 }).length === 0 && (
                   <tr>
-                    <td colSpan={4} className="px-3 py-8 text-center text-slate-400">
+                    <td colSpan={5} className="px-3 py-8 text-center text-slate-400">
                       {studentsList.length === 0 ? 'Belum ada data murid.' : 'Murid tidak ditemukan.'}
                     </td>
                   </tr>
