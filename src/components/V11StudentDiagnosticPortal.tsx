@@ -73,6 +73,12 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
   const [sureToSubmit, setSureToSubmit] = useState(false);
   const [flaggedItems, setFlaggedItems] = useState<Record<string, boolean>>({});
   const [remainingSeconds, setRemainingSeconds] = useState(0);
+  const [graceRemainingSeconds, setGraceRemainingSeconds] = useState(120);
+  const [showGraceConfirm, setShowGraceConfirm] = useState(false);
+  const [timeWarning, setTimeWarning] = useState<string | null>(null);
+  const [autoSubmitRetryKey, setAutoSubmitRetryKey] = useState(0);
+  const autoSubmitStarted = useRef(false);
+  const warnedThresholds = useRef<Set<number>>(new Set());
   const autosaveQueue = useRef<Promise<void>>(Promise.resolve());
   const latestAnswers = useRef(answers);
   const dirtyAnswerIds = useRef<Set<string>>(new Set());
@@ -87,7 +93,9 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
   const currentItem = assessment?.items[currentIndex] || null;
   const flaggedCount = assessment ? assessment.items.filter((item) => flaggedItems[item.itemId]).length : 0;
   const timeExpired = Boolean(assessment && remainingSeconds <= 0);
+  const graceExpired = Boolean(assessment && timeExpired && graceRemainingSeconds <= 0);
   const countdownLabel = `${Math.floor(remainingSeconds / 60).toString().padStart(2, '0')}:${(remainingSeconds % 60).toString().padStart(2, '0')}`;
+  const graceCountdownLabel = `${Math.floor(graceRemainingSeconds / 60).toString().padStart(2, '0')}:${(graceRemainingSeconds % 60).toString().padStart(2, '0')}`;
 
   const invoke = useCallback(async (body: Record<string, unknown>) => {
     const { data, error: invokeError } = await supabase.functions.invoke('pandu-tka-v1-1-assessment', { body });
@@ -137,10 +145,17 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
     dirtyAnswerIds.current.clear();
     setAnswers(restoredAnswers);
     setFlaggedItems(restoredFlags);
-    setRemainingSeconds(Math.max(0, Math.floor((new Date(loaded.expiresAt).getTime() - Date.now()) / 1000)));
+    const deadlineMs = new Date(loaded.expiresAt).getTime();
+    setRemainingSeconds(Math.max(0, Math.ceil((deadlineMs - Date.now()) / 1000)));
+    setGraceRemainingSeconds(Math.max(0, Math.ceil((deadlineMs + 120_000 - Date.now()) / 1000)));
+    setShowGraceConfirm(false);
+    setTimeWarning(null);
+    autoSubmitStarted.current = false;
+    warnedThresholds.current.clear();
     setCurrentIndex(0);
     setShowQuestionNav(false);
     setShowSubmitConfirm(false);
+    setShowGraceConfirm(false);
     setSureToSubmit(false);
     setResult(null);
     setResultMapel(null);
@@ -188,11 +203,38 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
 
   useEffect(() => {
     if (!assessment || result) return;
-    const updateCountdown = () => setRemainingSeconds(Math.max(0, Math.ceil((new Date(assessment.expiresAt).getTime() - Date.now()) / 1000)));
+    const updateCountdown = () => {
+      const deadlineMs = new Date(assessment.expiresAt).getTime();
+      const nowMs = Date.now();
+      setRemainingSeconds(Math.max(0, Math.ceil((deadlineMs - nowMs) / 1000)));
+      setGraceRemainingSeconds(Math.max(0, Math.ceil((deadlineMs + 120_000 - nowMs) / 1000)));
+    };
     updateCountdown();
     const timer = window.setInterval(updateCountdown, 1000);
     return () => window.clearInterval(timer);
   }, [assessment, result]);
+
+  useEffect(() => {
+    if (!assessment || result || timeExpired || remainingSeconds <= 0) return;
+    const warnings = [
+      { seconds: 300, message: 'Waktu ujian tersisa 5 menit.' },
+      { seconds: 60, message: 'Waktu ujian tersisa 1 menit.' },
+      { seconds: 10, message: 'Waktu ujian tersisa 10 detik.' },
+    ];
+    const warning = warnings.find((item) =>
+      remainingSeconds <= item.seconds && !warnedThresholds.current.has(item.seconds)
+    );
+    if (warning) {
+      warnedThresholds.current.add(warning.seconds);
+      setTimeWarning(warning.message);
+    }
+  }, [assessment, result, timeExpired, remainingSeconds]);
+
+  useEffect(() => {
+    if (!timeExpired) return;
+    setShowSubmitConfirm(false);
+    setSureToSubmit(false);
+  }, [timeExpired]);
 
   // Cross-tab notification plus server-side polling fences sessions across tabs and devices.
   useEffect(() => {
@@ -239,7 +281,7 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
   }, [assessment, result]);
 
   useEffect(() => {
-    if (!assessment || !assessmentToken || busy || sessionMoved || dirtyAnswerIds.current.size === 0) return;
+    if (!assessment || !assessmentToken || busy || sessionMoved || timeExpired || dirtyAnswerIds.current.size === 0) return;
     const timer = window.setTimeout(() => {
       autosaveQueue.current = autosaveQueue.current
         .catch(() => undefined)
@@ -279,33 +321,39 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
         });
     }, 1200);
     return () => window.clearTimeout(timer);
-  }, [assessment, answers, flaggedItems, assessmentToken, busy, invoke, sessionMoved]);
+  }, [assessment, answers, flaggedItems, assessmentToken, busy, invoke, sessionMoved, timeExpired]);
 
   const updateAnswer = (itemId: string, value: unknown) => {
-    if (sessionMoved) return;
+    if (sessionMoved || timeExpired) return;
     dirtyAnswerIds.current.add(itemId);
     setAnswers((current) => ({ ...current, [itemId]: JSON.stringify(value) }));
   };
 
-  const submitAssessment = async () => {
-    if (!assessment || !assessmentToken || busy || sessionMoved || !sureToSubmit) return;
-    if (flaggedCount > 0) {
+  const submitAssessment = async (duringGrace = false, automatic = false) => {
+    if (!assessment || !assessmentToken || busy || sessionMoved || (!duringGrace && !sureToSubmit)) return;
+    if (!duringGrace && flaggedCount > 0) {
       setError('Masih ada jawaban yang ragu, periksa kembali.');
       setShowQuestionNav(true);
       return;
     }
+    if (duringGrace && !timeExpired) return;
     setBusy(true);
     setError(null);
     try {
-      await autosaveQueue.current.catch(() => undefined);
       const answerPayload = assessment.items.map((item) => ({
         itemId: item.itemId,
         answer: serializeV11Answer(item.questionType, decodeV11Answer(latestAnswers.current[item.itemId]), Array.isArray(item.options) ? item.options.length : 0),
         isFlagged: flaggedItems[item.itemId] === true,
       }));
-      // Flush every answer and doubt marker before final submission; do not rely on the debounce timer.
-      await invoke({ action: 'save_responses', assessmentToken, assessmentId: assessment.id, answers: answerPayload });
-      await invoke({ action: 'submit_assessment', assessmentToken, assessmentId: assessment.id, answers: answerPayload });
+      if (duringGrace) {
+        // The server ignores browser answers and submits only the last snapshot
+        // committed before the deadline.
+        await invoke({ action: 'submit_assessment', assessmentToken, assessmentId: assessment.id, answers: [] });
+      } else {
+        await autosaveQueue.current.catch(() => undefined);
+        await invoke({ action: 'save_responses', assessmentToken, assessmentId: assessment.id, answers: answerPayload });
+        await invoke({ action: 'submit_assessment', assessmentToken, assessmentId: assessment.id, answers: answerPayload });
+      }
       const resultData = await invoke({ action: 'get_result', assessmentToken, assessmentId: assessment.id });
       const resultPayload = resultData.result?.result_payload;
       if (!resultPayload) throw new Error('Jawaban sudah diterima, tetapi laporan belum dapat dimuat. Coba buka kembali hasil asesmen.');
@@ -315,12 +363,26 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
       setAssessment(null);
       setAnswers({});
       setShowSubmitConfirm(false);
+      setShowGraceConfirm(false);
     } catch (err) {
-      setError(friendlyError(err, 'Jawaban belum dapat dikirim.'));
+      const message = friendlyError(err, 'Jawaban belum dapat dikirim.');
+      if (automatic) {
+        setNotice('Pengiriman otomatis tertunda: ' + message + '. Sistem akan mencoba kembali.');
+        autoSubmitStarted.current = false;
+        window.setTimeout(() => setAutoSubmitRetryKey((value) => value + 1), 3000);
+      } else {
+        setError(message);
+      }
     } finally {
       setBusy(false);
     }
   };
+
+  useEffect(() => {
+    if (!assessment || !assessmentToken || !graceExpired || busy || sessionMoved || result || autoSubmitStarted.current) return;
+    autoSubmitStarted.current = true;
+    void submitAssessment(true, true);
+  }, [assessment, assessmentToken, graceExpired, busy, sessionMoved, result, autoSubmitRetryKey]);
 
   const leaveBeforeStart = () => {
     if (assessment) return;
@@ -387,7 +449,17 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
               </div>
             </div>
 
-            {timeExpired && <div role="alert" className="rounded-xl border border-rose-300 bg-rose-50 p-3 text-xs font-extrabold text-rose-900">Waktu ujian telah habis. Sesi sudah melewati batas waktu; hubungi Guru untuk tindak lanjut.</div>}
+            {!timeExpired && timeWarning && <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs font-bold text-amber-900">{timeWarning}</div>}
+            {timeExpired && (
+              <div role="alert" className="flex flex-col gap-3 rounded-xl border border-rose-300 bg-rose-50 p-3 text-xs text-rose-900 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="font-extrabold">Waktu pengerjaan telah habis. Jawaban dikunci.</p>
+                  <p className="mt-1">Sisa waktu toleransi: <strong className="tabular-nums">{graceCountdownLabel}</strong>. Hanya jawaban yang sudah tersimpan di server yang akan dikirim.</p>
+                  {graceExpired && <p className="mt-1 font-bold">Masa toleransi berakhir. Sistem sedang mengirim jawaban tersimpan secara otomatis.</p>}
+                </div>
+                {!graceExpired && <button type="button" onClick={() => setShowGraceConfirm(true)} disabled={busy} className="min-h-10 shrink-0 rounded-lg bg-rose-700 px-4 py-2 font-extrabold text-white disabled:opacity-50">Kirim dan akhiri ujian</button>}
+              </div>
+            )}
             {showQuestionNav && (
               <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-3">
                 <div className="flex flex-wrap gap-3 text-xs font-semibold text-slate-600">
@@ -556,6 +628,19 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
                       className="rounded-xl bg-blue-700 px-4 py-3 text-xs font-extrabold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-40">
                       {busy ? 'Mengirim jawaban...' : 'Kirim dan akhiri tes'}
                     </button>
+                  </div>
+                </div>
+              </div>
+            )}
+            {showGraceConfirm && timeExpired && (
+              <div className="fixed inset-0 z-[130] flex items-center justify-center bg-slate-950/60 p-3 sm:p-5" role="presentation">
+                <div role="dialog" aria-modal="true" aria-labelledby="v11-grace-confirm-title" className="w-full max-w-md space-y-4 rounded-2xl bg-white p-5 shadow-2xl">
+                  <h4 id="v11-grace-confirm-title" className="text-base font-extrabold text-slate-900">Konfirmasi kirim jawaban</h4>
+                  <p className="text-sm leading-relaxed text-slate-600">Waktu pengerjaan utama sudah habis. Jawaban tidak dapat diubah lagi. Sistem akan mengirim jawaban terakhir yang berhasil tersimpan sebelum batas waktu.</p>
+                  <p className="rounded-lg bg-amber-50 p-3 text-xs font-bold text-amber-900">Soal yang masih ditandai ragu-ragu akan ikut dikirim sesuai jawaban terakhir yang tersimpan.</p>
+                  <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                    <button type="button" onClick={() => setShowGraceConfirm(false)} disabled={busy} className="rounded-xl border border-slate-300 px-4 py-3 text-xs font-bold text-slate-700">Belum, kembali</button>
+                    <button type="button" onClick={() => { setShowGraceConfirm(false); void submitAssessment(true, false); }} disabled={busy} className="rounded-xl bg-rose-700 px-4 py-3 text-xs font-extrabold text-white disabled:opacity-50">{busy ? 'Mengirim...' : 'Ya, kirim jawaban'}</button>
                   </div>
                 </div>
               </div>
