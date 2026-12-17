@@ -36,6 +36,8 @@ function makeFakeClient(options: {
   rotateConflict?: boolean;
   authSession?: Record<string, unknown> | null;
   authSessionError?: boolean;
+  verifyTokenResult?: Record<string, unknown> | null;
+  verifyTokenError?: boolean;
   assessment?: Record<string, unknown>;
   assessmentItems?: Array<Record<string, unknown>>;
   approvedMappings?: Array<Record<string, unknown>>;
@@ -63,8 +65,10 @@ function makeFakeClient(options: {
       rpcCalls.push({ name, args });
       if (name === "student_verify_exam_token") {
         return {
-          data: { success: true, token_id: "exam-token-1", schedule_id: "schedule-1", cycle_id: "cycle-1" },
-          error: null,
+          data: options.verifyTokenResult === undefined
+            ? { success: true, token_id: "exam-token-1", schedule_id: "schedule-1", cycle_id: "cycle-1" }
+            : options.verifyTokenResult,
+          error: options.verifyTokenError ? new Error("verification_rpc_unavailable") : null,
         };
       }
       if (name === "tka_v1_1_save_student_assessment_responses") {
@@ -277,6 +281,39 @@ Deno.test("Exam-token verification uses the active student session through the s
   assert(rpcCalls.some((call) => call.name === "student_verify_exam_token"), "Token verification must run server-side");
   assert(queries.some((query) => query.table === "student_auth_sessions"), "The login session must be checked before token verification");
   assert(queries.some((query) => query.table === "students"), "The NISN must be bound to the authenticated student");
+});
+
+Deno.test("Invalid exam token returns the specific server validation message as a normal response", async () => {
+  const { client } = makeFakeClient({
+    verifyTokenResult: { success: false, message: "Token sesi ujian telah ditutup oleh Guru." },
+  });
+  const handler = createAssessmentHandler({ getEnv: env, createClientFactory: () => client });
+  const response = await handler(makeRequest({
+    action: "verify_exam_token",
+    studentSessionToken: "a".repeat(64),
+    nisn: "1234567890",
+    examToken: "TKA-TEST-123",
+    mapel: "Matematika",
+  }));
+  const payload = await response.json();
+  assert(response.status === 200, "A token validation failure should remain a normal JSON response");
+  assert(payload.success === false && payload.code === "EXAM_TOKEN_INVALID", "Invalid token must return a stable code");
+  assert(payload.message === "Token sesi ujian telah ditutup oleh Guru.", "The specific validation reason must be preserved");
+});
+
+Deno.test("Exam-token verification infrastructure failure is distinct from an invalid token", async () => {
+  const { client } = makeFakeClient({ verifyTokenError: true });
+  const handler = createAssessmentHandler({ getEnv: env, createClientFactory: () => client });
+  const response = await handler(makeRequest({
+    action: "verify_exam_token",
+    studentSessionToken: "a".repeat(64),
+    nisn: "1234567890",
+    examToken: "TKA-TEST-123",
+    mapel: "Matematika",
+  }));
+  const payload = await response.json();
+  assert(response.status === 503, "A verification service failure must return 503");
+  assert(payload.code === "TOKEN_VERIFICATION_UNAVAILABLE", "Infrastructure failure must not be mislabeled as invalid token");
 });
 
 Deno.test("Exam-token verification rejects a session belonging to another student", async () => {
