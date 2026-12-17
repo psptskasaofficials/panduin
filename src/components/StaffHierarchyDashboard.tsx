@@ -2933,10 +2933,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
 
       {activeTab === 'pemulihan' && (role === 'teacher' || role === 'headmaster') && (
         <div className="space-y-3">
-          <div>
-            <h2 className="text-lg font-extrabold text-slate-900">Cari Murid &amp; Pulihkan Sesi</h2>
-            <p className="mt-1 text-sm text-slate-600">Gunakan saat murid mengalami kendala. Cari berdasarkan nama atau NISN; daftar seluruh murid tidak ditampilkan.</p>
-          </div>
               <section className="rounded-2xl border border-amber-200 bg-amber-50/50 p-4 space-y-3">
                 <div>
                   <h4 className="text-sm font-extrabold text-slate-900">Cari Murid &amp; Pulihkan Sesi</h4>
