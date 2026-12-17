@@ -368,11 +368,13 @@ begin
   end if;
 
   select * into v_session
-  from public.student_exam_monitoring_sessions
-  where student_id=v_student_id
-    and lower(trim(mapel))=lower(trim(p_mapel))
-    and token_hash=extensions.digest(convert_to(coalesce(p_exam_session_token,''),'UTF8'),'sha256')
-  order by created_at desc
+  from public.student_exam_monitoring_sessions s
+  join public.exam_tokens t on t.id=s.token_id
+  where s.student_id=v_student_id
+    and lower(trim(s.mapel))=lower(trim(p_mapel))
+    and upper(trim(t.token_code))=upper(trim(p_token_code))
+    and s.token_hash=extensions.digest(convert_to(coalesce(p_exam_session_token,''),'UTF8'),'sha256')
+  order by s.created_at desc
   limit 1;
 
   if found and v_session.revoked_at is not null then
