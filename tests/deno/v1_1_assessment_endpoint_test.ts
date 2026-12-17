@@ -1,4 +1,4 @@
-import { createAssessmentHandler } from "../../supabase/functions/pandu-tka-v1-1-assessment/index.ts";
+import { calculateAssessmentDeadline, createAssessmentHandler } from "../../supabase/functions/pandu-tka-v1-1-assessment/index.ts";
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -179,6 +179,12 @@ function makeFakeClient(options: {
   };
   return { client, queries, rpcCalls, updates };
 }
+
+Deno.test("Configured exam duration is converted into an authoritative server deadline", () => {
+  const now = Date.parse("2026-12-17T12:00:00.000Z");
+  const result = calculateAssessmentDeadline(now, 30, null, now + 120 * 60 * 1000);
+  assert(result === new Date(now + 30 * 60 * 1000).toISOString(), "30 minutes must remain 30 minutes");
+});
 
 Deno.test("V1.1 assessment endpoint remains disabled unless explicitly enabled", async () => {
   let clientCreated = false;
