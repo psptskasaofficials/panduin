@@ -744,9 +744,8 @@ export function createAssessmentHandler(deps: {
     if (!activeSession || activeSession.status !== "in_progress") {
       return json({ success: false, code: "ASSESSMENT_SESSION_ENDED", message: "Sesi ujian tidak lagi aktif." }, 409);
     }
-    if (activeSession.expires_at && new Date(activeSession.expires_at).getTime() <= Date.now()) {
-      return json({ success: false, code: "ASSESSMENT_EXPIRED", message: "Waktu sesi ujian telah berakhir." }, 409);
-    }
+    // Expiry locks answer editing; the session remains valid through the
+    // 120-second submission grace window and until server finalization.
     return json({ success: true, valid: true });
   }
 
@@ -826,14 +825,62 @@ export function createAssessmentHandler(deps: {
     if (!Array.isArray(answers) || answers.length > 60) {
       return json({ success: false, message: "Format jawaban tidak valid." }, 400);
     }
-    if (answers.some((answer: any) => answer && answer.isFlagged === true)) {
-      return json({ success: false, code: "UNRESOLVED_DOUBT_FLAGS", message: "Masih ada jawaban yang ragu, periksa kembali." }, 409);
+
+    const { data: submissionSession, error: submissionSessionError } = await db
+      .from("tka_v1_1_student_assessment_sessions")
+      .select("id,status,expires_at")
+      .eq("id", assessmentId)
+      .eq("student_id", studentId)
+      .maybeSingle();
+    if (submissionSessionError) {
+      return json({ success: false, message: "Status pengiriman ujian belum dapat diverifikasi." }, 503);
     }
-    const { data: submitted, error: submitError } = await db.rpc("tka_v1_1_submit_student_assessment", {
-      p_session_id: assessmentId,
-      p_student_id: studentId,
-      p_answers: answers,
-    });
+    if (!submissionSession) {
+      return json({ success: false, message: "Asesmen tidak ditemukan." }, 404);
+    }
+
+    let submitted: any = null;
+    let submitError: any = null;
+    const deadlineMs = new Date(submissionSession.expires_at).getTime();
+    if (!Number.isFinite(deadlineMs)) {
+      return json({ success: false, message: "Batas waktu asesmen tidak valid." }, 503);
+    }
+
+    if (submissionSession.status === "submitted") {
+      // Replay-safe: the canonical RPC returns the existing stored result.
+      const replay = await db.rpc("tka_v1_1_submit_student_assessment", {
+        p_session_id: assessmentId,
+        p_student_id: studentId,
+        p_answers: [],
+      });
+      submitted = replay.data;
+      submitError = replay.error;
+    } else if (submissionSession.status !== "in_progress") {
+      return json({ success: false, code: "ASSESSMENT_SESSION_ENDED", message: "Asesmen tidak lagi dapat dikirim." }, 409);
+    } else if (Date.now() >= deadlineMs) {
+      // At/after the deadline the browser payload is ignored. The RPC submits
+      // only the last answer snapshot committed before expires_at.
+      const afterGrace = Date.now() >= deadlineMs + 120_000;
+      const savedSubmit = await db.rpc("tka_v1_1_submit_saved_assessment", {
+        p_session_id: assessmentId,
+        p_student_id: studentId,
+        p_after_grace: afterGrace,
+      });
+      submitted = savedSubmit.data;
+      submitError = savedSubmit.error;
+    } else {
+      if (answers.some((answer: any) => answer && answer.isFlagged === true)) {
+        return json({ success: false, code: "UNRESOLVED_DOUBT_FLAGS", message: "Masih ada jawaban yang ragu, periksa kembali." }, 409);
+      }
+      const normalSubmit = await db.rpc("tka_v1_1_submit_student_assessment", {
+        p_session_id: assessmentId,
+        p_student_id: studentId,
+        p_answers: answers,
+      });
+      submitted = normalSubmit.data;
+      submitError = normalSubmit.error;
+    }
+
     if (submitError) {
       const message = submitError.message || "";
       if (message.includes("unresolved_doubt_flags")) return json({ success: false, code: "UNRESOLVED_DOUBT_FLAGS", message: "Masih ada jawaban yang ragu, periksa kembali." }, 409);
@@ -843,18 +890,27 @@ export function createAssessmentHandler(deps: {
       if (message.includes("assessment_not_in_progress")) {
         return json({ success: false, message: "Asesmen tidak dapat dikirim dalam status saat ini." }, 409);
       }
+      if (message.includes("assessment_grace_not_finished")) {
+        return json({ success: false, code: "ASSESSMENT_GRACE_ACTIVE", message: "Masa toleransi pengiriman masih berlangsung." }, 409);
+      }
+      if (message.includes("assessment_not_in_grace_window")) {
+        return json({ success: false, code: "ASSESSMENT_GRACE_EXPIRED", message: "Masa toleransi pengiriman telah berakhir." }, 409);
+      }
+      if (message.includes("assessment_item_package_incomplete")) {
+        return json({ success: false, message: "Paket asesmen tidak lengkap; hubungi Guru." }, 409);
+      }
       if (message.includes("assessment") && message.includes("expired")) {
-        return json({ success: false, message: "Waktu asesmen telah berakhir." }, 409);
+        return json({ success: false, code: "ASSESSMENT_GRACE_EXPIRED", message: "Masa pengiriman jawaban telah berakhir." }, 409);
       }
       if (message.includes("duplicate") || message.includes("malformed") ||
           message.includes("not_in_assessment") || message.includes("too_large") ||
           submitError.code === "22023") {
         return json({ success: false, message: "Data jawaban tidak valid." }, 400);
       }
-      return json({ success: false, message: "Jawaban belum dapat diproses. Pastikan skema V1.1 telah diterapkan." }, 503);
+      return json({ success: false, message: "Jawaban belum dapat diproses. Pastikan migrasi toleransi V1.1 telah diterapkan." }, 503);
     }
     if (submitted?.expired) {
-      return json({ success: false, code: "ASSESSMENT_EXPIRED", message: "Waktu asesmen telah berakhir." }, 409);
+      return json({ success: false, code: "ASSESSMENT_GRACE_EXPIRED", message: "Masa pengiriman jawaban telah berakhir." }, 409);
     }
     return json({
       success: true,
@@ -882,16 +938,8 @@ export function createAssessmentHandler(deps: {
     if (assessment.status !== "in_progress") {
       return json({ success: false, message: "Asesmen sudah berakhir." }, 409);
     }
-    if (new Date(assessment.expires_at).getTime() <= Date.now()) {
-      await db.from("tka_v1_1_student_assessment_sessions")
-        .update({ status: "expired" }).eq("id", assessment.id).eq("student_id", studentId)
-        .eq("status", "in_progress");
-      await db.from("tka_v1_1_diagnostic_events").insert({
-        session_id: assessment.id, student_id: studentId, event_type: "session_expired",
-        event_payload: {},
-      });
-      return json({ success: false, message: "Asesmen sudah berakhir." }, 409);
-    }
+    // Keep the session loadable after the answer deadline so a returning
+    // student can see the locked state and complete the grace-period submit.
     const { data: items, error: itemError } = await db.from("tka_v1_1_student_assessment_items")
       .select("id,position,question_id,mapping_id,competency_node_id,question_payload").eq("session_id", assessment.id).order("position");
     if (itemError) return json({ success: false, message: "Butir asesmen belum dapat dimuat." }, 503);
