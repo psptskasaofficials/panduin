@@ -114,7 +114,7 @@ BEGIN
     v_cycle_id, v_school_id, v_teacher_id, 'Jadwal Recovery Test',
     (now() at time zone 'Asia/Jakarta')::date,
     (now() at time zone 'Asia/Jakarta')::time - interval '1 hour',
-    (now() at time zone 'Asia/Jakarta')::time + interval '1 hour',
+    (now() at time zone 'Asia/Jakarta')::time + interval '3 hours',
     true, '["Matematika"]'::jsonb
   ) RETURNING id INTO v_schedule_id;
 
