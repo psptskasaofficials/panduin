@@ -297,8 +297,42 @@ Deno.test("Invalid exam token returns the specific server validation message as 
   }));
   const payload = await response.json();
   assert(response.status === 200, "A token validation failure should remain a normal JSON response");
-  assert(payload.success === false && payload.code === "EXAM_TOKEN_INVALID", "Invalid token must return a stable code");
+  assert(payload.success === false && payload.code === "EXAM_TOKEN_CLOSED", "Closed token must return its specific stable code");
   assert(payload.message === "Token sesi ujian telah ditutup oleh Guru.", "The specific validation reason must be preserved");
+});
+
+Deno.test("Expired exam token returns a distinct code and the server validation message", async () => {
+  const { client } = makeFakeClient({
+    verifyTokenResult: { success: false, message: "Masa aktif token telah berakhir. Hubungi Guru untuk token sesi berikutnya." },
+  });
+  const handler = createAssessmentHandler({ getEnv: env, createClientFactory: () => client });
+  const response = await handler(makeRequest({
+    action: "verify_exam_token",
+    studentSessionToken: "a".repeat(64),
+    nisn: "1234567890",
+    examToken: "TKA-EXPIRED",
+    mapel: "Matematika",
+  }));
+  const payload = await response.json();
+  assert(response.status === 200 && payload.code === "EXAM_TOKEN_EXPIRED", "Expired token must have its own code");
+  assert(payload.message.includes("Masa aktif token telah berakhir"), "Expired token reason must be preserved");
+});
+
+Deno.test("Unknown exam token returns a distinct code and the server validation message", async () => {
+  const { client } = makeFakeClient({
+    verifyTokenResult: { success: false, message: "Token tidak ditemukan atau sudah terhapus karena di luar jadwal." },
+  });
+  const handler = createAssessmentHandler({ getEnv: env, createClientFactory: () => client });
+  const response = await handler(makeRequest({
+    action: "verify_exam_token",
+    studentSessionToken: "a".repeat(64),
+    nisn: "1234567890",
+    examToken: "TKA-UNKNOWN",
+    mapel: "Matematika",
+  }));
+  const payload = await response.json();
+  assert(response.status === 200 && payload.code === "EXAM_TOKEN_NOT_FOUND", "Unknown token must have its own code");
+  assert(payload.message.includes("Token tidak ditemukan"), "Unknown token reason must be preserved");
 });
 
 Deno.test("Exam-token verification infrastructure failure is distinct from an invalid token", async () => {
