@@ -59,6 +59,7 @@ BEGIN
       sess.session_created_at,
       sess.session_expires_at,
       sess.progress_updated_at,
+      reset_event.last_reset_at,
       coalesce(sess.answered_count, 0) AS answered_count,
       CASE
         WHEN EXISTS (
@@ -99,6 +100,12 @@ BEGIN
       ORDER BY s.created_at DESC
       LIMIT 1
     ) sess ON true
+    LEFT JOIN LATERAL (
+      SELECT max(e.created_at) AS last_reset_at
+      FROM public.teacher_exam_recovery_events e
+      WHERE e.student_id = st.id AND e.token_id = t.id
+        AND lower(trim(e.mapel)) = lower(trim(t.mapel_scope))
+    ) reset_event ON true
     WHERE st.school_id = v_staff.school_id
       AND (st.nama_siswa ILIKE '%' || v_query || '%' OR st.nisn ILIKE '%' || v_query || '%')
     ORDER BY st.nama_siswa, sch.exam_date DESC, t.mapel_scope
@@ -168,12 +175,8 @@ BEGIN
     AND revoked_at IS NULL;
   GET DIAGNOSTICS v_revoked = ROW_COUNT;
 
-  IF NOT EXISTS (
-    SELECT 1 FROM public.student_exam_monitoring_sessions
-    WHERE student_id = p_student_id AND token_id = p_token_id
-      AND lower(trim(mapel)) = lower(trim(v_mapel))
-  ) THEN
-    RETURN jsonb_build_object('success', false, 'code', 'NO_SESSION_TO_RESET', 'message', 'Belum ada sesi yang perlu direset.');
+  IF v_revoked = 0 THEN
+    RETURN jsonb_build_object('success', false, 'code', 'SESSION_ALREADY_RESET', 'message', 'Sesi ini sudah dinonaktifkan. Murid dapat memasukkan token kembali untuk melanjutkan progres.');
   END IF;
 
   INSERT INTO public.teacher_exam_recovery_events(teacher_id, student_id, token_id, mapel, action, reason)
