@@ -195,5 +195,19 @@ BEGIN
      OR (v_progress->>'current_index')::integer <> 2 THEN
     RAISE EXCEPTION 'Server progress was not carried into the new session: %', v_progress;
   END IF;
+
+  -- Keep the disposable fixture isolated so later clean-schema assertions stay valid.
+  DELETE FROM public.teacher_exam_recovery_events WHERE student_id = v_student_id OR token_id = v_token_id;
+  DELETE FROM public.student_exam_progress WHERE session_id IN (
+    SELECT id FROM public.student_exam_monitoring_sessions WHERE student_id = v_student_id AND token_id = v_token_id
+  );
+  DELETE FROM public.student_exam_monitoring_sessions WHERE student_id = v_student_id AND token_id = v_token_id;
+  DELETE FROM public.students WHERE id = v_student_id;
+  DELETE FROM public.exam_tokens WHERE id = v_token_id;
+  DELETE FROM public.school_exam_schedules WHERE id = v_schedule_id;
+  DELETE FROM public.mapping_cycles WHERE id = v_cycle_id;
+  DELETE FROM public.staff_monitoring_sessions WHERE staff_id = v_teacher_id;
+  DELETE FROM public.staff_accounts WHERE id = v_teacher_id;
+  DELETE FROM public.schools WHERE id = v_school_id;
 END
-$$;
+$;
