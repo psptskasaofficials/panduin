@@ -83,14 +83,19 @@ test('staff dashboard privileged writes use token-bound RPCs instead of browser 
     'supervisor_submit_report',
     'admin_review_supervisor_report',
   ];
+  const secureNameOverrides = {
+    // Token issuance now has distinct token-validity and exam-duration inputs.
+    teacher_generate_exam_token: 'teacher_generate_exam_token_with_windows_secure',
+  };
   for (const name of legacyNames) {
+    const secureName = secureNameOverrides[name] || `${name}_secure`;
     assert.ok(
       !staffDashboard.includes(`supabase.rpc('${name}'`),
       `legacy actor-ID RPC must not be called directly: ${name}`,
     );
     assert.ok(
-      staffDashboard.includes(`supabase.rpc('${name}_secure'`),
-      `session-bound RPC must be used: ${name}_secure`,
+      staffDashboard.includes(`supabase.rpc('${secureName}'`),
+      `session-bound RPC must be used: ${secureName}`,
     );
   }
   assert.match(staffDashboard, /p_session_token:\s*staffSession\?\.session_token/);
