@@ -346,7 +346,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
   }, [loading, resultSummary, questions.length, examExpiresAt]);
 
   useEffect(() => {
-    if (!progressReady || loading || !examSessionToken || !studentSessionToken || resultSummary) return;
+    if (!progressReady || loading || submitting || !examSessionToken || !studentSessionToken || resultSummary) return;
     const timer = window.setTimeout(async () => {
       const { error } = await supabase.rpc('student_save_exam_progress_secure', {
         p_nisn: student.nisn,
@@ -359,7 +359,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
       if (error) console.error('Gagal menyimpan progres ujian:', error);
     }, 500);
     return () => window.clearTimeout(timer);
-  }, [answersMap, raguMap, currentIndex, progressReady, loading, examSessionToken, studentSessionToken, student?.nisn, resultSummary]);
+  }, [answersMap, raguMap, currentIndex, progressReady, loading, examSessionToken, studentSessionToken, student?.nisn, resultSummary, submitting]);
 
   const formatTimer = (totalSec: number) => {
     const mins = Math.floor(totalSec / 60);
