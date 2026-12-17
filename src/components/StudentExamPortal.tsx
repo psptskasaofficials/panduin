@@ -431,7 +431,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
 
       // The secure database function recalculates correctness and mastery from the
       // original question bank. Client-side score/key calculations are intentionally omitted.
-      const { data, error } = await supabase.rpc('student_complete_official_exam_secure', {
+      const submitArgs = {
         p_nisn: student.nisn,
         p_mapel: mapel,
         p_token_code: tokenCode,
@@ -439,8 +439,17 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
         p_score_pct: 0,
         p_answers_audit: submittedAnswers,
         p_exam_session_token: examSessionToken,
-      });
+      };
+      let { data, error } = await supabase.rpc('student_complete_official_exam_secure', submitArgs);
 
+      // One bounded retry for transient network/response loss. The SQL function
+      // returns the existing stored result if the first request already committed.
+      if (error && automatic) {
+        await new Promise((resolve) => window.setTimeout(resolve, 1000));
+        const retry = await supabase.rpc('student_complete_official_exam_secure', submitArgs);
+        data = retry.data;
+        error = retry.error;
+      }
       if (error) throw error;
       if (!data?.success) {
         setErrorMsg(data?.message || 'Gagal menyimpan hasil ujian.');
