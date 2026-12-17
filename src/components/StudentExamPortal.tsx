@@ -228,6 +228,34 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
 
   const [answersMap, setAnswersMap] = useState<Record<string, any>>({});
   const [raguMap, setRaguMap] = useState<Record<string, boolean>>({});
+  const latestProgressRef = useRef({ answersMap, raguMap, currentIndex });
+  latestProgressRef.current = { answersMap, raguMap, currentIndex };
+  const autosaveQueueRef = useRef<Promise<void>>(Promise.resolve());
+
+  const saveProgressSnapshot = (
+    snapshot: { answersMap: Record<string, any>; raguMap: Record<string, boolean>; currentIndex: number }
+  ): Promise<boolean> => {
+    if (!examSessionToken || !studentSessionToken || sessionMovedRef.current) return Promise.resolve(false);
+    const task = autosaveQueueRef.current.then(async () => {
+      if (sessionMovedRef.current) return false;
+      const { data, error } = await supabase.rpc('student_save_exam_progress_secure', {
+        p_nisn: student.nisn,
+        p_student_session_token: studentSessionToken,
+        p_exam_session_token: examSessionToken,
+        p_answers: snapshot.answersMap,
+        p_ragu_flags: snapshot.raguMap,
+        p_current_index: snapshot.currentIndex,
+      });
+      if (error) throw error;
+      if (data?.code === 'SESSION_MOVED') {
+        lockMovedSession(data.message || undefined);
+        return false;
+      }
+      return data?.success === true;
+    });
+    autosaveQueueRef.current = task.then(() => undefined, () => undefined);
+    return task;
+  };
 
   const [fontScale, setFontScale] = useState<FontScale>('md');
   const [showNavDrawer, setShowNavDrawer] = useState(false);
@@ -251,6 +279,29 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
         }
 
         const storageKey = `pandu_exam_session:${student.nisn}:${tokenCode}:${mapel}`;
+        const handoffChannelName = `pandu_exam_handoff:${student.nisn}:${tokenCode}:${mapel}`;
+        // Ask an already-open tab to flush its latest in-memory answer state before
+        // the server revokes that tab's credential. The server still serializes
+        // takeover with autosave and copies the last committed progress.
+        if (window.localStorage.getItem(storageKey) && 'BroadcastChannel' in window) {
+          const handoffChannel = new BroadcastChannel(handoffChannelName);
+          const requestId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+          await new Promise<void>((resolve) => {
+            let settled = false;
+            const finish = () => {
+              if (settled) return;
+              settled = true;
+              window.clearTimeout(timeout);
+              handoffChannel.close();
+              resolve();
+            };
+            const timeout = window.setTimeout(finish, 1800);
+            handoffChannel.onmessage = (event) => {
+              if (event.data?.type === 'PROGRESS_FLUSHED' && event.data?.requestId === requestId) finish();
+            };
+            handoffChannel.postMessage({ type: 'PREPARE_TAKEOVER', requestId });
+          });
+        }
         // Every exam mount obtains a fresh server session. The database revokes
         // the previous credential and copies its latest progress, fencing the old tab.
         const { data: sessionData, error: sessionError } = await supabase.rpc(
@@ -268,6 +319,11 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
         }
         const activeExamSessionToken = sessionData.exam_session_token;
         window.localStorage.setItem(storageKey, activeExamSessionToken);
+        if ('BroadcastChannel' in window) {
+          const committedChannel = new BroadcastChannel(handoffChannelName);
+          committedChannel.postMessage({ type: 'TAKEOVER_COMMITTED' });
+          committedChannel.close();
+        }
         const initialProgress = await supabase.rpc('student_get_exam_progress_secure', {
           p_nisn: student.nisn,
           p_student_session_token: studentSessionToken,
@@ -339,6 +395,24 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
   useEffect(() => {
     if (!examSessionToken || !studentSessionToken || !progressReady || sessionMoved) return;
     const storageKey = `pandu_exam_session:${student.nisn}:${tokenCode}:${mapel}`;
+    const handoffChannelName = `pandu_exam_handoff:${student.nisn}:${tokenCode}:${mapel}`;
+    const handoffChannel = 'BroadcastChannel' in window ? new BroadcastChannel(handoffChannelName) : null;
+    if (handoffChannel) {
+      handoffChannel.onmessage = async (event) => {
+        if (event.data?.type === 'TAKEOVER_COMMITTED') {
+          lockMovedSession();
+          return;
+        }
+        if (event.data?.type !== 'PREPARE_TAKEOVER') return;
+        let saved = false;
+        try {
+          saved = await saveProgressSnapshot(latestProgressRef.current);
+        } catch (error) {
+          console.error('Gagal menyinkronkan progres sebelum perpindahan sesi:', error);
+        }
+        handoffChannel.postMessage({ type: 'PROGRESS_FLUSHED', requestId: event.data.requestId, saved });
+      };
+    }
     const checkSession = async () => {
       if (sessionMovedRef.current) return;
       const { data, error } = await supabase.rpc('student_get_exam_progress_secure', {
@@ -368,6 +442,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
       window.clearInterval(interval);
       window.removeEventListener('storage', onStorage);
       document.removeEventListener('visibilitychange', onVisibilityChange);
+      handoffChannel?.close();
     };
   }, [examSessionToken, studentSessionToken, progressReady, sessionMoved, student?.nisn, tokenCode, mapel]);
 
@@ -380,28 +455,11 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
   }, [loading, resultSummary, questions.length, examExpiresAt]);
 
   useEffect(() => {
-    if (!progressReady || loading || submitting || !examSessionToken || !studentSessionToken || resultSummary || errorMsg) return;
-    const timer = window.setTimeout(async () => {
-      const { data, error } = await supabase.rpc('student_save_exam_progress_secure', {
-        p_nisn: student.nisn,
-        p_student_session_token: studentSessionToken,
-        p_exam_session_token: examSessionToken,
-        p_answers: answersMap,
-        p_ragu_flags: raguMap,
-        p_current_index: currentIndex,
-      });
-      if (error) {
-        console.error('Gagal menyimpan progres ujian:', error);
-      } else if (!data?.success) {
-        if (data?.code === 'SESSION_MOVED') {
-          lockMovedSession(data.message || undefined);
-        } else {
-          console.warn('Progres ujian belum tersimpan:', data?.message);
-        }
-      }
-    }, 500);
-    return () => window.clearTimeout(timer);
-  }, [answersMap, raguMap, currentIndex, progressReady, loading, examSessionToken, studentSessionToken, student?.nisn, resultSummary, submitting, errorMsg]);
+    if (!progressReady || loading || submitting || !examSessionToken || !studentSessionToken || resultSummary || errorMsg || sessionMoved) return;
+    void saveProgressSnapshot({ answersMap, raguMap, currentIndex }).catch((error) => {
+      console.error('Gagal menyimpan progres ujian:', error);
+    });
+  }, [answersMap, raguMap, currentIndex, progressReady, loading, examSessionToken, studentSessionToken, student?.nisn, resultSummary, submitting, errorMsg, sessionMoved]);
 
   const formatTimer = (totalSec: number) => {
     const mins = Math.floor(totalSec / 60);
