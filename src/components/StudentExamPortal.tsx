@@ -420,10 +420,18 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
         setAnswersMap(restoreSavedAnswerMap(saved?.answers, packaged));
         setRaguMap(saved?.ragu_flags && typeof saved.ragu_flags === 'object' ? saved.ragu_flags : {});
         setCurrentIndex(Math.min(29, Math.max(0, Number(saved?.current_index) || 0)));
-        setExamExpiresAt(progressData?.expires_at || null);
-        if (progressData?.expires_at) {
-          setSecondsLeft(Math.max(0, Math.ceil((new Date(progressData.expires_at).getTime() - Date.now()) / 1000)));
+        // The start-session RPC is the authoritative source for the exam deadline.
+        // Do not fall back to the UI's historical 60-minute initial value: that can
+        // make a missing progress expiry look like a valid 60-minute exam.
+        const serverDeadline =
+          sessionData.deadline_at ||
+          sessionData.session_expires_at ||
+          progressData?.expires_at;
+        if (!serverDeadline || !Number.isFinite(new Date(serverDeadline).getTime())) {
+          throw new Error('Batas waktu ujian tidak diterima dari server. Ujian tidak dapat dimulai dengan timer bawaan.');
         }
+        setExamExpiresAt(serverDeadline);
+        setSecondsLeft(Math.max(0, Math.ceil((new Date(serverDeadline).getTime() - Date.now()) / 1000)));
         setProgressReady(true);
       } catch (err: any) {
         if (!cancelled) setErrorMsg(friendlyError(err, 'Terjadi kesalahan saat mengambil soal.'));
