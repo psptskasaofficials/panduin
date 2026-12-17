@@ -640,7 +640,8 @@ export function createAssessmentHandler(deps: {
     const { data: session, error: sessionError } = await db.from("tka_v1_1_student_assessment_sessions")
       .select("id,student_id,school_id,jenjang,mapel,status,expires_at")
       .eq("session_token_hash", tokenHash).maybeSingle();
-    if (sessionError || !session) return json({ success: false, code: "ASSESSMENT_SESSION_REPLACED", message: "Sesi tes telah diperbarui dari tab atau perangkat lain." }, 401);
+    if (sessionError) return json({ success: false, message: "Validasi sesi tes sementara terganggu." }, 503);
+    if (!session) return json({ success: false, code: "ASSESSMENT_SESSION_REPLACED", message: "Sesi tes telah diperbarui dari tab atau perangkat lain." }, 401);
     if (!["in_progress", "submitted"].includes(session.status)) {
       return json({ success: false, message: "Sesi tes tidak lagi aktif." }, 409);
     }
