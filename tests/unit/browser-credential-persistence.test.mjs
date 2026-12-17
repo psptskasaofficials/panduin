@@ -140,3 +140,20 @@ test('admin navigation uses the role sidebar with a compact, simplified category
   }
   assert.doesNotMatch(staffDashboard, /key: 'premium_school_questions'/);
 });
+
+
+test('expired official exams are finalized from server-saved progress without a browser', async () => {
+  const migration = await read('../../supabase/migrations/20261218103000_official_exam_server_auto_finalization.sql');
+  assert.match(migration, /question_ids jsonb/);
+  assert.match(migration, /student_finalize_expired_official_exam_sessions/);
+  assert.match(migration, /student_complete_official_exam_secure_impl/);
+  assert.match(migration, /for update skip locked/i);
+  assert.match(migration, /create extension if not exists pg_cron/i);
+  assert.match(migration, /cron\.schedule/i);
+  assert.match(migration, /completed_auto/);
+  assert.match(migration, /needs_review/);
+
+  const dashboard = await read('../../src/components/StaffHierarchyDashboard.tsx');
+  assert.match(dashboard, /Selesai otomatis karena waktu habis/);
+  assert.match(dashboard, /Perlu pemeriksaan/);
+});
