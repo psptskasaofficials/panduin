@@ -157,7 +157,7 @@ begin
   for v_candidate in
     select s.id
     from public.student_exam_monitoring_sessions s
-    where coalesce(s.deadline_at,s.expires_at)<=now()
+    where coalesce(s.deadline_at,s.expires_at)<=now()-interval '120 seconds'
       and s.revoked_at is null
       and s.finalization_status in ('pending','retry')
     order by coalesce(s.deadline_at,s.expires_at)
@@ -168,7 +168,7 @@ begin
       select * into v_session
       from public.student_exam_monitoring_sessions s
       where s.id=v_candidate.id
-        and coalesce(s.deadline_at,s.expires_at)<=now()
+        and coalesce(s.deadline_at,s.expires_at)<=now()-interval '120 seconds'
         and s.revoked_at is null
         and s.finalization_status in ('pending','retry')
       for update skip locked;
