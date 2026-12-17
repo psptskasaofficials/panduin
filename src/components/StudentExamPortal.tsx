@@ -43,6 +43,39 @@ interface StudentExamPortalProps {
 
 type FontScale = 'sm' | 'md' | 'lg';
 
+function restoreSavedAnswerMap(
+  savedAnswers: Record<string, any> | null | undefined,
+  questions: NormalizedQuestion[]
+): Record<string, any> {
+  if (!savedAnswers || typeof savedAnswers !== 'object' || Array.isArray(savedAnswers)) return {};
+  const restored: Record<string, any> = {};
+  for (const question of questions) {
+    const raw = savedAnswers[question.id] ??
+      (question.db_question_id ? savedAnswers[question.db_question_id] : undefined);
+    if (raw === undefined || raw === null) continue;
+    if (question.question_type !== 'pgk_kategori') {
+      restored[question.id] = raw;
+      continue;
+    }
+    const [trueLabel, falseLabel] = extractKategoriLabels(question);
+    const entries = Array.isArray(raw)
+      ? raw.map((value, index) => [String(index), value] as [string, any])
+      : raw && typeof raw === 'object'
+        ? Object.entries(raw)
+        : [];
+    const categoryAnswer: Record<string, boolean> = {};
+    for (const [index, value] of entries) {
+      if (typeof value === 'boolean') categoryAnswer[index] = value;
+      else if (value === 1 || String(value).trim().toLowerCase() === 'true' ||
+        String(value).trim().toLowerCase() === trueLabel.toLowerCase()) categoryAnswer[index] = true;
+      else if (value === 0 || String(value).trim().toLowerCase() === 'false' ||
+        String(value).trim().toLowerCase() === falseLabel.toLowerCase()) categoryAnswer[index] = false;
+    }
+    if (Object.keys(categoryAnswer).length) restored[question.id] = categoryAnswer;
+  }
+  return restored;
+}
+
 const FONT_CONFIG: Record<
   FontScale,
   {
@@ -212,6 +245,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
   const [progressReady, setProgressReady] = useState(false);
   const [sessionMoved, setSessionMoved] = useState(false);
   const sessionMovedRef = useRef(false);
+  const sessionCheckFailureCountRef = useRef(0);
   const lockMovedSession = (message = 'Sesi ujian telah dibuka di tab atau perangkat lain. Gunakan tab terbaru untuk melanjutkan ujian.') => {
     if (sessionMovedRef.current) return;
     sessionMovedRef.current = true;
@@ -322,7 +356,9 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
         if ('BroadcastChannel' in window) {
           const committedChannel = new BroadcastChannel(handoffChannelName);
           committedChannel.postMessage({ type: 'TAKEOVER_COMMITTED' });
-          committedChannel.close();
+          // BroadcastChannel delivery is asynchronous; closing immediately can
+          // race delivery in some browsers. Keep the sender alive briefly.
+          window.setTimeout(() => committedChannel.close(), 250);
         }
         const initialProgress = await supabase.rpc('student_get_exam_progress_secure', {
           p_nisn: student.nisn,
@@ -373,7 +409,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
         setExamSessionToken(activeExamSessionToken);
         setQuestions(packaged);
         const saved = progressData?.progress;
-        setAnswersMap(saved?.answers && typeof saved.answers === 'object' ? saved.answers : {});
+        setAnswersMap(restoreSavedAnswerMap(saved?.answers, packaged));
         setRaguMap(saved?.ragu_flags && typeof saved.ragu_flags === 'object' ? saved.ragu_flags : {});
         setCurrentIndex(Math.min(29, Math.max(0, Number(saved?.current_index) || 0)));
         setExamExpiresAt(progressData?.expires_at || null);
@@ -434,11 +470,24 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
       if (sessionMovedRef.current) return;
       if (error) {
         const message = String(error.message || '').toLowerCase();
-        if (/session[_ ]moved|session[_ ]revoked|exam session.*(invalid|expired|revoked)|student session.*(invalid|expired|revoked)|sesi (ujian|login murid).*(berpindah|dicabut|tidak valid|berakhir)/i.test(message)) {
+        const invalidSessionError =
+          /session[_ ]moved|session[_ ]revoked|exam session.*(invalid|expired|revoked)|student session.*(invalid|expired|revoked)|sesi (ujian|login murid).*(berpindah|dicabut|tidak valid|berakhir)/i.test(message) ||
+          ['401', '403', 'PGRST301'].includes(String((error as any).code || '')) ||
+          /jwt expired|invalid jwt|permission denied.*student.*session/i.test(message);
+        if (invalidSessionError) {
           lockMovedSession();
+          return;
+        }
+        // Fail closed after consecutive heartbeat failures. A single transient
+        // network error is tolerated, but a stale tab must never remain usable
+        // indefinitely when the server cannot validate its session.
+        sessionCheckFailureCountRef.current += 1;
+        if (sessionCheckFailureCountRef.current >= 2) {
+          lockMovedSession('Sesi ujian tidak lagi dapat diverifikasi. Gunakan tab terbaru atau masuk kembali untuk melanjutkan.');
         }
         return;
       }
+      sessionCheckFailureCountRef.current = 0;
       // A second login in another tab may revoke the previous student-login
       // credential before the exam-session RPC can report SESSION_MOVED.
       // During an active exam this also means this tab is stale and must lock.
@@ -446,6 +495,8 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
         lockMovedSession(data?.message || undefined);
       } else if (data?.code === 'SESSION_EXPIRED') {
         lockMovedSession(data.message || 'Masa pengerjaan ujian pada sesi ini telah berakhir.');
+      } else if (data?.success !== true) {
+        lockMovedSession(data?.message || undefined);
       }
     };
     const onStorage = (event: StorageEvent) => {
