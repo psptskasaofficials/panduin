@@ -117,7 +117,19 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
     }
     setAssessment(loaded);
     const restoredAnswers = Array.isArray(data.savedAnswers)
-      ? Object.fromEntries(data.savedAnswers.filter((entry: any) => entry.answer !== null && entry.answer !== undefined).map((entry: any) => [entry.itemId, JSON.stringify(entry.answer)]))
+      ? Object.fromEntries(data.savedAnswers
+          .filter((entry: any) => entry.answer !== null && entry.answer !== undefined)
+          .map((entry: any) => {
+            const item = loaded.items.find((candidate) => candidate.itemId === entry.itemId);
+            let answer = entry.answer;
+            // The database stores pgk_kategori as a positional boolean array,
+            // while the question UI reads a keyed object ("0", "1", ...).
+            // Rehydrate the UI shape so each Benar/Salah choice renders pressed.
+            if (item?.questionType === 'pgk_kategori' && Array.isArray(answer)) {
+              answer = Object.fromEntries(answer.map((value: unknown, index: number) => [String(index), value]));
+            }
+            return [entry.itemId, JSON.stringify(answer)];
+          }))
       : {};
     const restoredFlags = Array.isArray(data.savedAnswers)
       ? Object.fromEntries(data.savedAnswers.map((entry: any) => [entry.itemId, entry.isFlagged === true]))
