@@ -452,6 +452,47 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
     return () => window.clearTimeout(timer);
   }, [answersMap, raguMap, currentIndex, progressReady, loading, examSessionToken, studentSessionToken, student?.nisn, resultSummary, errorMsg, mapel, sessionVersion]);
 
+  // Poll the authoritative session version so a device that was displaced
+  // receives a visible lock notice even when the student has not changed an answer.
+  // This also covers a resume from another browser/device where localStorage events
+  // cannot notify this tab.
+  useEffect(() => {
+    if (!progressReady || loading || !examSessionToken || !studentSessionToken ||
+        resultSummary || errorMsg || !questions.length) return;
+
+    let stopped = false;
+    const checkSessionOwnership = async () => {
+      const { data, error } = await supabase.rpc('student_get_exam_progress_versioned_secure', {
+        p_nisn: student.nisn,
+        p_student_session_token: studentSessionToken,
+        p_exam_session_token: examSessionToken,
+        p_mapel: mapel,
+        p_session_version: sessionVersion,
+      });
+      if (stopped || error) return;
+
+      if (data?.code === 'SESSION_MOVED') {
+        setErrorMsg(data.message || 'Sesi ujian telah dipindahkan ke perangkat lain. Jawaban pada perangkat ini dikunci. Silakan lanjutkan dari perangkat terbaru.');
+        return;
+      }
+      if (data?.code === 'EXAM_ALREADY_SUBMITTED' || data?.code === 'EXAM_SUBMISSION_LOCKED') {
+        setErrorMsg(data.message || 'Sesi ujian telah dikunci atau dikumpulkan dari perangkat lain.');
+        return;
+      }
+      if (data?.success && data?.deadline_reached === true) {
+        setSecondsLeft(0);
+      }
+    };
+
+    void checkSessionOwnership();
+    const ownershipTimer = window.setInterval(() => { void checkSessionOwnership(); }, 10000);
+    return () => {
+      stopped = true;
+      window.clearInterval(ownershipTimer);
+    };
+  }, [progressReady, loading, examSessionToken, studentSessionToken, resultSummary, errorMsg,
+      questions.length, student?.nisn, mapel, sessionVersion]);
+
   const formatTimer = (totalSec: number) => {
     const mins = Math.floor(totalSec / 60);
     const secs = totalSec % 60;
