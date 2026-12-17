@@ -26,8 +26,8 @@ DECLARE
 BEGIN
   SELECT count(*) INTO v_count
   FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
-  WHERE n.nspname='public' AND c.relkind='r' AND c.relrowsecurity;
-  IF v_count <> 58 THEN RAISE EXCEPTION 'All 58 public tables must have RLS enabled, found %',v_count; END IF;
+  WHERE n.nspname='public' AND c.relkind='r' AND NOT c.relrowsecurity;
+  IF v_count <> 0 THEN RAISE EXCEPTION 'Every public table must have RLS enabled; found % tables without RLS',v_count; END IF;
 
   IF NOT EXISTS (
     SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
