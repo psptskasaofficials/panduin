@@ -9,9 +9,43 @@ DECLARE
   v_scope_reset regprocedure := to_regprocedure('public.staff_reset_exam_session_secure(text,uuid,uuid,text)');
   v_reopen regprocedure := to_regprocedure('public.teacher_reopen_exam_token_secure(text,uuid,integer)');
   v_generate_windows regprocedure := to_regprocedure('public.teacher_generate_exam_token_with_windows_secure(text,uuid,character varying,character varying,integer,integer)');
+  v_auto_finalize regprocedure := to_regprocedure('public.student_finalize_expired_official_exam_sessions()');
+  v_question_delivery regprocedure := to_regprocedure('public.student_get_official_exam_questions_secure(character varying,character varying,character varying,text,text)');
+  v_complete_secure regprocedure := to_regprocedure('public.student_complete_official_exam_secure(character varying,character varying,character varying,character varying,integer,jsonb,text)');
 BEGIN
   IF v_search IS NULL OR v_reset IS NULL OR v_start IS NULL OR v_verify IS NULL OR v_scope_search IS NULL OR v_scope_reset IS NULL OR v_reopen IS NULL OR v_generate_windows IS NULL THEN
     RAISE EXCEPTION 'Teacher/Admin/Korwil recovery RPC or updated official exam start function is missing';
+  END IF;
+  IF v_auto_finalize IS NULL OR v_question_delivery IS NULL OR v_complete_secure IS NULL THEN
+    RAISE EXCEPTION 'Server-side official exam finalization RPCs are missing';
+  END IF;
+
+  IF NOT (SELECT prosecdef FROM pg_proc WHERE oid=v_auto_finalize)
+     OR has_function_privilege('anon',v_auto_finalize,'EXECUTE')
+     OR has_function_privilege('authenticated',v_auto_finalize,'EXECUTE') THEN
+    RAISE EXCEPTION 'Automatic finalization must be server-only and run as a security definer';
+  END IF;
+
+  IF position('question_ids' in pg_get_functiondef(v_question_delivery))=0
+     OR position('student_get_official_exam_questions_legacy' in pg_get_functiondef(v_question_delivery))=0 THEN
+    RAISE EXCEPTION 'The secured question delivery RPC must persist the exact official package for server finalization';
+  END IF;
+
+  IF position('student_complete_official_exam_secure_impl' in pg_get_functiondef(v_auto_finalize))=0
+     OR position('for update skip locked' in lower(pg_get_functiondef(v_auto_finalize)))=0
+     OR position('completed_auto' in pg_get_functiondef(v_auto_finalize))=0
+     OR position('needs_review' in pg_get_functiondef(v_auto_finalize))=0 THEN
+    RAISE EXCEPTION 'Expired sessions must be serialized and finalized from the saved official package';
+  END IF;
+
+  IF position('already_finalized' in pg_get_functiondef(v_complete_secure))=0
+     OR position('verified_answers' in pg_get_functiondef(v_complete_secure))=0 THEN
+    RAISE EXCEPTION 'Browser retries must receive the canonical result if the cron finalizer wins the race';
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM pg_extension WHERE extname='pg_cron')
+     AND NOT EXISTS (SELECT 1 FROM cron.job WHERE jobname='pandu-tka-auto-finalize-expired-exams') THEN
+    RAISE EXCEPTION 'Supabase Cron must schedule the expired official exam finalizer';
   END IF;
 
   IF NOT EXISTS (
