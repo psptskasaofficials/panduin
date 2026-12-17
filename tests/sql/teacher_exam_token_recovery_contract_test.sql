@@ -215,8 +215,8 @@ BEGIN
   ) VALUES (
     v_cycle_id, v_school_id, v_teacher_id, 'Jadwal Recovery Test',
     (now() at time zone 'Asia/Jakarta')::date,
-    greatest((now() at time zone 'Asia/Jakarta')::time - interval '1 hour', time '00:00:00'),
-    least((now() at time zone 'Asia/Jakarta')::time + interval '3 hours', time '23:59:59'),
+    time '00:00:00',
+    time '23:59:59',
     true, '["Matematika"]'::jsonb
   ) RETURNING id INTO v_schedule_id;
 
