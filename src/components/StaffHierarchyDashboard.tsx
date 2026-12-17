@@ -3003,6 +3003,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                     <div className="space-y-2">
                       {recoveryResults.map((item) => {
                         const status = item.work_status || 'not_started';
+                        const isFinalized = status === 'submitted' || status === 'completed_auto';
                         const statusLabel = status === 'submitted' ? 'Selesai'
                           : status === 'completed_auto' ? 'Selesai otomatis karena waktu habis'
                           : status === 'needs_review' ? 'Perlu pemeriksaan'
@@ -3042,13 +3043,13 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                                 )}
                               </div>
                             </div>
-                            {status !== 'submitted' && (
+                            {!isFinalized && (
                               <p className="mt-2 text-[11px] text-slate-500">
                                 Progres tersimpan: {item.answered_count || 0} jawaban
                                 {item.progress_updated_at ? ` · terakhir ${new Date(item.progress_updated_at).toLocaleString('id-ID')}` : ''}
                               </p>
                             )}
-                            {status === 'submitted' && <p className="mt-2 text-[11px] text-emerald-700">Hasil sudah final. Reset dinonaktifkan.</p>}
+                            {isFinalized && <p className="mt-2 text-[11px] text-emerald-700">{status === 'completed_auto' ? 'Hasil difinalisasi otomatis karena waktu habis.' : 'Hasil sudah final.'} Reset dinonaktifkan.</p>}
                           </article>
                         );
                       })}
