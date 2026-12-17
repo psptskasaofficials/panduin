@@ -109,6 +109,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   type StaffTab =
     | 'dashboard'
     | 'master'
+    | 'murid'
     | 'sekolah_npsn'
     | 'laporan'
     | 'monitoring'
@@ -138,6 +139,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [schoolsList, setSchoolsList] = useState<any[]>([]);
   const [teachersList, setTeachersList] = useState<any[]>([]);
   const [studentsList, setStudentsList] = useState<any[]>([]);
+  const [headmasterStudentSearch, setHeadmasterStudentSearch] = useState('');
   const [checkinsList, setCheckinsList] = useState<any[]>([]);
   const [cyclesList, setCyclesList] = useState<any[]>([]);
   const [schedulesList, setSchedulesList] = useState<any[]>([]);
@@ -1393,7 +1395,10 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     : role === 'headmaster'
     ? [
         { items: [{ key: 'dashboard', label: 'Dashboard', icon: Home }] },
-        { title: 'Sekolah', icon: Users, items: [{ key: 'master', label: 'Guru', icon: Users, badge: teachersList.length }] },
+        { title: 'Sekolah', icon: Users, items: [
+          { key: 'master', label: 'Guru', icon: Users, badge: teachersList.length },
+          { key: 'murid', label: 'Murid', icon: School, badge: studentsList.length },
+        ] },
         { title: 'Operasional', icon: CalendarClock, items: [
           { key: 'monitoring', label: 'Monitoring', icon: Eye },
           { key: 'jadwal_token', label: 'Jadwal Uji', icon: CalendarClock },
@@ -2139,6 +2144,79 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
       {/* TAB KHUSUS ADMIN: BERITA & ARTIKEL */}
       {activeTab === 'pengumuman' && role === 'super_admin' && (
         <ArticleManager adminSessionToken={staffSession?.session_token || ''} />
+      )}
+
+
+      {/* TAB KEPALA SEKOLAH: DAFTAR MURID (READ-ONLY) */}
+      {activeTab === 'murid' && role === 'headmaster' && (
+        <section className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-2xs space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+            <div>
+              <h3 className="font-bold text-base text-slate-900">Daftar Murid ({studentsList.length})</h3>
+              <p className="text-xs text-slate-500 mt-1">Data murid satuan pendidikan. Halaman ini hanya untuk melihat data.</p>
+            </div>
+            <button
+              type="button"
+              onClick={fetchAllData}
+              disabled={loadingList}
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loadingList ? 'animate-spin' : ''}`} />
+              Muat Ulang
+            </button>
+          </div>
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <p className="text-xs text-slate-500">Total murid terdaftar: <strong className="text-slate-800">{studentsList.length}</strong></p>
+            <input
+              type="search"
+              value={headmasterStudentSearch}
+              onChange={(e) => setHeadmasterStudentSearch(e.target.value)}
+              placeholder="Cari nama, NISN, atau kelas..."
+              aria-label="Cari murid"
+              className="w-full sm:w-80 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+            />
+          </div>
+          <div tabIndex={0} role="region" aria-label="Daftar murid, geser ke samping untuk melihat kolom lain" className="overflow-x-auto rounded-xl border border-slate-200">
+            <table className="w-full min-w-[520px] text-left text-sm">
+              <thead className="bg-slate-50 text-xs text-slate-600">
+                <tr>
+                  <th className="px-3 py-3 font-bold">No.</th>
+                  <th className="px-3 py-3 font-bold">Nama Murid</th>
+                  <th className="px-3 py-3 font-bold">NISN</th>
+                  <th className="px-3 py-3 font-bold">Kelas</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {studentsList
+                  .filter((student) => {
+                    const q = headmasterStudentSearch.trim().toLowerCase();
+                    return !q || [student.nama_siswa, student.nisn, student.kelas]
+                      .some((value) => String(value ?? '').toLowerCase().includes(q));
+                  })
+                  .map((student, index) => (
+                    <tr key={student.id} className="hover:bg-slate-50">
+                      <td className="px-3 py-3 text-slate-500">{index + 1}</td>
+                      <td className="px-3 py-3 font-semibold text-slate-800">{student.nama_siswa || '-'}</td>
+                      <td className="px-3 py-3 font-mono text-slate-600">{student.nisn || '-'}</td>
+                      <td className="px-3 py-3 text-slate-700">{student.kelas || '-'}</td>
+                    </tr>
+                  ))}
+                {studentsList.filter((student) => {
+                  const q = headmasterStudentSearch.trim().toLowerCase();
+                  return !q || [student.nama_siswa, student.nisn, student.kelas]
+                    .some((value) => String(value ?? '').toLowerCase().includes(q));
+                }).length === 0 && (
+                  <tr>
+                    <td colSpan={4} className="px-3 py-8 text-center text-slate-400">
+                      {studentsList.length === 0 ? 'Belum ada data murid.' : 'Murid tidak ditemukan.'}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-[11px] text-slate-400">Kepala Sekolah tidak dapat mengubah atau menghapus data murid dari halaman ini.</p>
+        </section>
       )}
 
       {/* TAB 2: MONITORING CHART & LAPORAN DIAGNOSTIK PER MURID */}
