@@ -715,10 +715,9 @@ export function createAssessmentHandler(deps: {
     if (!["in_progress", "submitted"].includes(session.status)) {
       return json({ success: false, message: "Sesi tes tidak lagi aktif." }, 409);
     }
-    if (session.status === "in_progress" && session.expires_at &&
-        new Date(session.expires_at).getTime() <= Date.now()) {
-      return json({ success: false, code: "ASSESSMENT_EXPIRED", message: "Sesi tes telah berakhir. Hubungi Guru jika perlu penjadwalan ulang." }, 409);
-    }
+    // The opaque assessment token remains valid for the locked grace-period
+    // submit and server finalization. Answer editing is enforced separately by
+    // the autosave RPC, which rejects writes at expires_at.
     authenticatedAssessmentId = session.id;
     studentId = session.student_id;
     const { data: foundStudent, error: studentError } = await db.from("students")
