@@ -469,8 +469,8 @@ export function createAssessmentHandler(deps: {
         verified?.message || "Token tidak valid, belum memasuki masa berlaku, atau tidak sesuai jadwal."
       );
       const normalizedMessage = verificationMessage.toLocaleLowerCase("id-ID");
-      // Expiration must take precedence over the generic "closed" wording:
-      // legacy verification functions may describe an expired token as no longer active.
+      // The database verification RPC returns one specific reason. Keep its
+      // closed-vs-expired classification intact for the student-facing message.
       const isExpired =
         /masa aktif token (telah|sudah) berakhir|masa berlaku token (telah|sudah) berakhir|token .*kedaluwarsa|token .*kadaluarsa|token .*expired/.test(normalizedMessage);
       const code = /token tidak ditemukan|token .*sudah terhapus/.test(normalizedMessage)
