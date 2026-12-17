@@ -368,11 +368,11 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
 
   const { confirm, node: confirmNode } = useConfirm();
 
-  const handleSubmitExam = async () => {
+  const handleSubmitExam = async (automatic = false) => {
     if (questions.length === 0 || submitting || resultSummary) return;
 
     const raguCount = questions.filter((q) => raguMap[q.id]).length;
-    if (raguCount > 0) {
+    if (!automatic && raguCount > 0) {
       const proceedRagu = await confirm({
         title: 'Kumpulkan Hasil Tes?',
         message: `Masih ada ${raguCount} soal yang ditandai RAGU-RAGU (berwarna kuning). Tetap kumpulkan dan kunci hasil tes?`,
@@ -382,7 +382,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
     }
 
     const unanswered = questions.filter((q) => answersMap[q.id] === undefined).length;
-    if (unanswered > 0) {
+    if (!automatic && unanswered > 0) {
       const proceedSubmit = await confirm({
         title: 'Kunci Hasil Tes?',
         message: `Masih ada ${unanswered} soal yang belum dijawab. Tetap kumpulkan dan kunci hasil ujian resmi?`,
@@ -398,6 +398,22 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
       if (!examSessionToken) {
         throw new Error('Sesi ujian tidak ditemukan. Silakan masukkan kembali token ujian.');
       }
+
+      // Flush the latest in-memory state before finalization. setSubmitting(true)
+      // above also cancels the pending debounced autosave effect on this render.
+      const { data: savedProgress, error: saveError } = await supabase.rpc('student_save_exam_progress_secure', {
+        p_nisn: student.nisn,
+        p_student_session_token: studentSessionToken,
+        p_exam_session_token: examSessionToken,
+        p_answers: answersMap,
+        p_ragu_flags: raguMap,
+        p_current_index: currentIndex,
+      });
+      if (saveError) throw saveError;
+      if (!savedProgress?.success) {
+        throw new Error(savedProgress?.message || 'Progres terakhir belum berhasil disimpan. Silakan coba kumpulkan kembali.');
+      }
+
       const submittedAnswers = questions.map((q, i) => ({
         no: i + 1,
         question_id: q.db_question_id || q.id,
