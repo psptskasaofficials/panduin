@@ -72,13 +72,29 @@ begin
 
   perform pg_advisory_xact_lock(hashtextextended(v_student_id::text || ':' || lower(trim(p_mapel)), 0));
 
+  -- Existing sessions remain valid when staff closes the token. New sessions
+  -- are still blocked by student_verify_exam_token / session-start validation.
+  -- Completion is bound to the original student, mapel, token ID and token code.
+  if not exists (
+    select 1 from public.exam_tokens t
+    where t.id = v_session.token_id
+      and upper(trim(t.token_code)) = upper(trim(p_token_code))
+      and lower(trim(t.mapel_scope)) = lower(trim(p_mapel))
+      and (t.school_id is null or t.school_id = (select st.school_id from public.students st where st.id = v_student_id))
+      and (t.schedule_id is null or exists (
+        select 1 from public.school_exam_schedules sch
+        where sch.id = t.schedule_id
+          and lower(trim(p_mapel)) in (
+            select lower(trim(mapels.mapel)) from jsonb_array_elements_text(
+              coalesce(sch.mapel_list, '["Bahasa Indonesia","Matematika"]'::jsonb)
+            ) AS mapels(mapel)
+          )
+      ))
+  ) then
+    return jsonb_build_object('success',false,'message','Sesi tidak cocok dengan token ujian asal.');
+  end if;
+
   if v_session.expires_at > now() then
-    v_token_check := public.student_verify_exam_token(p_nisn,p_token_code,p_mapel);
-    if coalesce((v_token_check->>'success')::boolean,false) is not true
-       or nullif(v_token_check->>'token_id','')::uuid is distinct from v_session.token_id then
-      return jsonb_build_object('success',false,'message',coalesce(v_token_check->>'message','Token ujian tidak lagi valid.'));
-    end if;
-  else
     -- Do not call the normal token verifier after expiry: it performs normal
     -- schedule cleanup and rejects expired tokens. Validate the existing session
     -- and its original token directly for this bounded 120-second finalization.
@@ -88,7 +104,6 @@ begin
          where t.id = v_session.token_id
            and upper(trim(t.token_code)) = upper(trim(p_token_code))
            and lower(trim(t.mapel_scope)) = lower(trim(p_mapel))
-           and coalesce(t.is_open,false) = true
            and (t.valid_until is null or t.valid_until > now() - interval '120 seconds')
            and (t.school_id is null or t.school_id = (select st.school_id from public.students st where st.id = v_student_id))
            and (t.cycle_id is null or exists (
