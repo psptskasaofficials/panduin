@@ -28,9 +28,9 @@ BEGIN
 END;
 $migration$;
 
--- Normal student submission is accepted until expires_at + 120 seconds.
--- The internal saved-answer finalizer sets a transaction-local flag after its
--- own stricter deadline check so it can reuse the same canonical scoring RPC.
+-- The ordinary scoring RPC rejects client-supplied submissions at expires_at.
+-- The saved-answer helper below alone may submit the server snapshot during
+-- the 120-second grace window or finalize it after that window.
 DO $migration$
 DECLARE
   v_definition text;
@@ -215,8 +215,8 @@ DECLARE
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron')
      AND to_regnamespace('cron') IS NOT NULL THEN
-    GRANT USAGE ON SCHEMA cron TO postgres;
-    GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA cron TO postgres;
+    EXECUTE 'GRANT USAGE ON SCHEMA cron TO postgres';
+    EXECUTE 'GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA cron TO postgres';
 
     SELECT jobid INTO v_job_id
     FROM cron.job
