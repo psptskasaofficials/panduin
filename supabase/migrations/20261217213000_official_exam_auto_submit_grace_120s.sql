@@ -21,10 +21,32 @@ declare
   v_counts bigint[];
   v_final_level varchar;
   v_result jsonb;
+  v_existing_result record;
 begin
   select id into v_student_id from public.students where trim(nisn)=trim(p_nisn) limit 1;
   if v_student_id is null then
     return jsonb_build_object('success',false,'message','Data murid tidak ditemukan.');
+  end if;
+
+  -- Replay-safe response: if the database committed but the browser lost the
+  -- response, return the already finalized result instead of creating a duplicate.
+  select a.answers_audit, a.score_percentage, a.determined_level, a.cognitive_analysis
+  into v_existing_result
+  from public.assessment_sessions a
+  where a.student_id = v_student_id
+    and lower(trim(a.mapel)) = lower(trim(p_mapel))
+    and upper(trim(coalesce(a.token_code, ''))) = upper(trim(p_token_code))
+  order by a.completed_at desc
+  limit 1;
+  if found then
+    return jsonb_build_object(
+      'success', true,
+      'message', 'Hasil ujian resmi sudah tersimpan.',
+      'verified_answers', coalesce(v_existing_result.answers_audit, '[]'::jsonb),
+      'score_percentage', coalesce(v_existing_result.score_percentage, 0),
+      'determined_level', v_existing_result.determined_level::text,
+      'cognitive_analysis', v_existing_result.cognitive_analysis
+    );
   end if;
 
   select * into v_session
