@@ -19,8 +19,7 @@ BEGIN
     '(?is)if\s+v_session\.expires_at\s*<=\s*v_now\s+then.*?end if;',
     'IF v_session.expires_at <= v_now THEN
       RETURN jsonb_build_object(''expired'', true, ''savedCount'', 0);
-    END IF;',
-    1
+    END IF;'
   );
   IF v_patched = v_definition THEN
     RAISE EXCEPTION 'Could not patch V1.1 autosave expiry guard; inspect the deployed function definition.';
