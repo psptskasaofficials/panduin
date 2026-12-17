@@ -124,6 +124,24 @@ function makeFakeClient(options: {
           }
           if (table === "students") return { data: student, error: null };
           if (table === "schools") return { data: school, error: null };
+          if (table === "exam_tokens") return {
+            data: {
+              exam_duration_minutes: 60,
+              valid_until: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(),
+              schedule_id: "schedule-1",
+              school_id: "school-1",
+            },
+            error: null,
+          };
+          if (table === "school_exam_schedules") return {
+            data: {
+              exam_date: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+              end_time: "23:59:59",
+              school_id: "school-1",
+              is_active: true,
+            },
+            error: null,
+          };
           if (table === "tka_v1_1_student_assessment_sessions") {
             if (operation === "update") {
               updates.push({ table, payload, filters: [...filters] });
