@@ -457,8 +457,19 @@ export function createAssessmentHandler(deps: {
       p_token_code: examToken,
       p_mapel: requestedMapel,
     });
-    if (verifyError || !verified?.success) {
-      return json({ success: false, message: verified?.message || "Token tidak valid, belum memasuki masa berlaku, atau tidak sesuai jadwal." }, 403);
+    if (verifyError) {
+      return json({
+        success: false,
+        code: "TOKEN_VERIFICATION_UNAVAILABLE",
+        message: "Layanan verifikasi token sedang mengalami gangguan. Silakan coba kembali beberapa saat lagi.",
+      }, 503);
+    }
+    if (!verified?.success) {
+      return json({
+        success: false,
+        code: "EXAM_TOKEN_INVALID",
+        message: verified?.message || "Token tidak valid, belum memasuki masa berlaku, atau tidak sesuai jadwal.",
+      });
     }
 
     const { data: foundStudent, error: studentError } = await db.from("students")
