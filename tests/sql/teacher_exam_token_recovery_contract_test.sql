@@ -92,8 +92,12 @@ BEGIN
 
   IF v_cleanup IS NULL
      OR position('student_exam_monitoring_sessions' in pg_get_functiondef(v_cleanup))=0
-     OR position('finalization_status' in pg_get_functiondef(v_cleanup))=0 THEN
-    RAISE EXCEPTION 'Out-of-schedule token cleanup must preserve unfinished official exam sessions';
+     OR position('finalization_status' in pg_get_functiondef(v_cleanup))=0
+     OR position('assessment_sessions' in pg_get_functiondef(v_cleanup))=0
+     OR position('exam_token_usages' in pg_get_functiondef(v_cleanup))=0
+     OR has_function_privilege('anon',v_cleanup,'EXECUTE')
+     OR has_function_privilege('authenticated',v_cleanup,'EXECUTE') THEN
+    RAISE EXCEPTION 'Out-of-schedule cleanup must preserve active/used official exams and remain internal-only';
   END IF;
 
   IF position('resume_existing_session' in pg_get_functiondef(v_verify))=0
