@@ -241,44 +241,33 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
         }
 
         const storageKey = `pandu_exam_session:${student.nisn}:${tokenCode}:${mapel}`;
-        let activeExamSessionToken = window.localStorage.getItem(storageKey);
-        let progressData: any = null;
-        if (activeExamSessionToken) {
-          const resumed = await supabase.rpc('student_get_exam_progress_secure', {
+        // Every exam mount obtains a fresh server session. The database revokes
+        // the previous credential and copies its latest progress, fencing the old tab.
+        const { data: sessionData, error: sessionError } = await supabase.rpc(
+          'student_start_exam_monitoring_session_secure',
+          {
             p_nisn: student.nisn,
+            p_token_code: tokenCode,
+            p_mapel: mapel,
             p_student_session_token: studentSessionToken,
-            p_exam_session_token: activeExamSessionToken,
-          });
-          if (!resumed.error && resumed.data?.success) {
-            progressData = resumed.data;
-          } else {
-            window.localStorage.removeItem(storageKey);
-            activeExamSessionToken = null;
           }
+        );
+        if (sessionError) throw sessionError;
+        if (!sessionData?.success || typeof sessionData.exam_session_token !== 'string') {
+          throw new Error(sessionData?.message || 'Sesi ujian belum dapat disiapkan. Silakan masukkan kembali token.');
         }
-        if (!activeExamSessionToken) {
-          const { data: sessionData, error: sessionError } = await supabase.rpc(
-            'student_start_exam_monitoring_session_secure',
-            {
-              p_nisn: student.nisn,
-              p_token_code: tokenCode,
-              p_mapel: mapel,
-              p_student_session_token: studentSessionToken,
-            }
-          );
-          if (sessionError) throw sessionError;
-          if (!sessionData?.success || typeof sessionData.exam_session_token !== 'string') {
-            throw new Error(sessionData?.message || 'Sesi ujian belum dapat disiapkan. Silakan masukkan kembali token.');
-          }
-          activeExamSessionToken = sessionData.exam_session_token;
-          window.localStorage.setItem(storageKey, sessionData.exam_session_token);
-          const initialProgress = await supabase.rpc('student_get_exam_progress_secure', {
-            p_nisn: student.nisn,
-            p_student_session_token: studentSessionToken,
-            p_exam_session_token: activeExamSessionToken,
-          });
-          if (!initialProgress.error && initialProgress.data?.success) progressData = initialProgress.data;
+        const activeExamSessionToken = sessionData.exam_session_token;
+        window.localStorage.setItem(storageKey, activeExamSessionToken);
+        const initialProgress = await supabase.rpc('student_get_exam_progress_secure', {
+          p_nisn: student.nisn,
+          p_student_session_token: studentSessionToken,
+          p_exam_session_token: activeExamSessionToken,
+        });
+        if (initialProgress.error) throw initialProgress.error;
+        if (!initialProgress.data?.success) {
+          throw new Error(initialProgress.data?.message || 'Progres ujian tidak dapat dipulihkan.');
         }
+        const progressData: any = initialProgress.data;
         if (cancelled) return;
 
         if (!activeExamSessionToken) {
@@ -346,9 +335,9 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
   }, [loading, resultSummary, questions.length, examExpiresAt]);
 
   useEffect(() => {
-    if (!progressReady || loading || submitting || !examSessionToken || !studentSessionToken || resultSummary) return;
+    if (!progressReady || loading || submitting || !examSessionToken || !studentSessionToken || resultSummary || errorMsg) return;
     const timer = window.setTimeout(async () => {
-      const { error } = await supabase.rpc('student_save_exam_progress_secure', {
+      const { data, error } = await supabase.rpc('student_save_exam_progress_secure', {
         p_nisn: student.nisn,
         p_student_session_token: studentSessionToken,
         p_exam_session_token: examSessionToken,
@@ -356,10 +345,19 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
         p_ragu_flags: raguMap,
         p_current_index: currentIndex,
       });
-      if (error) console.error('Gagal menyimpan progres ujian:', error);
+      if (error) {
+        console.error('Gagal menyimpan progres ujian:', error);
+      } else if (!data?.success) {
+        if (data?.code === 'SESSION_MOVED') {
+          setProgressReady(false);
+          setErrorMsg(data.message || 'Sesi ujian telah dibuka di tab/perangkat lain. Gunakan tab terbaru.');
+        } else {
+          console.warn('Progres ujian belum tersimpan:', data?.message);
+        }
+      }
     }, 500);
     return () => window.clearTimeout(timer);
-  }, [answersMap, raguMap, currentIndex, progressReady, loading, examSessionToken, studentSessionToken, student?.nisn, resultSummary, submitting]);
+  }, [answersMap, raguMap, currentIndex, progressReady, loading, examSessionToken, studentSessionToken, student?.nisn, resultSummary, submitting, errorMsg]);
 
   const formatTimer = (totalSec: number) => {
     const mins = Math.floor(totalSec / 60);
