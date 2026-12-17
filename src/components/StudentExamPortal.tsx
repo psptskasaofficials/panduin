@@ -609,7 +609,21 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
   };
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden flex flex-col">
+    <div className="relative bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden flex flex-col">
+      {(submitting || secondsLeft <= 0) && (
+        <div className="absolute inset-0 z-40 flex items-center justify-center bg-white/85 p-6 text-center">
+          <div className="max-w-sm space-y-2">
+            <div className="text-sm font-extrabold text-slate-900">
+              {secondsLeft <= 0 ? 'Waktu ujian telah berakhir' : 'Menyimpan hasil ujian'}
+            </div>
+            <p className="text-xs leading-relaxed text-slate-600">
+              {secondsLeft <= 0
+                ? 'Jawaban sedang dikumpulkan otomatis. Mohon jangan tutup halaman ini.'
+                : 'Jawaban sedang disimpan dan dikirim ke server. Mohon tunggu.'}
+            </p>
+          </div>
+        </div>
+      )}
       {confirmNode}
       <div className="bg-slate-50 border-b border-slate-200 px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
