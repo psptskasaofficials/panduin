@@ -248,6 +248,6 @@ $$;
 REVOKE ALL ON FUNCTION public.teacher_search_exam_recovery_secure(text, text, integer) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.teacher_reset_exam_session_secure(text, uuid, uuid, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.student_start_exam_monitoring_session_legacy(character varying, character varying, character varying) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.teacher_search_exam_recovery_secure(text, text, integer) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.teacher_reset_exam_session_secure(text, uuid, uuid, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.teacher_search_exam_recovery_secure(text, text, integer) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.teacher_reset_exam_session_secure(text, uuid, uuid, text) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.student_start_exam_monitoring_session_legacy(character varying, character varying, character varying) TO anon, authenticated;
