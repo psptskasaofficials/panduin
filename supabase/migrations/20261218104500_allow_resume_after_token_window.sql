@@ -3,6 +3,61 @@
 -- Closed/expired tokens still reject new students; existing unfinished sessions
 -- may resume until their original deadline, even after the token is closed/expired.
 
+-- Expired-token cleanup must not delete a token while an official exam
+-- session is still resumable or awaiting automatic/manual finalization.
+create or replace function public.cleanup_out_of_schedule_exam_tokens(
+  p_school_id uuid default null
+) returns integer
+language plpgsql
+security definer
+set search_path = 'public','pg_temp'
+as $function$
+declare
+  v_today date := (now() at time zone 'Asia/Jakarta')::date;
+  v_cur_time time := (now() at time zone 'Asia/Jakarta')::time;
+  v_deleted_count integer := 0;
+begin
+  delete from public.exam_tokens t
+  where (p_school_id is null or t.school_id=p_school_id)
+    and not exists (
+      select 1
+      from public.tka_v1_1_student_assessment_sessions sess
+      where sess.exam_token_id=t.id
+    )
+    and not exists (
+      select 1
+      from public.student_exam_monitoring_sessions es
+      where es.token_id=t.id
+        and (
+          coalesce(es.deadline_at,es.expires_at)>now()
+          or es.finalization_status='needs_review'
+          or (
+            es.revoked_at is null
+            and es.finalization_status in ('pending','processing','retry')
+          )
+        )
+    )
+    and not exists (
+      select 1
+      from public.school_exam_schedules s
+      join public.mapping_cycles c on c.id=s.cycle_id
+      where s.id=t.schedule_id
+        and s.school_id=t.school_id
+        and coalesce(s.is_active,true)=true
+        and c.status='active'
+        and v_today>=c.start_date
+        and v_today<=c.end_date
+        and s.exam_date=v_today
+        and v_cur_time>=s.start_time
+        and v_cur_time<=s.end_time
+        and (t.valid_until is null or now()<=t.valid_until)
+    );
+
+  get diagnostics v_deleted_count=row_count;
+  return v_deleted_count;
+end;
+$function$;
+
 create or replace function public.student_verify_exam_token(
   p_nisn varchar,
   p_token_code varchar,
