@@ -992,8 +992,23 @@ export function createAssessmentHandler(deps: {
     if (assessment.status !== "in_progress") {
       return json({ success: false, message: "Asesmen sudah berakhir." }, 409);
     }
-    // Keep the session loadable after the answer deadline so a returning
-    // student can see the locked state and complete the grace-period submit.
+    const assessmentDeadlineMs = new Date(assessment.expires_at).getTime();
+    if (!Number.isFinite(assessmentDeadlineMs)) {
+      return json({ success: false, message: "Batas waktu asesmen tidak valid." }, 503);
+    }
+    if (Date.now() >= assessmentDeadlineMs + 120_000) {
+      const { error: finalizeError } = await db.rpc("tka_v1_1_submit_saved_assessment", {
+        p_session_id: assessment.id,
+        p_student_id: studentId,
+        p_after_grace: true,
+      });
+      if (finalizeError) {
+        return json({ success: false, message: "Penyelesaian otomatis asesmen sedang diproses." }, 503);
+      }
+      return json({ success: false, code: "ASSESSMENT_GRACE_ENDED", message: "Masa toleransi telah berakhir dan jawaban tersimpan sedang difinalisasi." }, 409);
+    }
+    // Keep the session loadable after the answer deadline only during the
+    // 120-second locked grace window so the student can review and confirm.
     const { data: items, error: itemError } = await db.from("tka_v1_1_student_assessment_items")
       .select("id,position,question_id,mapping_id,competency_node_id,question_payload").eq("session_id", assessment.id).order("position");
     if (itemError) return json({ success: false, message: "Butir asesmen belum dapat dimuat." }, 503);
