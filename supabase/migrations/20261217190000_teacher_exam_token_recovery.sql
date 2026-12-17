@@ -54,7 +54,7 @@ BEGIN
       sch.session_label,
       sch.exam_date,
       mc.cycle_name,
-      coalesce(sess.status, 'not_started') AS session_state,
+      coalesce(sess.session_state, 'not_started') AS session_state,
       sess.session_id,
       sess.session_created_at,
       sess.session_expires_at,
