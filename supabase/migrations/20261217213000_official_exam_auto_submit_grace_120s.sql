@@ -63,10 +63,16 @@ begin
 
   perform pg_advisory_xact_lock(hashtextextended(v_student_id::text || ':' || lower(trim(p_mapel)), 0));
 
-  v_token_check := public.student_verify_exam_token(p_nisn,p_token_code,p_mapel);
-  if coalesce((v_token_check->>'success')::boolean,false) is not true then
-    -- A previously verified session may finalize for up to 120 seconds after
-    -- its server expiry. This fallback never permits a new session or a reset session.
+  if v_session.expires_at > now() then
+    v_token_check := public.student_verify_exam_token(p_nisn,p_token_code,p_mapel);
+    if coalesce((v_token_check->>'success')::boolean,false) is not true
+       or nullif(v_token_check->>'token_id','')::uuid is distinct from v_session.token_id then
+      return jsonb_build_object('success',false,'message',coalesce(v_token_check->>'message','Token ujian tidak lagi valid.'));
+    end if;
+  else
+    -- Do not call the normal token verifier after expiry: it performs normal
+    -- schedule cleanup and rejects expired tokens. Validate the existing session
+    -- and its original token directly for this bounded 120-second finalization.
     if v_session.expires_at <= now() - interval '120 seconds'
        or not exists (
          select 1 from public.exam_tokens t
@@ -95,10 +101,8 @@ begin
                )
            ))
        ) then
-      return jsonb_build_object('success',false,'message',coalesce(v_token_check->>'message','Sesi finalisasi telah melewati toleransi 120 detik.'));
+      return jsonb_build_object('success',false,'message','Sesi finalisasi telah melewati toleransi 120 detik atau token/jadwal tidak lagi valid.');
     end if;
-  elsif nullif(v_token_check->>'token_id','')::uuid is distinct from v_session.token_id then
-    return jsonb_build_object('success',false,'message','Token ujian tidak lagi sesuai dengan sesi ini.');
   end if;
 
   if jsonb_typeof(p_answers_audit)<>'array' or jsonb_array_length(p_answers_audit)<>30 then
