@@ -10,7 +10,7 @@ create or replace function public.cleanup_out_of_schedule_exam_tokens(
 ) returns integer
 language plpgsql
 security definer
-set search_path = 'public','pg_temp'
+set search_path = ''
 as $function$
 declare
   v_today date := (now() at time zone 'Asia/Jakarta')::date;
@@ -23,6 +23,16 @@ begin
       select 1
       from public.tka_v1_1_student_assessment_sessions sess
       where sess.exam_token_id=t.id
+    )
+    and not exists (
+      select 1
+      from public.assessment_sessions a
+      where upper(trim(coalesce(a.token_code,'')))=upper(trim(t.token_code))
+    )
+    and not exists (
+      select 1
+      from public.exam_token_usages u
+      where u.token_id=t.id
     )
     and not exists (
       select 1
@@ -58,6 +68,9 @@ begin
 end;
 $function$;
 
+revoke all on function public.cleanup_out_of_schedule_exam_tokens(uuid) from public,anon,authenticated;
+grant execute on function public.cleanup_out_of_schedule_exam_tokens(uuid) to postgres;
+
 create or replace function public.student_verify_exam_token(
   p_nisn varchar,
   p_token_code varchar,
@@ -65,7 +78,7 @@ create or replace function public.student_verify_exam_token(
 ) returns jsonb
 language plpgsql
 security definer
-set search_path = 'public','pg_temp'
+set search_path = ''
 as $function$
 declare
   v_student record;
