@@ -12,12 +12,26 @@ DECLARE
   v_auto_finalize regprocedure := to_regprocedure('public.student_finalize_expired_official_exam_sessions()');
   v_question_delivery regprocedure := to_regprocedure('public.student_get_official_exam_questions_secure(character varying,character varying,character varying,text,text)');
   v_complete_secure regprocedure := to_regprocedure('public.student_complete_official_exam_secure(character varying,character varying,character varying,character varying,integer,jsonb,text)');
+  v_complete_impl regprocedure := to_regprocedure('public.student_complete_official_exam_secure_impl(character varying,character varying,character varying,character varying,integer,jsonb,text)');
 BEGIN
   IF v_search IS NULL OR v_reset IS NULL OR v_start IS NULL OR v_verify IS NULL OR v_scope_search IS NULL OR v_scope_reset IS NULL OR v_reopen IS NULL OR v_generate_windows IS NULL THEN
     RAISE EXCEPTION 'Teacher/Admin/Korwil recovery RPC or updated official exam start function is missing';
   END IF;
-  IF v_auto_finalize IS NULL OR v_question_delivery IS NULL OR v_complete_secure IS NULL THEN
-    RAISE EXCEPTION 'Server-side official exam finalization RPCs are missing';
+  IF v_auto_finalize IS NULL OR v_question_delivery IS NULL OR v_complete_secure IS NULL OR v_complete_impl IS NULL THEN
+    RAISE EXCEPTION 'Server-side official exam finalization RPCs or internal grading implementation are missing';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema='public' AND table_name='exam_tokens' AND column_name='exam_duration_minutes'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema='public' AND table_name='student_exam_monitoring_sessions' AND column_name='deadline_at'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema='public' AND table_name='student_exam_monitoring_sessions' AND column_name='question_ids'
+  ) THEN
+    RAISE EXCEPTION 'Exam duration, fixed deadline and server-side question manifest columns are required';
   END IF;
 
   IF NOT (SELECT prosecdef FROM pg_proc WHERE oid=v_auto_finalize)
