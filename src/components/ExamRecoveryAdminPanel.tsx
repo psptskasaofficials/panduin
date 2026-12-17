@@ -158,7 +158,7 @@ export const ExamRecoveryAdminPanel: React.FC<Props> = ({ staffSession, role, sc
                 </div>
               </div>
               {!final && <p className="mt-2 text-[11px] text-slate-500">Progres tersimpan: {item.answered_count || 0} jawaban{item.progress_updated_at ? ' · terakhir ' + new Date(item.progress_updated_at).toLocaleString('id-ID') : ''}</p>}
-              {final && <p className="mt-2 text-[11px] text-emerald-700">Hasil sudah final. Pemulihan dinonaktifkan.</p>}
+              {final && <p className="mt-2 text-[11px] text-emerald-700">{status === 'completed_auto' ? 'Hasil difinalisasi otomatis karena waktu habis.' : 'Hasil sudah final.'} Pemulihan dinonaktifkan.</p>}
             </article>;
           })}
         </div>
