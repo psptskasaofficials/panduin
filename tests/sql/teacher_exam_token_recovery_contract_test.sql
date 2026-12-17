@@ -13,6 +13,7 @@ DECLARE
   v_question_delivery regprocedure := to_regprocedure('public.student_get_official_exam_questions_secure(character varying,character varying,character varying,text,text)');
   v_complete_secure regprocedure := to_regprocedure('public.student_complete_official_exam_secure(character varying,character varying,character varying,character varying,integer,jsonb,text)');
   v_complete_impl regprocedure := to_regprocedure('public.student_complete_official_exam_secure_impl(character varying,character varying,character varying,character varying,integer,jsonb,text)');
+  v_cron_job_exists boolean := false;
 BEGIN
   IF v_search IS NULL OR v_reset IS NULL OR v_start IS NULL OR v_verify IS NULL OR v_scope_search IS NULL OR v_scope_reset IS NULL OR v_reopen IS NULL OR v_generate_windows IS NULL THEN
     RAISE EXCEPTION 'Teacher/Admin/Korwil recovery RPC or updated official exam start function is missing';
@@ -58,9 +59,12 @@ BEGIN
     RAISE EXCEPTION 'Browser retries must receive the canonical result if the cron finalizer wins the race';
   END IF;
 
-  IF EXISTS (SELECT 1 FROM pg_extension WHERE extname='pg_cron')
-     AND NOT EXISTS (SELECT 1 FROM cron.job WHERE jobname='pandu-tka-auto-finalize-expired-exams') THEN
-    RAISE EXCEPTION 'Supabase Cron must schedule the expired official exam finalizer';
+  IF EXISTS (SELECT 1 FROM pg_extension WHERE extname='pg_cron') THEN
+    EXECUTE 'SELECT EXISTS (SELECT 1 FROM cron.job WHERE jobname=''pandu-tka-auto-finalize-expired-exams'')'
+      INTO v_cron_job_exists;
+    IF NOT v_cron_job_exists THEN
+      RAISE EXCEPTION 'Supabase Cron must schedule the expired official exam finalizer';
+    END IF;
   END IF;
 
   IF NOT EXISTS (
