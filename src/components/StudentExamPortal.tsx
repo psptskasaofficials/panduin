@@ -415,12 +415,30 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
     }
     const checkSession = async () => {
       if (sessionMovedRef.current) return;
+      // localStorage is a cross-tab fallback when BroadcastChannel delivery is
+      // unavailable or delayed. Check it on focus and on every heartbeat.
+      try {
+        const currentSessionToken = window.localStorage.getItem(storageKey);
+        if (currentSessionToken && currentSessionToken !== examSessionToken) {
+          lockMovedSession();
+          return;
+        }
+      } catch (storageError) {
+        console.warn('Tidak dapat memeriksa penanda sesi lintas-tab:', storageError);
+      }
       const { data, error } = await supabase.rpc('student_get_exam_progress_secure', {
         p_nisn: student.nisn,
         p_student_session_token: studentSessionToken,
         p_exam_session_token: examSessionToken,
       });
-      if (sessionMovedRef.current || error || data?.success) return;
+      if (sessionMovedRef.current) return;
+      if (error) {
+        const message = String(error.message || '').toLowerCase();
+        if (/session[_ ]moved|session[_ ]revoked|exam session.*(invalid|expired|revoked)|sesi ujian.*(berpindah|dicabut|tidak valid)/i.test(message)) {
+          lockMovedSession();
+        }
+        return;
+      }
       if (data?.code === 'SESSION_MOVED') {
         lockMovedSession(data.message || undefined);
       } else if (data?.code === 'SESSION_EXPIRED') {
@@ -435,12 +453,15 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
     const onVisibilityChange = () => {
       if (document.visibilityState === 'visible') void checkSession();
     };
-    const interval = window.setInterval(() => void checkSession(), 4000);
+    const onFocus = () => void checkSession();
+    const interval = window.setInterval(() => void checkSession(), 1000);
     window.addEventListener('storage', onStorage);
+    window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       window.clearInterval(interval);
       window.removeEventListener('storage', onStorage);
+      window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       handoffChannel?.close();
     };
