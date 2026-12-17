@@ -337,6 +337,107 @@ $function$;
 revoke all on function public.student_finalize_expired_official_exam_sessions() from public,anon,authenticated;
 grant execute on function public.student_finalize_expired_official_exam_sessions() to postgres;
 
+-- A client submit racing the cron finalizer must receive the already-persisted
+-- result instead of a stale-session error or a duplicate-submit rejection.
+create or replace function public.student_complete_official_exam_secure(
+  p_nisn varchar,
+  p_mapel varchar,
+  p_token_code varchar,
+  p_final_level varchar,
+  p_score_pct integer,
+  p_answers_audit jsonb,
+  p_exam_session_token text
+) returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_student_id uuid;
+  v_session public.student_exam_monitoring_sessions%rowtype;
+  v_result jsonb;
+  v_existing record;
+begin
+  select id into v_student_id
+  from public.students
+  where trim(nisn)=trim(p_nisn)
+  limit 1;
+
+  if v_student_id is null then
+    return jsonb_build_object('success',false,'code','STUDENT_NOT_FOUND','message','Data murid tidak ditemukan.');
+  end if;
+
+  select * into v_session
+  from public.student_exam_monitoring_sessions
+  where student_id=v_student_id
+    and lower(trim(mapel))=lower(trim(p_mapel))
+    and token_hash=extensions.digest(convert_to(coalesce(p_exam_session_token,''),'UTF8'),'sha256')
+  order by created_at desc
+  limit 1;
+
+  if found and v_session.revoked_at is not null then
+    select a.score_percentage,a.determined_level,a.answers_audit,a.cognitive_analysis
+    into v_existing
+    from public.assessment_sessions a
+    where a.student_id=v_student_id
+      and lower(trim(a.mapel))=lower(trim(p_mapel))
+      and upper(trim(coalesce(a.token_code,'')))=upper(trim(p_token_code))
+    order by a.completed_at desc
+    limit 1;
+
+    if found then
+      return jsonb_build_object(
+        'success',true,
+        'message','Hasil ujian telah tersimpan.',
+        'determined_level',v_existing.determined_level::text,
+        'score_percentage',coalesce(v_existing.score_percentage,0),
+        'verified_answers',coalesce(v_existing.answers_audit,'[]'::jsonb),
+        'cognitive_analysis',coalesce(v_existing.cognitive_analysis,'{}'::jsonb),
+        'already_finalized',true
+      );
+    end if;
+
+    return jsonb_build_object('success',false,'code','SESSION_MOVED','message','Sesi ujian telah dibuka di tab/perangkat lain. Tab ini tidak dapat mengumpulkan jawaban. Lanjutkan dari tab terbaru.');
+  end if;
+
+  v_result := public.student_complete_official_exam_secure_impl(
+    p_nisn,p_mapel,p_token_code,p_final_level,p_score_pct,p_answers_audit,p_exam_session_token
+  );
+
+  if coalesce((v_result->>'success')::boolean,false) is true then
+    return v_result;
+  end if;
+
+  -- The cron may have finalized while this browser request waited on the
+  -- session row lock. Re-read the canonical result after the implementation returns.
+  select a.score_percentage,a.determined_level,a.answers_audit,a.cognitive_analysis
+  into v_existing
+  from public.assessment_sessions a
+  where a.student_id=v_student_id
+    and lower(trim(a.mapel))=lower(trim(p_mapel))
+    and upper(trim(coalesce(a.token_code,'')))=upper(trim(p_token_code))
+  order by a.completed_at desc
+  limit 1;
+
+  if found then
+    return jsonb_build_object(
+      'success',true,
+      'message','Hasil ujian telah tersimpan.',
+      'determined_level',v_existing.determined_level::text,
+      'score_percentage',coalesce(v_existing.score_percentage,0),
+      'verified_answers',coalesce(v_existing.answers_audit,'[]'::jsonb),
+      'cognitive_analysis',coalesce(v_existing.cognitive_analysis,'{}'::jsonb),
+      'already_finalized',true
+    );
+  end if;
+
+  return v_result;
+end;
+$function$;
+
+revoke all on function public.student_complete_official_exam_secure(varchar,varchar,varchar,varchar,integer,jsonb,text) from public;
+grant execute on function public.student_complete_official_exam_secure(varchar,varchar,varchar,varchar,integer,jsonb,text) to anon,authenticated;
+
 -- Return a distinct staff-facing status for auto-completed and exceptional sessions.
 do $rename_recovery$
 begin
