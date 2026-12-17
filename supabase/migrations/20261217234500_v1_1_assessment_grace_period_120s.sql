@@ -206,28 +206,35 @@ REVOKE ALL ON FUNCTION public.tka_v1_1_finalize_expired_student_assessments()
 GRANT EXECUTE ON FUNCTION public.tka_v1_1_finalize_expired_student_assessments()
   TO service_role;
 
--- Supabase supports pg_cron. Replace a prior job with the same stable name.
-CREATE EXTENSION IF NOT EXISTS pg_cron WITH SCHEMA pg_catalog;
-GRANT USAGE ON SCHEMA cron TO postgres;
-GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA cron TO postgres;
+-- The active Supabase project already has pg_cron enabled. Keep clean
+-- PostgreSQL test environments (which may not bundle the extension) portable.
+-- When pg_cron is present, schedule a 10-second server-side fallback.
 DO $schedule$
 DECLARE
   v_job_id bigint;
 BEGIN
-  SELECT jobid INTO v_job_id
-  FROM cron.job
-  WHERE jobname = 'pandu-tka-v11-finalize-expired-assessments'
-  LIMIT 1;
+  IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron')
+     AND to_regnamespace('cron') IS NOT NULL THEN
+    GRANT USAGE ON SCHEMA cron TO postgres;
+    GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA cron TO postgres;
 
-  IF v_job_id IS NOT NULL THEN
-    PERFORM cron.unschedule(v_job_id);
+    SELECT jobid INTO v_job_id
+    FROM cron.job
+    WHERE jobname = 'pandu-tka-v11-finalize-expired-assessments'
+    LIMIT 1;
+
+    IF v_job_id IS NOT NULL THEN
+      PERFORM cron.unschedule(v_job_id);
+    END IF;
+
+    PERFORM cron.schedule(
+      'pandu-tka-v11-finalize-expired-assessments',
+      '10 seconds',
+      'SELECT public.tka_v1_1_finalize_expired_student_assessments();'
+    );
+  ELSE
+    RAISE NOTICE 'pg_cron is not installed; browser auto-submit remains active, but server-side fallback must be scheduled after enabling pg_cron.';
   END IF;
-
-  PERFORM cron.schedule(
-    'pandu-tka-v11-finalize-expired-assessments',
-    '10 seconds',
-    'SELECT public.tka_v1_1_finalize_expired_student_assessments();'
-  );
 END;
 $schedule$;
 
