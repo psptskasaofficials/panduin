@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -212,6 +212,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
   const [progressReady, setProgressReady] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const autoSubmitStartedRef = useRef(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
 
@@ -399,19 +400,22 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
         throw new Error('Sesi ujian tidak ditemukan. Silakan masukkan kembali token ujian.');
       }
 
-      // Flush the latest in-memory state before finalization. setSubmitting(true)
-      // above also cancels the pending debounced autosave effect on this render.
-      const { data: savedProgress, error: saveError } = await supabase.rpc('student_save_exam_progress_secure', {
-        p_nisn: student.nisn,
-        p_student_session_token: studentSessionToken,
-        p_exam_session_token: examSessionToken,
-        p_answers: answersMap,
-        p_ragu_flags: raguMap,
-        p_current_index: currentIndex,
-      });
-      if (saveError) throw saveError;
-      if (!savedProgress?.success) {
-        throw new Error(savedProgress?.message || 'Progres terakhir belum berhasil disimpan. Silakan coba kumpulkan kembali.');
+      // Manual submission flushes the latest state before finalization.
+      // Automatic submission at the deadline sends its in-memory answer audit
+      // directly because the ordinary autosave RPC correctly rejects expired sessions.
+      if (!automatic) {
+        const { data: savedProgress, error: saveError } = await supabase.rpc('student_save_exam_progress_secure', {
+          p_nisn: student.nisn,
+          p_student_session_token: studentSessionToken,
+          p_exam_session_token: examSessionToken,
+          p_answers: answersMap,
+          p_ragu_flags: raguMap,
+          p_current_index: currentIndex,
+        });
+        if (saveError) throw saveError;
+        if (!savedProgress?.success) {
+          throw new Error(savedProgress?.message || 'Progres terakhir belum berhasil disimpan. Silakan coba kumpulkan kembali.');
+        }
       }
 
       const submittedAnswers = questions.map((q, i) => ({
@@ -465,6 +469,13 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
       setSubmitting(false);
     }
   };
+
+  useEffect(() => {
+    if (loading || questions.length !== 30 || !examExpiresAt || resultSummary || submitting) return;
+    if (secondsLeft > 0 || autoSubmitStartedRef.current) return;
+    autoSubmitStartedRef.current = true;
+    void handleSubmitExam(true);
+  }, [secondsLeft, loading, questions.length, examExpiresAt, resultSummary, submitting]);
 
   if (loading) {
     return (
