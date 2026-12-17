@@ -65,9 +65,9 @@ begin
                and coalesce(sch.is_active,true) = true
                and (sch.exam_date is null or sch.exam_date = (now() at time zone 'Asia/Jakarta')::date)
                and lower(trim(p_mapel)) in (
-                 select lower(trim(m)) from jsonb_array_elements_text(
+                 select lower(trim(mapels.mapel)) from jsonb_array_elements_text(
                    coalesce(sch.mapel_list, '["Bahasa Indonesia","Matematika"]'::jsonb)
-                 ) m
+                 ) AS mapels(mapel)
                )
            ))
        ) then
