@@ -5,6 +5,7 @@ DECLARE
   v_reset regprocedure := to_regprocedure('public.teacher_reset_exam_session_secure(text,uuid,uuid,text)');
   v_start regprocedure := to_regprocedure('public.student_start_exam_monitoring_session_legacy(character varying,character varying,character varying)');
   v_verify regprocedure := to_regprocedure('public.student_verify_exam_token(character varying,character varying,character varying)');
+  v_cleanup regprocedure := to_regprocedure('public.cleanup_out_of_schedule_exam_tokens(uuid)');
   v_scope_search regprocedure := to_regprocedure('public.staff_search_exam_recovery_secure(text,text,uuid,uuid,integer)');
   v_scope_reset regprocedure := to_regprocedure('public.staff_reset_exam_session_secure(text,uuid,uuid,text)');
   v_reopen regprocedure := to_regprocedure('public.teacher_reopen_exam_token_secure(text,uuid,integer)');
@@ -87,6 +88,12 @@ BEGIN
   IF NOT (SELECT prosecdef FROM pg_proc WHERE oid = v_search)
      OR NOT (SELECT prosecdef FROM pg_proc WHERE oid = v_reset) THEN
     RAISE EXCEPTION 'Recovery RPCs must run with their secured definer context';
+  END IF;
+
+  IF v_cleanup IS NULL
+     OR position('student_exam_monitoring_sessions' in pg_get_functiondef(v_cleanup))=0
+     OR position('finalization_status' in pg_get_functiondef(v_cleanup))=0 THEN
+    RAISE EXCEPTION 'Out-of-schedule token cleanup must preserve unfinished official exam sessions';
   END IF;
 
   IF position('resume_existing_session' in pg_get_functiondef(v_verify))=0
@@ -304,6 +311,15 @@ BEGIN
   IF coalesce((v_verify_result->>'success')::boolean,false) IS NOT FALSE
      OR v_verify_result->>'code'<>'EXAM_TOKEN_CLOSED' THEN
     RAISE EXCEPTION 'A new student must still be rejected by a closed token: %',v_verify_result;
+  END IF;
+
+  UPDATE public.exam_tokens
+  SET is_open=true,valid_until=now()-interval '1 minute'
+  WHERE id=v_token_id;
+  v_verify_result := public.student_verify_exam_token('9900000002','RECOV123','Matematika');
+  IF coalesce((v_verify_result->>'success')::boolean,false) IS NOT FALSE
+     OR v_verify_result->>'code'<>'EXAM_TOKEN_EXPIRED' THEN
+    RAISE EXCEPTION 'A new student must still be rejected by an expired token: %',v_verify_result;
   END IF;
 
   v_start := public.student_start_exam_monitoring_session_legacy('9900000001','RECOV123','Matematika');
