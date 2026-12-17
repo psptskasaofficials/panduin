@@ -29,7 +29,7 @@ type SupportedSubject = typeof supportedSubjects[number];
 function getJakartaScheduleEnd(examDate: unknown, endTime: unknown): number | null {
   const date = typeof examDate === "string" ? examDate.trim() : "";
   const time = typeof endTime === "string" ? endTime.trim() : "";
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || !/^\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?$/.test(time)) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}:\d{2}(?:\.\d+)?$/.test(time)) {
     return null;
   }
   const normalizedTime = time.split(".")[0];
@@ -405,7 +405,7 @@ export function createAssessmentHandler(deps: {
   let examTokenId: string | null = null;
   let scheduleId: string | null = null;
   let cycleId: string | null = null;
-  let expiresAt: string;
+  let expiresAt = "";
 
   if (action === "validate_student_session") {
     const nisn = typeof body.nisn === "string" ? body.nisn.trim() : "";
@@ -686,12 +686,13 @@ export function createAssessmentHandler(deps: {
     if (scheduleEndMs == null) {
       return json({ success: false, code: "EXAM_SCHEDULE_UNAVAILABLE", message: "Batas akhir jadwal ujian belum valid." }, 503);
     }
-    expiresAt = calculateAssessmentDeadline(
+    const resolvedExpiresAt = calculateAssessmentDeadline(
       Date.now(), durationMinutes, examTokenRow.valid_until, scheduleEndMs,
     );
-    if (!expiresAt) {
+    if (!resolvedExpiresAt) {
       return json({ success: false, code: "EXAM_WINDOW_ENDED", message: "Waktu ujian atau masa berlaku token telah berakhir." }, 409);
     }
+    expiresAt = resolvedExpiresAt;
   } else {
     const suppliedToken = typeof body.assessmentToken === "string" ? body.assessmentToken.trim() : "";
     if (!/^[a-f0-9]{64}$/i.test(suppliedToken)) {
