@@ -741,7 +741,15 @@ export function createAssessmentHandler(deps: {
     const { data: activeSession, error: activeSessionError } = await db.from("tka_v1_1_student_assessment_sessions")
       .select("id,status,expires_at").eq("id", authenticatedAssessmentId).eq("student_id", studentId).maybeSingle();
     if (activeSessionError) return json({ success: false, message: "Validasi sesi ujian sementara terganggu." }, 503);
-    if (!activeSession || activeSession.status !== "in_progress") {
+    if (!activeSession) {
+      return json({ success: false, code: "ASSESSMENT_SESSION_ENDED", message: "Sesi ujian tidak ditemukan." }, 409);
+    }
+    if (activeSession.status === "submitted") {
+      // A scheduled or browser-triggered finalizer may have completed the
+      // assessment while this tab is still showing its grace-period screen.
+      return json({ success: true, valid: true, submitted: true });
+    }
+    if (activeSession.status !== "in_progress") {
       return json({ success: false, code: "ASSESSMENT_SESSION_ENDED", message: "Sesi ujian tidak lagi aktif." }, 409);
     }
     // Expiry locks answer editing; the session remains valid through the
