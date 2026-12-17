@@ -197,7 +197,8 @@ begin
   select * into v_session from public.student_exam_monitoring_sessions
   where student_id=v_student_id
     and token_hash=extensions.digest(convert_to(coalesce(p_exam_session_token,''),'UTF8'),'sha256')
-  limit 1;
+  limit 1
+  for update;
   if not found then
     return jsonb_build_object('success',false,'code','SESSION_INVALID','message','Sesi ujian tidak ditemukan.');
   end if;
