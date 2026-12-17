@@ -180,10 +180,19 @@ function makeFakeClient(options: {
   return { client, queries, rpcCalls, updates };
 }
 
-Deno.test("Configured exam duration is converted into an authoritative server deadline", () => {
+Deno.test("Assessment deadline respects token duration, token validity, and school schedule end", () => {
   const now = Date.parse("2026-12-17T12:00:00.000Z");
-  const result = calculateAssessmentDeadline(now, 30, null, now + 120 * 60 * 1000);
-  assert(result === new Date(now + 30 * 60 * 1000).toISOString(), "30 minutes must remain 30 minutes");
+  const durationOnly = calculateAssessmentDeadline(now, 30, null, now + 120 * 60 * 1000);
+  assert(durationOnly === new Date(now + 30 * 60 * 1000).toISOString(), "30 minutes must remain 30 minutes");
+
+  const tokenCapped = calculateAssessmentDeadline(now, 60, new Date(now + 20 * 60 * 1000).toISOString(), now + 120 * 60 * 1000);
+  assert(tokenCapped === new Date(now + 20 * 60 * 1000).toISOString(), "Token validity must cap the deadline");
+
+  const scheduleCapped = calculateAssessmentDeadline(now, 60, null, now + 15 * 60 * 1000);
+  assert(scheduleCapped === new Date(now + 15 * 60 * 1000).toISOString(), "Schedule end must cap the deadline");
+
+  assert(calculateAssessmentDeadline(now, 0, null, now + 60 * 60 * 1000) === null, "Invalid duration must fail closed");
+  assert(calculateAssessmentDeadline(now, 30, null, now - 1) === null, "An ended schedule must fail closed");
 });
 
 Deno.test("V1.1 assessment endpoint remains disabled unless explicitly enabled", async () => {
