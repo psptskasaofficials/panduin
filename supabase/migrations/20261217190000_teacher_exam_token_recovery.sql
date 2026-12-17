@@ -101,8 +101,9 @@ BEGIN
     ) sess ON true
     WHERE st.school_id = v_staff.school_id
       AND (st.nama_siswa ILIKE '%' || v_query || '%' OR st.nisn ILIKE '%' || v_query || '%')
-  ) q
-  LIMIT greatest(1, least(coalesce(p_limit, 20), 50));
+    ORDER BY st.nama_siswa, sch.exam_date DESC, t.mapel_scope
+    LIMIT greatest(1, least(coalesce(p_limit, 20), 50))
+  ) q;
 
   RETURN jsonb_build_object('success', true, 'results', v_rows);
 END;
