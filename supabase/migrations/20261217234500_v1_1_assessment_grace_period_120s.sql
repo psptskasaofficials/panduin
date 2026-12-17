@@ -43,7 +43,7 @@ BEGIN
   v_patched := regexp_replace(
     v_definition,
     '(?is)if\s+v_session\.expires_at\s*<=\s*v_now\s+then.*?end if;',
-    'IF v_session.expires_at + interval ''120 seconds'' <= v_now
+    'IF v_session.expires_at <= v_now
        AND coalesce(current_setting(''app.v11_auto_finalize'', true), ''false'') <> ''true'' THEN
       RETURN jsonb_build_object(''alreadySubmitted'', false, ''expired'', true);
     END IF;',
