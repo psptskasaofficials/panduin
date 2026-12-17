@@ -185,11 +185,11 @@ begin
   end if;
 
   -- The teacher's explicit closed state takes precedence over timestamp expiry.
-  if coalesce(v_token.is_open,false)=false then
+  if coalesce(v_token.is_open, false) = false then
     return jsonb_build_object('success',false,'code','EXAM_TOKEN_CLOSED','message','Token sesi ujian telah ditutup oleh Guru.');
   end if;
 
-  if v_token.valid_until is not null and now()>v_token.valid_until then
+  if v_token.valid_until is not null and now() > v_token.valid_until then
     return jsonb_build_object('success',false,'code','EXAM_TOKEN_EXPIRED','message','Masa aktif token sudah berakhir. Hubungi Guru untuk token sesi berikutnya.');
   end if;
 
