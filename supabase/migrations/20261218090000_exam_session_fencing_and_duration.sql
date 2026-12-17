@@ -83,6 +83,9 @@ declare
   v_schedule_end timestamptz;
   v_duration integer;
   v_deadline timestamptz;
+  v_original_started_at timestamptz;
+  v_existing_deadline timestamptz;
+  v_has_prior_session boolean := false;
   v_session_token text;
   v_new_session_id uuid;
 begin
@@ -106,16 +109,37 @@ begin
       into v_schedule_end
     from public.school_exam_schedules where id=v_token.schedule_id;
   end if;
-  v_deadline := least(
-    now() + make_interval(mins=>v_duration),
-    coalesce(v_schedule_end,'infinity'::timestamptz)
-  );
-  if v_deadline <= now() then
+
+  -- A resumed session keeps its first start time and original deadline.
+  -- Opening another tab or using teacher recovery never grants a fresh duration.
+  select coalesce(started_at,created_at),coalesce(deadline_at,expires_at)
+    into v_original_started_at,v_existing_deadline
+  from public.student_exam_monitoring_sessions
+  where student_id=v_student_id and token_id=v_token_id
+    and lower(trim(mapel))=lower(trim(p_mapel))
+  order by created_at desc
+  limit 1;
+  v_has_prior_session := found;
+
+  if v_has_prior_session then
+    if v_existing_deadline<=now() then
+      return jsonb_build_object('success',false,'code','SESSION_EXPIRED','message','Waktu pengerjaan ujian telah berakhir. Token yang diperpanjang tidak menambah waktu ujian yang sudah dimulai.');
+    end if;
+    v_deadline := least(v_existing_deadline,coalesce(v_schedule_end,'infinity'::timestamptz));
+  else
+    v_original_started_at := now();
+    v_deadline := least(
+      v_original_started_at + make_interval(mins=>v_duration),
+      coalesce(v_schedule_end,'infinity'::timestamptz)
+    );
+  end if;
+
+  if v_deadline<=now() then
     return jsonb_build_object('success',false,'code','SCHEDULE_ENDED','message','Waktu pengerjaan sudah melewati batas akhir jadwal sekolah.');
   end if;
 
-  -- Resume is idempotent at the progress level but rotates the session credential.
-  -- A second tab/device becomes the sole active writer; the previous tab is fenced.
+  -- Serialize takeover against autosave. The save RPC locks the session row,
+  -- so any in-flight answer save commits before progress is copied below.
   update public.student_exam_monitoring_sessions
   set revoked_at=now()
   where student_id=v_student_id and token_id=v_token_id
@@ -128,7 +152,7 @@ begin
   ) values (
     v_student_id,v_token_id,p_mapel,
     extensions.digest(convert_to(v_session_token,'UTF8'),'sha256'),
-    v_deadline,now(),v_deadline
+    v_deadline,v_original_started_at,v_deadline
   ) returning id into v_new_session_id;
 
   insert into public.student_exam_progress(session_id,answers,ragu_flags,current_index,updated_at)
@@ -146,7 +170,7 @@ begin
   return v_verification || jsonb_build_object(
     'exam_session_token',v_session_token,
     'session_expires_at',v_deadline,
-    'started_at',now(),
+    'started_at',v_original_started_at,
     'deadline_at',v_deadline,
     'exam_duration_minutes',v_duration
   );
