@@ -567,15 +567,6 @@ export function createAssessmentHandler(deps: {
     }
     const authenticatedStudentId = String(loginSession.student_id);
 
-    const { data: verified, error: verifyError } = await db.rpc("student_verify_exam_token", {
-      p_nisn: nisn,
-      p_token_code: examToken,
-      p_mapel: requestedMapel,
-    });
-    if (verifyError || !verified?.success) {
-      return json({ success: false, message: verified?.message || "Token ujian belum dapat diverifikasi." }, 403);
-    }
-
     const { data: foundStudent, error: studentError } = await db.from("students")
       .select("id,school_id,kelas")
       .eq("nisn", nisn)
@@ -598,9 +589,57 @@ export function createAssessmentHandler(deps: {
     student = foundStudent;
     school = foundSchool;
     jenjang = String(school.jenjang || "").trim().toUpperCase();
-    examTokenId = typeof verified.token_id === "string" ? verified.token_id : null;
-    scheduleId = typeof verified.schedule_id === "string" ? verified.schedule_id : null;
-    cycleId = typeof verified.cycle_id === "string" ? verified.cycle_id : null;
+
+    const { data: verified, error: verifyError } = await db.rpc("student_verify_exam_token", {
+      p_nisn: nisn,
+      p_token_code: examToken,
+      p_mapel: requestedMapel,
+    });
+    let admission = verified;
+    if (verifyError || !admission?.success) {
+      // A previously admitted V1.1 session may be resumed after the token's
+      // admission window closes. The exact token, student, school, subject and
+      // existing session must all match; this path never creates a new session.
+      const { data: priorToken, error: priorTokenError } = await db.from("exam_tokens")
+        .select("id,school_id,mapel_scope,schedule_id,cycle_id")
+        .eq("token_code", examToken)
+        .maybeSingle();
+      if (priorTokenError) {
+        return json({ success: false, message: "Token ujian dan sesi sebelumnya belum dapat diverifikasi." }, 503);
+      }
+      const tokenMatchesStudent = priorToken &&
+        (!priorToken.school_id || String(priorToken.school_id) === String(foundStudent.school_id)) &&
+        String(priorToken.mapel_scope || "").trim().toLocaleLowerCase("id-ID") === requestedMapel.toLocaleLowerCase("id-ID");
+      if (!tokenMatchesStudent) {
+        return json({ success: false, message: admission?.message || "Token ujian belum dapat diverifikasi." }, 403);
+      }
+      const { data: priorSession, error: priorSessionError } = await db.from("tka_v1_1_student_assessment_sessions")
+        .select("id,status")
+        .eq("student_id", studentId)
+        .eq("mapel", requestedMapel)
+        .eq("exam_token_id", priorToken.id)
+        .in("status", ["in_progress", "submitted"])
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (priorSessionError) {
+        return json({ success: false, message: "Sesi ujian sebelumnya belum dapat diperiksa." }, 503);
+      }
+      if (!priorSession) {
+        return json({ success: false, message: admission?.message || "Token ujian belum dapat diverifikasi." }, 403);
+      }
+      admission = {
+        success: true,
+        token_id: priorToken.id,
+        schedule_id: priorToken.schedule_id,
+        cycle_id: priorToken.cycle_id,
+        resume_existing_session: true,
+      };
+    }
+
+    examTokenId = typeof admission.token_id === "string" ? admission.token_id : null;
+    scheduleId = typeof admission.schedule_id === "string" ? admission.schedule_id : null;
+    cycleId = typeof admission.cycle_id === "string" ? admission.cycle_id : null;
     if (!examTokenId) return json({ success: false, message: "Identitas token ujian belum dapat diverifikasi." }, 503);
     if (!["SD", "SMP"].includes(jenjang)) {
       return json({ success: false, message: "Asesmen V1.1 hanya tersedia untuk SD dan SMP." }, 403);
