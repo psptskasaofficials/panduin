@@ -210,4 +210,4 @@ BEGIN
   DELETE FROM public.staff_accounts WHERE id = v_teacher_id;
   DELETE FROM public.schools WHERE id = v_school_id;
 END
-$;
+$$;
