@@ -10,19 +10,28 @@ DO $migration$
 DECLARE
   v_definition text;
   v_patched text;
+  v_old text := $old$
+  IF v_session.expires_at <= v_now THEN
+    UPDATE public.tka_v1_1_student_assessment_sessions
+      SET status = 'expired', updated_at = v_now
+      WHERE id = p_session_id AND student_id = p_student_id;
+    INSERT INTO public.tka_v1_1_diagnostic_events(session_id, student_id, event_type, event_payload)
+      VALUES (p_session_id, p_student_id, 'session_expired', '{}'::jsonb);
+    RETURN jsonb_build_object('expired', true, 'savedCount', 0);
+  END IF;
+$old$;
+  v_new text := $new$
+  IF v_session.expires_at <= v_now THEN
+    RETURN jsonb_build_object('expired', true, 'savedCount', 0);
+  END IF;
+$new$;
 BEGIN
   v_definition := pg_get_functiondef(
     'public.tka_v1_1_save_student_assessment_responses(uuid,uuid,jsonb)'::regprocedure
   );
-  v_patched := regexp_replace(
-    v_definition,
-    '(?is)if\s+v_session\.expires_at\s*<=\s*v_now\s+then.*?end if;',
-    'IF v_session.expires_at <= v_now THEN
-      RETURN jsonb_build_object(''expired'', true, ''savedCount'', 0);
-    END IF;'
-  );
+  v_patched := replace(v_definition, v_old, v_new);
   IF v_patched = v_definition THEN
-    RAISE EXCEPTION 'Could not patch V1.1 autosave expiry guard; inspect the deployed function definition.';
+    RAISE EXCEPTION 'Could not patch V1.1 autosave expiry guard; exact source block did not match.';
   END IF;
   EXECUTE v_patched;
 END;
@@ -35,20 +44,29 @@ DO $migration$
 DECLARE
   v_definition text;
   v_patched text;
+  v_old text := $old$
+  if v_session.expires_at <= v_now then
+    update public.tka_v1_1_student_assessment_sessions
+    set status = 'expired', updated_at = v_now
+    where id = p_session_id;
+    insert into public.tka_v1_1_diagnostic_events(session_id, student_id, event_type, event_payload)
+    values (p_session_id, p_student_id, 'session_expired', '{}'::jsonb);
+    return jsonb_build_object('alreadySubmitted', false, 'expired', true);
+  end if;
+$old$;
+  v_new text := $new$
+  if v_session.expires_at <= v_now
+     and coalesce(current_setting('app.v11_auto_finalize', true), 'false') <> 'true' then
+    return jsonb_build_object('alreadySubmitted', false, 'expired', true);
+  end if;
+$new$;
 BEGIN
   v_definition := pg_get_functiondef(
     'public.tka_v1_1_submit_student_assessment(uuid,uuid,jsonb)'::regprocedure
   );
-  v_patched := regexp_replace(
-    v_definition,
-    '(?is)if\s+v_session\.expires_at\s*<=\s*v_now\s+then.*?end if;',
-    'IF v_session.expires_at <= v_now
-       AND coalesce(current_setting(''app.v11_auto_finalize'', true), ''false'') <> ''true'' THEN
-      RETURN jsonb_build_object(''alreadySubmitted'', false, ''expired'', true);
-    END IF;'
-  );
+  v_patched := replace(v_definition, v_old, v_new);
   IF v_patched = v_definition THEN
-    RAISE EXCEPTION 'Could not patch V1.1 submit expiry guard; inspect the deployed function definition.';
+    RAISE EXCEPTION 'Could not patch V1.1 submit expiry guard; exact source block did not match.';
   END IF;
   EXECUTE v_patched;
 END;
