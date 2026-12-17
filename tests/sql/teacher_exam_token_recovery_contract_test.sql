@@ -111,6 +111,8 @@ DECLARE
   v_reopen jsonb;
   v_old_valid_until timestamptz;
   v_new_valid_until timestamptz;
+  v_deadline_before_extension timestamptz;
+  v_deadline_after_extension timestamptz;
 BEGIN
   INSERT INTO public.schools(npsn, nama_sekolah, jenjang)
   VALUES ('99000001', 'Sekolah Recovery Test', 'SD')
@@ -235,6 +237,8 @@ BEGIN
   END IF;
 
   SELECT valid_until INTO v_old_valid_until FROM public.exam_tokens WHERE id = v_token_id;
+  SELECT deadline_at INTO v_deadline_before_extension
+  FROM public.student_exam_monitoring_sessions WHERE id = v_new_session_id;
   UPDATE public.exam_tokens SET is_open = false WHERE id = v_token_id;
   v_reopen := public.teacher_reopen_exam_token_secure(v_staff_token, v_token_id, 15);
   IF coalesce((v_reopen->>'success')::boolean, false) IS NOT TRUE THEN
@@ -244,6 +248,13 @@ BEGIN
   IF NOT (SELECT is_open FROM public.exam_tokens WHERE id = v_token_id)
      OR v_new_valid_until < greatest(v_old_valid_until, now()) + interval '14 minutes' THEN
     RAISE EXCEPTION 'Reopening token did not extend valid_until or set is_open';
+  END IF;
+
+  SELECT deadline_at INTO v_deadline_after_extension
+  FROM public.student_exam_monitoring_sessions WHERE id = v_new_session_id;
+  IF v_deadline_before_extension IS NULL
+     OR v_deadline_after_extension IS DISTINCT FROM v_deadline_before_extension THEN
+    RAISE EXCEPTION 'Extending token validity changed the deadline of an exam already in progress';
   END IF;
   -- Keep the disposable fixture isolated so later clean-schema assertions stay valid.
   DELETE FROM public.teacher_exam_recovery_events WHERE student_id = v_student_id OR token_id = v_token_id;
