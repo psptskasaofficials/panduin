@@ -64,7 +64,6 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
 }) => {
   const [npsnInput, setNpsnInput] = useState(initialNpsn);
   const [credentialInput, setCredentialInput] = useState('');
-  const [loginMethod, setLoginMethod] = useState<'nip' | 'pin'>('nip');
   const [authorNameInput, setAuthorNameInput] = useState(initialAuthorName);
   // Curator bearer token is memory-only; re-authentication is required after reload.
   const [sessionToken, setSessionToken] = useState<string>('');
@@ -171,7 +170,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
       });
       if (error) throw error;
       if (!data?.success) {
-        setAuthError(toUserFacingError(data?.message, 'Sesi kurator tidak valid. Silakan masuk kembali menggunakan NPSN dan NIP.'));
+        setAuthError(toUserFacingError(data?.message, 'Sesi kurator tidak valid. Silakan masuk kembali menggunakan NPSN dan PIN Studio dari /manage.'));
         setSchoolInfo(null);
         setSessionToken('');
         return;
@@ -238,7 +237,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
     const target = (overrideNpsn ?? npsnInput).trim();
     const credential = credentialInput.trim();
     if (!target || !credential) {
-      setAuthError(loginMethod === 'nip' ? 'NPSN dan NIP Kepala Sekolah wajib diisi.' : 'NPSN dan PIN akses kurator wajib diisi.');
+      setAuthError('NPSN dan PIN Studio Kurator wajib diisi.');
       return;
     }
 
@@ -248,7 +247,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
       const { data, error } = await supabase.rpc('curator_login_with_access', {
         p_npsn: target,
         p_credential: credential,
-        p_login_method: loginMethod,
+        p_login_method: 'pin',
         p_author_name: authorNameInput.trim() || 'Pendidik Sekolah',
       });
       if (error) throw error;
@@ -265,7 +264,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
         await loadWorkspace(data.session_token);
       }
     } catch (err: any) {
-      setAuthError(toUserFacingError(err, loginMethod === 'nip' ? 'Gagal memverifikasi NPSN dan NIP.' : 'Gagal memverifikasi NPSN dan PIN.'));
+      setAuthError(toUserFacingError(err, 'Gagal memverifikasi NPSN dan PIN Studio.'));
     } finally {
       setAuthLoading(false);
     }
@@ -650,31 +649,8 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
               </div>
 
               <div>
-                <span id="curator-method-label" className="block font-bold text-slate-700 mb-2">Metode Login *</span>
-                <div
-                  role="group"
-                  aria-labelledby="curator-method-label"
-                  className="grid grid-cols-2 gap-2"
-                >
-                  <button
-                    type="button"
-                    aria-pressed={loginMethod === 'nip'}
-                    onClick={() => { setLoginMethod('nip'); setCredentialInput(''); setAuthError(null); }}
-                    className={`rounded-xl border px-3 py-2.5 text-xs font-extrabold transition ${loginMethod === 'nip' ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}
-                  >
-                    NIP Kepala Sekolah
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={loginMethod === 'pin'}
-                    onClick={() => { setLoginMethod('pin'); setCredentialInput(''); setAuthError(null); }}
-                    className={`rounded-xl border px-3 py-2.5 text-xs font-extrabold transition ${loginMethod === 'pin' ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}
-                  >
-                    PIN Akses (6 digit)
-                  </button>
-                </div>
-                <label htmlFor="curator-credential" className="block font-bold text-slate-700 mt-3 mb-1">
-                  {loginMethod === 'nip' ? 'NIP Kepala Sekolah *' : 'PIN Akses Kurator *'}
+                <label htmlFor="curator-credential" className="block font-bold text-slate-700 mb-1">
+                  PIN Studio Kurator *
                 </label>
                 <input
                   id="curator-credential"
@@ -683,13 +659,13 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                   required
                   inputMode="numeric"
                   autoComplete="current-password"
-                  maxLength={loginMethod === 'pin' ? 6 : undefined}
+                  maxLength={6}
                   value={credentialInput}
-                  onChange={(e) => setCredentialInput(loginMethod === 'pin' ? e.target.value.replace(/\D/g, '').slice(0, 6) : e.target.value)}
-                  placeholder={loginMethod === 'nip' ? 'Masukkan NIP Kepala Sekolah' : 'Masukkan PIN 6 digit dari Admin'}
+                  onChange={(e) => setCredentialInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="Masukkan PIN Studio 6 digit"
                   className="w-full border border-slate-300 rounded-xl px-4 py-2.5 font-mono text-sm focus:outline-none focus:border-indigo-600"
                 />
-                <p className="mt-1 text-[11px] text-slate-500">{loginMethod === 'pin' ? 'Gunakan PIN 6 digit yang diberikan Admin Panduin untuk sekolah ini.' : 'NIP Kepala Sekolah yang terdaftar pada data sekolah.'}</p>
+                <p className="mt-1 text-[11px] text-slate-500">Gunakan PIN Studio 6 digit yang dibuat atau di-reset Admin melalui /manage. PIN ini berbeda dari PIN login sekolah PANDU TKA.</p>
               </div>
 
               <button
