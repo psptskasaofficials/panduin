@@ -111,6 +111,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   type StaffTab =
     | 'dashboard'
     | 'master'
+    | 'murid'
     | 'sekolah_npsn'
     | 'laporan'
     | 'monitoring'
@@ -141,6 +142,9 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
   const [schoolsList, setSchoolsList] = useState<any[]>([]);
   const [teachersList, setTeachersList] = useState<any[]>([]);
   const [studentsList, setStudentsList] = useState<any[]>([]);
+  const [headmasterStudentSearch, setHeadmasterStudentSearch] = useState('');
+  const [headmasterStudentPage, setHeadmasterStudentPage] = useState(1);
+  const HEADMASTER_STUDENTS_PER_PAGE = 20;
   const [checkinsList, setCheckinsList] = useState<any[]>([]);
   const [cyclesList, setCyclesList] = useState<any[]>([]);
   const [schedulesList, setSchedulesList] = useState<any[]>([]);
@@ -1413,6 +1417,20 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     return matchStatus && matchQuery;
   });
 
+  const getHeadmasterStudentTeacherName = (student: any) =>
+    teachersList.find((teacher) => teacher.id === student.teacher_id)?.nama_lengkap || 'Belum ditetapkan';
+
+  const filteredHeadmasterStudents = studentsList.filter((student) => {
+    const q = headmasterStudentSearch.trim().toLowerCase();
+    return !q || [student.nama_siswa, student.nisn, student.kelas, getHeadmasterStudentTeacherName(student)]
+      .some((value) => String(value ?? '').toLowerCase().includes(q));
+  });
+  const headmasterStudentTotalPages = Math.ceil(filteredHeadmasterStudents.length / HEADMASTER_STUDENTS_PER_PAGE);
+  const paginatedHeadmasterStudents = filteredHeadmasterStudents.slice(
+    (headmasterStudentPage - 1) * HEADMASTER_STUDENTS_PER_PAGE,
+    headmasterStudentPage * HEADMASTER_STUDENTS_PER_PAGE
+  );
+
   const effectiveGroupMapel: 'bindo' | 'mtk' | 'bing' =
     hideEnglishForStaffSchool && groupMapel === 'bing' ? 'bindo' : groupMapel;
   const levelKey =
@@ -1479,7 +1497,10 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     : role === 'headmaster'
     ? [
         { items: [{ key: 'dashboard', label: 'Dashboard', icon: Home }] },
-        { title: 'Sekolah', icon: Users, items: [{ key: 'master', label: 'Guru', icon: Users, badge: teachersList.length }] },
+        { title: 'Sekolah', icon: Users, items: [
+          { key: 'master', label: 'Guru', icon: Users, badge: teachersList.length },
+          { key: 'murid', label: 'Murid', icon: School, badge: studentsList.length },
+        ] },
         { title: 'Operasional', icon: CalendarClock, items: [
           { key: 'monitoring', label: 'Monitoring', icon: Eye },
           { key: 'jadwal_token', label: 'Jadwal Uji', icon: CalendarClock },
@@ -1521,7 +1542,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     : role === 'headmaster'
     ? [
         { label: 'Guru', value: teachersList.length, note: 'Tenaga pendidik', target: 'master' as StaffTab, icon: Users },
-        { label: 'Murid', value: studentsList.length, note: 'Peserta terdaftar', target: 'master' as StaffTab, icon: School },
+        { label: 'Murid', value: studentsList.length, note: 'Peserta terdaftar', target: 'murid' as StaffTab, icon: School },
         { label: 'Jadwal Uji', value: schedulesList.length, note: 'Jadwal sekolah', target: 'jadwal_token' as StaffTab, icon: CalendarClock },
         { label: 'Laporan', value: reportsList.length, note: 'Hasil dan evaluasi sekolah', target: 'laporan' as StaffTab, icon: FileText },
       ]
@@ -2222,6 +2243,50 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             </div>
           )}
         </div>
+      )}
+
+      {/* TAB KEPALA SEKOLAH: DAFTAR MURID (READ-ONLY) */}
+      {activeTab === 'murid' && role === 'headmaster' && (
+        <section className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-2xs space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+            <div>
+              <h3 className="font-bold text-base text-slate-900">Daftar Murid ({studentsList.length})</h3>
+              <p className="text-xs text-slate-500 mt-1">Data murid satuan pendidikan. Halaman ini hanya untuk melihat data.</p>
+            </div>
+            <button type="button" onClick={fetchAllData} disabled={loadingList} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+              <RefreshCw className={`h-3.5 w-3.5 ${loadingList ? 'animate-spin' : ''}`} /> Muat Ulang
+            </button>
+          </div>
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <p className="text-xs text-slate-500">Total murid terdaftar: <strong className="text-slate-800">{studentsList.length}</strong></p>
+            <input type="search" value={headmasterStudentSearch} onChange={(e) => { setHeadmasterStudentSearch(e.target.value); setHeadmasterStudentPage(1); }} placeholder="Cari nama, NISN, kelas, atau guru..." aria-label="Cari murid" className="w-full sm:w-80 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" />
+          </div>
+          <div tabIndex={0} role="region" aria-label="Daftar murid, geser ke samping untuk melihat kolom lain" className="overflow-x-auto rounded-xl border border-slate-200">
+            <table className="w-full min-w-[680px] text-left text-sm">
+              <thead className="bg-slate-50 text-xs text-slate-600"><tr>
+                <th className="px-3 py-3 font-bold">No.</th><th className="px-3 py-3 font-bold">Nama Murid</th><th className="px-3 py-3 font-bold">NISN</th><th className="px-3 py-3 font-bold">Kelas</th><th className="px-3 py-3 font-bold">Nama Guru Kelas</th>
+              </tr></thead>
+              <tbody className="divide-y divide-slate-100">
+                {paginatedHeadmasterStudents.map((student, index) => (
+                  <tr key={student.id} className="hover:bg-slate-50">
+                    <td className="px-3 py-3 text-slate-500">{(headmasterStudentPage - 1) * HEADMASTER_STUDENTS_PER_PAGE + index + 1}</td>
+                    <td className="px-3 py-3 font-semibold text-slate-800">{student.nama_siswa || '-'}</td><td className="px-3 py-3 font-mono text-slate-600">{student.nisn || '-'}</td><td className="px-3 py-3 text-slate-700">{student.kelas || '-'}</td><td className="px-3 py-3 text-slate-700">{getHeadmasterStudentTeacherName(student)}</td>
+                  </tr>
+                ))}
+                {filteredHeadmasterStudents.length === 0 && <tr><td colSpan={5} className="px-3 py-8 text-center text-slate-400">{studentsList.length === 0 ? 'Belum ada data murid.' : 'Murid tidak ditemukan.'}</td></tr>}
+              </tbody>
+            </table>
+          </div>
+          {filteredHeadmasterStudents.length > 0 && <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <p className="text-xs text-slate-500">Menampilkan {(headmasterStudentPage - 1) * HEADMASTER_STUDENTS_PER_PAGE + 1}–{Math.min(headmasterStudentPage * HEADMASTER_STUDENTS_PER_PAGE, filteredHeadmasterStudents.length)} dari {filteredHeadmasterStudents.length} murid</p>
+            {headmasterStudentTotalPages > 1 && <nav aria-label="Navigasi halaman daftar murid" className="flex items-center justify-center gap-2">
+              <button type="button" onClick={() => setHeadmasterStudentPage((page) => Math.max(1, page - 1))} disabled={headmasterStudentPage === 1} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 disabled:cursor-not-allowed disabled:opacity-40">Sebelumnya</button>
+              <span className="min-w-[90px] text-center text-xs font-semibold text-slate-600">Halaman {headmasterStudentPage} / {headmasterStudentTotalPages}</span>
+              <button type="button" onClick={() => setHeadmasterStudentPage((page) => Math.min(headmasterStudentTotalPages, page + 1))} disabled={headmasterStudentPage >= headmasterStudentTotalPages} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 disabled:cursor-not-allowed disabled:opacity-40">Berikutnya</button>
+            </nav>}
+          </div>}
+          <p className="text-[11px] text-slate-400">Kepala Sekolah tidak dapat mengubah atau menghapus data murid dari halaman ini.</p>
+        </section>
       )}
 
       {/* TAB KHUSUS ADMIN: BERITA & ARTIKEL */}
