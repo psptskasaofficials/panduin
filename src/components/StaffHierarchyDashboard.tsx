@@ -3837,7 +3837,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                       onChange={(e) => setSupPin(e.target.value)}
                       className="w-full border border-slate-300 rounded-xl px-3 py-2 font-mono"
                     />
-                    <p className="mt-1 text-xs text-slate-500">Waktu ini dikunci saat murid mulai. Masa Aktif Token mengikuti jendela jadwal dan dapat diperpanjang terpisah.</p>
                   </div>
                 </div>
                 <div className="pt-2 flex justify-end gap-2">
