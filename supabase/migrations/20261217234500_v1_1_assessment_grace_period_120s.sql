@@ -1,0 +1,230 @@
+-- PANDU TKA V1.1: lock answers at the original deadline, allow a 120-second
+-- submission window, and finalize from the last server-saved answers.
+-- This migration is intentionally limited to V1.1 assessment tables/RPCs.
+
+BEGIN;
+
+-- Autosave must stop at expires_at, but it must not mark the session expired
+-- immediately: the session remains available for the 120-second submit window.
+DO $migration$
+DECLARE
+  v_definition text;
+  v_patched text;
+BEGIN
+  v_definition := pg_get_functiondef(
+    'public.tka_v1_1_save_student_assessment_responses(uuid,uuid,jsonb)'::regprocedure
+  );
+  v_patched := regexp_replace(
+    v_definition,
+    '(?is)if\s+v_session\.expires_at\s*<=\s*v_now\s+then.*?end if;',
+    'IF v_session.expires_at <= v_now THEN
+      RETURN jsonb_build_object(''expired'', true, ''savedCount'', 0);
+    END IF;',
+    1
+  );
+  IF v_patched = v_definition THEN
+    RAISE EXCEPTION 'Could not patch V1.1 autosave expiry guard; inspect the deployed function definition.';
+  END IF;
+  EXECUTE v_patched;
+END;
+$migration$;
+
+-- Normal student submission is accepted until expires_at + 120 seconds.
+-- The internal saved-answer finalizer sets a transaction-local flag after its
+-- own stricter deadline check so it can reuse the same canonical scoring RPC.
+DO $migration$
+DECLARE
+  v_definition text;
+  v_patched text;
+BEGIN
+  v_definition := pg_get_functiondef(
+    'public.tka_v1_1_submit_student_assessment(uuid,uuid,jsonb)'::regprocedure
+  );
+  v_patched := regexp_replace(
+    v_definition,
+    '(?is)if\s+v_session\.expires_at\s*<=\s*v_now\s+then.*?end if;',
+    'IF v_session.expires_at + interval ''120 seconds'' <= v_now
+       AND coalesce(current_setting(''app.v11_auto_finalize'', true), ''false'') <> ''true'' THEN
+      RETURN jsonb_build_object(''alreadySubmitted'', false, ''expired'', true);
+    END IF;',
+    1
+  );
+  IF v_patched = v_definition THEN
+    RAISE EXCEPTION 'Could not patch V1.1 submit expiry guard; inspect the deployed function definition.';
+  END IF;
+  EXECUTE v_patched;
+END;
+$migration$;
+
+-- Submit the last server-persisted answer snapshot. Client-supplied answers are
+-- deliberately not accepted by this RPC, preventing edits during the grace window.
+CREATE OR REPLACE FUNCTION public.tka_v1_1_submit_saved_assessment(
+  p_session_id uuid,
+  p_student_id uuid,
+  p_after_grace boolean DEFAULT false
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $function$
+DECLARE
+  v_session public.tka_v1_1_student_assessment_sessions%ROWTYPE;
+  v_answers jsonb;
+  v_result jsonb;
+  v_now timestamptz := clock_timestamp();
+BEGIN
+  IF p_session_id IS NULL OR p_student_id IS NULL THEN
+    RAISE EXCEPTION USING errcode = '22023', message = 'invalid_assessment_identity';
+  END IF;
+
+  SELECT * INTO v_session
+  FROM public.tka_v1_1_student_assessment_sessions
+  WHERE id = p_session_id AND student_id = p_student_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION USING errcode = 'P0002', message = 'assessment_not_found';
+  END IF;
+
+  IF v_session.status = 'submitted' THEN
+    SELECT result_payload INTO v_result
+    FROM public.tka_v1_1_diagnostic_results
+    WHERE session_id = p_session_id AND student_id = p_student_id;
+    IF v_result IS NULL THEN
+      RAISE EXCEPTION USING errcode = '55000', message = 'submitted_result_missing';
+    END IF;
+    RETURN jsonb_build_object('alreadySubmitted', true, 'result', v_result);
+  END IF;
+
+  IF v_session.status <> 'in_progress' THEN
+    RAISE EXCEPTION USING errcode = '55000', message = 'assessment_not_in_progress';
+  END IF;
+
+  IF p_after_grace IS TRUE THEN
+    IF v_session.expires_at + interval '120 seconds' > v_now THEN
+      RAISE EXCEPTION USING errcode = '55000', message = 'assessment_grace_not_finished';
+    END IF;
+  ELSE
+    IF v_session.expires_at > v_now
+       OR v_session.expires_at + interval '120 seconds' <= v_now THEN
+      RAISE EXCEPTION USING errcode = '55000', message = 'assessment_not_in_grace_window';
+    END IF;
+  END IF;
+
+  SELECT coalesce(
+    jsonb_agg(
+      jsonb_build_object(
+        'itemId', i.id,
+        'answer', r.answer_payload,
+        'isFlagged', false
+      )
+      ORDER BY i.position
+    ),
+    '[]'::jsonb
+  )
+  INTO v_answers
+  FROM public.tka_v1_1_student_assessment_items i
+  LEFT JOIN public.tka_v1_1_student_responses r
+    ON r.session_id = i.session_id
+   AND r.assessment_item_id = i.id
+  WHERE i.session_id = p_session_id;
+
+  IF jsonb_array_length(v_answers) <> 30 THEN
+    RAISE EXCEPTION USING errcode = '55000', message = 'assessment_item_package_incomplete';
+  END IF;
+
+  -- Ragu-ragu markers are cleared only after the original deadline. They must
+  -- not prevent automatic finalization of an exam whose editing period ended.
+  UPDATE public.tka_v1_1_student_responses
+  SET is_flagged = false, updated_at = v_now
+  WHERE session_id = p_session_id AND is_flagged IS TRUE;
+
+  PERFORM set_config('app.v11_auto_finalize', 'true', true);
+  v_result := public.tka_v1_1_submit_student_assessment(
+    p_session_id,
+    p_student_id,
+    v_answers
+  );
+
+  RETURN v_result;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.tka_v1_1_submit_saved_assessment(uuid,uuid,boolean)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.tka_v1_1_submit_saved_assessment(uuid,uuid,boolean)
+  TO service_role;
+
+-- Server-side fallback for closed browsers/devices. pg_cron runs this every
+-- minute; an open browser also invokes the same finalizer at the exact end of
+-- the 120-second grace countdown.
+CREATE OR REPLACE FUNCTION public.tka_v1_1_finalize_expired_student_assessments()
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $function$
+DECLARE
+  v_candidate record;
+  v_result jsonb;
+  v_finalized integer := 0;
+  v_failed integer := 0;
+BEGIN
+  FOR v_candidate IN
+    SELECT id, student_id
+    FROM public.tka_v1_1_student_assessment_sessions
+    WHERE status = 'in_progress'
+      AND expires_at + interval '120 seconds' <= clock_timestamp()
+    ORDER BY expires_at
+    LIMIT 100
+  LOOP
+    BEGIN
+      v_result := public.tka_v1_1_submit_saved_assessment(
+        v_candidate.id,
+        v_candidate.student_id,
+        true
+      );
+      IF coalesce((v_result->>'expired')::boolean, false) IS FALSE THEN
+        v_finalized := v_finalized + 1;
+      ELSE
+        v_failed := v_failed + 1;
+      END IF;
+    EXCEPTION WHEN OTHERS THEN
+      v_failed := v_failed + 1;
+    END;
+  END LOOP;
+
+  RETURN jsonb_build_object('finalized', v_finalized, 'failed', v_failed);
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.tka_v1_1_finalize_expired_student_assessments()
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.tka_v1_1_finalize_expired_student_assessments()
+  TO service_role;
+
+-- Supabase supports pg_cron. Replace a prior job with the same stable name.
+CREATE EXTENSION IF NOT EXISTS pg_cron WITH SCHEMA pg_catalog;
+DO $schedule$
+DECLARE
+  v_job_id bigint;
+BEGIN
+  SELECT jobid INTO v_job_id
+  FROM cron.job
+  WHERE jobname = 'pandu-tka-v11-finalize-expired-assessments'
+  LIMIT 1;
+
+  IF v_job_id IS NOT NULL THEN
+    PERFORM cron.unschedule(v_job_id);
+  END IF;
+
+  PERFORM cron.schedule(
+    'pandu-tka-v11-finalize-expired-assessments',
+    '* * * * *',
+    'SELECT public.tka_v1_1_finalize_expired_student_assessments();'
+  );
+END;
+$schedule$;
+
+COMMIT;
