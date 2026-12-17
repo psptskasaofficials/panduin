@@ -3,9 +3,9 @@
 
 CREATE TABLE IF NOT EXISTS public.teacher_exam_recovery_events (
   id uuid PRIMARY KEY DEFAULT extensions.gen_random_uuid(),
-  teacher_id uuid NOT NULL REFERENCES public.staff_accounts(id),
-  student_id uuid NOT NULL REFERENCES public.students(id),
-  token_id uuid NOT NULL REFERENCES public.exam_tokens(id),
+  teacher_id uuid NOT NULL,
+  student_id uuid NOT NULL,
+  token_id uuid NOT NULL,
   mapel text NOT NULL,
   action text NOT NULL CHECK (action IN ('session_reset')),
   reason text NOT NULL DEFAULT 'Pemulihan sesi ujian',
