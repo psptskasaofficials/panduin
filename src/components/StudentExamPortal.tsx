@@ -412,6 +412,11 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
         });
         if (saveError) throw saveError;
         if (!savedProgress?.success) {
+          if (savedProgress?.code === 'SESSION_MOVED') {
+            setProgressReady(false);
+            setErrorMsg(savedProgress.message || 'Sesi ujian telah dibuka di tab/perangkat lain. Tab ini tidak dapat mengumpulkan jawaban.');
+            return;
+          }
           throw new Error(savedProgress?.message || 'Progres terakhir belum berhasil disimpan. Silakan coba kumpulkan kembali.');
         }
       }
