@@ -245,6 +245,11 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
   const [progressReady, setProgressReady] = useState(false);
   const [sessionMoved, setSessionMoved] = useState(false);
   const sessionMovedRef = useRef(false);
+  // A server may resume an existing exam session without rotating its token.
+  // A per-tab owner marker guarantees that every takeover still fences older tabs.
+  const examTabInstanceIdRef = useRef(
+    `${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`
+  );
   const sessionCheckFailureCountRef = useRef(0);
   const lockMovedSession = (message = 'Sesi ujian telah dibuka di tab atau perangkat lain. Gunakan tab terbaru untuk melanjutkan ujian.') => {
     if (sessionMovedRef.current) return;
@@ -352,7 +357,10 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
           throw new Error(sessionData?.message || 'Sesi ujian belum dapat disiapkan. Silakan masukkan kembali token.');
         }
         const activeExamSessionToken = sessionData.exam_session_token;
-        window.localStorage.setItem(storageKey, activeExamSessionToken);
+        // Store a unique tab owner alongside the server token. Even when the RPC
+        // resumes and returns the same token, this value changes on every takeover.
+        const ownedSessionMarker = `${activeExamSessionToken}:${examTabInstanceIdRef.current}`;
+        window.localStorage.setItem(storageKey, ownedSessionMarker);
         if ('BroadcastChannel' in window) {
           const committedChannel = new BroadcastChannel(handoffChannelName);
           committedChannel.postMessage({ type: 'TAKEOVER_COMMITTED' });
@@ -455,7 +463,8 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
       // unavailable or delayed. Check it on focus and on every heartbeat.
       try {
         const currentSessionToken = window.localStorage.getItem(storageKey);
-        if (currentSessionToken !== examSessionToken) {
+        const expectedSessionMarker = `${examSessionToken}:${examTabInstanceIdRef.current}`;
+        if (currentSessionToken !== expectedSessionMarker) {
           lockMovedSession();
           return;
         }
@@ -500,7 +509,8 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
       }
     };
     const onStorage = (event: StorageEvent) => {
-      if (event.key === storageKey && event.newValue !== examSessionToken) {
+      const expectedSessionMarker = `${examSessionToken}:${examTabInstanceIdRef.current}`;
+      if (event.key === storageKey && event.newValue !== expectedSessionMarker) {
         lockMovedSession();
       }
     };
