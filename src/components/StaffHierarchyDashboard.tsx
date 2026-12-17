@@ -2208,7 +2208,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                   ))}
                 {studentsList.filter((student) => {
                   const q = headmasterStudentSearch.trim().toLowerCase();
-                  return !q || [student.nama_siswa, student.nisn, student.kelas]
+                  return !q || [student.nama_siswa, student.nisn, student.kelas, getHeadmasterStudentTeacherName(student)]
                     .some((value) => String(value ?? '').toLowerCase().includes(q));
                 }).length === 0 && (
                   <tr>
