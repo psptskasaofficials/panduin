@@ -56,13 +56,14 @@ begin
         return jsonb_build_object('success', false, 'message', 'Token ini bukan untuk satuan pendidikan Anda.');
     end if;
 
-    -- Check expiry before the generic closed flag: cleanup may close expired tokens.
-    if v_token.valid_until is not null and now() > v_token.valid_until then
-        return jsonb_build_object('success', false, 'message', 'Masa aktif token sudah berakhir. Hubungi Guru untuk token sesi berikutnya.');
+    -- The teacher's explicit closed state takes precedence over the timestamp.
+    -- The Token Ujian page labels is_open=false as "Ditutup", even after valid_until.
+    if coalesce(v_token.is_open, false) = false then
+        return jsonb_build_object('success', false, 'code', 'EXAM_TOKEN_CLOSED', 'message', 'Token sesi ujian telah ditutup oleh Guru.');
     end if;
 
-    if coalesce(v_token.is_open, false) = false then
-        return jsonb_build_object('success', false, 'message', 'Token sesi ujian telah ditutup oleh Guru.');
+    if v_token.valid_until is not null and now() > v_token.valid_until then
+        return jsonb_build_object('success', false, 'code', 'EXAM_TOKEN_EXPIRED', 'message', 'Masa aktif token sudah berakhir. Hubungi Guru untuk token sesi berikutnya.');
     end if;
 
     if v_token.cycle_id is not null then
