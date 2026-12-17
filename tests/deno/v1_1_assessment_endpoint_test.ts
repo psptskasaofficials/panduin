@@ -303,7 +303,7 @@ Deno.test("Invalid exam token returns the specific server validation message as 
 
 Deno.test("Expired exam token returns a distinct code and the server validation message", async () => {
   const { client } = makeFakeClient({
-    verifyTokenResult: { success: false, message: "Masa aktif token telah berakhir. Hubungi Guru untuk token sesi berikutnya." },
+    verifyTokenResult: { success: false, message: "Masa aktif token sudah berakhir. Hubungi Guru untuk token sesi berikutnya." },
   });
   const handler = createAssessmentHandler({ getEnv: env, createClientFactory: () => client });
   const response = await handler(makeRequest({
