@@ -4,9 +4,11 @@ DECLARE
   v_search regprocedure := to_regprocedure('public.teacher_search_exam_recovery_secure(text,text,integer)');
   v_reset regprocedure := to_regprocedure('public.teacher_reset_exam_session_secure(text,uuid,uuid,text)');
   v_start regprocedure := to_regprocedure('public.student_start_exam_monitoring_session_legacy(character varying,character varying,character varying)');
+  v_scope_search regprocedure := to_regprocedure('public.staff_search_exam_recovery_secure(text,text,uuid,uuid,integer)');
+  v_scope_reset regprocedure := to_regprocedure('public.staff_reset_exam_session_secure(text,uuid,uuid,text)');
 BEGIN
-  IF v_search IS NULL OR v_reset IS NULL OR v_start IS NULL THEN
-    RAISE EXCEPTION 'Teacher recovery RPC or updated official exam start function is missing';
+  IF v_search IS NULL OR v_reset IS NULL OR v_start IS NULL OR v_scope_search IS NULL OR v_scope_reset IS NULL THEN
+    RAISE EXCEPTION 'Teacher/Admin/Korwil recovery RPC or updated official exam start function is missing';
   END IF;
 
   IF NOT EXISTS (
@@ -29,6 +31,15 @@ BEGIN
   IF NOT (SELECT prosecdef FROM pg_proc WHERE oid = v_search)
      OR NOT (SELECT prosecdef FROM pg_proc WHERE oid = v_reset) THEN
     RAISE EXCEPTION 'Recovery RPCs must run with their secured definer context';
+  END IF;
+
+  IF NOT (SELECT prosecdef FROM pg_proc WHERE oid = v_scope_search)
+     OR NOT (SELECT prosecdef FROM pg_proc WHERE oid = v_scope_reset)
+     OR NOT has_function_privilege('anon', v_scope_search, 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', v_scope_search, 'EXECUTE')
+     OR NOT has_function_privilege('anon', v_scope_reset, 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', v_scope_reset, 'EXECUTE') THEN
+    RAISE EXCEPTION 'Admin/Korwil recovery RPCs must be security-definer and validate staff session scope';
   END IF;
 
   IF NOT EXISTS (
