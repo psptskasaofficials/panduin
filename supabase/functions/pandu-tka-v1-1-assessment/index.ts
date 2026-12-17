@@ -26,6 +26,36 @@ const hashOpaqueToken = async (token: string): Promise<string> => {
 const supportedSubjects = ["Bahasa Indonesia", "Matematika"] as const;
 type SupportedSubject = typeof supportedSubjects[number];
 
+function getJakartaScheduleEnd(examDate: unknown, endTime: unknown): number | null {
+  const date = typeof examDate === "string" ? examDate.trim() : "";
+  const time = typeof endTime === "string" ? endTime.trim() : "";
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || !/^\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?$/.test(time)) {
+    return null;
+  }
+  const normalizedTime = time.split(".")[0];
+  const timestamp = Date.parse(`${date}T${normalizedTime}+07:00`);
+  return Number.isFinite(timestamp) ? timestamp : null;
+}
+
+export function calculateAssessmentDeadline(
+  nowMs: number,
+  durationMinutes: unknown,
+  tokenValidUntil: unknown,
+  scheduleEndMs: number,
+): string | null {
+  const duration = Number(durationMinutes);
+  if (!Number.isInteger(duration) || duration < 1 || duration > 240 || !Number.isFinite(nowMs) ||
+      !Number.isFinite(scheduleEndMs)) return null;
+  const limits = [nowMs + duration * 60_000, scheduleEndMs];
+  if (tokenValidUntil != null) {
+    const tokenExpiry = Date.parse(String(tokenValidUntil));
+    if (!Number.isFinite(tokenExpiry)) return null;
+    limits.push(tokenExpiry);
+  }
+  const deadline = Math.min(...limits);
+  return deadline > nowMs ? new Date(deadline).toISOString() : null;
+}
+
 function safeOptions(value: unknown): unknown[] {
   if (Array.isArray(value)) return value.slice(0, 12);
   if (value && typeof value === "object") {
@@ -631,6 +661,36 @@ export function createAssessmentHandler(deps: {
     } else if (otherOpenSession) {
       return json({ success: false, code: "OTHER_OPEN_ASSESSMENT", message: "Masih ada tes yang sedang berlangsung untuk mata pelajaran ini. Gunakan token ujian yang sama seperti sebelumnya agar jawaban tersimpan dapat dilanjutkan." }, 409);
     }
+
+    // Resolve the deadline from the verified token and its own school schedule.
+    // Existing sessions returned above keep their original expires_at on resume.
+    const { data: examTokenRow, error: examTokenError } = await db.from("exam_tokens")
+      .select("exam_duration_minutes,valid_until,schedule_id,school_id")
+      .eq("id", examTokenId).eq("school_id", student.school_id).maybeSingle();
+    if (examTokenError || !examTokenRow ||
+        String(examTokenRow.schedule_id || "") !== String(scheduleId || "")) {
+      return json({ success: false, code: "EXAM_DURATION_UNAVAILABLE", message: "Pengaturan durasi token ujian belum dapat diverifikasi. Hubungi Guru." }, 503);
+    }
+    const durationMinutes = Number(examTokenRow.exam_duration_minutes);
+    if (!Number.isInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > 240) {
+      return json({ success: false, code: "EXAM_DURATION_UNAVAILABLE", message: "Durasi ujian pada token belum valid. Hubungi Guru." }, 503);
+    }
+    const { data: examSchedule, error: scheduleError } = await db.from("school_exam_schedules")
+      .select("exam_date,end_time,school_id,is_active")
+      .eq("id", scheduleId).eq("school_id", student.school_id).maybeSingle();
+    if (scheduleError || !examSchedule || examSchedule.is_active !== true) {
+      return json({ success: false, code: "EXAM_SCHEDULE_UNAVAILABLE", message: "Jadwal ujian sekolah tidak dapat diverifikasi." }, 503);
+    }
+    const scheduleEndMs = getJakartaScheduleEnd(examSchedule.exam_date, examSchedule.end_time);
+    if (scheduleEndMs == null) {
+      return json({ success: false, code: "EXAM_SCHEDULE_UNAVAILABLE", message: "Batas akhir jadwal ujian belum valid." }, 503);
+    }
+    const expiresAt = calculateAssessmentDeadline(
+      Date.now(), durationMinutes, examTokenRow.valid_until, scheduleEndMs,
+    );
+    if (!expiresAt) {
+      return json({ success: false, code: "EXAM_WINDOW_ENDED", message: "Waktu ujian atau masa berlaku token telah berakhir." }, 409);
+    }
   } else {
     const suppliedToken = typeof body.assessmentToken === "string" ? body.assessmentToken.trim() : "";
     if (!/^[a-f0-9]{64}$/i.test(suppliedToken)) {
@@ -1013,7 +1073,7 @@ export function createAssessmentHandler(deps: {
   }
 
   const frameworkId = (nodeById.get(prepared[0].competencyNodeId) as any)?.framework_version_id;
-  const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+  // expiresAt is calculated from the verified token duration and schedule above.
   const itemRows = prepared.map((item) => ({
     question_id: item.questionId,
     mapping_id: item.mappingId,
