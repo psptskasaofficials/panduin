@@ -45,8 +45,7 @@ BEGIN
     'IF v_session.expires_at <= v_now
        AND coalesce(current_setting(''app.v11_auto_finalize'', true), ''false'') <> ''true'' THEN
       RETURN jsonb_build_object(''alreadySubmitted'', false, ''expired'', true);
-    END IF;',
-    1
+    END IF;'
   );
   IF v_patched = v_definition THEN
     RAISE EXCEPTION 'Could not patch V1.1 submit expiry guard; inspect the deployed function definition.';
