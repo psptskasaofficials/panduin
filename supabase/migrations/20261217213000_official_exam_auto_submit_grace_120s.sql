@@ -94,40 +94,9 @@ begin
     return jsonb_build_object('success',false,'message','Sesi tidak cocok dengan token ujian asal.');
   end if;
 
-  if v_session.expires_at > now() then
-    -- Do not call the normal token verifier after expiry: it performs normal
-    -- schedule cleanup and rejects expired tokens. Validate the existing session
-    -- and its original token directly for this bounded 120-second finalization.
-    if v_session.expires_at <= now() - interval '120 seconds'
-       or not exists (
-         select 1 from public.exam_tokens t
-         where t.id = v_session.token_id
-           and upper(trim(t.token_code)) = upper(trim(p_token_code))
-           and lower(trim(t.mapel_scope)) = lower(trim(p_mapel))
-           and (t.valid_until is null or t.valid_until > now() - interval '120 seconds')
-           and (t.school_id is null or t.school_id = (select st.school_id from public.students st where st.id = v_student_id))
-           and (t.cycle_id is null or exists (
-             select 1 from public.mapping_cycles mc
-             where mc.id = t.cycle_id and mc.status = 'active'
-               and (now() at time zone 'Asia/Jakarta')::date between mc.start_date and mc.end_date
-           ))
-           and (t.schedule_id is null or exists (
-             select 1 from public.school_exam_schedules sch
-             where sch.id = t.schedule_id
-               and coalesce(sch.is_active,true) = true
-               and (sch.exam_date is null or sch.exam_date = (now() at time zone 'Asia/Jakarta')::date)
-               and (sch.start_time is null or (now() at time zone 'Asia/Jakarta')::time >= sch.start_time)
-               and (sch.end_time is null or (now() at time zone 'Asia/Jakarta')::time <= sch.end_time + interval '120 seconds')
-               and lower(trim(p_mapel)) in (
-                 select lower(trim(mapels.mapel)) from jsonb_array_elements_text(
-                   coalesce(sch.mapel_list, '["Bahasa Indonesia","Matematika"]'::jsonb)
-                 ) AS mapels(mapel)
-               )
-           ))
-       ) then
-      return jsonb_build_object('success',false,'message','Sesi finalisasi telah melewati toleransi 120 detik atau token/jadwal tidak lagi valid.');
-    end if;
-  end if;
+  -- The session itself is the authorization for completion. The original token
+  -- binding above remains mandatory, but its current open/closed state is not
+  -- consulted so staff can stop new admissions without interrupting active work.
 
   if jsonb_typeof(p_answers_audit)<>'array' or jsonb_array_length(p_answers_audit)<>30 then
     return jsonb_build_object('success',false,'message','Audit jawaban tidak lengkap. Paket harus berisi tepat 30 butir.');
