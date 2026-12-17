@@ -65,7 +65,7 @@ CREATE OR REPLACE FUNCTION public.tka_v1_1_submit_saved_assessment(
 )
 RETURNS jsonb
 LANGUAGE plpgsql
-SECURITY DEFINER
+SECURITY INVOKER
 SET search_path = pg_catalog
 AS $function$
 DECLARE
@@ -206,6 +206,8 @@ GRANT EXECUTE ON FUNCTION public.tka_v1_1_finalize_expired_student_assessments()
 
 -- Supabase supports pg_cron. Replace a prior job with the same stable name.
 CREATE EXTENSION IF NOT EXISTS pg_cron WITH SCHEMA pg_catalog;
+GRANT USAGE ON SCHEMA cron TO postgres;
+GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA cron TO postgres;
 DO $schedule$
 DECLARE
   v_job_id bigint;
@@ -221,7 +223,7 @@ BEGIN
 
   PERFORM cron.schedule(
     'pandu-tka-v11-finalize-expired-assessments',
-    '* * * * *',
+    '10 seconds',
     'SELECT public.tka_v1_1_finalize_expired_student_assessments();'
   );
 END;
