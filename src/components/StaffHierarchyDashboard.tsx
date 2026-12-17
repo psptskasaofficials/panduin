@@ -1462,6 +1462,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         { title: 'Operasional', icon: CalendarClock, items: [
           { key: 'monitoring', label: 'Monitoring', icon: Eye },
           { key: 'jadwal_token', label: 'Jadwal Uji', icon: CalendarClock },
+          { key: 'pemulihan', label: 'Cari Murid & Pulihkan Sesi', icon: RefreshCw },
           { key: 'laporan', label: 'Laporan', icon: FileText },
         ] },
         { title: 'Pembelajaran', icon: BookOpen, items: [
@@ -1476,6 +1477,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         { title: 'Pembelajaran', icon: BookOpen, items: [
           { key: 'monitoring', label: 'Monitoring', icon: Eye },
           { key: 'jadwal_token', label: 'Token Ujian', icon: KeyRound, badge: tokensList.length },
+          { key: 'pemulihan', label: 'Cari Murid & Pulihkan Sesi', icon: RefreshCw },
           { key: 'kelompok', label: 'Kelompok Belajar', icon: Layers },
           { key: 'checkin', label: 'Jurnal Pendampingan', icon: MessageSquareHeart, badge: unansweredCheckinsCount },
           { key: 'laporan', label: 'Laporan', icon: FileText },
@@ -2923,6 +2925,18 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                 ))}
               </div>
 
+
+            </>
+          )}
+        </div>
+      )}
+
+      {activeTab === 'pemulihan' && (role === 'teacher' || role === 'headmaster') && (
+        <div className="space-y-3">
+          <div>
+            <h2 className="text-lg font-extrabold text-slate-900">Cari Murid &amp; Pulihkan Sesi</h2>
+            <p className="mt-1 text-sm text-slate-600">Gunakan saat murid mengalami kendala. Cari berdasarkan nama atau NISN; daftar seluruh murid tidak ditampilkan.</p>
+          </div>
               <section className="rounded-2xl border border-amber-200 bg-amber-50/50 p-4 space-y-3">
                 <div>
                   <h4 className="text-sm font-extrabold text-slate-900">Cari Murid &amp; Pulihkan Sesi</h4>
@@ -3008,8 +3022,6 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                   )
                 )}
               </section>
-            </>
-          )}
         </div>
       )}
 
