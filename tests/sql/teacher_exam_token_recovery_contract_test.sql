@@ -34,7 +34,8 @@ BEGIN
   IF position('student_complete_official_exam_secure_impl' in pg_get_functiondef(v_auto_finalize))=0
      OR position('for update skip locked' in lower(pg_get_functiondef(v_auto_finalize)))=0
      OR position('completed_auto' in pg_get_functiondef(v_auto_finalize))=0
-     OR position('needs_review' in pg_get_functiondef(v_auto_finalize))=0 THEN
+     OR position('needs_review' in pg_get_functiondef(v_auto_finalize))=0
+     OR position('120 seconds' in pg_get_functiondef(v_auto_finalize))=0 THEN
     RAISE EXCEPTION 'Expired sessions must be serialized and finalized from the saved official package';
   END IF;
 
