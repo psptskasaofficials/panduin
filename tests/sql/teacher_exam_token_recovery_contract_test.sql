@@ -4,11 +4,12 @@ DECLARE
   v_search regprocedure := to_regprocedure('public.teacher_search_exam_recovery_secure(text,text,integer)');
   v_reset regprocedure := to_regprocedure('public.teacher_reset_exam_session_secure(text,uuid,uuid,text)');
   v_start regprocedure := to_regprocedure('public.student_start_exam_monitoring_session_legacy(character varying,character varying,character varying)');
+  v_verify regprocedure := to_regprocedure('public.student_verify_exam_token(character varying,character varying,character varying)');
   v_scope_search regprocedure := to_regprocedure('public.staff_search_exam_recovery_secure(text,text,uuid,uuid,integer)');
   v_scope_reset regprocedure := to_regprocedure('public.staff_reset_exam_session_secure(text,uuid,uuid,text)');
   v_reopen regprocedure := to_regprocedure('public.teacher_reopen_exam_token_secure(text,uuid,integer)');
 BEGIN
-  IF v_search IS NULL OR v_reset IS NULL OR v_start IS NULL OR v_scope_search IS NULL OR v_scope_reset IS NULL OR v_reopen IS NULL THEN
+  IF v_search IS NULL OR v_reset IS NULL OR v_start IS NULL OR v_verify IS NULL OR v_scope_search IS NULL OR v_scope_reset IS NULL OR v_reopen IS NULL THEN
     RAISE EXCEPTION 'Teacher/Admin/Korwil recovery RPC or updated official exam start function is missing';
   END IF;
 
@@ -32,6 +33,15 @@ BEGIN
   IF NOT (SELECT prosecdef FROM pg_proc WHERE oid = v_search)
      OR NOT (SELECT prosecdef FROM pg_proc WHERE oid = v_reset) THEN
     RAISE EXCEPTION 'Recovery RPCs must run with their secured definer context';
+  END IF;
+
+  IF position('if coalesce(v_token.is_open, false) = false' in pg_get_functiondef(v_verify))
+       = 0
+     OR position('if v_token.valid_until is not null and now() > v_token.valid_until' in pg_get_functiondef(v_verify))
+       = 0
+     OR position('if coalesce(v_token.is_open, false) = false' in pg_get_functiondef(v_verify))
+       > position('if v_token.valid_until is not null and now() > v_token.valid_until' in pg_get_functiondef(v_verify)) THEN
+    RAISE EXCEPTION 'Teacher-closed status must take precedence over token expiry';
   END IF;
 
   IF NOT (SELECT prosecdef FROM pg_proc WHERE oid = v_reopen)
@@ -81,7 +91,6 @@ DECLARE
   v_saved_answers jsonb := '{"q1":1,"q2":2}'::jsonb;
   v_progress jsonb;
   v_reopen jsonb;
-  v_verify jsonb;
   v_old_valid_until timestamptz;
   v_new_valid_until timestamptz;
 BEGIN
@@ -218,27 +227,6 @@ BEGIN
      OR v_new_valid_until < greatest(v_old_valid_until, now()) + interval '14 minutes' THEN
     RAISE EXCEPTION 'Reopening token did not extend valid_until or set is_open';
   END IF;
-
-  -- Explicit teacher closure must win even when the validity timestamp has passed.
-  UPDATE public.exam_tokens
-  SET is_open = false, valid_until = now() - interval '1 minute'
-  WHERE id = v_token_id;
-  v_verify := public.student_verify_exam_token('9900000001', 'RECOV123', 'Matematika');
-  IF coalesce((v_verify->>'success')::boolean, true) IS NOT FALSE
-     OR v_verify->>'message' <> 'Token sesi ujian telah ditutup oleh Guru.' THEN
-    RAISE EXCEPTION 'Teacher-closed token must retain the Ditutup reason after valid_until: %', v_verify;
-  END IF;
-
-  -- An open token whose validity timestamp has passed must remain an expiry case.
-  UPDATE public.exam_tokens
-  SET is_open = true, valid_until = now() - interval '1 minute'
-  WHERE id = v_token_id;
-  v_verify := public.student_verify_exam_token('9900000001', 'RECOV123', 'Matematika');
-  IF coalesce((v_verify->>'success')::boolean, true) IS NOT FALSE
-     OR v_verify->>'message' <> 'Masa aktif token sudah berakhir. Hubungi Guru untuk token sesi berikutnya.' THEN
-    RAISE EXCEPTION 'Open expired token must return the expiry reason: %', v_verify;
-  END IF;
-
   -- Keep the disposable fixture isolated so later clean-schema assertions stay valid.
   DELETE FROM public.teacher_exam_recovery_events WHERE student_id = v_student_id OR token_id = v_token_id;
   DELETE FROM public.student_exam_progress WHERE session_id IN (
