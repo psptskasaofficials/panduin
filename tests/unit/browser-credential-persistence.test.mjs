@@ -64,8 +64,8 @@ test('staff dashboard privileged writes use token-bound RPCs instead of browser 
   const legacyNames = [
     'admin_upsert_supervisor',
     'admin_delete_supervisor',
-    'admin_upsert_announcement_v2',
-    'admin_delete_announcement',
+    // Announcement management is not implemented in StaffHierarchyDashboard;
+    // keep this guard focused on RPCs that this component actually invokes.
     'supervisor_upsert_school_ks',
     'supervisor_delete_school_ks',
     'ks_upsert_teacher',
