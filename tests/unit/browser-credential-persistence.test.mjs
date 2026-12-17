@@ -83,14 +83,19 @@ test('staff dashboard privileged writes use token-bound RPCs instead of browser 
     'supervisor_submit_report',
     'admin_review_supervisor_report',
   ];
+  const secureNameOverrides = {
+    // Token issuance now has distinct token-validity and exam-duration inputs.
+    teacher_generate_exam_token: 'teacher_generate_exam_token_with_windows_secure',
+  };
   for (const name of legacyNames) {
+    const secureName = secureNameOverrides[name] || `${name}_secure`;
     assert.ok(
       !staffDashboard.includes(`supabase.rpc('${name}'`),
       `legacy actor-ID RPC must not be called directly: ${name}`,
     );
     assert.ok(
-      staffDashboard.includes(`supabase.rpc('${name}_secure'`),
-      `session-bound RPC must be used: ${name}_secure`,
+      staffDashboard.includes(`supabase.rpc('${secureName}'`),
+      `session-bound RPC must be used: ${secureName}`,
     );
   }
   assert.match(staffDashboard, /p_session_token:\s*staffSession\?\.session_token/);
@@ -134,4 +139,31 @@ test('admin navigation uses the role sidebar with a compact, simplified category
     assert.ok(staffDashboard.includes(`key: '${key}'`), `admin navigation item remains accessible: ${key}`);
   }
   assert.doesNotMatch(staffDashboard, /key: 'premium_school_questions'/);
+});
+
+
+test('expired official exams are finalized from server-saved progress without a browser', async () => {
+  const migration = await readFile(new URL('../../supabase/migrations/20261218103000_official_exam_server_auto_finalization.sql', import.meta.url), 'utf8');
+  assert.match(migration, /question_ids jsonb/);
+  assert.match(migration, /student_finalize_expired_official_exam_sessions/);
+  assert.match(migration, /student_complete_official_exam_secure_impl/);
+  assert.match(migration, /for update skip locked/i);
+  assert.match(migration, /create extension if not exists pg_cron/i);
+  assert.match(migration, /cron\.schedule/i);
+  assert.match(migration, /120 seconds/);
+  assert.match(migration, /completed_auto/);
+  assert.match(migration, /needs_review/);
+  assert.match(migration, /already_finalized/);
+
+  const resumeMigration = await readFile(new URL('../../supabase/migrations/20261218104500_allow_resume_after_token_window.sql', import.meta.url), 'utf8');
+  assert.match(resumeMigration, /resume_existing_session/);
+  assert.match(resumeMigration, /student_exam_monitoring_sessions/);
+  assert.match(resumeMigration, /finalization_status/);
+
+  const dashboard = await readFile(new URL('../../src/components/StaffHierarchyDashboard.tsx', import.meta.url), 'utf8');
+  const adminRecovery = await readFile(new URL('../../src/components/ExamRecoveryAdminPanel.tsx', import.meta.url), 'utf8');
+  assert.match(dashboard, /Selesai otomatis karena waktu habis/);
+  assert.match(dashboard, /Perlu pemeriksaan/);
+  assert.match(adminRecovery, /Selesai otomatis karena waktu habis/);
+  assert.match(adminRecovery, /Perlu pemeriksaan/);
 });

@@ -149,7 +149,7 @@ export function createAssessmentHandler(deps: {
   }
 
   const action = body.action;
-  if (!["validate_student_session", "verify_exam_token", "get_staff_reports", "start_assessment", "get_assessment", "save_responses", "submit_assessment", "get_result", "get_latest_result"].includes(String(action))) {
+  if (!["validate_student_session", "verify_exam_token", "get_staff_reports", "start_assessment", "get_assessment", "save_responses", "submit_assessment", "get_result", "get_latest_result", "validate_assessment_session"].includes(String(action))) {
     return json({ success: false, message: "Aksi belum didukung." }, 400);
   }
   if (!["validate_student_session", "verify_exam_token", "get_staff_reports"].includes(String(action)) && readEnv("PANDU_TKA_V1_1_DIAGNOSTIC_ENABLED") !== "true") {
@@ -457,8 +457,30 @@ export function createAssessmentHandler(deps: {
       p_token_code: examToken,
       p_mapel: requestedMapel,
     });
-    if (verifyError || !verified?.success) {
-      return json({ success: false, message: verified?.message || "Token tidak valid, belum memasuki masa berlaku, atau tidak sesuai jadwal." }, 403);
+    if (verifyError) {
+      return json({
+        success: false,
+        code: "TOKEN_VERIFICATION_UNAVAILABLE",
+        message: "Layanan verifikasi token sedang mengalami gangguan. Silakan coba kembali beberapa saat lagi.",
+      }, 503);
+    }
+    if (!verified?.success) {
+      const verificationMessage = String(
+        verified?.message || "Token tidak valid, belum memasuki masa berlaku, atau tidak sesuai jadwal."
+      );
+      const normalizedMessage = verificationMessage.toLocaleLowerCase("id-ID");
+      // The database verification RPC returns one specific reason. Keep its
+      // closed-vs-expired classification intact for the student-facing message.
+      const isExpired =
+        /masa aktif token (telah|sudah) berakhir|masa berlaku token (telah|sudah) berakhir|token .*kedaluwarsa|token .*kadaluarsa|token .*expired/.test(normalizedMessage);
+      const code = /token tidak ditemukan|token .*sudah terhapus/.test(normalizedMessage)
+        ? "EXAM_TOKEN_NOT_FOUND"
+        : isExpired
+          ? "EXAM_TOKEN_EXPIRED"
+          : /token sesi ujian (telah|sudah) ditutup|token .*ditutup/.test(normalizedMessage)
+            ? "EXAM_TOKEN_CLOSED"
+            : "EXAM_TOKEN_NOT_ELIGIBLE";
+      return json({ success: false, code, message: verificationMessage });
     }
 
     const { data: foundStudent, error: studentError } = await db.from("students")
@@ -618,7 +640,8 @@ export function createAssessmentHandler(deps: {
     const { data: session, error: sessionError } = await db.from("tka_v1_1_student_assessment_sessions")
       .select("id,student_id,school_id,jenjang,mapel,status,expires_at")
       .eq("session_token_hash", tokenHash).maybeSingle();
-    if (sessionError || !session) return json({ success: false, message: "Sesi tes tidak ditemukan. Masukkan kembali token ujian." }, 401);
+    if (sessionError) return json({ success: false, message: "Validasi sesi tes sementara terganggu." }, 503);
+    if (!session) return json({ success: false, code: "ASSESSMENT_SESSION_REPLACED", message: "Sesi tes telah diperbarui dari tab atau perangkat lain." }, 401);
     if (!["in_progress", "submitted"].includes(session.status)) {
       return json({ success: false, message: "Sesi tes tidak lagi aktif." }, 409);
     }
@@ -646,6 +669,23 @@ export function createAssessmentHandler(deps: {
 
   if (!["SD", "SMP"].includes(jenjang)) {
     return json({ success: false, message: "Asesmen V1.1 hanya tersedia untuk SD dan SMP." }, 403);
+  }
+
+  if (action === "validate_assessment_session") {
+    const requestedAssessmentId = typeof body.assessmentId === "string" ? body.assessmentId : "";
+    if (!authenticatedAssessmentId || requestedAssessmentId !== authenticatedAssessmentId) {
+      return json({ success: false, code: "ASSESSMENT_SESSION_REPLACED", message: "Sesi tes tidak lagi menjadi sesi aktif." }, 409);
+    }
+    const { data: activeSession, error: activeSessionError } = await db.from("tka_v1_1_student_assessment_sessions")
+      .select("id,status,expires_at").eq("id", authenticatedAssessmentId).eq("student_id", studentId).maybeSingle();
+    if (activeSessionError) return json({ success: false, message: "Validasi sesi ujian sementara terganggu." }, 503);
+    if (!activeSession || activeSession.status !== "in_progress") {
+      return json({ success: false, code: "ASSESSMENT_SESSION_ENDED", message: "Sesi ujian tidak lagi aktif." }, 409);
+    }
+    if (activeSession.expires_at && new Date(activeSession.expires_at).getTime() <= Date.now()) {
+      return json({ success: false, code: "ASSESSMENT_EXPIRED", message: "Waktu sesi ujian telah berakhir." }, 409);
+    }
+    return json({ success: true, valid: true });
   }
 
   if (action === "get_latest_result") {

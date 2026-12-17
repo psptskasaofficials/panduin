@@ -598,10 +598,37 @@ export function App() {
           mapel: effectiveSelectedMapel,
         },
       });
-      if (error) throw error;
+      if (error) {
+        // Supabase FunctionsHttpError may carry the Edge Function response in
+        // error.context while the top-level data value is null.
+        let responseData: any = data;
+        const errorContext = (error as any)?.context;
+        if (!responseData && errorContext && typeof errorContext.json === 'function') {
+          try {
+            const readableContext = typeof errorContext.clone === 'function'
+              ? errorContext.clone()
+              : errorContext;
+            responseData = await readableContext.json();
+          } catch {
+            responseData = null;
+          }
+        }
+        if (responseData?.message) {
+          setErrorMsg(responseData.message);
+          return;
+        }
+        throw error;
+      }
       if (!data?.success) {
+        const tokenMessages: Record<string, string> = {
+          EXAM_TOKEN_NOT_FOUND: 'Token ujian tidak ditemukan. Periksa kembali kode token dari Guru.',
+          EXAM_TOKEN_CLOSED: 'Token ujian sudah ditutup oleh Guru.',
+          EXAM_TOKEN_EXPIRED: 'Masa aktif token ujian sudah berakhir. Hubungi Guru.',
+          EXAM_TOKEN_NOT_ELIGIBLE: 'Token belum dapat digunakan untuk jadwal, mata pelajaran, atau identitas ini.',
+        };
         setErrorMsg(
-          data?.message ||
+          tokenMessages[data?.code] ||
+            data?.message ||
             'Token tidak valid, belum memasuki masa berlaku, atau tidak sesuai jadwal KS/Guru.'
         );
         return;
