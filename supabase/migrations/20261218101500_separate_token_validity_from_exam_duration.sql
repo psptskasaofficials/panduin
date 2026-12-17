@@ -58,7 +58,7 @@ begin
 
   v_valid_until := least(
     now() + make_interval(mins=>p_token_validity_minutes),
-    v_schedule_end
+    coalesce(v_schedule_end,(v_result->>'valid_until')::timestamptz)
   );
   if v_valid_until<=now() then
     update public.exam_tokens set is_open=false where id=v_token_id;
