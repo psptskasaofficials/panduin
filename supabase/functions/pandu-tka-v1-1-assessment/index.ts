@@ -679,7 +679,7 @@ export function createAssessmentHandler(deps: {
     const { data: examSchedule, error: scheduleError } = await db.from("school_exam_schedules")
       .select("exam_date,end_time,school_id,is_active")
       .eq("id", scheduleId).eq("school_id", student.school_id).maybeSingle();
-    if (scheduleError || !examSchedule || examSchedule.is_active !== true) {
+    if (scheduleError || !examSchedule || examSchedule.is_active === false) {
       return json({ success: false, code: "EXAM_SCHEDULE_UNAVAILABLE", message: "Jadwal ujian sekolah tidak dapat diverifikasi." }, 503);
     }
     const scheduleEndMs = getJakartaScheduleEnd(examSchedule.exam_date, examSchedule.end_time);
