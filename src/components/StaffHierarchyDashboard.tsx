@@ -38,6 +38,7 @@ import { V11MappingApprovalPanel } from './V11MappingApprovalPanel';
 import { V11ContentReviewPanel } from './V11ContentReviewPanel';
 import { AdminPremiumQuestionQueue } from './AdminPremiumQuestionQueue';
 import { ArticleManager } from './ArticleManager';
+import { ExamRecoveryAdminPanel } from './ExamRecoveryAdminPanel';
 import { RoleSidebar, type RoleSidebarGroup } from './RoleSidebar';
 
 interface StaffHierarchyDashboardProps {
@@ -120,7 +121,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
     | 'checkin'
     | 'mapping_v1_1'
     | 'content_review_v1_1'
-    | 'premium_school_questions';
+    | 'premium_school_questions'
+    | 'pemulihan';
   const staffTabStorageKey = `pandu_tka_staff_tab_${staff?.id || 'default'}`;
   const [contentReviewQuestionId, setContentReviewQuestionId] = useState<string | null>(null);
   const [activeTab, setActiveTabState] = useState<StaffTab>('dashboard');
@@ -1430,6 +1432,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         ] },
         { title: 'Monitoring & Laporan', icon: BarChart3, items: [
           { key: 'monitoring', label: 'Monitoring', icon: Eye },
+          { key: 'pemulihan', label: 'Pemulihan Sesi', icon: RefreshCw },
           { key: 'laporan', label: 'Laporan', icon: FileText, badge: reportsList.length },
         ] },
         { title: 'Bank Soal', icon: BookOpen, items: [
@@ -1447,6 +1450,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
         { title: 'Wilayah', icon: School, items: [{ key: 'master', label: 'Sekolah Binaan', icon: School, badge: schoolsList.length }] },
         { title: 'Pemantauan', icon: BarChart3, items: [
           { key: 'monitoring', label: 'Monitoring', icon: Eye },
+          { key: 'pemulihan', label: 'Pemulihan Sesi', icon: RefreshCw },
           { key: 'jadwal_token', label: 'Siklus Wilayah', icon: CalendarClock },
           { key: 'laporan', label: 'Laporan Wilayah', icon: FileText, badge: reportsList.length },
         ] },
@@ -3007,6 +3011,15 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
             </>
           )}
         </div>
+      )}
+
+      {activeTab === 'pemulihan' && (role === 'super_admin' || role === 'supervisor') && (
+        <ExamRecoveryAdminPanel
+          staffSession={staffSession}
+          role={role}
+          schools={schoolsList}
+          supervisors={supervisorsList}
+        />
       )}
 
       {/* TAB 4: BANK SOAL TERSTANDAR */}
