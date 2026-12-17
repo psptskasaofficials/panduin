@@ -315,7 +315,7 @@ Deno.test("Expired exam token returns a distinct code and the server validation 
   }));
   const payload = await response.json();
   assert(response.status === 200 && payload.code === "EXAM_TOKEN_EXPIRED", "Expired token must have its own code");
-  assert(payload.message.includes("Masa aktif token telah berakhir"), "Expired token reason must be preserved");
+  assert(payload.message === "Masa aktif token sudah berakhir. Hubungi Guru untuk token sesi berikutnya.", "Expired token reason must be preserved exactly as returned by the database");
 });
 
 Deno.test("Unknown exam token returns a distinct code and the server validation message", async () => {
