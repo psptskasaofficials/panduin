@@ -158,13 +158,13 @@ REVOKE ALL ON FUNCTION public.tka_v1_1_submit_saved_assessment(uuid,uuid,boolean
 GRANT EXECUTE ON FUNCTION public.tka_v1_1_submit_saved_assessment(uuid,uuid,boolean)
   TO service_role;
 
--- Server-side fallback for closed browsers/devices. pg_cron runs this every
--- minute; an open browser also invokes the same finalizer at the exact end of
--- the 120-second grace countdown.
+-- Server-side fallback for closed browsers/devices. pg_cron checks every
+-- 10 seconds; an open browser also invokes the same finalizer at the exact end
+-- of the 120-second grace countdown.
 CREATE OR REPLACE FUNCTION public.tka_v1_1_finalize_expired_student_assessments()
 RETURNS jsonb
 LANGUAGE plpgsql
-SECURITY DEFINER
+SECURITY INVOKER
 SET search_path = pg_catalog
 AS $function$
 DECLARE
