@@ -368,8 +368,10 @@ export const V11StudentDiagnosticPortal: React.FC<V11StudentDiagnosticPortalProp
       const message = friendlyError(err, 'Jawaban belum dapat dikirim.');
       if (automatic) {
         setNotice('Pengiriman otomatis tertunda: ' + message + '. Sistem akan mencoba kembali.');
-        autoSubmitStarted.current = false;
-        window.setTimeout(() => setAutoSubmitRetryKey((value) => value + 1), 3000);
+        window.setTimeout(() => {
+          autoSubmitStarted.current = false;
+          setAutoSubmitRetryKey((value) => value + 1);
+        }, 3000);
       } else {
         setError(message);
       }
