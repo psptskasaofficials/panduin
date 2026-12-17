@@ -2933,7 +2933,7 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                   <input
                     type="search"
                     value={recoveryQuery}
-                    onChange={(event) => setRecoveryQuery(event.target.value)}
+                    onChange={(event) => { setRecoveryQuery(event.target.value); setRecoverySearched(false); setRecoveryResults([]); }}
                     placeholder="Ketik nama murid atau NISN (min. 3 karakter)"
                     className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm"
                     aria-label="Cari nama atau NISN murid"
