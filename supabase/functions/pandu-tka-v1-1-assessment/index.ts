@@ -469,12 +469,16 @@ export function createAssessmentHandler(deps: {
         verified?.message || "Token tidak valid, belum memasuki masa berlaku, atau tidak sesuai jadwal."
       );
       const normalizedMessage = verificationMessage.toLocaleLowerCase("id-ID");
+      // Expiration must take precedence over the generic "closed" wording:
+      // legacy verification functions may describe an expired token as no longer active.
+      const isExpired =
+        /masa aktif token (telah|sudah) berakhir|masa berlaku token (telah|sudah) berakhir|token .*kedaluwarsa|token .*kadaluarsa|token .*expired/.test(normalizedMessage);
       const code = /token tidak ditemukan|token .*sudah terhapus/.test(normalizedMessage)
         ? "EXAM_TOKEN_NOT_FOUND"
-        : /token sesi ujian telah ditutup|token .*ditutup/.test(normalizedMessage)
-          ? "EXAM_TOKEN_CLOSED"
-          : /masa aktif token telah berakhir/.test(normalizedMessage)
-            ? "EXAM_TOKEN_EXPIRED"
+        : isExpired
+          ? "EXAM_TOKEN_EXPIRED"
+          : /token sesi ujian (telah|sudah) ditutup|token .*ditutup/.test(normalizedMessage)
+            ? "EXAM_TOKEN_CLOSED"
             : "EXAM_TOKEN_NOT_ELIGIBLE";
       return json({ success: false, code, message: verificationMessage });
     }
