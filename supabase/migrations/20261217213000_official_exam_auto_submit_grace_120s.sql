@@ -43,7 +43,6 @@ begin
       where replay_s.student_id = v_student_id
         and lower(trim(replay_s.mapel)) = lower(trim(p_mapel))
         and replay_s.token_hash = extensions.digest(convert_to(coalesce(p_exam_session_token,''),'UTF8'),'sha256')
-        and replay_t.id = v_session.token_id
         and upper(trim(replay_t.token_code)) = upper(trim(p_token_code))
     )
   order by a.completed_at desc
