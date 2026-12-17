@@ -251,3 +251,62 @@ end;
 $function$;
 
 -- Keep all existing grants intact; only refresh PostgREST after applying this migration.
+
+-- Fence stale submissions explicitly while preserving idempotent replay after a result is finalized.
+do $rename$
+begin
+  if to_regprocedure('public.student_complete_official_exam_secure_impl(character varying,character varying,character varying,character varying,integer,jsonb,text)') is null
+     and to_regprocedure('public.student_complete_official_exam_secure(character varying,character varying,character varying,character varying,integer,jsonb,text)') is not null then
+    alter function public.student_complete_official_exam_secure(varchar,varchar,varchar,varchar,integer,jsonb,text)
+      rename to student_complete_official_exam_secure_impl;
+  end if;
+end;
+$rename$;
+
+create or replace function public.student_complete_official_exam_secure(
+  p_nisn varchar,
+  p_mapel varchar,
+  p_token_code varchar,
+  p_final_level varchar,
+  p_score_pct integer,
+  p_answers_audit jsonb,
+  p_exam_session_token text
+) returns jsonb
+language plpgsql security definer set search_path = ''
+as $function$
+declare
+  v_student_id uuid;
+  v_session public.student_exam_monitoring_sessions%rowtype;
+  v_already_finalized boolean;
+begin
+  select id into v_student_id from public.students where trim(nisn)=trim(p_nisn) limit 1;
+  if v_student_id is null then
+    return jsonb_build_object('success',false,'code','STUDENT_NOT_FOUND','message','Data murid tidak ditemukan.');
+  end if;
+
+  select * into v_session from public.student_exam_monitoring_sessions
+  where student_id=v_student_id
+    and lower(trim(mapel))=lower(trim(p_mapel))
+    and token_hash=extensions.digest(convert_to(coalesce(p_exam_session_token,''),'UTF8'),'sha256')
+  order by created_at desc limit 1;
+
+  if found and v_session.revoked_at is not null then
+    select exists(
+      select 1 from public.assessment_sessions a
+      where a.student_id=v_student_id
+        and lower(trim(a.mapel))=lower(trim(p_mapel))
+        and upper(trim(coalesce(a.token_code,'')))=upper(trim(p_token_code))
+    ) into v_already_finalized;
+    if not v_already_finalized then
+      return jsonb_build_object('success',false,'code','SESSION_MOVED','message','Sesi ujian telah dibuka di tab/perangkat lain. Tab ini tidak dapat mengumpulkan jawaban. Lanjutkan dari tab terbaru.');
+    end if;
+  end if;
+
+  return public.student_complete_official_exam_secure_impl(
+    p_nisn,p_mapel,p_token_code,p_final_level,p_score_pct,p_answers_audit,p_exam_session_token
+  );
+end;
+$function$;
+
+revoke all on function public.student_complete_official_exam_secure(varchar,varchar,varchar,varchar,integer,jsonb,text) from public;
+grant execute on function public.student_complete_official_exam_secure(varchar,varchar,varchar,varchar,integer,jsonb,text) to anon, authenticated;
