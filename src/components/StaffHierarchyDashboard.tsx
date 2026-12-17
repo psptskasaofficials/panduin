@@ -2957,7 +2957,8 @@ export const StaffHierarchyDashboard: React.FC<StaffHierarchyDashboardProps> = (
                         const statusLabel = status === 'submitted' ? 'Selesai'
                           : status === 'in_progress' ? 'Sedang mengerjakan'
                           : status === 'interrupted' ? 'Perlu pemulihan' : 'Belum mulai';
-                        const canReset = status === 'in_progress' || status === 'interrupted';
+                        const resetAlreadyApplied = Boolean(item.last_reset_at && item.session_created_at && new Date(item.last_reset_at).getTime() >= new Date(item.session_created_at).getTime());
+                        const canReset = (status === 'in_progress' || status === 'interrupted') && !resetAlreadyApplied;
                         return (
                           <article key={item.token_id + ':' + item.student_id} className="rounded-xl border border-slate-200 bg-white p-3">
                             <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
