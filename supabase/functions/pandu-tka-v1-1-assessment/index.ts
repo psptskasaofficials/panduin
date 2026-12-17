@@ -465,11 +465,18 @@ export function createAssessmentHandler(deps: {
       }, 503);
     }
     if (!verified?.success) {
-      return json({
-        success: false,
-        code: "EXAM_TOKEN_INVALID",
-        message: verified?.message || "Token tidak valid, belum memasuki masa berlaku, atau tidak sesuai jadwal.",
-      });
+      const verificationMessage = String(
+        verified?.message || "Token tidak valid, belum memasuki masa berlaku, atau tidak sesuai jadwal."
+      );
+      const normalizedMessage = verificationMessage.toLocaleLowerCase("id-ID");
+      const code = /token tidak ditemukan|token .*sudah terhapus/.test(normalizedMessage)
+        ? "EXAM_TOKEN_NOT_FOUND"
+        : /token sesi ujian telah ditutup|token .*ditutup/.test(normalizedMessage)
+          ? "EXAM_TOKEN_CLOSED"
+          : /masa aktif token telah berakhir/.test(normalizedMessage)
+            ? "EXAM_TOKEN_EXPIRED"
+            : "EXAM_TOKEN_NOT_ELIGIBLE";
+      return json({ success: false, code, message: verificationMessage });
     }
 
     const { data: foundStudent, error: studentError } = await db.from("students")
