@@ -286,19 +286,25 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
   const availableReportSubjects = Array.from(new Set(
     (Array.isArray(reportData?.sessions) ? reportData.sessions : [])
       .filter((session: any) =>
-        Array.isArray(session?.answers_detail) && session.answers_detail.length > 0
+        Array.isArray(session?.answers_detail) &&
+        session.answers_detail.length > 0 &&
+        !(hideEnglishInMonitoring && session.mapel === 'Bahasa Inggris')
       )
       .map((session: any) => String(session.mapel || '').trim())
       .filter(Boolean)
   ));
+  const matchingSubjectSessions = (Array.isArray(reportData?.sessions) ? reportData.sessions : [])
+    .filter((session: any) =>
+      session?.mapel === effectiveReportMapelTab &&
+      Array.isArray(session?.answers_detail) &&
+      session.answers_detail.length > 0
+    )
+    .sort((a: any, b: any) =>
+      new Date(b?.created_at || 0).getTime() - new Date(a?.created_at || 0).getTime()
+    );
   const selectedSession =
-    reportData?.sessions?.find(
-      (s: any) =>
-        s.mapel === effectiveReportMapelTab &&
-        Array.isArray(s.answers_detail) &&
-        s.answers_detail.length > 0
-    ) ||
-    reportData?.sessions?.find((s: any) => s.mapel === effectiveReportMapelTab) ||
+    matchingSubjectSessions[0] ||
+    reportData?.sessions?.find((session: any) => session?.mapel === effectiveReportMapelTab) ||
     null;
   const activeStudentLevel =
     effectiveReportMapelTab === 'Bahasa Indonesia'
