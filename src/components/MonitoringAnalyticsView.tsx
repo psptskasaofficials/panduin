@@ -111,6 +111,23 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
       if (error) throw error;
       if (data?.success) {
         setReportData(data);
+        const reportJenjang =
+          school?.jenjang ||
+          schools.find((item) => item.id === data.student?.school_id)?.jenjang;
+        const hideEnglish =
+          (role === 'teacher' || role === 'headmaster') &&
+          isEnglishHiddenForJenjang(reportJenjang);
+        const availableSessions = (Array.isArray(data.sessions) ? data.sessions : [])
+          .filter((session: any) =>
+            ['Bahasa Indonesia', 'Matematika', 'Bahasa Inggris'].includes(session?.mapel) &&
+            Array.isArray(session?.answers_detail) &&
+            session.answers_detail.length > 0 &&
+            !(hideEnglish && session.mapel === 'Bahasa Inggris')
+          )
+          .sort((a: any, b: any) =>
+            new Date(b?.created_at || 0).getTime() - new Date(a?.created_at || 0).getTime()
+          );
+        setReportMapelTab(availableSessions[0]?.mapel || 'Bahasa Indonesia');
       }
     } catch (err) {
       console.error('Gagal memuat laporan murid:', err);
@@ -266,6 +283,14 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
   ).length;
 
   // Data sesi terbaru & analisis kognitif mendetail untuk modal laporan murid
+  const availableReportSubjects = Array.from(new Set(
+    (Array.isArray(reportData?.sessions) ? reportData.sessions : [])
+      .filter((session: any) =>
+        Array.isArray(session?.answers_detail) && session.answers_detail.length > 0
+      )
+      .map((session: any) => String(session.mapel || '').trim())
+      .filter(Boolean)
+  ));
   const selectedSession =
     reportData?.sessions?.find(
       (s: any) =>
@@ -712,6 +737,7 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                   <th className="p-3 font-bold">B. Indonesia</th>
                   <th className="p-3 font-bold">Matematika</th>
                   {!hideEnglishInMonitoring && <th className="p-3 font-bold">B. Inggris</th>}
+                  <th className="p-3 font-bold text-center">Sesi Tes Resmi</th>
                   <th className="p-3 font-bold text-center">Latihan Drill</th>
                   <th className="p-3 font-bold text-right">Laporan</th>
                 </tr>
@@ -756,6 +782,11 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                           </span>
                         </td>
                       )}
+                      <td className="p-3 text-center">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 font-bold text-xs">
+                          <FileText className="w-3 h-3" /> {st.scoped_sessions_count || 0} sesi
+                        </span>
+                      </td>
                       <td className="p-3 text-center">
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-cyan-50 text-cyan-800 font-bold text-xs">
                           <Sparkles className="w-3 h-3" /> {st.drill_count || 0}x
@@ -1055,9 +1086,15 @@ export const MonitoringAnalyticsView: React.FC<MonitoringAnalyticsViewProps> = (
                   </div>
 
                   {auditItems.length === 0 ? (
-                    <p className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800">
-                      Murid belum menyelesaikan sesi tes diagnosis resmi pada mata uji {effectiveReportMapelTab}.
-                    </p>
+                    <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 space-y-1">
+                      <p>Belum ada sesi tes diagnosis resmi dengan bukti jawaban pada mata uji {effectiveReportMapelTab}.</p>
+                      {availableReportSubjects.length > 0 && (
+                        <p className="text-xs">
+                          Sesi diagnosis yang sudah tersedia: <strong>{availableReportSubjects.join(', ')}</strong>.
+                          Pilih tab mata uji tersebut untuk melihat hasilnya.
+                        </p>
+                      )}
+                    </div>
                   ) : (
                     <>
                       <div className="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200 text-slate-800 space-y-1.5">
