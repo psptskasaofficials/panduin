@@ -1,7 +1,7 @@
 import React from 'react';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
-import { splitMathSegments } from '../lib/mathText';
+import { splitMathSegments } from '../lib/mathText.mjs';
 
 interface MathTextProps {
   text?: string | null;
