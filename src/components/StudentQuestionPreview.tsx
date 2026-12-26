@@ -399,7 +399,7 @@ export const StudentQuestionPreview: React.FC<StudentQuestionPreviewProps> = ({
                 <div className="flex items-start gap-2 text-xs text-slate-600">
                   <HelpCircle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
                   <span>
-                    <strong>Petunjuk Soal:</strong> {question.hint_text}
+                    <strong>Petunjuk Soal:</strong> <MathText text={question.hint_text} />
                   </span>
                 </div>
               )}
@@ -409,8 +409,8 @@ export const StudentQuestionPreview: React.FC<StudentQuestionPreviewProps> = ({
                 <div className="space-y-0.5">
                   <span className="font-extrabold text-slate-900 block">Pembahasan Verifikasi:</span>
                   <p className="text-slate-700 leading-relaxed whitespace-pre-line">
-                    {question.explanation_text ||
-                      'Belum ada catatan pembahasan tambahan pada butir soal ini.'}
+                    <MathText text={question.explanation_text ||
+                      'Belum ada catatan pembahasan tambahan pada butir soal ini.'} />
                   </p>
                 </div>
               </div>
