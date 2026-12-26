@@ -92,7 +92,7 @@ export const StimulusRenderer: React.FC<StimulusRendererProps> = ({ type, payloa
       <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
         {title && (
           <h4 className="font-bold text-center text-gray-800 text-sm lg:text-base">
-            {title}
+            <MathText text={title} />
           </h4>
         )}
         {isValidImageSrc(imgSrc) && (
@@ -147,7 +147,7 @@ export const StimulusRenderer: React.FC<StimulusRendererProps> = ({ type, payloa
       <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
         {title && (
           <h4 className="font-bold text-center text-gray-800 text-sm lg:text-base">
-            {title}
+            <MathText text={title} />
           </h4>
         )}
         {isValidImageSrc(imgSrc) && (
@@ -198,7 +198,7 @@ export const StimulusRenderer: React.FC<StimulusRendererProps> = ({ type, payloa
   if (inferredType === 'gambar_url' && isValidImageSrc(imgSrc)) {
     return (
       <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex flex-col items-center space-y-2">
-        {title && <h4 className="font-bold text-center text-gray-800 text-sm">{title}</h4>}
+        {title && <h4 className="font-bold text-center text-gray-800 text-sm"><MathText text={title} /></h4>}
         <QuestionImage
           src={imgSrc}
           alt={data.caption || title || 'Stimulus Gambar'}
