@@ -65,7 +65,7 @@ const DrillStimulusBox: React.FC<{ type: string; data: any }> = ({ type, data })
     const allImgs = [src, ...extraImages].filter(Boolean);
     return (
       <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-2 text-center">
-        {data.title && <p className="font-extrabold text-slate-900">{data.title}</p>}
+        {data.title && <p className="font-extrabold text-slate-900"><MathText text={data.title} /></p>}
         {allImgs.map((u, i) => (
           <QuestionImage
             key={i}
@@ -74,7 +74,7 @@ const DrillStimulusBox: React.FC<{ type: string; data: any }> = ({ type, data })
             className="max-h-64 max-w-full rounded-xl mx-auto border border-slate-200 bg-white p-1 object-contain"
           />
         ))}
-        {data.caption && <p className="text-xs text-slate-500">{data.caption}</p>}
+        {data.caption && <p className="text-xs text-slate-500"><MathText text={data.caption} /></p>}
       </div>
     );
   }
