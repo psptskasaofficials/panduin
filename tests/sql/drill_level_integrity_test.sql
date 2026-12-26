@@ -84,9 +84,18 @@ select public.student_submit_drill_attempt_secure(
   '{"0":true,"1":false,"2":true,"3":false}'::jsonb
 );
 
+-- Non-boolean JSON values must be rejected safely, not cast or accepted.
+select public.student_submit_drill_attempt_secure(
+  'valid-test-session',
+  '00000000-0000-4000-8000-000000000021',
+  'Matematika',
+  'level_0',
+  '{"0":"true","1":false,"2":true}'::jsonb
+);
+
 do $assert$
 begin
-  if (select count(*) from public.student_drill_logs) <> 3 then
+  if (select count(*) from public.student_drill_logs) <> 4 then
     raise exception 'Expected exactly three Drill history rows.';
   end if;
 
@@ -112,6 +121,10 @@ begin
 
   if (select is_correct from public.student_drill_logs where question_id='00000000-0000-4000-8000-000000000021' order by id desc limit 1) is not false then
     raise exception 'PGK Kategori object answer with extra keys must be rejected.';
+  end if;
+
+  if (select is_correct from public.student_drill_logs where question_id='00000000-0000-4000-8000-000000000021' order by id desc limit 1) is not false then
+    raise exception 'PGK Kategori object answer with non-boolean values must be rejected.';
   end if;
 end
 $assert$;
