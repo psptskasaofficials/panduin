@@ -266,6 +266,21 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
         ? selectedMcma
         : selectedCat;
 
+    const hasAnswer =
+      currentQ.question_type === 'pg_tunggal'
+        ? Number.isInteger(selectedSingle)
+        : currentQ.question_type === 'pgk_mcma'
+        ? selectedMcma.length > 0
+        : currentQ.question_type === 'pgk_kategori'
+        ? Object.keys(selectedCat).length === (currentQ.options_json || []).length &&
+          Object.values(selectedCat).every((value) => typeof value === 'boolean')
+        : false;
+
+    if (!hasAnswer) {
+      setAnswerError('Pilih jawaban untuk semua pernyataan sebelum memeriksa.');
+      return;
+    }
+
     setCheckingAnswer(true);
     setAnswerError(null);
     try {
@@ -575,7 +590,16 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
               <button
                 type="button"
                 onClick={handleCheckAnswer}
-                disabled={checkingAnswer}
+                disabled={checkingAnswer || !(
+                  currentQ.question_type === 'pg_tunggal'
+                    ? Number.isInteger(selectedSingle)
+                    : currentQ.question_type === 'pgk_mcma'
+                    ? selectedMcma.length > 0
+                    : currentQ.question_type === 'pgk_kategori'
+                    ? Object.keys(selectedCat).length === (currentQ.options_json || []).length &&
+                      Object.values(selectedCat).every((value) => typeof value === 'boolean')
+                    : false
+                )}
                 className="px-5 py-2.5 rounded-xl bg-[#1D63DC] text-white font-bold text-xs disabled:opacity-60"
               >
                 {checkingAnswer ? 'Memeriksa...' : 'Periksa Jawaban'}
