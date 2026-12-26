@@ -45,7 +45,7 @@ const DrillStimulusBox: React.FC<{ type: string; data: any }> = ({ type, data })
     const allImgs = [imgUrl, ...extraImages].filter(Boolean);
     return (
       <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-2">
-        {data.title && <p className="font-extrabold text-slate-900">{data.title}</p>}
+        {data.title && <p className="font-extrabold text-slate-900"><MathText text={data.title} /></p>}
         {allImgs.map((src, i) => (
           <QuestionImage
             key={i}
@@ -54,7 +54,7 @@ const DrillStimulusBox: React.FC<{ type: string; data: any }> = ({ type, data })
             className="max-h-60 max-w-full rounded-xl mx-auto border border-slate-200 bg-white p-1 object-contain"
           />
         ))}
-        {body && <p className="text-slate-700 leading-relaxed whitespace-pre-line">{body}</p>}
+        {body && <p className="text-slate-700 leading-relaxed whitespace-pre-line"><MathText text={body} /></p>}
       </div>
     );
   }
@@ -90,7 +90,7 @@ const DrillStimulusBox: React.FC<{ type: string; data: any }> = ({ type, data })
             <tr className="bg-slate-100">
               {headers.map((h, i) => (
                 <th key={i} className="p-2 border border-slate-200 font-bold text-slate-800">
-                  {h}
+                  <MathText text={h} />
                 </th>
               ))}
             </tr>
@@ -100,7 +100,7 @@ const DrillStimulusBox: React.FC<{ type: string; data: any }> = ({ type, data })
               <tr key={ri}>
                 {r.map((cell, ci) => (
                   <td key={ci} className="p-2 border border-slate-200 text-slate-700">
-                    {cell}
+                    <MathText text={cell} />
                   </td>
                 ))}
               </tr>
@@ -123,7 +123,7 @@ const DrillStimulusBox: React.FC<{ type: string; data: any }> = ({ type, data })
             return (
               <div key={i} className="space-y-0.5">
                 <div className="flex justify-between text-xs font-semibold text-slate-700">
-                  <span>{b.label}</span>
+                  <span><MathText text={b.label} /></span>
                   <span>
                     {b.value} {data.unit || ''}
                   </span>
