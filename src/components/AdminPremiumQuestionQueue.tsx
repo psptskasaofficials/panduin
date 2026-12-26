@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, RefreshCw, ShieldAlert, XCircle } from "lucide-react";
 import { supabase } from "../lib/supabase";
+import { MathText } from "./MathText";
 
 interface Props { adminSessionToken: string; }
 export const AdminPremiumQuestionQueue: React.FC<Props> = ({ adminSessionToken }) => {
@@ -44,8 +45,8 @@ export const AdminPremiumQuestionQueue: React.FC<Props> = ({ adminSessionToken }
       return <article key={item.id} className="border rounded-xl p-4 space-y-3">
         <div className="flex flex-wrap gap-2 text-xs font-semibold"><span>{item.school?.nama_sekolah||"Sekolah tidak ditemukan"}</span><span>• NPSN {item.npsn}</span><span>• {item.jenjang} {item.mapel}</span>
           <span className="rounded-full bg-slate-100 px-2 py-1">{item.school_status==="school_approved"?"Disetujui sekolah":item.school_status==="school_rejected"?"Ditolak sekolah":"Menunggu keputusan sekolah"}</span></div>
-        <p className="text-sm font-semibold whitespace-pre-wrap">{q.questionText||"Teks soal tidak tersedia."}</p>
-        <ol className="list-[upper-alpha] pl-5 text-xs space-y-1">{(q.options||[]).map((x:string,i:number)=><li key={i}>{x}</li>)}</ol>
+        <p className="text-sm font-semibold whitespace-pre-wrap"><MathText text={q.questionText||"Teks soal tidak tersedia."} /></p>
+        <ol className="list-[upper-alpha] pl-5 text-xs space-y-1">{(q.options||[]).map((x:string,i:number)=><li key={i}><MathText text={x} /></li>)}</ol>
         <div className="rounded-lg bg-slate-50 p-3 text-xs"><strong>Review AI: {ev.status||item.ai_status} • {ev.totalScore??"—"}/20</strong><p>{ev.summaryHeadline||"Tidak ada ringkasan AI."}</p><p className="mt-1">Catatan sekolah: {item.school_review_note||"Belum ada keputusan."}</p></div>
         <textarea rows={2} value={notes[item.id]||""} onChange={e=>setNotes(prev=>({...prev,[item.id]:e.target.value}))} placeholder="Catatan Admin (minimal 8 karakter)" className="w-full border rounded-lg p-2 text-xs"/>
         <div className="flex justify-end gap-2">
