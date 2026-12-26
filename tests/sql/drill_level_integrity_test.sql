@@ -75,9 +75,18 @@ select public.student_submit_drill_attempt_secure(
   '{"0":true,"1":false,"2":true}'::jsonb
 );
 
+-- Extra keys must not be accepted as a valid category response.
+select public.student_submit_drill_attempt_secure(
+  'valid-test-session',
+  '00000000-0000-4000-8000-000000000021',
+  'Matematika',
+  'level_0',
+  '{"0":true,"1":false,"2":true,"3":false}'::jsonb
+);
+
 do $assert$
 begin
-  if (select count(*) from public.student_drill_logs) <> 2 then
+  if (select count(*) from public.student_drill_logs) <> 3 then
     raise exception 'Expected exactly two Drill history rows.';
   end if;
 
@@ -91,6 +100,18 @@ begin
 
   if (select stars_earned from public.student_drill_logs limit 1) <> 2 then
     raise exception 'Server-side star calculation unexpectedly changed.';
+  end if;
+
+  if (select is_correct from public.student_drill_logs where question_id='00000000-0000-4000-8000-000000000021' order by id asc limit 1) is not true then
+    raise exception 'PGK Kategori object answer should be accepted and evaluated correctly.';
+  end if;
+
+  if (select stars_earned from public.student_drill_logs where question_id='00000000-0000-4000-8000-000000000021' order by id asc limit 1) <> 2 then
+    raise exception 'PGK Kategori object answer should earn the expected stars.';
+  end if;
+
+  if (select is_correct from public.student_drill_logs where question_id='00000000-0000-4000-8000-000000000021' order by id desc limit 1) is not false then
+    raise exception 'PGK Kategori object answer with extra keys must be rejected.';
   end if;
 end
 $assert$;
