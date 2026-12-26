@@ -127,7 +127,7 @@ const ExamStimulusViewer: React.FC<{
 
     return (
       <div className="space-y-2.5 text-slate-800">
-        {title && <h4 className={`${f.stimulusTitle} text-slate-900`}>{title}</h4>}
+        {title && <h4 className={`${f.stimulusTitle} text-slate-900`}><MathText text={title} /></h4>}
         {allImgs.map((src, i) => (
           <QuestionImage
             key={i}
@@ -150,7 +150,7 @@ const ExamStimulusViewer: React.FC<{
     const rows: string[][] = content.rows || [];
     return (
       <div className="space-y-2.5 overflow-x-auto">
-        {content.title && <h4 className={`${f.stimulusTitle} text-slate-900`}>{content.title}</h4>}
+        {content.title && <h4 className={`${f.stimulusTitle} text-slate-900`}><MathText text={content.title} /></h4>}
         <table
           className={`w-full border-collapse border border-slate-300 bg-white text-left ${f.tableText}`}
         >
@@ -158,7 +158,7 @@ const ExamStimulusViewer: React.FC<{
             <tr className="bg-slate-100">
               {headers.map((h, i) => (
                 <th key={i} className="p-2.5 border border-slate-300 font-bold text-slate-800">
-                  {h}
+                  <MathText text={h} />
                 </th>
               ))}
             </tr>
@@ -168,7 +168,7 @@ const ExamStimulusViewer: React.FC<{
               <tr key={ri}>
                 {r.map((cell, ci) => (
                   <td key={ci} className="p-2.5 border border-slate-300 text-slate-700">
-                    {cell}
+                    <MathText text={cell} />
                   </td>
                 ))}
               </tr>
@@ -191,9 +191,9 @@ const ExamStimulusViewer: React.FC<{
             return (
               <div key={i} className="space-y-1">
                 <div className="flex justify-between font-bold text-slate-700">
-                  <span>{b.label}</span>
+                  <span><MathText text={b.label} /></span>
                   <span>
-                    {b.value} {content.unit || ''}
+                    {b.value} <MathText text={content.unit || ''} />
                   </span>
                 </div>
                 <div className="w-full h-3.5 bg-slate-100 rounded-full overflow-hidden">
@@ -213,7 +213,7 @@ const ExamStimulusViewer: React.FC<{
     const allImgs = [src, ...extraImages].filter(Boolean);
     return (
       <div className="space-y-2.5">
-        {content.title && <p className={`${f.stimulusTitle} text-slate-800`}>{content.title}</p>}
+        {content.title && <p className={`${f.stimulusTitle} text-slate-800`}><MathText text={content.title} /></p>}
         {allImgs.map((u, i) => (
           <QuestionImage
             key={i}
@@ -222,7 +222,7 @@ const ExamStimulusViewer: React.FC<{
             className="max-h-80 rounded-xl mx-auto border border-slate-200 bg-white p-1 object-contain"
           />
         ))}
-        {content.caption && <p className="text-xs text-slate-500 text-center">{content.caption}</p>}
+        {content.caption && <p className="text-xs text-slate-500 text-center"><MathText text={content.caption} /></p>}
       </div>
     );
   }
