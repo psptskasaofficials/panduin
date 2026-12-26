@@ -37,7 +37,7 @@ as $$
     else null end
 $$;
 
-\ir ../../supabase/migrations/20261207104142_harden_drill_level_integrity.sql
+\ir ../../supabase/migrations/20261226120000_fix_drill_category_jsonb_object_length.sql
 
 insert into public.schools(id,jenjang)
 values ('00000000-0000-4000-8000-000000000010','SD');
