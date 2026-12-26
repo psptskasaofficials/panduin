@@ -64,7 +64,10 @@ begin
       return jsonb_build_object('success',false,'code','ANSWER_INCOMPLETE','message','Pilih minimal satu opsi jawaban yang sesuai.');
     end if;
   elsif v_question.question_type::text='pgk_kategori' then
-    if jsonb_typeof(v_question.correct_answer) is distinct from 'array' or jsonb_array_length(v_question.correct_answer)=0 then
+    if jsonb_typeof(v_question.correct_answer) is distinct from 'array' then
+      return jsonb_build_object('success',false,'code','QUESTION_INVALID','message','Konfigurasi kunci jawaban soal tidak valid.');
+    end if;
+    if jsonb_array_length(v_question.correct_answer)=0 then
       return jsonb_build_object('success',false,'code','QUESTION_INVALID','message','Konfigurasi kunci jawaban soal tidak valid.');
     end if;
     if jsonb_typeof(p_user_answer) not in ('array','object') then
