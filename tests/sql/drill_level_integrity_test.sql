@@ -87,7 +87,7 @@ select public.student_submit_drill_attempt_secure(
 do $assert$
 begin
   if (select count(*) from public.student_drill_logs) <> 3 then
-    raise exception 'Expected exactly two Drill history rows.';
+    raise exception 'Expected exactly three Drill history rows.';
   end if;
 
   if (select level_code from public.student_drill_logs limit 1) <> 'level_1_2' then
