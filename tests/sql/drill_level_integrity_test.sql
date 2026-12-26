@@ -119,8 +119,12 @@ begin
     raise exception 'PGK Kategori object answer should earn the expected stars.';
   end if;
 
-  if (select is_correct from public.student_drill_logs where question_id='00000000-0000-4000-8000-000000000021' order by id desc limit 1) is not false then
+  if (select is_correct from public.student_drill_logs where question_id='00000000-0000-4000-8000-000000000021' order by id desc offset 1 limit 1) is not false then
     raise exception 'PGK Kategori object answer with extra keys must be rejected.';
+  end if;
+
+  if (select is_correct from public.student_drill_logs where question_id='00000000-0000-4000-8000-000000000021' order by id desc limit 1) is not false then
+    raise exception 'PGK Kategori object answer with non-boolean values must be rejected.';
   end if;
 
   if (select is_correct from public.student_drill_logs where question_id='00000000-0000-4000-8000-000000000021' order by id desc limit 1) is not false then
