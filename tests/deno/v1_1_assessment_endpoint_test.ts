@@ -644,6 +644,15 @@ Deno.test("Assessment submit is bound to the session owner and returns the serve
       status: "in_progress",
       expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
     },
+    assessment: {
+      id: assessmentId,
+      student_id: "student-from-server",
+      school_id: "school-1",
+      jenjang: "SD",
+      mapel: "Matematika",
+      status: "in_progress",
+      expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
+    },
   });
   const handler = createAssessmentHandler({ getEnv: env, createClientFactory: () => client });
   const response = await handler(makeRequest({
@@ -750,7 +759,7 @@ Deno.test("Expired assessment tokens are rejected before student or assessment d
       id: "11111111-1111-4111-8111-111111111111",
       student_id: "student-from-server", school_id: "school-1",
       jenjang: "SD", mapel: "Matematika", status: "in_progress",
-      expires_at: new Date(Date.now() - 60 * 1000).toISOString(),
+      expires_at: new Date(Date.now() - 180 * 1000).toISOString(),
     },
   });
   const handler = createAssessmentHandler({ getEnv: env, createClientFactory: () => client });
