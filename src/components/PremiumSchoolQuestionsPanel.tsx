@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, RefreshCw, Send, ShieldAlert, XCircle } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { toUserFacingError } from "../lib/userFacingErrors";
+import { MathText } from "./MathText";
 
 type PremiumQuestion = {
   id: string; mapel: string; jenjang: string; question_payload: any; ai_evaluation: any;
@@ -158,8 +159,8 @@ export const PremiumSchoolQuestionsPanel: React.FC<Props> = ({ sessionToken, aut
               <span className="rounded-full bg-slate-100 px-2 py-1">{statusLabel(item.school_status)}</span>
               <span className="rounded-full bg-blue-50 text-blue-700 px-2 py-1">{statusLabel(item.central_status)}</span>
             </div>
-            <p className="text-sm font-semibold whitespace-pre-wrap">{q.questionText}</p>
-            <ol className="list-[upper-alpha] pl-5 text-xs space-y-1">{(q.options || []).map((x: string, i: number) => <li key={i}>{x}</li>)}</ol>
+            <p className="text-sm font-semibold whitespace-pre-wrap"><MathText text={q.questionText} /></p>
+            <ol className="list-[upper-alpha] pl-5 text-xs space-y-1">{(q.options || []).map((x: string, i: number) => <li key={i}><MathText text={x} /></li>)}</ol>
             <div className="rounded-lg bg-slate-50 p-3 text-xs">
               <strong>Hasil AI: {ev.status || item.ai_status} • {ev.totalScore ?? "—"}/20</strong>
               <p className="mt-1">{ev.summaryHeadline || "Review AI tersimpan."}</p>
