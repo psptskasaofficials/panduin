@@ -97,7 +97,7 @@ begin
     'level_code',v_question.level_code
   );
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.student_submit_practice_attempt_secure(p_student_session_token text, p_practice_session_token text, p_answers jsonb)
  RETURNS jsonb
@@ -300,7 +300,7 @@ begin
     'message','Hasil latihan mandiri berhasil dihitung dan dicatat oleh server.'
   );
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.student_complete_official_exam_secure_impl(p_nisn character varying, p_mapel character varying, p_token_code character varying, p_final_level character varying, p_score_pct integer, p_answers_audit jsonb, p_exam_session_token text)
  RETURNS jsonb
@@ -513,4 +513,4 @@ begin
   end if;
   return v_result;
 end;
-$function$
+$function$;
