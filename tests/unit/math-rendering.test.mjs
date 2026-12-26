@@ -17,13 +17,13 @@ test('supports parenthesized and bracketed TeX delimiters', () => {
 });
 
 test('normalizes double-escaped TeX commands from imported question rows', () => {
-  assert.equal(normalizeLatex(String.raw\`\\\\frac{1}{2}\`), String.raw\`\\frac{1}{2}\`);
-  const parts = splitMathSegments(String.raw\`Rina mempunyai pita sepanjang $24\\\\text{ cm}$.\`);
-  assert.equal(parts.find((part) => part.type === 'math').value, String.raw\`24\\text{ cm}\`);
+  assert.equal(normalizeLatex('\\\\frac{1}{2}'), '\\frac{1}{2}');
+  const parts = splitMathSegments('Rina mempunyai pita sepanjang $24\\\\text{ cm}$.');
+  assert.equal(parts.find((part) => part.type === 'math').value, '24\\text{ cm}');
 });
 
 test('recovers unfinished trailing TeX but does not treat currency as math', () => {
-  const formula = splitMathSegments(String.raw\`Rina mempunyai pita sepanjang $24\\\\\`);
+  const formula = splitMathSegments('Rina mempunyai pita sepanjang $24\\\\');
   assert.equal(formula.at(-1).type, 'math');
   assert.equal(formula.at(-1).value, '24');
   assert.deepEqual(splitMathSegments('Harga barang $24').map((part) => part.type), ['text']);
@@ -31,11 +31,11 @@ test('recovers unfinished trailing TeX but does not treat currency as math', () 
 
 test('KaTeX renders common school mathematics and aligned equations', () => {
   const expressions = [
-    String.raw\`24\\text{ cm}\`,
-    String.raw\`\\frac{3}{4}\`,
-    String.raw\`\\sqrt{49}\`,
-    String.raw\`x^2 + y_1\`,
-    String.raw\`\\begin{aligned}2x + 3 &= 7 \\\\ 2x &= 4\\end{aligned}\`,
+    '24\\text{ cm}',
+    '\\frac{3}{4}',
+    '\\sqrt{49}',
+    'x^2 + y_1',
+    '\\begin{aligned}2x + 3 &= 7 \\\\ 2x &= 4\\end{aligned}',
   ];
   for (const expression of expressions) {
     const html = katex.renderToString(expression, { throwOnError: true, trust: false });
