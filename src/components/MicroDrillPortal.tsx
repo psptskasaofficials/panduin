@@ -84,7 +84,7 @@ const DrillStimulusBox: React.FC<{ type: string; data: any }> = ({ type, data })
     const rows: string[][] = data.rows || [];
     return (
       <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-2 overflow-x-auto">
-        {data.title && <p className="font-extrabold text-slate-900">{data.title}</p>}
+        {data.title && <p className="font-extrabold text-slate-900"><MathText text={data.title} /></p>}
         <table className="w-full border-collapse border border-slate-200 bg-white text-left">
           <thead>
             <tr className="bg-slate-100">
@@ -116,7 +116,7 @@ const DrillStimulusBox: React.FC<{ type: string; data: any }> = ({ type, data })
     const maxVal = Math.max(...bars.map((b) => Number(b.value) || 0), 1);
     return (
       <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-2.5">
-        {data.title && <p className="font-extrabold text-slate-900">{data.title}</p>}
+        {data.title && <p className="font-extrabold text-slate-900"><MathText text={data.title} /></p>}
         <div className="space-y-2 bg-white p-3 rounded-lg border border-slate-200">
           {bars.map((b, i) => {
             const pct = Math.round(((Number(b.value) || 0) / maxVal) * 100);
