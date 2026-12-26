@@ -469,7 +469,7 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
 
           {showHint && currentQ.hint_text && (
             <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
-              <strong>Petunjuk Belajar:</strong> {currentQ.hint_text}
+              <strong>Petunjuk Belajar:</strong> <MathText text={currentQ.hint_text} />
             </div>
           )}
 
@@ -566,7 +566,7 @@ export const MicroDrillPortal: React.FC<MicroDrillPortalProps> = ({
                   </>
                 )}
               </p>
-              {currentQ.explanation_text && <p>{currentQ.explanation_text}</p>}
+              {currentQ.explanation_text && <p><MathText text={currentQ.explanation_text} /></p>}
             </div>
           )}
 

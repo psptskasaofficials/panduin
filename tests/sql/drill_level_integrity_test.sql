@@ -37,7 +37,7 @@ as $$
     else null end
 $$;
 
-\ir ../../supabase/migrations/20261207104142_harden_drill_level_integrity.sql
+\ir ../../supabase/migrations/20261226120000_fix_drill_category_jsonb_object_length.sql
 
 insert into public.schools(id,jenjang)
 values ('00000000-0000-4000-8000-000000000010','SD');
@@ -59,10 +59,44 @@ select public.student_submit_drill_attempt_secure(
   '1'::jsonb
 );
 
+-- PGK Kategori accepts an object answer and validates the exact number of keys.
+insert into public.question_bank(
+  id,mapel,jenjang,level_code,question_type,correct_answer,is_active,is_drill_available
+) values (
+  '00000000-0000-4000-8000-000000000021',
+  'Matematika','SD','level_0','pgk_kategori','[true,false,true]'::jsonb,true,true
+);
+
+select public.student_submit_drill_attempt_secure(
+  'valid-test-session',
+  '00000000-0000-4000-8000-000000000021',
+  'Matematika',
+  'level_0',
+  '{"0":true,"1":false,"2":true}'::jsonb
+);
+
+-- Extra keys must not be accepted as a valid category response.
+select public.student_submit_drill_attempt_secure(
+  'valid-test-session',
+  '00000000-0000-4000-8000-000000000021',
+  'Matematika',
+  'level_0',
+  '{"0":true,"1":false,"2":true,"3":false}'::jsonb
+);
+
+-- Non-boolean JSON values must be rejected safely, not cast or accepted.
+select public.student_submit_drill_attempt_secure(
+  'valid-test-session',
+  '00000000-0000-4000-8000-000000000021',
+  'Matematika',
+  'level_0',
+  '{"0":"true","1":false,"2":true}'::jsonb
+);
+
 do $assert$
 begin
-  if (select count(*) from public.student_drill_logs) <> 1 then
-    raise exception 'Expected exactly one Drill history row.';
+  if (select count(*) from public.student_drill_logs) <> 4 then
+    raise exception 'Expected exactly four Drill history rows.';
   end if;
 
   if (select level_code from public.student_drill_logs limit 1) <> 'level_1_2' then
@@ -75,6 +109,22 @@ begin
 
   if (select stars_earned from public.student_drill_logs limit 1) <> 2 then
     raise exception 'Server-side star calculation unexpectedly changed.';
+  end if;
+
+  if (select is_correct from public.student_drill_logs where question_id='00000000-0000-4000-8000-000000000021' order by id asc limit 1) is not true then
+    raise exception 'PGK Kategori object answer should be accepted and evaluated correctly.';
+  end if;
+
+  if (select stars_earned from public.student_drill_logs where question_id='00000000-0000-4000-8000-000000000021' order by id asc limit 1) <> 2 then
+    raise exception 'PGK Kategori object answer should earn the expected stars.';
+  end if;
+
+  if (select is_correct from public.student_drill_logs where question_id='00000000-0000-4000-8000-000000000021' order by id desc offset 1 limit 1) is not false then
+    raise exception 'PGK Kategori object answer with extra keys must be rejected.';
+  end if;
+
+  if (select is_correct from public.student_drill_logs where question_id='00000000-0000-4000-8000-000000000021' order by id desc limit 1) is not false then
+    raise exception 'PGK Kategori object answer with non-boolean values must be rejected.';
   end if;
 end
 $assert$;

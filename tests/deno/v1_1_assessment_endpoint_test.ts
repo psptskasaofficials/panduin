@@ -80,6 +80,9 @@ function makeFakeClient(options: {
           error: null,
         };
       }
+      if (name === "tka_v1_1_submit_saved_assessment") {
+        return { data: { success: true, alreadySubmitted: false }, error: null };
+      }
       if (name === "tka_v1_1_create_student_assessment") {
         return {
           data: {
@@ -462,7 +465,7 @@ Deno.test("Tokenized test start rejects schools that are not explicitly active",
     mapel: "Matematika",
   }));
   assert(response.status === 403, "Inactive school must block test start");
-  assert(rpcCalls.some((call) => call.name === "student_verify_exam_token"), "Exam token must be verified server-side");
+  assert(!rpcCalls.some((call) => call.name === "student_verify_exam_token"), "Inactive schools must be rejected before exam-token verification");
   assert(!queries.some((query) => query.table === "tka_v1_1_student_assessment_sessions"), "No test session may be created for an inactive school");
 });
 
@@ -644,6 +647,15 @@ Deno.test("Assessment submit is bound to the session owner and returns the serve
       status: "in_progress",
       expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
     },
+    assessment: {
+      id: assessmentId,
+      student_id: "student-from-server",
+      school_id: "school-1",
+      jenjang: "SD",
+      mapel: "Matematika",
+      status: "in_progress",
+      expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
+    },
   });
   const handler = createAssessmentHandler({ getEnv: env, createClientFactory: () => client });
   const response = await handler(makeRequest({
@@ -744,13 +756,21 @@ Deno.test("Assessment delivery cancels the session when any release predicate ch
   }
 });
 
-Deno.test("Expired assessment tokens are rejected before student or assessment data is read", async () => {
-  const { client, queries } = makeFakeClient({
+Deno.test("Assessment sessions beyond the grace window are finalized without delivering questions", async () => {
+  const assessmentId = "11111111-1111-4111-8111-111111111111";
+  const expiredAt = new Date(Date.now() - 180 * 1000).toISOString();
+  const { client, rpcCalls, queries } = makeFakeClient({
     tokenSession: {
-      id: "11111111-1111-4111-8111-111111111111",
+      id: assessmentId,
       student_id: "student-from-server", school_id: "school-1",
       jenjang: "SD", mapel: "Matematika", status: "in_progress",
-      expires_at: new Date(Date.now() - 60 * 1000).toISOString(),
+      expires_at: expiredAt,
+    },
+    assessment: {
+      id: assessmentId,
+      student_id: "student-from-server", school_id: "school-1",
+      jenjang: "SD", mapel: "Matematika", status: "in_progress",
+      expires_at: expiredAt,
     },
   });
   const handler = createAssessmentHandler({ getEnv: env, createClientFactory: () => client });
@@ -759,10 +779,13 @@ Deno.test("Expired assessment tokens are rejected before student or assessment d
     assessmentId: "11111111-1111-4111-8111-111111111111",
   }));
   const payload = await response.json();
-  assert(response.status === 409 && payload.code === "ASSESSMENT_EXPIRED",
-    "An expired assessment token must be rejected");
-  assert(!queries.some((query) => query.table === "students"),
-    "An expired assessment must be rejected before student data is read");
+  assert(response.status === 409 && payload.code === "ASSESSMENT_GRACE_ENDED",
+    "An assessment beyond the grace window must be finalized and locked");
+  assert(rpcCalls.some((call) => call.name === "tka_v1_1_submit_saved_assessment" &&
+    call.args.p_session_id === assessmentId && call.args.p_after_grace === true),
+    "The server must finalize the last saved answer snapshot after the grace window");
+  assert(!queries.some((query) => query.table === "tka_v1_1_student_assessment_items"),
+    "No question payload may be delivered after the grace window");
 });
 
 
