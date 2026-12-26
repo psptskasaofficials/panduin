@@ -6231,10 +6231,22 @@ $$;
 -- Name: student_submit_drill_attempt_secure(text, uuid, character varying, character varying, jsonb); Type: FUNCTION; Schema: public; Owner: -
 --
 
-CREATE FUNCTION public.student_submit_drill_attempt_secure(p_student_session_token text, p_question_id uuid, p_mapel character varying, p_level_code character varying, p_user_answer jsonb) RETURNS jsonb
-    LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO ''
-    AS $$
+-- PostgreSQL does not provide jsonb_object_length(jsonb).
+-- Count object keys with jsonb_object_keys while preserving strict category validation.
+-- Keep Drill history level canonical to the question bank.
+-- The client-supplied p_level_code is intentionally not trusted for persistence.
+CREATE FUNCTION public.student_submit_drill_attempt_secure(
+  p_student_session_token text,
+  p_question_id uuid,
+  p_mapel character varying,
+  p_level_code character varying,
+  p_user_answer jsonb
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
 declare
   v_student_id uuid;
   v_school_jenjang varchar;
@@ -6250,10 +6262,19 @@ begin
   end if;
 
   select coalesce(sc.jenjang,'SD') into v_school_jenjang
-  from public.students st left join public.schools sc on sc.id=st.school_id
+  from public.students st
+  left join public.schools sc on sc.id=st.school_id
   where st.id=v_student_id;
 
-  select q.id,q.mapel,q.jenjang,q.question_type,q.correct_answer,q.is_active,q.is_drill_available
+  select
+    q.id,
+    q.mapel,
+    q.jenjang,
+    q.level_code,
+    q.question_type,
+    q.correct_answer,
+    q.is_active,
+    q.is_drill_available
   into v_question
   from public.question_bank q
   where q.id=p_question_id
@@ -6268,7 +6289,7 @@ begin
   end if;
 
   if v_question.question_type::text='pg_tunggal' then
-    v_correct := jsonb_typeof(p_user_answer)='number' and p_user_answer=v_question.correct_answer;
+    v_correct := coalesce(jsonb_typeof(p_user_answer)='number' and p_user_answer=v_question.correct_answer,false);
   elsif v_question.question_type::text='pgk_mcma' then
     if jsonb_typeof(p_user_answer)='array' and jsonb_typeof(v_question.correct_answer)='array' then
       select coalesce(jsonb_agg(to_jsonb(x::integer) order by x::integer),'[]'::jsonb)
@@ -6284,7 +6305,11 @@ begin
         case
           when jsonb_typeof(p_user_answer)='array'
             then coalesce((p_user_answer -> ((e.ordinality-1)::integer)) = e.value,false)
-          else coalesce((p_user_answer ->> (e.ordinality-1)::text)::boolean = (e.value #>> '{}')::boolean,false)
+          else coalesce(
+            jsonb_typeof(p_user_answer -> (e.ordinality-1)::text)='boolean'
+            and (p_user_answer -> (e.ordinality-1)::text)=e.value,
+            false
+          )
         end
       ),false)
       into v_correct
@@ -6297,13 +6322,26 @@ begin
     end if;
   end if;
 
+  -- A missing/unsupported answer is always an incorrect attempt, never SQL NULL.
+  v_correct := coalesce(v_correct,false);
   v_stars := case when v_correct then 2 else 0 end;
-  insert into public.student_drill_logs(student_id,question_id,mapel,level_code,is_correct,stars_earned)
-  values(v_student_id,p_question_id,p_mapel,p_level_code,v_correct,v_stars);
 
-  return jsonb_build_object('success',true,'is_correct',v_correct,'stars_earned',v_stars);
+  insert into public.student_drill_logs(
+    student_id,question_id,mapel,level_code,is_correct,stars_earned
+  )
+  values(
+    v_student_id,p_question_id,v_question.mapel,v_question.level_code,v_correct,v_stars
+  );
+
+  return jsonb_build_object(
+    'success',true,
+    'is_correct',v_correct,
+    'stars_earned',v_stars,
+    'level_code',v_question.level_code
+  );
 end;
-$$;
+$function$;
+
 
 
 --
