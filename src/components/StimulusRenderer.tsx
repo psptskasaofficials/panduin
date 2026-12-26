@@ -57,7 +57,7 @@ export const StimulusRenderer: React.FC<StimulusRendererProps> = ({ type, payloa
       <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 lg:p-5 space-y-3">
         {title && (
           <h4 className="font-bold text-center text-gray-800 text-base">
-            {title}
+            <MathText text={title} />
           </h4>
         )}
         {allImgs.length > 0 && (
@@ -71,7 +71,7 @@ export const StimulusRenderer: React.FC<StimulusRendererProps> = ({ type, payloa
               />
             ))}
             {data.caption && (
-              <span className="text-xs text-gray-500 mt-1 italic">{data.caption}</span>
+              <span className="text-xs text-gray-500 mt-1 italic"><MathText text={data.caption} /></span>
             )}
           </div>
         )}
@@ -108,7 +108,7 @@ export const StimulusRenderer: React.FC<StimulusRendererProps> = ({ type, payloa
               <tr className="bg-blue-600 text-white">
                 {headers.map((h, idx) => (
                   <th key={idx} className="px-3.5 py-2.5 font-semibold border-r border-blue-500 last:border-r-0">
-                    {h}
+                    <MathText text={h} />
                   </th>
                 ))}
               </tr>
@@ -160,7 +160,7 @@ export const StimulusRenderer: React.FC<StimulusRendererProps> = ({ type, payloa
         <div className="bg-white border border-gray-200 rounded-xl p-4">
           {(data.y_label || data.unit) && (
             <div className="text-xs font-semibold text-gray-500 mb-2">
-              {data.y_label || `Satuan: ${data.unit}`}
+              <MathText text={data.y_label || `Satuan: ${data.unit}`} />
             </div>
           )}
           <div className="flex items-end justify-around gap-3 h-48 pt-6 pb-2 px-2 border-b-2 border-l-2 border-gray-400">
@@ -180,13 +180,13 @@ export const StimulusRenderer: React.FC<StimulusRendererProps> = ({ type, payloa
           <div className="flex justify-around gap-3 pt-2 px-2">
             {labels.map((lbl, idx) => (
               <div key={idx} className="flex-1 max-w-[64px] text-center text-xs font-medium text-gray-700">
-                {lbl}
+                <MathText text={lbl} />
               </div>
             ))}
           </div>
           {data.x_label && (
             <div className="text-center text-xs font-semibold text-gray-500 mt-2">
-              {data.x_label}
+              <MathText text={data.x_label} />
             </div>
           )}
         </div>
@@ -205,7 +205,7 @@ export const StimulusRenderer: React.FC<StimulusRendererProps> = ({ type, payloa
           className="max-h-64 max-w-full rounded-xl object-contain bg-white border border-gray-200 p-2"
         />
         {data.caption && (
-          <p className="text-xs text-gray-600 text-center">{data.caption}</p>
+          <p className="text-xs text-gray-600 text-center"><MathText text={data.caption} /></p>
         )}
       </div>
     );
