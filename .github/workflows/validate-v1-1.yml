@@ -99,6 +99,18 @@ jobs:
           psql -h localhost -U postgres -d drill_level_integrity_test -v ON_ERROR_STOP=1 -f tests/sql/drill_level_integrity_test.sql
           dropdb -h localhost -U postgres drill_level_integrity_test
 
+      - name: Test PGK category JSONB object-count compatibility
+        env:
+          PGPASSWORD: postgres
+        run: |
+          createdb -h localhost -U postgres pgk_category_jsonb_count_test
+          psql -h localhost -U postgres -d pgk_category_jsonb_count_test -v ON_ERROR_STOP=1 -f tests/sql/v1_1_clean_chain_setup.sql
+          for migration in supabase/migrations/*.sql; do
+            psql -h localhost -U postgres -d pgk_category_jsonb_count_test -v ON_ERROR_STOP=1 -f "$migration"
+          done
+          psql -h localhost -U postgres -d pgk_category_jsonb_count_test -v ON_ERROR_STOP=1 -f tests/sql/pgk_category_jsonb_object_count_test.sql
+          dropdb -h localhost -U postgres pgk_category_jsonb_count_test
+
       - name: Test V1.1 Edge Function authentication and result ownership
         run: deno test tests/deno/v1_1_assessment_endpoint_test.ts
 
