@@ -80,6 +80,9 @@ function makeFakeClient(options: {
           error: null,
         };
       }
+      if (name === "tka_v1_1_submit_saved_assessment") {
+        return { data: { success: true, alreadySubmitted: false }, error: null };
+      }
       if (name === "tka_v1_1_create_student_assessment") {
         return {
           data: {
