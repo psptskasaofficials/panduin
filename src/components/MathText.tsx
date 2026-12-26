@@ -1,68 +1,11 @@
 import React from 'react';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
+import { splitMathSegments } from '../lib/mathText';
 
 interface MathTextProps {
   text?: string | null;
   className?: string;
-}
-
-type MathSegment =
-  | { type: 'text'; value: string }
-  | { type: 'math'; value: string; display: boolean };
-
-const normalizeLatex = (value: string) =>
-  value
-    // Some imported banks contain an extra JSON-escape layer around TeX commands.
-    .replace(/\\\\([A-Za-z]+)/g, '\\$1')
-    .replace(/\u00a0/g, ' ');
-
-function splitMathSegments(source: string): MathSegment[] {
-  const input = String(source ?? '');
-  const segments: MathSegment[] = [];
-  const delimiter = /\\\[([\s\S]*?)\\\]|\\\(([\s\S]*?)\\\)|\$\$([\s\S]*?)\$\$|\$([^$\n]+)\$/g;
-  let cursor = 0;
-  let match: RegExpExecArray | null;
-
-  while ((match = delimiter.exec(input)) !== null) {
-    if (match.index > cursor) {
-      segments.push({ type: 'text', value: input.slice(cursor, match.index) });
-    }
-    const display = match[1] !== undefined || match[3] !== undefined;
-    const value = match[1] ?? match[2] ?? match[3] ?? match[4] ?? '';
-    segments.push({ type: 'math', value: normalizeLatex(value), display });
-    cursor = match.index + match[0].length;
-  }
-
-  if (cursor < input.length) segments.push({ type: 'text', value: input.slice(cursor) });
-
-  // Older banks sometimes omit delimiters around a complete TeX expression.
-  if (
-    segments.length === 1 &&
-    segments[0].type === 'text' &&
-    /\\(?:frac|dfrac|tfrac|sqrt|sum|prod|int|begin|end|left|right|times|cdot|div|pi|theta|alpha|beta|leq|geq|neq|infty)\b|[A-Za-z0-9]\s*[\^_]\s*[{A-Za-z0-9]/.test(input)
-  ) {
-    return [{ type: 'math', value: normalizeLatex(input), display: false }];
-  }
-
-  // Recover an unfinished trailing span only when it clearly contains TeX;
-  // "$24" alone remains ordinary currency/text.
-  const last = segments[segments.length - 1];
-  if (last?.type === 'text') {
-    const open = last.value.lastIndexOf('$');
-    if (open >= 0 && /\\[A-Za-z]+|[\^_]/.test(last.value.slice(open + 1))) {
-      const plain = last.value.slice(0, open);
-      const expression = last.value.slice(open + 1).replace(/\\{2,}\s*$/, '');
-      segments[segments.length - 1] = {
-        type: 'math',
-        value: normalizeLatex(expression),
-        display: false,
-      };
-      if (plain) segments.splice(segments.length - 1, 0, { type: 'text', value: plain });
-    }
-  }
-
-  return segments;
 }
 
 function renderMath(value: string, display: boolean): string | null {
