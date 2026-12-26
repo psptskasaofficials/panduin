@@ -37,7 +37,7 @@ as $$
     else null end
 $$;
 
-\ir ../../supabase/migrations/20261226120000_fix_drill_category_jsonb_object_length.sql
+\ir ../../supabase/migrations/20261226170000_prevent_null_drill_correctness.sql
 
 insert into public.schools(id,jenjang)
 values ('00000000-0000-4000-8000-000000000010','SD');
@@ -57,6 +57,15 @@ select public.student_submit_drill_attempt_secure(
   'Matematika',
   'mahir',
   '1'::jsonb
+);
+
+-- Empty answer must be recorded as incorrect (false), not NULL.
+select public.student_submit_drill_attempt_secure(
+  'valid-test-session',
+  '00000000-0000-4000-8000-000000000020',
+  'Matematika',
+  'level_1_2',
+  null::jsonb
 );
 
 -- PGK Kategori accepts an object answer and validates the exact number of keys.
@@ -95,8 +104,8 @@ select public.student_submit_drill_attempt_secure(
 
 do $assert$
 begin
-  if (select count(*) from public.student_drill_logs) <> 4 then
-    raise exception 'Expected exactly four Drill history rows.';
+  if (select count(*) from public.student_drill_logs) <> 5 then
+    raise exception 'Expected exactly five Drill history rows, including the empty-answer attempt.';
   end if;
 
   if (select level_code from public.student_drill_logs limit 1) <> 'level_1_2' then
@@ -109,6 +118,14 @@ begin
 
   if (select stars_earned from public.student_drill_logs limit 1) <> 2 then
     raise exception 'Server-side star calculation unexpectedly changed.';
+  end if;
+
+  if (select is_correct from public.student_drill_logs where question_id='00000000-0000-4000-8000-000000000020' order by id desc limit 1) is not false then
+    raise exception 'An empty single-choice answer must be stored as false, not NULL.';
+  end if;
+
+  if (select stars_earned from public.student_drill_logs where question_id='00000000-0000-4000-8000-000000000020' order by id desc limit 1) <> 0 then
+    raise exception 'An empty single-choice answer must earn zero stars.';
   end if;
 
   if (select is_correct from public.student_drill_logs where question_id='00000000-0000-4000-8000-000000000021' order by id asc limit 1) is not true then
