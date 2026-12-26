@@ -5,6 +5,7 @@ import { toUserFacingError } from "../lib/userFacingErrors";
 import { parseOptionContent } from "../lib/questionPackage";
 import { StimulusRenderer } from "./StimulusRenderer";
 import { QuestionImage } from "./QuestionImage";
+import { MathText } from "./MathText";
 import { PaginationControls } from "./PaginationControls";
 
 type ReviewItem = {
@@ -187,19 +188,19 @@ export const V11ContentReviewPanel: React.FC<{ adminSessionToken: string; initia
                   <StimulusRenderer type={resolveStimulusType(q, stimulusPayload)} payload={stimulusPayload} />
                 </div>
               )}
-              <div className="text-sm font-semibold text-slate-900 whitespace-pre-wrap">{questionText(q)}</div>
+              <div className="text-sm font-semibold text-slate-900 whitespace-pre-wrap"><MathText text={questionText(q)} /></div>
               {choices.length > 0 && <ol className="list-[upper-alpha] pl-5 space-y-2 text-xs text-slate-700">{choices.map((choice: any, index: number) => {
                 const parsed = parseOptionContent(typeof choice === "string" ? choice : JSON.stringify(choice));
                 return <li key={index} className="space-y-1">
-                  {parsed.text && <span className="whitespace-pre-wrap">{parsed.text}</span>}
+                  {parsed.text && <span className="whitespace-pre-wrap"><MathText text={parsed.text} /></span>}
                   {parsed.images.map((src, imageIndex) => <QuestionImage key={imageIndex} src={src} alt={`Gambar opsi ${index + 1}`} className="max-h-36 max-w-full rounded-lg border border-slate-200 bg-white p-1 object-contain" />)}
                 </li>;
               })}</ol>}
               <div className="rounded-lg border border-amber-100 bg-amber-50/60 p-3 space-y-1 text-xs">
                 <p><strong>Kunci jawaban:</strong> {formatAnswerKey(q.correct_answer ?? q.opsi_kunci_json ?? null)}</p>
-                <p><strong>Petunjuk:</strong> {q.hint_text || q.petunjuk_visual || "—"}</p>
-                <p><strong>Pembahasan:</strong> {q.explanation_text || "—"}</p>
-                <p><strong>Indikator:</strong> {q.competency_indicator || q.sub_elemen || "—"}</p>
+                <p><strong>Petunjuk:</strong> <MathText text={q.hint_text || q.petunjuk_visual || "—"} /></p>
+                <p><strong>Pembahasan:</strong> <MathText text={q.explanation_text || "—"} /></p>
+                <p><strong>Indikator:</strong> <MathText text={q.competency_indicator || q.sub_elemen || "—"} /></p>
               </div>
               <textarea value={notes[item.question_id] || ""} onChange={(e) => setNotes((prev) => ({ ...prev, [item.question_id]: e.target.value }))}
                 rows={3} maxLength={2000} placeholder="Catatan hasil pemeriksaan (opsional). Jelaskan alasan keputusan atau bukti jika diperlukan."
