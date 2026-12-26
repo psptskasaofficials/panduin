@@ -5031,7 +5031,7 @@ begin
         if jsonb_typeof(v_user_answer)='array' then
           v_is_correct := v_is_correct and jsonb_array_length(v_user_answer)=jsonb_array_length(v_question.correct_answer);
         else
-          v_is_correct := v_is_correct and jsonb_object_length(v_user_answer)=jsonb_array_length(v_question.correct_answer);
+          v_is_correct := v_is_correct and (select count(*) from jsonb_object_keys(v_user_answer))=jsonb_array_length(v_question.correct_answer);
         end if;
       end if;
     end if;
@@ -6292,7 +6292,7 @@ begin
       if jsonb_typeof(p_user_answer)='array' then
         v_correct := v_correct and jsonb_array_length(p_user_answer)=jsonb_array_length(v_question.correct_answer);
       else
-        v_correct := v_correct and jsonb_object_length(p_user_answer)=jsonb_array_length(v_question.correct_answer);
+        v_correct := v_correct and (select count(*) from jsonb_object_keys(p_user_answer))=jsonb_array_length(v_question.correct_answer);
       end if;
     end if;
   end if;
@@ -6651,7 +6651,7 @@ begin
         if jsonb_typeof(v_answer)='array' then
           v_is_correct := v_is_correct and jsonb_array_length(v_answer)=jsonb_array_length(v_expected);
         else
-          v_is_correct := v_is_correct and jsonb_object_length(v_answer)=jsonb_array_length(v_expected);
+          v_is_correct := v_is_correct and (select count(*) from jsonb_object_keys(v_answer))=jsonb_array_length(v_expected);
         end if;
       end if;
     end if;
