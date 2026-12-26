@@ -59,10 +59,26 @@ select public.student_submit_drill_attempt_secure(
   '1'::jsonb
 );
 
+-- PGK Kategori accepts an object answer and validates the exact number of keys.
+insert into public.question_bank(
+  id,mapel,jenjang,level_code,question_type,correct_answer,is_active,is_drill_available
+) values (
+  '00000000-0000-4000-8000-000000000021',
+  'Matematika','SD','level_0','pgk_kategori','[true,false,true]'::jsonb,true,true
+);
+
+select public.student_submit_drill_attempt_secure(
+  'valid-test-session',
+  '00000000-0000-4000-8000-000000000021',
+  'Matematika',
+  'level_0',
+  '{"0":true,"1":false,"2":true}'::jsonb
+);
+
 do $assert$
 begin
-  if (select count(*) from public.student_drill_logs) <> 1 then
-    raise exception 'Expected exactly one Drill history row.';
+  if (select count(*) from public.student_drill_logs) <> 2 then
+    raise exception 'Expected exactly two Drill history rows.';
   end if;
 
   if (select level_code from public.student_drill_logs limit 1) <> 'level_1_2' then
