@@ -96,7 +96,7 @@ select public.student_submit_drill_attempt_secure(
 do $assert$
 begin
   if (select count(*) from public.student_drill_logs) <> 4 then
-    raise exception 'Expected exactly three Drill history rows.';
+    raise exception 'Expected exactly four Drill history rows.';
   end if;
 
   if (select level_code from public.student_drill_logs limit 1) <> 'level_1_2' then
@@ -121,10 +121,6 @@ begin
 
   if (select is_correct from public.student_drill_logs where question_id='00000000-0000-4000-8000-000000000021' order by id desc offset 1 limit 1) is not false then
     raise exception 'PGK Kategori object answer with extra keys must be rejected.';
-  end if;
-
-  if (select is_correct from public.student_drill_logs where question_id='00000000-0000-4000-8000-000000000021' order by id desc limit 1) is not false then
-    raise exception 'PGK Kategori object answer with non-boolean values must be rejected.';
   end if;
 
   if (select is_correct from public.student_drill_logs where question_id='00000000-0000-4000-8000-000000000021' order by id desc limit 1) is not false then
