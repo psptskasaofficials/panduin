@@ -1,24 +1,18 @@
-export type MathTextSegment =
-  | { type: 'text'; value: string }
-  | { type: 'math'; value: string; display: boolean };
-
-export const normalizeLatex = (value: string): string =>
-  value
+export const normalizeLatex = (value) =>
+  String(value ?? '')
     // Some imported banks contain an extra JSON-escape layer around TeX commands.
     .replace(/\\\\([A-Za-z]+)/g, '\\$1')
     .replace(/\u00a0/g, ' ');
 
-export function splitMathSegments(source: string): MathTextSegment[] {
+export function splitMathSegments(source) {
   const input = String(source ?? '');
-  const segments: MathTextSegment[] = [];
+  const segments = [];
   const delimiter = /\\\[([\s\S]*?)\\\]|\\\(([\s\S]*?)\\\)|\$\$([\s\S]*?)\$\$|\$([^$\n]+)\$/g;
   let cursor = 0;
-  let match: RegExpExecArray | null;
+  let match;
 
   while ((match = delimiter.exec(input)) !== null) {
-    if (match.index > cursor) {
-      segments.push({ type: 'text', value: input.slice(cursor, match.index) });
-    }
+    if (match.index > cursor) segments.push({ type: 'text', value: input.slice(cursor, match.index) });
     const display = match[1] !== undefined || match[3] !== undefined;
     const value = match[1] ?? match[2] ?? match[3] ?? match[4] ?? '';
     segments.push({ type: 'math', value: normalizeLatex(value), display });
@@ -28,7 +22,6 @@ export function splitMathSegments(source: string): MathTextSegment[] {
   if (cursor < input.length) segments.push({ type: 'text', value: input.slice(cursor) });
 
   // Recover a trailing, unclosed math span only when the suffix clearly contains TeX.
-  // This also handles old rows ending in a JSON-escaped line break such as "$24\\\\".
   if (segments.length === 1 && segments[0].type === 'text') {
     const tail = segments[0].value;
     const open = tail.lastIndexOf('$');
@@ -36,7 +29,7 @@ export function splitMathSegments(source: string): MathTextSegment[] {
       const plain = tail.slice(0, open);
       const expression = tail.slice(open + 1).replace(/\\{2,}\s*$/, '');
       return [
-        ...(plain ? [{ type: 'text', value: plain } as MathTextSegment] : []),
+        ...(plain ? [{ type: 'text', value: plain }] : []),
         { type: 'math', value: normalizeLatex(expression), display: false },
       ];
     }
@@ -49,7 +42,7 @@ export function splitMathSegments(source: string): MathTextSegment[] {
       const plain = input.slice(0, commandStart);
       const expression = input.slice(commandStart);
       return [
-        ...(plain ? [{ type: 'text', value: plain } as MathTextSegment] : []),
+        ...(plain ? [{ type: 'text', value: plain }] : []),
         { type: 'math', value: normalizeLatex(expression), display: false },
       ];
     }
