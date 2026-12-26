@@ -184,7 +184,7 @@ const ExamStimulusViewer: React.FC<{
     const maxVal = Math.max(...bars.map((b) => Number(b.value) || 0), 1);
     return (
       <div className="space-y-3">
-        {content.title && <h4 className={`${f.stimulusTitle} text-slate-900`}>{content.title}</h4>}
+        {content.title && <h4 className={`${f.stimulusTitle} text-slate-900`}><MathText text={content.title} /></h4>}
         <div className={`space-y-2.5 bg-white p-3.5 rounded-xl border border-slate-200 ${f.tableText}`}>
           {bars.map((b, i) => {
             const pct = Math.round(((Number(b.value) || 0) / maxVal) * 100);
