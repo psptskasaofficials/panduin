@@ -72,7 +72,11 @@ begin
         case
           when jsonb_typeof(p_user_answer)='array'
             then coalesce((p_user_answer -> ((e.ordinality-1)::integer)) = e.value,false)
-          else coalesce((p_user_answer ->> (e.ordinality-1)::text)::boolean = (e.value #>> '{}')::boolean,false)
+          else coalesce(
+            jsonb_typeof(p_user_answer -> (e.ordinality-1)::text)='boolean'
+            and (p_user_answer -> (e.ordinality-1)::text)=e.value,
+            false
+          )
         end
       ),false)
       into v_correct
