@@ -462,7 +462,7 @@ Deno.test("Tokenized test start rejects schools that are not explicitly active",
     mapel: "Matematika",
   }));
   assert(response.status === 403, "Inactive school must block test start");
-  assert(rpcCalls.some((call) => call.name === "student_verify_exam_token"), "Exam token must be verified server-side");
+  assert(!rpcCalls.some((call) => call.name === "student_verify_exam_token"), "Inactive schools must be rejected before exam-token verification");
   assert(!queries.some((query) => query.table === "tka_v1_1_student_assessment_sessions"), "No test session may be created for an inactive school");
 });
 
