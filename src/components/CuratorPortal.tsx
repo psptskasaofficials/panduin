@@ -1500,7 +1500,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                           <div className="flex flex-wrap items-start justify-between gap-2">
                             <div>
                               <p className="text-xs uppercase tracking-wide font-bold text-slate-500">{draft.jenjang} • {draft.mapel} • {draft.target_mastery_level}</p>
-                              <p className="text-sm font-extrabold text-slate-900 mt-1">{payload.questionText || 'Pertanyaan belum tersedia'}</p>
+                              <p className="text-sm font-extrabold text-slate-900 mt-1"><MathText text={payload.questionText || 'Pertanyaan belum tersedia'} /></p>
                             </div>
                             <span className="rounded-full px-2.5 py-1 text-xs font-extrabold bg-indigo-50 text-indigo-800">{statusLabels[draft.status] || draft.status}</span>
                           </div>
@@ -1514,7 +1514,7 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                             <div className="overflow-x-auto rounded-xl border border-slate-200">
                               <table className="w-full text-xs">
                                 <thead><tr>{payload.stimulusData.headers.map((header: string, index: number) => <th key={index} className="p-2 bg-slate-50 text-left">{header}</th>)}</tr></thead>
-                                <tbody>{payload.stimulusData.rows.map((row: string[], rowIndex: number) => <tr key={rowIndex}>{row.map((cell: string, cellIndex: number) => <td key={cellIndex} className="p-2 border-t border-slate-100">{cell}</td>)}</tr>)}</tbody>
+                                <tbody>{payload.stimulusData.rows.map((row: string[], rowIndex: number) => <tr key={rowIndex}>{row.map((cell: string, cellIndex: number) => <td key={cellIndex} className="p-2 border-t border-slate-100"><MathText text={cell} /></td>)}</tr>)}</tbody>
                               </table>
                             </div>
                           )}
@@ -1523,11 +1523,11 @@ export const CuratorPortal: React.FC<CuratorPortalProps> = ({
                           )}
                           {Array.isArray(payload.options) && payload.options.length > 0 && (
                             <ol className="list-[upper-alpha] pl-5 space-y-1 text-xs text-slate-700">
-                              {payload.options.map((option: string, index: number) => <li key={index}>{option}</li>)}
+                              {payload.options.map((option: string, index: number) => <li key={index}><MathText text={option} /></li>)}
                             </ol>
                           )}
                           <div className="rounded-xl bg-emerald-50 border border-emerald-100 p-3 text-xs text-emerald-900 space-y-1">
-                            <p><strong>Kunci jawaban:</strong> {answerLabel || 'Belum terdefinisi'}</p>
+                            <p><strong>Kunci jawaban:</strong> <MathText text={answerLabel || 'Belum terdefinisi'} /></p>
                             {payload.hintText && <p><strong>Petunjuk:</strong> {payload.hintText}</p>}
                             {payload.explanationText && <p><strong>Pembahasan:</strong> {payload.explanationText}</p>}
                           </div>

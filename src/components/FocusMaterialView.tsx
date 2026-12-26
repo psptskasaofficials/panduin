@@ -20,6 +20,7 @@ import {
 } from '../lib/focusMaterials';
 import { isEnglishHiddenForStudent, maskLevelTermsForStudent } from '../lib/studentRank';
 import { StudentRankBadge } from './StudentRankBadge';
+import { MathText } from './MathText';
 
 interface FocusMaterialViewProps {
   student: any;
@@ -107,7 +108,7 @@ export const FocusMaterialView: React.FC<FocusMaterialViewProps> = ({
             </div>
             <h4 className="font-extrabold text-sm text-slate-900">{material.judul}</h4>
             <p className="text-xs text-slate-600 leading-relaxed">
-              {maskLevelTermsForStudent(rec.reason)}
+              <MathText text={maskLevelTermsForStudent(rec.reason)} />
             </p>
           </div>
 
@@ -131,9 +132,9 @@ export const FocusMaterialView: React.FC<FocusMaterialViewProps> = ({
             <Lightbulb className="w-3.5 h-3.5 text-amber-500" />
             <span>Inti Konsep</span>
           </p>
-          <p className="text-slate-700 leading-relaxed">{material.intiKonsep}</p>
+          <p className="text-slate-700 leading-relaxed"><MathText text={material.intiKonsep} /></p>
           <p className="text-xs text-slate-500 pt-0.5">
-            <strong>Prasyarat:</strong> {material.prasyarat}
+            <strong>Prasyarat:</strong> <MathText text={material.prasyarat} />
           </p>
         </div>
 
@@ -147,7 +148,7 @@ export const FocusMaterialView: React.FC<FocusMaterialViewProps> = ({
               </p>
               <ol className="list-decimal list-inside space-y-1 text-slate-800 leading-relaxed">
                 {material.contohLangkah.map((step, i) => (
-                  <li key={i}>{step}</li>
+                  <li key={i}><MathText text={step} /></li>
                 ))}
               </ol>
             </div>
@@ -159,7 +160,7 @@ export const FocusMaterialView: React.FC<FocusMaterialViewProps> = ({
               </p>
               <ul className="list-disc list-inside space-y-1 text-rose-950 leading-relaxed">
                 {material.jebakanUmum.map((trap, i) => (
-                  <li key={i}>{trap}</li>
+                  <li key={i}><MathText text={trap} /></li>
                 ))}
               </ul>
             </div>
@@ -205,7 +206,7 @@ export const FocusMaterialView: React.FC<FocusMaterialViewProps> = ({
           <h3 className="font-extrabold text-base text-slate-900">
             Materi Fokus Belajar ({student?.nama_siswa || 'Murid'})
           </h3>
-          <p className="text-xs text-slate-600 leading-relaxed">{plan.summaryNote}</p>
+          <p className="text-xs text-slate-600 leading-relaxed"><MathText text={plan.summaryNote} /></p>
         </div>
 
         <div className="min-w-[200px] p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5 text-xs">
