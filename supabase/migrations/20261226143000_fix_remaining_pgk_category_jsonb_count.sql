@@ -23,10 +23,48 @@ declare
   v_counts bigint[];
   v_final_level varchar;
   v_result jsonb;
+  v_existing record;
 begin
   select id into v_student_id from public.students where trim(nisn)=trim(p_nisn) limit 1;
   if v_student_id is null then
     return jsonb_build_object('success',false,'message','Data murid tidak ditemukan.');
+  end if;
+
+  -- Preserve idempotent browser retries when the cron finalizer has already
+  -- completed this exam. Return only the persisted canonical assessment result.
+  select s.* into v_session
+  from public.student_exam_monitoring_sessions s
+  join public.exam_tokens t on t.id=s.token_id
+  where s.student_id=v_student_id
+    and lower(trim(s.mapel))=lower(trim(p_mapel))
+    and upper(trim(t.token_code))=upper(trim(p_token_code))
+    and s.token_hash=extensions.digest(convert_to(coalesce(p_exam_session_token,''),'UTF8'),'sha256')
+  order by s.created_at desc
+  limit 1;
+
+  if found and v_session.revoked_at is not null then
+    select a.score_percentage,a.determined_level,a.answers_audit,a.cognitive_analysis
+    into v_existing
+    from public.assessment_sessions a
+    where a.student_id=v_student_id
+      and lower(trim(a.mapel))=lower(trim(p_mapel))
+      and upper(trim(coalesce(a.token_code,'')))=upper(trim(p_token_code))
+    order by a.completed_at desc
+    limit 1;
+
+    if found then
+      return jsonb_build_object(
+        'success',true,
+        'message','Hasil ujian telah tersimpan.',
+        'determined_level',v_existing.determined_level::text,
+        'score_percentage',coalesce(v_existing.score_percentage,0),
+        'verified_answers',coalesce(v_existing.answers_audit,'[]'::jsonb),
+        'cognitive_analysis',coalesce(v_existing.cognitive_analysis,'{}'::jsonb),
+        'already_finalized',true
+      );
+    end if;
+
+    return jsonb_build_object('success',false,'code','SESSION_MOVED','message','Sesi ujian telah dibuka di tab/perangkat lain. Tab ini tidak dapat mengumpulkan jawaban. Lanjutkan dari tab terbaru.');
   end if;
 
   select * into v_session
@@ -38,6 +76,28 @@ begin
     and s.expires_at>now()
   for update;
   if not found then
+    -- The cron may have committed between the first read and this row lock.
+    select a.score_percentage,a.determined_level,a.answers_audit,a.cognitive_analysis
+    into v_existing
+    from public.assessment_sessions a
+    where a.student_id=v_student_id
+      and lower(trim(a.mapel))=lower(trim(p_mapel))
+      and upper(trim(coalesce(a.token_code,'')))=upper(trim(p_token_code))
+    order by a.completed_at desc
+    limit 1;
+
+    if found then
+      return jsonb_build_object(
+        'success',true,
+        'message','Hasil ujian telah tersimpan.',
+        'determined_level',v_existing.determined_level::text,
+        'score_percentage',coalesce(v_existing.score_percentage,0),
+        'verified_answers',coalesce(v_existing.answers_audit,'[]'::jsonb),
+        'cognitive_analysis',coalesce(v_existing.cognitive_analysis,'{}'::jsonb),
+        'already_finalized',true
+      );
+    end if;
+
     return jsonb_build_object('success',false,'message','Sesi ujian tidak valid, kedaluwarsa, atau sudah digunakan.');
   end if;
 
@@ -159,6 +219,30 @@ begin
       'determined_level',v_final_level
     );
   end if;
+
+  -- A concurrent cron finalizer may have persisted the result while this
+  -- request was waiting. Prefer that canonical result over a stale error.
+  select a.score_percentage,a.determined_level,a.answers_audit,a.cognitive_analysis
+  into v_existing
+  from public.assessment_sessions a
+  where a.student_id=v_student_id
+    and lower(trim(a.mapel))=lower(trim(p_mapel))
+    and upper(trim(coalesce(a.token_code,'')))=upper(trim(p_token_code))
+  order by a.completed_at desc
+  limit 1;
+
+  if found then
+    return jsonb_build_object(
+      'success',true,
+      'message','Hasil ujian telah tersimpan.',
+      'determined_level',v_existing.determined_level::text,
+      'score_percentage',coalesce(v_existing.score_percentage,0),
+      'verified_answers',coalesce(v_existing.answers_audit,'[]'::jsonb),
+      'cognitive_analysis',coalesce(v_existing.cognitive_analysis,'{}'::jsonb),
+      'already_finalized',true
+    );
+  end if;
+
   return v_result;
 end;
 $$;
